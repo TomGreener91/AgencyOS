@@ -1,0 +1,264 @@
+
+import React, { useEffect, useState, useMemo } from 'react';
+import { dataService } from '../services/dataService';
+import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../types';
+import { 
+  DollarSign, Filter, Activity, Layout, List, ArrowRight, ClipboardList, CalendarRange, BarChart2, TrendingUp
+} from 'lucide-react';
+import { getMonday, addDays, formatDateKey } from '../utils/dashboardUtils';
+
+// Import New Sub-Components
+import { OverviewTab } from '../components/Dashboard/OverviewTab';
+import { FinancialsTab } from '../components/Dashboard/FinancialsTab';
+import { ProductivityTab } from '../components/Dashboard/ProductivityTab';
+import { PipelineTab } from '../components/Dashboard/PipelineTab';
+import { WeeklyReportTab } from '../components/Dashboard/WeeklyReportTab';
+import { YearlyReportTab } from '../components/Dashboard/YearlyReportTab';
+
+type ViewMode = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+type DashboardTab = 'overview' | 'financials' | 'pipeline' | 'weekly_report' | 'yearly_report' | 'productivity';
+
+interface DashboardPageProps {
+  onNavigateToProject?: (id: string) => void;
+}
+
+export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProject }) => {
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [allocations, setAllocations] = useState<Allocation[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
+  const [staffHistory, setStaffHistory] = useState<StaffHistory[]>([]);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [regions, setRegions] = useState<Region[]>([]);
+  const [offices, setOffices] = useState<Office[]>([]);
+  const [loading, setLoading] = useState(true);
+  
+  // Advanced Filter State
+  const [viewMode, setViewMode] = useState<ViewMode>('weekly');
+  const [startDate, setStartDate] = useState(getMonday(new Date()).toISOString().split('T')[0]); 
+  const [endDate, setEndDate] = useState(addDays(new Date(), 28).toISOString().split('T')[0]); // Default 4 weeks
+
+  useEffect(() => {
+    Promise.all([
+      dataService.getProjects(),
+      dataService.getClients(),
+      dataService.getAllocations(),
+      dataService.getTeams(),
+      dataService.getStaff(),
+      dataService.getStaffHistory(),
+      dataService.getLeaveRequests(),
+      dataService.getRegions(),
+      dataService.getOffices()
+    ]).then(([p, c, a, t, s, h, l, reg, off]) => {
+      setProjects(p);
+      setClients(c);
+      setAllocations(a);
+      setTeams(t);
+      setStaff(s);
+      setStaffHistory(h);
+      setLeaveRequests(l);
+      setRegions(reg);
+      setOffices(off);
+      setLoading(false);
+    });
+  }, []);
+
+  const handleViewModeChange = (mode: ViewMode) => {
+    setViewMode(mode);
+    const now = new Date();
+    let newStart = new Date(now);
+    let newEnd = new Date(now);
+
+    switch (mode) {
+        case 'weekly':
+            newStart = getMonday(now);
+            newEnd = addDays(newStart, 28);
+            break;
+        case 'monthly':
+            newStart = new Date(now.getFullYear(), 0, 1);
+            newEnd = new Date(now.getFullYear(), 11, 31);
+            break;
+        case 'quarterly':
+            newStart = new Date(now.getFullYear() - 1, 0, 1); 
+            newEnd = new Date(now.getFullYear(), 11, 31);
+            break;
+        case 'yearly':
+            newStart = new Date(now.getFullYear() - 2, 0, 1);
+            newEnd = new Date(now.getFullYear() + 1, 11, 31);
+            break;
+    }
+    
+    setStartDate(formatDateKey(newStart));
+    setEndDate(formatDateKey(newEnd));
+  };
+
+  const quarterOptions = useMemo(() => {
+      const options = [];
+      const currentYear = new Date().getFullYear();
+      for (let y = currentYear - 3; y <= currentYear + 3; y++) {
+          for (let q = 0; q < 4; q++) {
+              const start = new Date(y, q * 3, 1);
+              options.push({
+                  label: `Q${q + 1} ${y}`,
+                  value: formatDateKey(start),
+                  endValue: formatDateKey(new Date(y, q * 3 + 3, 0))
+              });
+          }
+      }
+      return options;
+  }, []);
+
+  const yearOptions = useMemo(() => {
+      const options = [];
+      const currentYear = new Date().getFullYear();
+      for (let y = currentYear - 5; y <= currentYear + 5; y++) {
+          options.push({ label: `${y}`, value: `${y}-01-01`, endValue: `${y}-12-31` });
+      }
+      return options;
+  }, []);
+
+  const handleQuarterStartChange = (val: string) => setStartDate(val);
+  const handleQuarterEndChange = (val: string) => {
+      const opt = quarterOptions.find(o => o.value === val);
+      if (opt) setEndDate(opt.endValue);
+  };
+
+  const handleYearStartChange = (val: string) => setStartDate(val);
+  const handleYearEndChange = (val: string) => {
+      const opt = yearOptions.find(o => o.value === val);
+      if (opt) setEndDate(opt.endValue);
+  };
+
+  const handleMonthStartChange = (val: string) => setStartDate(`${val}-01`);
+  const handleMonthEndChange = (val: string) => {
+      const [y, m] = val.split('-').map(Number);
+      const end = new Date(y, m, 0); 
+      setEndDate(formatDateKey(end));
+  };
+
+  if (loading) return <div className="p-8 flex items-center justify-center text-gray-500">Loading dashboard...</div>;
+
+  return (
+    <div className="space-y-6 pb-20">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        <div>
+           <h1 className="text-2xl font-bold text-gray-900">Executive Dashboard</h1>
+           <p className="text-gray-500">Real-time agency performance overview.</p>
+        </div>
+        
+        {/* Date Filter Controls based on ViewMode */}
+        {activeTab !== 'weekly_report' && activeTab !== 'yearly_report' && (
+            <div className="flex items-center gap-2">
+            <div className="flex bg-gray-100 p-1 rounded-lg">
+                {['weekly', 'monthly', 'quarterly', 'yearly'].map((mode) => (
+                    <button
+                        key={mode}
+                        onClick={() => handleViewModeChange(mode as ViewMode)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-all ${viewMode === mode ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        {mode}
+                    </button>
+                ))}
+            </div>
+            
+                <div className="flex items-center gap-2 bg-gray-50 p-1 rounded-lg border border-gray-200">
+                    <div className="relative">
+                        {viewMode === 'weekly' && <input type="date" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={startDate} onChange={e => setStartDate(e.target.value)} />}
+                        {viewMode === 'monthly' && <input type="month" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={startDate.substring(0, 7)} onChange={e => handleMonthStartChange(e.target.value)} />}
+                        {viewMode === 'quarterly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36 cursor-pointer" value={quarterOptions.find(o => o.value <= startDate && o.endValue >= startDate)?.value || startDate} onChange={e => handleQuarterStartChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
+                        {viewMode === 'yearly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-28 cursor-pointer" value={yearOptions.find(o => o.value.substring(0,4) === startDate.substring(0,4))?.value || startDate} onChange={e => handleYearStartChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-gray-400" />
+                    <div className="relative">
+                        {viewMode === 'weekly' && <input type="date" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={endDate} onChange={e => setEndDate(e.target.value)} />}
+                        {viewMode === 'monthly' && <input type="month" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={endDate.substring(0, 7)} onChange={e => handleMonthEndChange(e.target.value)} />}
+                        {viewMode === 'quarterly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36 cursor-pointer" value={quarterOptions.find(o => o.endValue === endDate || o.value === endDate)?.value} onChange={e => handleQuarterEndChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
+                        {viewMode === 'yearly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-28 cursor-pointer" value={yearOptions.find(o => o.endValue.substring(0,4) === endDate.substring(0,4))?.value} onChange={e => handleYearEndChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
+                    </div>
+                </div>
+            </div>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="border-b border-gray-200 overflow-x-auto">
+        <nav className="-mb-px flex space-x-8">
+           {[
+             { id: 'overview', label: 'Overview', icon: Layout },
+             { id: 'financials', label: 'Financials', icon: DollarSign },
+             { id: 'pipeline', label: 'Pipeline', icon: Filter },
+             { id: 'productivity', label: 'Productivity', icon: Activity },
+             { id: 'weekly_report', label: 'Weekly Report', icon: ClipboardList },
+             { id: 'yearly_report', label: 'Yearly Report', icon: CalendarRange },
+           ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as DashboardTab)}
+                className={`
+                  whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center
+                  ${activeTab === tab.id ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}
+                `}
+              >
+                <tab.icon className="w-4 h-4 mr-2" />
+                {tab.label}
+              </button>
+           ))}
+        </nav>
+      </div>
+
+      {/* Tab Content */}
+      <div className="space-y-6">
+         {activeTab === 'overview' && (
+            <OverviewTab 
+                projects={projects} clients={clients} allocations={allocations} teams={teams} 
+                staff={staff} leaveRequests={leaveRequests} regions={regions} offices={offices} 
+                startDate={startDate} endDate={endDate}
+            />
+         )}
+
+         {activeTab === 'financials' && (
+             <FinancialsTab 
+                allocations={allocations} projects={projects} staff={staff} 
+                staffHistory={staffHistory} startDate={startDate} endDate={endDate}
+             />
+         )}
+
+         {activeTab === 'pipeline' && (
+             <PipelineTab 
+                projects={projects} clients={clients} 
+                startDate={startDate} endDate={endDate} 
+                onNavigateToProject={onNavigateToProject}
+             />
+         )}
+         
+         {activeTab === 'productivity' && (
+             <ProductivityTab 
+                allocations={allocations} teams={teams} staff={staff} 
+                leaveRequests={leaveRequests} startDate={startDate} 
+                endDate={endDate} viewMode={viewMode}
+             />
+         )}
+
+         {activeTab === 'weekly_report' && (
+             <WeeklyReportTab 
+                allocations={allocations} projects={projects} staff={staff} 
+                staffHistory={staffHistory} teams={teams} leaveRequests={leaveRequests} 
+                regions={regions} offices={offices}
+             />
+         )}
+
+         {activeTab === 'yearly_report' && (
+             <YearlyReportTab 
+                allocations={allocations} projects={projects} staff={staff} 
+                staffHistory={staffHistory} teams={teams} leaveRequests={leaveRequests} 
+                regions={regions} offices={offices}
+             />
+         )}
+      </div>
+    </div>
+  );
+};
+    
