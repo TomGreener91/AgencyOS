@@ -1,21 +1,23 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Project, Client, Allocation, Staff, Quote, ProjectStatus, Team, LeaveRequest, StaffHistory, ProjectExpense, ProjectClosureType, QuoteTemplate } from '../types';
+import { Project, Client, Allocation, Staff, Quote, ProjectStatus, Team, LeaveRequest, StaffHistory, ProjectExpense, ProjectClosureType, QuoteTemplate, PermissionId } from '../types';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { QuoteBuilder } from '../components/Quotes/QuoteBuilder';
 import { ResourceTimeline } from '../components/Resources/ResourceTimeline';
 import { 
-  ArrowLeft, Calendar, DollarSign, Users, 
-  CheckCircle2, Circle, FileText, Plus, Briefcase, Flame, Copy, History, Lock, Pencil, X, Eye, Receipt, ChevronDown, ChevronUp, AlertCircle, Trash2,
+  ArrowLeft, Calendar, PoundSterling, Users, 
+  CheckCircle2, Circle, FileText, Plus, Briefcase, Flame, Copy, History, Lock, Pencil, X, Eye, Receipt, ChevronDown, ChevronUp, AlertCircle, Archive,
   PieChart, TrendingUp, Wallet, Sparkles, Check, Loader2, Edit2, Save, XCircle, Globe, LayoutTemplate
 } from 'lucide-react';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface ProjectDetailPageProps {
   projectId: string;
   onBack: () => void;
   onViewQuote?: (quoteId: string) => void;
+  permissions: PermissionId[];
 }
 
 const STAGES: ProjectStatus[] = ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'];
@@ -43,7 +45,9 @@ type OptimizationSuggestion = {
   reason: string; // AI Reasoning
 };
 
-export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId, onBack, onViewQuote }) => {
+export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId, onBack, onViewQuote, permissions }) => {
+  const canManage = permissions.includes('manage_projects') || permissions.includes('admin');
+  const canViewFinancials = permissions.includes('view_financials') || permissions.includes('admin');
   const [project, setProject] = useState<Project | null>(null);
   const [client, setClient] = useState<Client | null>(null);
   const [allocations, setAllocations] = useState<Allocation[]>([]);
@@ -96,7 +100,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       setBriefingNotes(proj.briefingNotes || '');
       setCloseoutNotes(proj.closeoutNotes || '');
       
-      const [clients, allAllocs, allStaff, allTeams, projQuotes, allProjects, allLeaves, allHistory, expenses, templates] = await Promise.all([
+      const [clients, allAllocs, allStaff, allTeams, projQuotes, allProjects, allLeaves, expenses, templates] = await Promise.all([
         dataService.getClients(),
         dataService.getAllocations(), 
         dataService.getStaff(),
@@ -104,10 +108,11 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         dataService.getQuotesByProject(projectId),
         dataService.getProjects(),
         dataService.getLeaveRequests(),
-        dataService.getStaffHistory(),
         dataService.getProjectExpenses(projectId),
         dataService.getQuoteTemplates()
       ]);
+      
+      const allHistory = (await Promise.all(allStaff.map(s => dataService.getStaffHistory(s.id)))).flat();
       
       setClient(clients.find(c => c.id === proj.clientId) || null);
       setAllocations(allAllocs);
@@ -175,7 +180,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   };
 
   const handleDeleteExpense = async (id: string) => {
-      await dataService.deleteProjectExpense(id);
+      if (!project) return;
+      await dataService.deleteProjectExpense(project.id, id);
       setProjectExpenses(projectExpenses.filter(e => e.id !== id));
   };
 
@@ -316,7 +322,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         const pastCost = totalCost * pastFactor;
         const futureCost = totalCost - pastCost;
 
-        if (alloc.billableType === 'Non-Billable') {
+        if (alloc.billableType === 'Investment') {
             investmentUsed += pastCost;
             investmentPlanned += futureCost;
         } else {
@@ -328,7 +334,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             }
         }
 
-        if (alloc.billableType === 'Billable') {
+        if (alloc.billableType === 'Productive') {
             const staffMember = staff.find(s => s.id === alloc.staffId);
             const teamId = staffMember?.teamId || 'unknown';
             const teamName = teams.find(t => t.id === teamId)?.name || 'Unassigned';
@@ -419,7 +425,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
           .map(s => {
             const isOnProject = projectStaffIds.has(s.id);
             let priorityScore = isOnProject ? 1000 : 0;
-            const title = s.jobTitle.toLowerCase();
+            const title = s.jobTitle?.toLowerCase() || '';
             if (title.includes('director') || title.includes('head')) priorityScore += 40;
             else if (title.includes('senior')) priorityScore += 30;
             else if (title.includes('mid')) priorityScore += 20;
@@ -526,7 +532,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             startDate: startDay.toISOString().split('T')[0],
             endDate: endDay.toISOString().split('T')[0],
             status: 'Provisional',
-            billableType: 'Billable'
+            billableType: 'Productive'
         };
         return dataService.addAllocation(newAlloc);
     });
@@ -538,7 +544,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   };
 
 
-  if (loading) return <div className="p-8">Loading project details...</div>;
+  if (loading) return <LoadingScreen message="Loading project details..." />;
   if (!project) return <div className="p-8">Project not found.</div>;
 
   const BriefingSection = () => (
@@ -562,12 +568,14 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Quotes & Estimates</h3>
-              <button 
-                onClick={handleOpenNewQuote}
-                className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg flex items-center font-medium hover:bg-blue-700 shadow-sm transition-colors"
-              >
-                <Plus className="w-4 h-4 mr-1" /> New Quote
-              </button>
+              {canManage && (
+                <button 
+                  onClick={handleOpenNewQuote}
+                  className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg flex items-center font-medium hover:bg-blue-700 shadow-sm transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-1" /> New Quote
+                </button>
+              )}
           </div>
           <div className="space-y-3">
               {sortedGroupKeys.length === 0 ? (
@@ -593,7 +601,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                          </div>
                          <div className="flex items-center gap-4 justify-between sm:justify-end">
                             <div className="font-bold text-gray-900 text-right">
-                                ${latestVersion.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                £{latestVersion.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                             </div>
                             <div className="flex items-center gap-2">
                                 {/* Preview Client Link */}
@@ -629,7 +637,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                            {groupVersions.slice(1).map(pastQuote => (
                               <div key={pastQuote.id} className="p-2 pl-8 flex justify-between items-center text-sm border-b border-gray-100 last:border-0 hover:bg-gray-100">
                                  <div className="flex items-center gap-2 text-gray-500"><span className="font-mono text-xs bg-white border px-1 rounded">v{pastQuote.version}</span><span>{pastQuote.dateCreated}</span></div>
-                                 <div className="flex items-center gap-4"><span className="text-gray-600">${pastQuote.totalAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span><span className={`text-xs px-2 py-0.5 rounded-full ${pastQuote.status === 'Approved' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{pastQuote.status}</span></div>
+                                 <div className="flex items-center gap-4"><span className="text-gray-600">£{pastQuote.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span><span className={`text-xs px-2 py-0.5 rounded-full ${pastQuote.status === 'Approved' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{pastQuote.status}</span></div>
                               </div>
                            ))}
                         </div>
@@ -657,8 +665,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                       {approvedBudget > 0 ? 'Approved Budget' : 'Estimated Budget (Draft)'}
                                       {approvedBudget > 0 ? <Lock className="w-3 h-3 text-gray-400" /> : <Edit2 className="w-3 h-3 text-gray-400" />}
                                   </span>
-                                  <div className="flex items-center gap-2">
-                                      <span className="text-2xl font-bold text-gray-900">${budgetToTrackAgainst.toLocaleString()}</span>
+                                   <div className="flex items-center gap-2">
+                                      <span className="text-2xl font-bold text-gray-900">£{budgetToTrackAgainst?.toLocaleString()}</span>
                                   </div>
                               </div>
                               <div className="text-right">
@@ -667,7 +675,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                   </span>
                                   <div className="flex items-center gap-2 justify-end">
                                       <span className={`text-xl font-bold ${isOverBudget ? 'text-red-600' : 'text-green-600'}`}>
-                                          {isOverBudget ? '-' : ''}${Math.abs(budgetVariance).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                          {isOverBudget ? '-' : ''}£{Math.abs(budgetVariance)?.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                                       </span>
                                       {!isOverBudget && budgetVariance > 0 && (
                                           <button 
@@ -689,7 +697,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                 <div 
                                     className="h-full bg-indigo-500"
                                     style={{ width: `${Math.min((approvedLevy / budgetToTrackAgainst) * 100, 100)}%` }}
-                                    title={`External Levy: $${approvedLevy.toLocaleString()}`}
+                                    title={`External Levy: £${approvedLevy?.toLocaleString()}`}
                                 />
                               )}
                               {/* 2. Expenses */}
@@ -697,26 +705,26 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                 <div 
                                     className="h-full bg-rose-500"
                                     style={{ width: `${Math.min((financials.expenses / budgetToTrackAgainst) * 100, 100 - ((approvedLevy / budgetToTrackAgainst) * 100))}%` }}
-                                    title={`Expenses: $${financials.expenses.toLocaleString()}`}
+                                    title={`Expenses: £${financials.expenses?.toLocaleString()}`}
                                 />
                               )}
                               {/* 3. Actual Labor */}
                               <div 
                                 className="h-full bg-blue-600"
                                 style={{ width: `${Math.min((financials.actualLabor / budgetToTrackAgainst) * 100, 100 - (((approvedLevy + financials.expenses) / budgetToTrackAgainst) * 100))}%` }}
-                                title={`Actual Labor: $${financials.actualLabor.toLocaleString()}`}
+                                title={`Actual Labor: £${financials.actualLabor?.toLocaleString()}`}
                               />
                               {/* 4. Committed */}
                               <div 
                                 className="h-full bg-blue-300"
                                 style={{ width: `${Math.min((financials.committed / budgetToTrackAgainst) * 100, 100 - (((financials.actualTotal) / budgetToTrackAgainst) * 100))}%` }} 
-                                title={`Committed: $${financials.committed.toLocaleString()}`}
+                                title={`Committed: £${financials.committed?.toLocaleString()}`}
                               />
                               {/* 5. Tentative */}
                               <div 
                                 className="h-full bg-amber-300 pattern-diagonal-stripes"
                                 style={{ width: `${Math.min((financials.tentative / budgetToTrackAgainst) * 100, 100 - (((financials.actualTotal + financials.committed) / budgetToTrackAgainst) * 100))}%` }}
-                                title={`Tentative: $${financials.tentative.toLocaleString()}`}
+                                title={`Tentative: £${financials.tentative?.toLocaleString()}`}
                               />
                           </div>
                           
@@ -734,28 +742,28 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100">
                           <div>
                               <div className="text-xs text-gray-500 mb-1 flex items-center gap-1"><TrendingUp className="w-3 h-3" /> Actual Labor</div>
-                              <div className="font-semibold text-gray-900">${financials.actualLabor.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-                              <div className="text-[10px] text-gray-400">Billable Work</div>
+                              <div className="font-semibold text-gray-900">£{financials.actualLabor?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                              <div className="text-[10px] text-gray-400">Productive Work</div>
                           </div>
                           <div>
                               <div className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Globe className="w-3 h-3" /> External Levy</div>
-                              <div className="font-semibold text-gray-700">${approvedLevy.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                              <div className="font-semibold text-gray-700">£{approvedLevy?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
                               <div className="text-[10px] text-gray-400">Reserved (8%)</div>
                           </div>
                           <div>
                               <div className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Receipt className="w-3 h-3" /> Expenses</div>
-                              <div className="font-semibold text-gray-900">${financials.expenses.toLocaleString()}</div>
+                              <div className="font-semibold text-gray-900">£{financials.expenses?.toLocaleString()}</div>
                               <div className="text-[10px] text-gray-400">Passthrough</div>
                           </div>
                           <div>
                               <div className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Wallet className="w-3 h-3" /> Future Work</div>
-                              <div className="font-semibold text-gray-900">${(financials.committed + financials.tentative).toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                              <div className="font-semibold text-gray-900">£{(financials.committed + financials.tentative)?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
                               <div className="text-[10px] text-gray-400">Committed + Tentative</div>
                           </div>
                           <div>
                               <div className="text-xs text-gray-500 mb-1 flex items-center gap-1"><Users className="w-3 h-3" /> Investment</div>
-                              <div className="font-semibold text-slate-700">${financials.investmentTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-                              <div className="text-[10px] text-gray-400">Non-Billable Time</div>
+                              <div className="font-semibold text-slate-700">£{financials.investmentTotal?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                              <div className="text-[10px] text-gray-400">Investment Time</div>
                           </div>
                       </div>
                   </div>
@@ -765,7 +773,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
               <Card 
                 title="Expenses Tracker" 
                 action={
-                    <button onClick={() => setIsExpenseModalOpen(true)} className="p-1 hover:bg-gray-100 rounded text-blue-600"><Plus className="w-4 h-4" /></button>
+                    canManage && <button onClick={() => setIsExpenseModalOpen(true)} className="p-1 hover:bg-gray-100 rounded text-blue-600"><Plus className="w-4 h-4" /></button>
                 }
               >
                   <div className="overflow-y-auto max-h-56 space-y-2">
@@ -779,7 +787,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                               <div key={exp.id} className="flex justify-between items-center p-3 hover:bg-gray-50 rounded-lg border border-transparent hover:border-gray-100 group transition-all">
                                   <div className="flex items-center gap-3">
                                       <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600">
-                                          <DollarSign className="w-4 h-4" />
+                                          <PoundSterling className="w-4 h-4" />
                                       </div>
                                       <div>
                                           <div className="text-sm font-medium text-gray-900">{exp.description}</div>
@@ -787,8 +795,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                       </div>
                                   </div>
                                   <div className="flex items-center gap-3">
-                                      <span className="font-medium text-gray-900">${exp.amount.toLocaleString()}</span>
-                                      <button onClick={() => handleDeleteExpense(exp.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Trash2 className="w-3 h-3" /></button>
+                                      <span className="font-medium text-gray-900">£{exp.amount?.toLocaleString()}</span>
+                                      {canManage && <button onClick={() => handleDeleteExpense(exp.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Archive className="w-3 h-3" /></button>}
                                   </div>
                               </div>
                           ))
@@ -818,6 +826,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     onAllocationUpdate={handleUpdateAllocation}
                     onAllocationAdd={handleAddAllocation}
                     onAllocationDelete={handleDeleteAllocation}
+                    readOnly={!canManage}
                 />
             </div>
           </div>
@@ -937,16 +946,16 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                     <div className="bg-gray-50 p-4 rounded-lg text-center">
                         <div className="text-xs text-gray-500 uppercase font-bold mb-1">Final Budget</div>
-                        <div className="text-xl font-bold text-gray-900">${budgetToTrackAgainst.toLocaleString()}</div>
+                        <div className="text-xl font-bold text-gray-900">£{budgetToTrackAgainst?.toLocaleString()}</div>
                     </div>
                     <div className="bg-gray-50 p-4 rounded-lg text-center">
                         <div className="text-xs text-gray-500 uppercase font-bold mb-1">Total Spend</div>
-                        <div className="text-xl font-bold text-gray-900">${totalProjectSpend.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                        <div className="text-xl font-bold text-gray-900">£{totalProjectSpend?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
                     </div>
                     <div className={`p-4 rounded-lg text-center border ${isLoss ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'}`}>
                         <div className={`text-xs uppercase font-bold mb-1 ${isLoss ? 'text-red-700' : 'text-gray-600'}`}>{isLoss ? 'Unclaimed Budget (Loss)' : unclaimedBudget < 0 ? 'Overspend' : 'Balanced'}</div>
                         <div className={`text-xl font-bold ${isLoss ? 'text-red-800' : 'text-gray-800'}`}>
-                            ${Math.abs(unclaimedBudget).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                            £{Math.abs(unclaimedBudget)?.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                         </div>
                     </div>
                 </div>
@@ -973,7 +982,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                     <tr key={idx}>
                                     <td className="px-4 py-2 text-gray-900 font-medium">{dept.name}</td>
                                     <td className="px-4 py-2 text-right text-gray-600">{dept.hours.toFixed(1)}</td>
-                                    <td className="px-4 py-2 text-right text-gray-600">${dept.cost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+                                    <td className="px-4 py-2 text-right text-gray-600">£{dept.cost?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
                                     </tr>
                                 ))
                             )}
@@ -1011,10 +1020,10 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   const EstimatedBudgetCard = () => (
     <Card className="flex flex-col justify-center bg-gray-50 border-dashed">
         <div className="flex items-center justify-between text-gray-500 mb-1 text-sm">
-           <div className="flex items-center"><DollarSign className="w-4 h-4 mr-2" /> Estimated Budget</div>
-           <button onClick={() => openBudgetModal()} className="text-blue-500 hover:underline"><Pencil className="w-3 h-3" /></button>
+           <div className="flex items-center"><PoundSterling className="w-4 h-4 mr-2" /> Estimated Budget</div>
+           {canManage && <button onClick={() => openBudgetModal()} className="text-blue-500 hover:underline"><Pencil className="w-3 h-3" /></button>}
         </div>
-        <div className="font-semibold text-gray-700">${estimatedBudget.toLocaleString()}</div>
+        <div className="font-semibold text-gray-700">£{estimatedBudget?.toLocaleString()}</div>
     </Card>
   );
 
@@ -1023,7 +1032,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         <div className="flex items-center justify-between text-green-700 mb-1 text-sm">
            <div className="flex items-center"><Lock className="w-4 h-4 mr-2" /> Approved Budget</div>
         </div>
-        <div className="font-semibold text-green-900">${approvedBudget.toLocaleString()}</div>
+        <div className="font-semibold text-green-900">£{approvedBudget?.toLocaleString()}</div>
     </Card>
   );
 
@@ -1036,26 +1045,26 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         </button>
         
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-3">
+          <div className="w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-3">
                {/* Color Dot */}
                {project.color && (
-                   <div className="w-4 h-4 rounded-full shadow-sm border border-black/10" style={{ backgroundColor: project.color }} title="Project Color" />
+                   <div className="w-4 h-4 rounded-full shadow-sm border border-black/10 shrink-0" style={{ backgroundColor: project.color }} title="Project Color" />
                )}
                <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{project.name}</h1>
-               <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors"><Pencil className="w-4 h-4" /></button>
+               {canManage && <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors shrink-0"><Pencil className="w-4 h-4" /></button>}
             </div>
             <p className="text-gray-500 mt-1 flex flex-wrap items-center gap-2 text-sm md:text-base">
                {client?.name} <span className="text-gray-300 hidden md:inline">•</span> {project.description}
             </p>
             {project.isExternal && (
                <div className="mt-2 inline-flex items-center text-xs text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded">
-                   <Globe className="w-3 h-3 mr-1" /> External Project (8% Levy Applied)
+                   <Globe className="w-3 h-3 mr-1 shrink-0" /> External Project (8% Levy Applied)
                </div>
             )}
           </div>
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm self-start md:self-auto">
-            <div className={`w-2 h-2 rounded-full ${project.status === 'Active' ? 'bg-green-500' : project.status === 'Closed' ? 'bg-gray-500' : 'bg-blue-500'}`} />
+          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm shrink-0">
+            <div className={`w-2 h-2 rounded-full shrink-0 ${project.status === 'Active' ? 'bg-green-500' : project.status === 'Closed' ? 'bg-gray-500' : 'bg-blue-500'}`} />
             <span className="font-medium text-sm text-gray-700">{project.status}</span>
           </div>
         </div>
@@ -1063,17 +1072,17 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
       {/* Workflow Stepper */}
       <Card className="overflow-hidden">
-        <div className="relative overflow-x-auto pb-4 md:pb-0">
+        <div className="relative overflow-x-auto overflow-y-hidden no-scrollbar pb-4 md:pb-0">
           <div className="absolute top-[26px] left-0 w-full h-1 bg-gray-100 -translate-y-1/2 z-0 hidden md:block"></div>
           <div className="relative z-10 flex md:justify-between px-2 md:px-12 min-w-[320px] gap-6 md:gap-0">
             {STAGES.map((stage, index) => {
-              const isActive = stage === project.status;
-              const isPast = STAGES.indexOf(project.status) > index;
+              const isActive = project && stage === project.status;
+              const isPast = (project && project.status) ? STAGES.indexOf(project.status) > index : false;
               return (
                 <button 
                   key={stage}
-                  onClick={() => handleStageChange(stage)}
-                  className={`flex flex-col items-center group focus:outline-none flex-shrink-0`}
+                  onClick={() => canManage && handleStageChange(stage)}
+                  className={`flex flex-col items-center group focus:outline-none flex-shrink-0 ${!canManage ? 'cursor-default' : ''}`}
                 >
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 bg-white ${isActive || isPast ? 'border-blue-600 text-blue-600' : 'border-gray-300 text-gray-300'} ${isActive ? 'ring-4 ring-blue-50' : ''}`}>
                     {isPast ? <CheckCircle2 className="w-6 h-6 fill-blue-50" /> : <Circle className="w-6 h-6" />}
@@ -1121,7 +1130,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       
       {(showAllSections || project.status === 'Quoting' || project.status === 'With Client') && <QuotingSection />}
       
-      {(showAllSections || project.status === 'Active') && <ActiveTrackingSection />}
+      {(showAllSections || project.status === 'Active') && (canViewFinancials ? <ActiveTrackingSection /> : <div className="p-8 bg-gray-50 rounded-lg text-center text-gray-500 italic">Financial tracking restricted.</div>)}
       
       {(showAllSections || project.status === 'Closed') && <ClosedSection />}
 
@@ -1309,7 +1318,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Amount ($)</label>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Amount (£)</label>
                             <input 
                                 required
                                 type="number"
@@ -1379,7 +1388,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                       <>
                           <div className="bg-blue-50 p-4 rounded-lg mb-6 text-sm text-blue-800 border border-blue-100">
                               <p className="font-semibold mb-1">Proposed Strategy:</p>
-                              <p>Based on the remaining <strong>${budgetVariance.toLocaleString()}</strong>, the AI suggests allocating additional hours to the following team members to maximize delivery value while staying within budget.</p>
+                              <p>Based on the remaining <strong>£{budgetVariance?.toLocaleString()}</strong>, the AI suggests allocating additional hours to the following team members to maximize delivery value while staying within budget.</p>
                           </div>
 
                           <div className="border rounded-lg overflow-hidden mb-6">
@@ -1399,7 +1408,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                               <td className="px-4 py-2 font-medium text-gray-900">{sugg.staffName}</td>
                                               <td className="px-4 py-2 text-gray-500">{sugg.role}</td>
                                               <td className="px-4 py-2 text-right font-medium">{sugg.hours}</td>
-                                              <td className="px-4 py-2 text-right text-gray-600">${Math.round(sugg.totalValue).toLocaleString()}</td>
+                                              <td className="px-4 py-2 text-right text-gray-600">£{Math.round(sugg.totalValue)?.toLocaleString()}</td>
                                               <td className="px-4 py-2 pl-6 text-xs text-gray-500">{sugg.reason}</td>
                                           </tr>
                                       ))}
@@ -1409,7 +1418,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
                           <div className="flex justify-between items-center border-t border-gray-100 pt-4">
                               <div className="text-sm text-gray-500">
-                                  Total Value Proposed: <span className="font-bold text-gray-900">${Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0)).toLocaleString()}</span>
+                                  Total Value Proposed: <span className="font-bold text-gray-900">£{Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0))?.toLocaleString()}</span>
                               </div>
                               <div className="flex gap-2">
                                   <button onClick={() => setIsOptimizationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>

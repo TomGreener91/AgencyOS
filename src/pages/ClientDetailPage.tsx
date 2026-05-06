@@ -3,25 +3,28 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType } from '../types';
+import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType, PermissionId } from '../types';
 import { 
   ArrowLeft, Building2, Mail, Phone, Globe, MapPin, 
-  Plus, Filter, X, User, Trash2, Calendar, MessageSquare, Briefcase, CheckCircle, Users,
+  Plus, Filter, X, User, Calendar, MessageSquare, Briefcase, CheckCircle, Users,
   ChevronLeft, ChevronRight, Edit2, Archive, Clock
 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface ClientDetailPageProps {
   clientId: string;
   onBack: () => void;
   onProjectClick: (projectId: string) => void;
+  permissions: PermissionId[];
 }
 
 type TimeFilter = 'all' | 'this_week' | 'this_month' | 'last_month' | 'this_year' | 'last_year';
 
 const ENGAGEMENTS_PER_PAGE = 5;
 
-export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, onBack, onProjectClick }) => {
+export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, onBack, onProjectClick, permissions }) => {
+  const canManage = permissions.includes('manage_crm') || permissions.includes('admin');
   const [client, setClient] = useState<Client | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -38,6 +41,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
   const [isOppModalOpen, setIsOppModalOpen] = useState(false);
   const [isEngagementModalOpen, setIsEngagementModalOpen] = useState(false);
   const [isContactModalOpen, setIsContactModalOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
 
   // Form States
   const [editForm, setEditForm] = useState<Partial<Client>>({});
@@ -98,86 +102,102 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
 
   const handleUpdateClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!client) return;
+    if (!client || processing) return;
     
-    const updatedClient = { ...client, ...editForm } as Client;
-    await dataService.updateClient(updatedClient);
-    setClient(updatedClient);
-    setIsEditModalOpen(false);
+    setProcessing(true);
+    try {
+      const updatedClient = { ...client, ...editForm } as Client;
+      await dataService.updateClient(updatedClient);
+      setClient(updatedClient);
+      setIsEditModalOpen(false);
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleCreateOpportunity = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!client) return;
+    if (!client || processing) return;
 
-    const newProject: Project = {
-      id: `prj_${Date.now()}`,
-      clientId: client.id,
-      name: oppForm.name,
-      description: oppForm.description,
-      status: 'Lead',
-      startDate: oppForm.startDate,
-      dueDate: oppForm.dueDate,
-      totalBudgetValue: 0, // No approved budget yet
-      estimatedBudgetValue: Number(oppForm.budget), // Set pipeline value
-      defaultUpliftMultiplier: 1.6
-    };
+    setProcessing(true);
+    try {
+      const newProject: Project = {
+        id: `prj_${Date.now()}`,
+        clientId: client.id,
+        name: oppForm.name,
+        description: oppForm.description,
+        status: 'Lead',
+        startDate: oppForm.startDate,
+        dueDate: oppForm.dueDate,
+        totalBudgetValue: 0,
+        estimatedBudgetValue: Number(oppForm.budget),
+        defaultUpliftMultiplier: 1.6
+      };
 
-    await dataService.addProject(newProject);
-    setProjects([...projects, newProject]);
-    setIsOppModalOpen(false);
-    setOppForm({
-      name: '',
-      description: '',
-      startDate: new Date().toISOString().split('T')[0],
-      dueDate: '',
-      budget: 0
-    });
+      await dataService.addProject(newProject);
+      setProjects([...projects, newProject]);
+      setIsOppModalOpen(false);
+      setOppForm({
+        name: '',
+        description: '',
+        startDate: new Date().toISOString().split('T')[0],
+        dueDate: '',
+        budget: 0
+      });
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleLogEngagement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!client) return;
+    if (!client || processing) return;
 
-    // Combine manual names with selected contact names
-    const selectedContactNames = (client.contacts || [])
-      .filter(c => engagementForm.selectedContactIds.includes(c.id))
-      .map(c => c.name);
-    
-    const manualNames = engagementForm.externalAttendeeNames.split(',').map(s => s.trim()).filter(s => s);
-    const finalExternalNames = [...new Set([...selectedContactNames, ...manualNames])];
+    setProcessing(true);
+    try {
+      // Combine manual names with selected contact names
+      const contacts = Array.isArray(client.contacts) ? client.contacts : [];
+      const selectedContactNames = contacts
+        .filter(c => engagementForm.selectedContactIds.includes(c.id))
+        .map(c => c.name);
+      
+      const manualNames = engagementForm.externalAttendeeNames.split(',').map(s => s.trim()).filter(s => s);
+      const finalExternalNames = [...new Set([...selectedContactNames, ...manualNames])];
 
-    const newEngagement: Engagement = {
-      id: `eng_${Date.now()}`,
-      clientId: client.id,
-      date: engagementForm.date,
-      type: engagementForm.type,
-      subject: engagementForm.subject,
-      notes: engagementForm.notes,
-      internalAttendeeIds: engagementForm.internalAttendeeIds,
-      externalAttendeeNames: finalExternalNames,
-      actionItems: engagementForm.actionItems
-    };
+      const newEngagement: Engagement = {
+        id: `eng_${Date.now()}`,
+        clientId: client.id,
+        date: engagementForm.date,
+        type: engagementForm.type,
+        subject: engagementForm.subject,
+        notes: engagementForm.notes,
+        internalAttendeeIds: engagementForm.internalAttendeeIds,
+        externalAttendeeNames: finalExternalNames,
+        actionItems: engagementForm.actionItems
+      };
 
-    await dataService.addEngagement(newEngagement);
-    // Add to top
-    const newEngagementsList = [newEngagement, ...engagements];
-    setEngagements(newEngagementsList);
-    setIsEngagementModalOpen(false);
-    
-    // Reset form
-    setEngagementForm({
-        date: new Date().toISOString().split('T')[0],
-        type: 'Meeting',
-        subject: '',
-        notes: '',
-        internalAttendeeIds: [],
-        selectedContactIds: [],
-        externalAttendeeNames: '',
-        actionItems: ''
-    });
-    // Reset to page 1
-    setEngagementPage(1);
+      await dataService.addEngagement(newEngagement);
+      // Add to top
+      const newEngagementsList = [newEngagement, ...engagements];
+      setEngagements(newEngagementsList);
+      setIsEngagementModalOpen(false);
+      
+      // Reset form
+      setEngagementForm({
+          date: new Date().toISOString().split('T')[0],
+          type: 'Meeting',
+          subject: '',
+          notes: '',
+          internalAttendeeIds: [],
+          selectedContactIds: [],
+          externalAttendeeNames: '',
+          actionItems: ''
+      });
+      // Reset to page 1
+      setEngagementPage(1);
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const openContactModal = (contact?: ClientContact) => {
@@ -199,49 +219,61 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
 
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!client) return;
+    if (!client || processing) return;
 
-    let updatedContacts = [...(client.contacts || [])];
+    setProcessing(true);
+    try {
+      const contacts = Array.isArray(client.contacts) ? client.contacts : [];
+      let updatedContacts = [...contacts];
 
-    if (editingContact) {
-      // Edit
-      updatedContacts = updatedContacts.map(c => c.id === editingContact.id ? { ...c, ...contactForm } : c);
-    } else {
-      // Add
-      const newContact: ClientContact = {
-        id: `cc_${Date.now()}`,
-        name: contactForm.name,
-        role: contactForm.role,
-        email: contactForm.email,
-        phone: contactForm.phone,
-        isPrimary: contactForm.isPrimary,
-        archived: false
-      };
-      updatedContacts.push(newContact);
+      if (editingContact) {
+        // Edit
+        updatedContacts = updatedContacts.map(c => c.id === editingContact.id ? { ...c, ...contactForm } : c);
+      } else {
+        // Add
+        const newContact: ClientContact = {
+          id: `cc_${Date.now()}`,
+          name: contactForm.name,
+          role: contactForm.role,
+          email: contactForm.email,
+          phone: contactForm.phone,
+          isPrimary: contactForm.isPrimary,
+          archived: false
+        };
+        updatedContacts.push(newContact);
+      }
+
+      const updatedClient = { ...client, contacts: updatedContacts };
+      await dataService.updateClient(updatedClient);
+      setClient(updatedClient);
+      setEditForm(updatedClient); 
+      setIsContactModalOpen(false);
+    } finally {
+      setProcessing(false);
     }
-
-    const updatedClient = { ...client, contacts: updatedContacts };
-    await dataService.updateClient(updatedClient);
-    setClient(updatedClient);
-    setEditForm(updatedClient); 
-    setIsContactModalOpen(false);
   };
 
   const handleArchiveContact = async (contactId: string) => {
-    if (!client) return;
+    if (!client || processing) return;
     if (!window.confirm("Are you sure you want to archive this contact? They will be hidden from new selections but preserved in history.")) return;
 
-    const updatedContacts = client.contacts.map(c => 
-      c.id === contactId ? { ...c, archived: true } : c
-    );
-    const updatedClient = { ...client, contacts: updatedContacts };
-    await dataService.updateClient(updatedClient);
-    setClient(updatedClient);
-    setEditForm(updatedClient);
+    setProcessing(true);
+    try {
+      const contacts = Array.isArray(client.contacts) ? client.contacts : [];
+      const updatedContacts = contacts.map(c => 
+        c.id === contactId ? { ...c, archived: true } : c
+      );
+      const updatedClient = { ...client, contacts: updatedContacts };
+      await dataService.updateClient(updatedClient);
+      setClient(updatedClient);
+      setEditForm(updatedClient);
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const toggleOwner = (staffId: string) => {
-    const currentOwners = editForm.ownerIds || [];
+    const currentOwners = Array.isArray(editForm.ownerIds) ? editForm.ownerIds : [];
     if (currentOwners.includes(staffId)) {
       setEditForm({ ...editForm, ownerIds: currentOwners.filter(id => id !== staffId) });
     } else {
@@ -331,12 +363,14 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
   );
 
 
-  if (loading) return <div className="p-8">Loading client details...</div>;
+  if (loading) return <LoadingScreen message="Loading client details..." />;
   if (!client) return <div className="p-8">Client not found.</div>;
 
   const sectorName = sectors.find(s => s.id === client.sectorId)?.name || 'Unknown';
-  const clientOwners = staff.filter(s => client.ownerIds?.includes(s.id));
-  const activeContacts = (client.contacts || []).filter(c => !c.archived);
+  const ownerIds = Array.isArray(client.ownerIds) ? client.ownerIds : [];
+  const clientOwners = staff.filter(s => ownerIds.includes(s.id));
+  const contacts = Array.isArray(client.contacts) ? client.contacts : [];
+  const activeContacts = contacts.filter(c => !c.archived);
   const activeStaff = staff.filter(s => !s.archived);
   
   // Latest engagement for the header
@@ -388,33 +422,33 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
       </button>
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <div className="flex items-center gap-4">
-          <div className={`w-16 h-16 rounded-lg flex items-center justify-center border ${client.type === 'Person' ? 'bg-purple-100 border-purple-200' : 'bg-blue-100 border-blue-200'}`}>
+          <div className={`w-16 h-16 rounded-lg flex items-center justify-center border shrink-0 ${client.type === 'Person' ? 'bg-purple-100 border-purple-200' : 'bg-blue-100 border-blue-200'}`}>
              {client.type === 'Person' ? <User className="w-8 h-8 text-purple-600" /> : <Building2 className="w-8 h-8 text-blue-600" />}
           </div>
           <div>
             <h1 className="text-3xl font-bold text-gray-900">{client.name}</h1>
-            <div className="flex items-center gap-3 mt-1">
+            <div className="flex flex-wrap items-center gap-3 mt-1">
               <span className="text-gray-500 font-medium">{sectorName}</span>
               <Badge variant={client.status === 'Active' ? 'success' : 'neutral'}>
                 {client.status}
               </Badge>
               {latestEngagement && (
                 <div className="flex items-center text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-xs font-medium border border-amber-100">
-                    <Clock className="w-3 h-3 mr-1" />
+                    <Clock className="w-3 h-3 mr-1 shrink-0" />
                     Last engaged: {new Date(latestEngagement).toLocaleDateString('en-GB')}
                 </div>
               )}
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-2 w-full lg:w-auto">
            {/* Time Filter */}
-           <div className="flex items-center bg-white border border-gray-300 rounded-lg p-1 px-2 shadow-sm mr-2">
-             <Filter className="w-4 h-4 text-gray-400 mr-2" />
+           <div className="flex items-center bg-white border border-gray-300 rounded-lg p-1 px-2 shadow-sm sm:mr-2 w-full sm:w-auto">
+             <Filter className="w-4 h-4 text-gray-400 mr-2 shrink-0" />
              <select 
-               className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer py-1"
+               className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer py-1 w-full"
                value={timeFilter}
                onChange={(e) => setTimeFilter(e.target.value as TimeFilter)}
              >
@@ -427,18 +461,22 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
              </select>
            </div>
 
-           <button 
-             onClick={() => setIsEditModalOpen(true)}
-             className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 text-gray-700 transition-colors"
-           >
-             Edit Details
-           </button>
-           <button 
-             onClick={() => setIsOppModalOpen(true)}
-             className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm transition-colors"
-           >
-             Create Opportunity
-           </button>
+           {canManage && (
+             <button 
+               onClick={() => setIsEditModalOpen(true)}
+               className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 text-gray-700 transition-colors w-full sm:w-auto text-center"
+             >
+               Edit Details
+             </button>
+           )}
+           {canManage && (
+             <button 
+               onClick={() => setIsOppModalOpen(true)}
+               className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm transition-colors w-full sm:w-auto text-center"
+             >
+               Create Opportunity
+             </button>
+           )}
         </div>
       </div>
 
@@ -454,7 +492,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                 <div className="text-gray-500 text-[10px] font-bold uppercase tracking-wide mb-1 truncate">
                    {timeFilter === 'all' ? 'Lifetime Revenue' : 'Period Revenue'}
                 </div>
-                <div className="text-lg font-bold text-gray-900">£{totalRevenue.toLocaleString()}</div>
+                <div className="text-lg font-bold text-gray-900">£{totalRevenue?.toLocaleString()}</div>
              </Card>
              <Card className="p-3 flex flex-col justify-center border-l-4 border-l-green-500">
                 <div className="text-gray-500 text-[10px] font-bold uppercase tracking-wide mb-1 truncate">Win Rate</div>
@@ -462,20 +500,20 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
              </Card>
              <Card className="p-3 flex flex-col justify-center border-l-4 border-l-indigo-500">
                 <div className="text-gray-500 text-[10px] font-bold uppercase tracking-wide mb-1 truncate" title="Pipeline Value (Approved)">Active Value</div>
-                <div className="text-lg font-bold text-gray-900">£{approvedPipelineValue.toLocaleString()}</div>
+                <div className="text-lg font-bold text-gray-900">£{approvedPipelineValue?.toLocaleString()}</div>
              </Card>
              <Card className="p-3 flex flex-col justify-center border-l-4 border-l-amber-500">
                 <div className="text-gray-500 text-[10px] font-bold uppercase tracking-wide mb-1 truncate" title="Estimated Upcoming">Est. Pipeline</div>
-                <div className="text-lg font-bold text-gray-900">£{estimatedUpcomingValue.toLocaleString()}</div>
+                <div className="text-lg font-bold text-gray-900">£{estimatedUpcomingValue?.toLocaleString()}</div>
              </Card>
              <Card className="p-3 flex flex-col justify-center border-l-4 border-l-purple-500">
                 <div className="text-gray-500 text-[10px] font-bold uppercase tracking-wide mb-1 truncate">Avg. Project</div>
-                <div className="text-lg font-bold text-gray-900">£{avgProjectValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                <div className="text-lg font-bold text-gray-900">£{avgProjectValue?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
              </Card>
           </div>
 
           <Card title={`Project History ${timeFilter !== 'all' ? '(Filtered)' : ''}`}>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto overflow-y-hidden no-scrollbar">
               <table className="min-w-full text-sm text-left">
                 <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-100">
                   <tr>
@@ -501,7 +539,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                           <td className="px-4 py-3 font-medium text-blue-600 hover:underline">{p.name}</td>
                           <td className="px-4 py-3 text-gray-600">{new Date(p.startDate).toLocaleDateString('en-GB')} — {new Date(p.dueDate).toLocaleDateString('en-GB')}</td>
                           <td className="px-4 py-3 text-gray-900 font-medium">
-                             £{displayValue.toLocaleString()}
+                             £{displayValue?.toLocaleString()}
                              {p.status !== 'Active' && p.status !== 'Closed' && <span className="text-xs text-gray-400 ml-1">(Est)</span>}
                           </td>
                           <td className="px-4 py-3">
@@ -525,48 +563,50 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
           <Card 
             title="Engagement History" 
             action={
-                <button onClick={() => setIsEngagementModalOpen(true)} className="text-sm bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1 rounded-lg flex items-center font-medium transition-colors">
-                    <MessageSquare className="w-3 h-3 mr-1.5" /> Log Engagement
-                </button>
+                canManage && (
+                  <button onClick={() => setIsEngagementModalOpen(true)} className="text-sm bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1 rounded-lg flex items-center font-medium transition-colors">
+                      <MessageSquare className="w-3 h-3 mr-1.5" /> Log Engagement
+                  </button>
+                )
             }
           >
-             <div className="relative border-l border-gray-200 ml-3 space-y-6 py-2">
+             <div className="relative border-l-2 border-gray-100 ml-4 space-y-8 py-2">
                  {displayedEngagements.map(eng => {
                     return (
-                        <div key={eng.id} className="ml-6 relative">
-                            <span className={`absolute -left-[31px] flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-white ${eng.type === 'Meeting' ? 'bg-blue-100 text-blue-600' : eng.type === 'Call' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'}`}>
+                        <div key={eng.id} className="ml-10 relative">
+                            <span className={`absolute -left-[56px] flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-white ${eng.type === 'Meeting' ? 'bg-blue-100 text-blue-600' : eng.type === 'Call' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'}`}>
                                 {eng.type === 'Meeting' ? <Users className="h-4 w-4" /> : eng.type === 'Call' ? <Phone className="h-4 w-4" /> : <MessageSquare className="h-4 w-4" />}
                             </span>
-                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start">
+                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-2">
                                 <div>
-                                    <h4 className="text-sm font-bold text-gray-900">{eng.subject}</h4>
-                                    <p className="text-xs text-gray-500 mb-2">{new Date(eng.date).toLocaleDateString('en-GB')} • {eng.type}</p>
+                                    <h4 className="text-sm font-bold text-gray-900 leading-tight">{eng.subject}</h4>
+                                    <p className="text-[11px] text-gray-500">{new Date(eng.date).toLocaleDateString('en-GB')} • {eng.type}</p>
                                 </div>
-                                <div className="flex -space-x-1 overflow-hidden sm:mb-0 mb-2">
-                                    {staff.filter(s => eng.internalAttendeeIds.includes(s.id)).map(s => (
-                                        <div key={s.id} title={s.fullName} className="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-600">
+                                <div className="flex -space-x-1.5 overflow-hidden sm:mb-0 mb-2">
+                                    {(Array.isArray(eng.internalAttendeeIds) ? staff.filter(s => eng.internalAttendeeIds.includes(s.id)) : []).map(s => (
+                                        <div key={s.id} title={s.fullName} className="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-slate-200 flex items-center justify-center text-[10px] font-bold text-slate-600">
                                             {s.fullName.slice(0,1)}
                                         </div>
                                     ))}
                                 </div>
                             </div>
-                            <div className="bg-gray-50 rounded-lg p-3 text-sm text-gray-700 mb-2">
-                                <p>{eng.notes}</p>
+                            <div className="bg-gray-50/80 rounded-xl p-4 text-sm text-gray-700 mb-3 border border-gray-100/50">
+                                <p className="leading-relaxed">{eng.notes}</p>
                             </div>
                             {eng.actionItems && (
-                                <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 p-2 rounded border border-amber-100">
-                                    <CheckCircle className="w-3 h-3 mt-0.5" />
+                                <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50/50 p-3 rounded-lg border border-amber-100/50 mb-3">
+                                    <CheckCircle className="w-3.5 h-3.5 mt-0.5 text-amber-500" />
                                     <span><strong>Action:</strong> {eng.actionItems}</span>
                                 </div>
                             )}
-                            {eng.externalAttendeeNames && eng.externalAttendeeNames.length > 0 && (
-                                <p className="text-xs text-gray-400 mt-1">With: {eng.externalAttendeeNames.join(', ')}</p>
+                            {Array.isArray(eng.externalAttendeeNames) && eng.externalAttendeeNames.length > 0 && (
+                                <p className="text-[11px] text-gray-400 font-medium">With: {eng.externalAttendeeNames.join(', ')}</p>
                             )}
                         </div>
                     );
                  })}
                  {engagements.length === 0 && (
-                    <div className="ml-6 text-sm text-gray-500 italic">No engagements logged yet.</div>
+                    <div className="ml-10 text-sm text-gray-500 italic">No engagements logged yet.</div>
                  )}
              </div>
              
@@ -655,9 +695,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
               <Card 
                 title="Key Contacts"
                 action={
-                    <button onClick={() => openContactModal()} className="p-1 hover:bg-gray-100 rounded-full text-blue-600">
-                        <Plus className="w-4 h-4" />
-                    </button>
+                    canManage && (
+                      <button onClick={() => openContactModal()} className="p-1 hover:bg-gray-100 rounded-full text-blue-600">
+                          <Plus className="w-4 h-4" />
+                      </button>
+                    )
                 }
               >
                   <div className="space-y-3">
@@ -669,12 +711,16 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                                   <a href={`mailto:${contact.email}`} className="text-xs text-blue-600 hover:underline block mt-0.5">{contact.email}</a>
                               </div>
                               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onClick={() => openContactModal(contact)} className="p-1 text-gray-400 hover:text-blue-600">
-                                    <Edit2 className="w-3.5 h-3.5" />
-                                </button>
-                                <button onClick={() => handleArchiveContact(contact.id)} className="p-1 text-gray-400 hover:text-red-500" title="Archive Contact">
-                                    <Archive className="w-3.5 h-3.5" />
-                                </button>
+                                {canManage && (
+                                  <>
+                                    <button onClick={() => openContactModal(contact)} className="p-1 text-gray-400 hover:text-blue-600">
+                                        <Edit2 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button onClick={() => handleArchiveContact(contact.id)} className="p-1 text-gray-400 hover:text-red-500" title="Archive Contact">
+                                        <Archive className="w-3.5 h-3.5" />
+                                    </button>
+                                  </>
+                                )}
                               </div>
                           </div>
                       ))}
@@ -776,7 +822,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                       <input 
                         type="checkbox"
                         className="rounded text-blue-600 focus:ring-blue-500"
-                        checked={(editForm.ownerIds || []).includes(member.id)}
+                        checked={Array.isArray(editForm.ownerIds) ? editForm.ownerIds.includes(member.id) : false}
                         onChange={() => toggleOwner(member.id)}
                       />
                       <div className="flex items-center gap-2">
@@ -868,10 +914,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
               </div>
               <div className="flex justify-end pt-4">
                 <button 
+                  disabled={processing}
                   type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 flex items-center transition-colors"
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 flex items-center transition-colors disabled:opacity-50"
                 >
-                  <Plus className="w-4 h-4 mr-2" /> Create Opportunity
+                  <Plus className="w-4 h-4 mr-2" /> {processing ? 'Creating...' : 'Create Opportunity'}
                 </button>
               </div>
             </form>
@@ -991,10 +1038,11 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
               </div>
               <div className="flex justify-end pt-4">
                 <button 
+                  disabled={processing}
                   type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
                 >
-                  Log Engagement
+                  {processing ? 'Logging...' : 'Log Engagement'}
                 </button>
               </div>
             </form>
@@ -1062,8 +1110,8 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                         </label>
                     </div>
                     <div className="flex justify-end pt-4">
-                        <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700">
-                            {editingContact ? 'Save Changes' : 'Add Contact'}
+                        <button disabled={processing} type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                            {processing ? 'Saving...' : (editingContact ? 'Save Changes' : 'Add Contact')}
                         </button>
                     </div>
                 </form>

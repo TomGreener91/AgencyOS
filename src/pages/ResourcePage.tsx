@@ -1,8 +1,9 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { dataService } from '../services/dataService';
 import { Staff, Team, Allocation, Project, LeaveRequest, StaffHistory } from '../types';
 import { ResourceTimeline } from '../components/Resources/ResourceTimeline';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 export const ResourcePage: React.FC = () => {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -11,26 +12,31 @@ export const ResourcePage: React.FC = () => {
   const [allocations, setAllocations] = useState<Allocation[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [loading, setLoading] = useState(true);
   
   useEffect(() => {
     fetchData();
   }, []);
 
   const fetchData = async () => {
-    const [t, s, h, a, p, l] = await Promise.all([
+    setLoading(true);
+    const [t, a, p, l] = await Promise.all([
       dataService.getTeams(),
-      dataService.getStaff(),
-      dataService.getStaffHistory(),
       dataService.getAllocations(),
       dataService.getProjects(),
       dataService.getLeaveRequests()
     ]);
+    
+    const s = await dataService.getStaff();
+    const h = (await Promise.all(s.map(staff => dataService.getStaffHistory(staff.id)))).flat();
+    
     setTeams(t);
     setStaff(s);
     setStaffHistory(h);
     setAllocations(a);
     setProjects(p);
     setLeaveRequests(l);
+    setLoading(false);
   };
 
   const handleUpdate = async (updated: Allocation) => {
@@ -54,17 +60,29 @@ export const ResourcePage: React.FC = () => {
     }
   };
 
+  const filteredStaff = useMemo(() => {
+    return staff.filter(s => !s.archived);
+  }, [staff]);
+
+  const filteredTeams = useMemo(() => {
+    return teams.filter(t => !t.archived);
+  }, [teams]);
+
+  if (loading) return <LoadingScreen message="Loading resources..." />;
+
   return (
     <div className="h-full flex flex-col bg-white relative">
-      <div className="px-6 py-4 border-b border-gray-200">
-          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Resource Planner</h2>
-          <p className="text-gray-500 text-sm mt-1">Manage team allocation and capacity.</p>
+      <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Resource Planner</h2>
+            <p className="text-gray-500 text-sm mt-1">Manage team allocation and capacity.</p>
+          </div>
       </div>
       
       <div className="flex-1 overflow-hidden p-4">
         <ResourceTimeline 
-          staff={staff}
-          teams={teams}
+          staff={filteredStaff}
+          teams={filteredTeams}
           allocations={allocations}
           projects={projects}
           leaves={leaveRequests}

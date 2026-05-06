@@ -5,6 +5,7 @@ import { dataService } from '../services/dataService';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { CheckCircle2, AlertTriangle, ArrowLeft } from 'lucide-react';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface ClientQuoteReviewPageProps {
   quoteId: string;
@@ -55,7 +56,7 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
     setIsApproving(false);
   };
 
-  if (loading) return <div className="p-8 flex justify-center text-gray-500">Loading estimate...</div>;
+  if (loading) return <LoadingScreen message="Loading estimate details..." />;
   if (!quote || !project) return <div className="p-8 flex justify-center text-gray-500">Quote not found.</div>;
 
   // Render Helper: Group items by section for display (Handle legacy items without sectionId)
@@ -122,8 +123,8 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
                                                     <div className="font-medium text-gray-900">{item.roleName}</div>
                                                     <div className="text-xs text-gray-400">{item.band}</div>
                                                 </td>
-                                                <td className="px-4 py-3 text-right text-gray-500">{item.hours} hrs @ ${item.rate}/hr</td>
-                                                <td className="px-4 py-3 text-right font-medium text-gray-900">${item.total.toLocaleString()}</td>
+                                                <td className="px-4 py-3 text-right text-gray-500">{item.hours} hrs @ £{item.rate}/hr</td>
+                                                <td className="px-4 py-3 text-right font-medium text-gray-900">£{item.total?.toLocaleString()}</td>
                                             </tr>
                                         ))}
                                     </tbody>
@@ -147,7 +148,7 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
                                                 <div className="text-xs text-gray-400">{item.band} (Percentage Based)</div>
                                             </td>
                                             <td className="px-4 py-3 text-right text-gray-500">{item.percentage}% Allocation</td>
-                                            <td className="px-4 py-3 text-right font-medium text-gray-900">${item.total.toLocaleString()}</td>
+                                            <td className="px-4 py-3 text-right font-medium text-gray-900">£{item.total?.toLocaleString()}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -167,7 +168,7 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
                                         <tr key={exp.id}>
                                             <td className="px-4 py-3 font-medium text-gray-900">{exp.description}</td>
                                             <td className="px-4 py-3 text-right text-gray-500">Expense</td>
-                                            <td className="px-4 py-3 text-right font-medium text-gray-900">${exp.amount.toLocaleString()}</td>
+                                            <td className="px-4 py-3 text-right font-medium text-gray-900">£{exp.amount?.toLocaleString()}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -180,23 +181,23 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
                 <div className="bg-gray-50 p-4 rounded-lg space-y-2 text-sm border border-gray-100 mt-6">
                    <div className="flex justify-between text-gray-600">
                       <span>Subtotal</span>
-                      <span>${(quote.upliftedLaborCost + quote.totalExpenses).toLocaleString()}</span>
+                      <span>£{(quote.upliftedLaborCost + quote.totalExpenses)?.toLocaleString()}</span>
                    </div>
                    {quote.contingencyAmount > 0 && (
                        <div className="flex justify-between text-gray-600">
                           <span>Contingency ({quote.config.contingencyPercent}%)</span>
-                          <span>${quote.contingencyAmount.toLocaleString()}</span>
+                          <span>£{quote.contingencyAmount?.toLocaleString()}</span>
                        </div>
                    )}
                    {quote.externalLevyAmount && quote.externalLevyAmount > 0 && (
                        <div className="flex justify-between text-gray-600">
                           <span>External Levy (8%)</span>
-                          <span>${quote.externalLevyAmount.toLocaleString()}</span>
+                          <span>£{quote.externalLevyAmount?.toLocaleString()}</span>
                        </div>
                    )}
                    <div className="border-t border-gray-200 pt-2 flex justify-between items-center mt-2">
                       <span className="font-bold text-lg text-gray-900">Total Estimate</span>
-                      <span className="font-bold text-2xl text-blue-600">${quote.totalAmount.toLocaleString()}</span>
+                      <span className="font-bold text-2xl text-blue-600">£{quote.totalAmount?.toLocaleString()}</span>
                    </div>
                 </div>
 

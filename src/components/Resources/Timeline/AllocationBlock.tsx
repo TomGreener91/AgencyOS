@@ -17,19 +17,20 @@ interface AllocationBlockProps {
   onClick: (alloc: Allocation) => void;
   onResizeEnd: (allocId: string, startDiff: number, endDiff: number) => void;
   isOverlay?: boolean;
+  readOnly?: boolean;
 }
 
 export const AllocationBlock: React.FC<AllocationBlockProps> = ({ 
-  id, allocation, project, stackIndex, colorMode, cellWidth, daysInPeriod, periodStart, timelineEnd, onClick, onResizeEnd, isOverlay 
+  id, allocation, project, stackIndex, colorMode, cellWidth, daysInPeriod, periodStart, timelineEnd, onClick, onResizeEnd, isOverlay, readOnly = false
 }) => {
-  // Only use draggable if not an overlay
+  // Only use draggable if not an overlay and not readonly
   const draggable = useDraggable({ 
     id,
     data: {
       type: 'allocation',
       allocation
     },
-    disabled: isOverlay
+    disabled: isOverlay || readOnly
   });
   
   const { attributes, listeners, setNodeRef, transform, isDragging } = draggable;
@@ -150,13 +151,13 @@ export const AllocationBlock: React.FC<AllocationBlockProps> = ({
         ${allocation.status === 'Provisional' ? 'border-dashed border-2' : 'border-solid border-transparent'}
       `}
       onClick={(e) => { 
-        if (isResizingRef.current) return;
+        if (isResizingRef.current || readOnly) return;
         e.stopPropagation(); 
         onClick(allocation); 
       }}
     >
       {/* Left Resize Handle */}
-      {!isOverlay && !isDragging && !isLeftClipped && (
+      {!isOverlay && !isDragging && !isLeftClipped && !readOnly && (
         <div 
           onMouseDown={(e) => handleResizeStart(e, 'start')}
           className="absolute left-0 top-0 bottom-0 w-3 cursor-w-resize hover:bg-black/30 flex items-center justify-center z-20 opacity-60 group-hover:opacity-100 transition-opacity"
@@ -168,7 +169,7 @@ export const AllocationBlock: React.FC<AllocationBlockProps> = ({
       <div 
         {...listeners} 
         {...attributes} 
-        className="flex-1 flex flex-col justify-center cursor-grab active:cursor-grabbing w-full overflow-hidden select-none"
+        className={`flex-1 flex flex-col justify-center ${readOnly ? '' : 'cursor-grab active:cursor-grabbing'} w-full overflow-hidden select-none`}
       >
         <div className="font-bold truncate text-[11px] leading-tight flex items-center">
             {isDragging && <GripVertical className="w-3 h-3 mr-1 shrink-0" />}
@@ -181,7 +182,7 @@ export const AllocationBlock: React.FC<AllocationBlockProps> = ({
       </div>
 
       {/* Right Resize Handle */}
-      {!isOverlay && !isDragging && !isRightClipped && (
+      {!isOverlay && !isDragging && !isRightClipped && !readOnly && (
         <div 
           onMouseDown={(e) => handleResizeStart(e, 'end')}
           className="absolute right-0 top-0 bottom-0 w-3 cursor-e-resize hover:bg-black/30 flex items-center justify-center z-20 opacity-60 group-hover:opacity-100 transition-opacity"

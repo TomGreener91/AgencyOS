@@ -3,14 +3,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Client, ClientType, Sector, Engagement, Project } from '../types';
+import { Client, ClientType, Sector, Engagement, Project, PermissionId } from '../types';
 import { Plus, Search, Building2, Mail, User } from 'lucide-react';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface CRMPageProps {
   onClientClick?: (clientId: string) => void;
+  permissions: PermissionId[];
 }
 
-export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
+export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) => {
+  const canManage = permissions.includes('manage_crm') || permissions.includes('admin');
   const [clients, setClients] = useState<Client[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [engagements, setEngagements] = useState<Engagement[]>([]);
@@ -18,12 +21,14 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
   
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
   
   // New Client Form State
   const [newClientName, setNewClientName] = useState('');
   const [newClientSector, setNewClientSector] = useState('');
   const [newClientEmail, setNewClientEmail] = useState('');
   const [newClientType, setNewClientType] = useState<ClientType>('Company');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
@@ -37,28 +42,37 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
         setSectors(s);
         setEngagements(e);
         setProjects(p);
-        if (s.length > 0) setNewClientSector(s[0].id);
+        const availableSectors = s.filter(sec => !sec.archived);
+        if (availableSectors.length > 0) setNewClientSector(availableSectors[0].id);
+        setLoading(false);
       });
   }, []);
 
   const handleAddClient = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newClient: Client = {
-      id: `cl_${Date.now()}`,
-      name: newClientName,
-      type: newClientType,
-      sectorId: newClientSector,
-      contactEmail: newClientEmail,
-      status: 'Prospect',
-      ownerIds: [],
-      contacts: []
-    };
-    await dataService.addClient(newClient);
-    setClients([...clients, newClient]);
-    setIsModalOpen(false);
-    setNewClientName('');
-    setNewClientEmail('');
-    setNewClientType('Company');
+    if (processing) return;
+    setProcessing(true);
+    
+    try {
+      const newClient: Client = {
+        id: `cl_${Date.now()}`,
+        name: newClientName,
+        type: newClientType,
+        sectorId: newClientSector,
+        contactEmail: newClientEmail,
+        status: 'Prospect',
+        ownerIds: [],
+        contacts: []
+      };
+      await dataService.addClient(newClient);
+      setClients([...clients, newClient]);
+      setIsModalOpen(false);
+      setNewClientName('');
+      setNewClientEmail('');
+      setNewClientType('Company');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const filteredClients = useMemo(() => {
@@ -68,30 +82,34 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
       result = result.filter(c => 
-        c.name.toLowerCase().includes(term) || 
-        c.contactEmail.toLowerCase().includes(term)
+        (c.name?.toLowerCase().includes(term) ?? false) || 
+        (c.contactEmail?.toLowerCase().includes(term) ?? false)
       );
     }
 
     return result;
   }, [clients, searchTerm]);
 
+  if (loading) return <LoadingScreen message="Loading client directory..." />;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Client Directory</h2>
           <p className="text-gray-500">Manage your clients, prospects, and professional network</p>
         </div>
         
-        <div className="flex gap-2 w-full md:w-auto">
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center whitespace-nowrap ml-auto"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Entity
-          </button>
+        <div className="flex gap-2 w-full sm:w-auto">
+          {canManage && (
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center whitespace-nowrap w-full sm:w-auto"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Entity
+            </button>
+          )}
         </div>
       </div>
 
@@ -198,7 +216,7 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
                   value={newClientSector}
                   onChange={e => setNewClientSector(e.target.value)}
                 >
-                  {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  {sectors.filter(s => !s.archived).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </div>
               <div>
@@ -221,9 +239,10 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick }) => {
                 </button>
                 <button 
                   type="submit" 
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium"
+                  disabled={processing}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium disabled:opacity-50"
                 >
-                  Create
+                  {processing ? 'Creating...' : 'Create'}
                 </button>
               </div>
             </form>

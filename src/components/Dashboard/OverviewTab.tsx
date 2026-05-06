@@ -17,18 +17,14 @@ interface OverviewTabProps {
   leaveRequests: LeaveRequest[];
   regions: Region[];
   offices: Office[];
+  staffHistory: StaffHistory[];
   startDate: string;
   endDate: string;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
-  projects, clients, allocations, teams, staff, leaveRequests, regions, offices, startDate, endDate
+  projects, clients, allocations, teams, staff, leaveRequests, staffHistory, regions, offices, startDate, endDate
 }) => {
-  const [staffHistory, setStaffHistory] = React.useState<StaffHistory[]>([]);
-
-  React.useEffect(() => {
-      dataService.getStaffHistory().then(setStaffHistory);
-  }, []);
   
   // --- Filtering & Stats Logic ---
   const { stats, filteredProjects } = useMemo(() => {
@@ -157,7 +153,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
           <div>
             <p className="text-sm text-gray-500">Revenue Delivered</p>
-            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueDelivered.toLocaleString()}</h4>
+            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueDelivered?.toLocaleString()}</h4>
             <span className="text-xs text-gray-400">Closed Won</span>
           </div>
         </Card>
@@ -168,7 +164,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
           <div>
             <p className="text-sm text-gray-500">Revenue Active</p>
-            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueActive.toLocaleString()}</h4>
+            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueActive?.toLocaleString()}</h4>
             <span className="text-xs text-gray-400">In Progress</span>
           </div>
         </Card>
@@ -179,7 +175,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
           <div>
             <p className="text-sm text-gray-500">Revenue Quoted</p>
-            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueQuoted.toLocaleString()}</h4>
+            <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueQuoted?.toLocaleString()}</h4>
             <span className="text-xs text-gray-400">Pipeline Est.</span>
           </div>
         </Card>
@@ -251,7 +247,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                                     <span className="text-gray-700 font-medium truncate pr-2">{team}</span>
                                     <div className="flex items-center">
                                         <div className="w-20 bg-gray-100 rounded-full h-1.5 mr-2 hidden sm:block">
-                                            <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${Math.min((count / resourceMetrics.totalHeadcount) * 100, 100)}%` }}></div>
+                                            <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${Math.min((Number(count) / (resourceMetrics.totalHeadcount || 1)) * 100, 100)}%` }}></div>
                                         </div>
                                         <span className="text-gray-500 text-xs w-6 text-right">{count}</span>
                                     </div>
@@ -272,7 +268,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="name" width={100} tick={{fontSize: 12}} />
-                <Tooltip formatter={(value) => `£${Number(value).toLocaleString()}`} />
+                <Tooltip formatter={(value) => `£${Number(value)?.toLocaleString()}`} />
                 <Bar dataKey="value" fill="#0ea5e9" radius={[0, 4, 4, 0]} barSize={20}>
                 {revenueByClient.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />

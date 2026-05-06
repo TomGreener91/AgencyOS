@@ -71,8 +71,12 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
         const overlapEnd = aEnd > yearEnd ? yearEnd : aEnd;
 
         if (overlapStart <= overlapEnd) {
-            const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd); 
-            const totalAllocDays = getWorkingDaysCount(aStart, aEnd);
+            const staffMember = staff.find(s => s.id === alloc.staffId);
+            if (!staffMember) return;
+            const workingDays = staffMember.workingDays || [1,2,3,4,5];
+
+            const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd, workingDays as number[]); 
+            const totalAllocDays = getWorkingDaysCount(aStart, aEnd, workingDays as number[]); 
 
             if (daysInOverlap > 0 && totalAllocDays > 0) {
                 const hours = (alloc.hours / totalAllocDays) * daysInOverlap;
@@ -83,27 +87,26 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                 const costRate = config ? config.hourlyRate : 0;
 
                 const cost = hours * costRate;
-                const revenue = alloc.billableType === 'Billable' ? hours * (costRate * uplift) : 0;
+                const revenue = alloc.billableType === 'Productive' ? hours * (costRate * uplift) : 0;
 
                 const st = staffStats.get(alloc.staffId);
                 if (st) {
                     st.cost += cost;
                     st.revenue += revenue;
-                    if (alloc.billableType === 'Billable') st.billable += hours;
+                    if (alloc.billableType === 'Productive') st.billable += hours;
                 }
 
-                const staffMember = staff.find(s => s.id === alloc.staffId);
                 if (staffMember) {
                     const tm = teamStats.get(staffMember.teamId);
                     if (tm) {
                         tm.cost += cost;
                         tm.revenue += revenue;
-                        if (alloc.billableType === 'Billable') tm.billable += hours;
+                        if (alloc.billableType === 'Productive') tm.billable += hours;
                     }
                     const off = officeStatsMap.get(staffMember.officeId);
                     if (off) {
                         off.revenue += revenue;
-                        if (alloc.billableType === 'Billable') off.billable += hours;
+                        if (alloc.billableType === 'Productive') off.billable += hours;
                     }
                 }
 
@@ -113,7 +116,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                     const weekIndex = weekNum - 1; 
                     if (weeklyData[weekIndex]) {
                         const dailyRev = revenue / daysInOverlap;
-                        if (isWorkingDay(chartCursor)) weeklyData[weekIndex].revenue += dailyRev;
+                        if (isWorkingDay(chartCursor, workingDays as number[])) weeklyData[weekIndex].revenue += dailyRev;
                     }
                     chartCursor.setDate(chartCursor.getDate() + 1);
                 }
@@ -136,7 +139,9 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
         const overlapStart = lStart < yearStart ? yearStart : lStart;
         const overlapEnd = lEnd > yearEnd ? yearEnd : lEnd;
         if (overlapStart <= overlapEnd) {
-            const days = getWorkingDaysCount(overlapStart, overlapEnd);
+            const staffMember = staff.find(s => s.id === req.staffId);
+            const workingDays = staffMember?.workingDays || [1,2,3,4,5];
+            const days = getWorkingDaysCount(overlapStart, overlapEnd, workingDays as number[]);
             if (req.leaveType === 'Annual') leave.annual += days;
             else if (req.leaveType === 'Sick') leave.sick += days;
             else leave.other += days;
@@ -183,11 +188,11 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="p-4 flex flex-col justify-center border-l-4 border-l-blue-600">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Total Revenue</div>
-                <div className="text-2xl font-bold text-gray-900">£{yearlyReportStats.totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                <div className="text-2xl font-bold text-gray-900">£{yearlyReportStats.totalRevenue?.toLocaleString(undefined, { maximumFractionDigits: 0 }) || '0'}</div>
             </Card>
             <Card className="p-4 flex flex-col justify-center border-l-4 border-l-green-600">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Net Margin</div>
-                <div className="text-2xl font-bold text-green-700">£{yearlyReportStats.margin.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                <div className="text-2xl font-bold text-green-700">£{yearlyReportStats.margin?.toLocaleString(undefined, { maximumFractionDigits: 0 }) || '0'}</div>
             </Card>
         </div>
 
@@ -198,7 +203,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="name" tick={{fontSize: 10}} interval={3} />
                         <YAxis tickFormatter={(value) => `£${(value/1000).toFixed(0)}k`} />
-                        <Tooltip formatter={(value) => `£${Number(value).toLocaleString()}`} labelFormatter={(label) => `Week ${label}`} />
+                        <Tooltip formatter={(value) => `£${Number(value)?.toLocaleString() || '0'}`} labelFormatter={(label) => `Week ${label}`} />
                         <Area type="monotone" dataKey="cumulativeRevenue" stroke="#3b82f6" fill="#93c5fd" fillOpacity={0.3} name="Cumulative Revenue" />
                     </AreaChart>
                 </ResponsiveContainer>
@@ -236,7 +241,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                     rows={yearlyReportStats.regionStats.map(reg => ({
                         id: reg.id,
                         label: reg.name,
-                        metrics: [{ value: `£${reg.revenue.toLocaleString()}`, className: 'font-medium' }],
+                        metrics: [{ value: `£${reg.revenue?.toLocaleString() || '0'}`, className: 'font-medium' }],
                         utilization: { value: reg.capacity > 0 ? (reg.billable / reg.capacity) * 100 : 0 }
                     }))}
                     emptyMessage="No region data available."
@@ -252,7 +257,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                     id: office.id,
                     label: office.name,
                     icon: <MapPin className="w-4 h-4" />,
-                    metrics: [{ value: office.region, align: 'left', className: 'text-gray-500' }, { value: `£${office.revenue.toLocaleString()}`, className: 'font-medium' }],
+                    metrics: [{ value: office.region, align: 'left', className: 'text-gray-500' }, { value: `£${office.revenue?.toLocaleString() || '0'}`, className: 'font-medium' }],
                     utilization: { value: office.capacity > 0 ? (office.billable / office.capacity) * 100 : 0 }
                 }))}
                 emptyMessage="No office data available."
@@ -264,7 +269,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                 rows={yearlyReportStats.teamStats.map((team: any) => ({
                     id: team.id,
                     label: team.name,
-                    metrics: [{ value: `£${Math.round(team.revenue).toLocaleString()}`, className: 'font-mono' }],
+                    metrics: [{ value: `£${Math.round(team.revenue || 0)?.toLocaleString() || '0'}`, className: 'font-mono' }],
                     utilization: { value: team.capacity > 0 ? (team.billable / team.capacity) * 100 : 0 }
                 }))}
             />
@@ -279,7 +284,7 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                 return {
                     id: s.id,
                     label: s.name,
-                    metrics: [{ value: teamName, align: 'left', className: 'text-gray-500' }, { value: Math.round(s.billable) }, { value: `£${Math.round(s.revenue).toLocaleString()}`, className: 'font-medium text-green-700' }],
+                    metrics: [{ value: teamName, align: 'left', className: 'text-gray-500' }, { value: Math.round(s.billable || 0) }, { value: `£${Math.round(s.revenue || 0)?.toLocaleString() || '0'}`, className: 'font-medium text-green-700' }],
                     utilization: { value: s.capacity > 0 ? (s.billable / s.capacity) * 100 : 0 }
                 };
             })}

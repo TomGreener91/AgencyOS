@@ -1,3 +1,4 @@
+import React from 'react';
 import { Allocation, Project } from '../../../types';
 
 export const ROW_HEIGHT = 48;
@@ -36,7 +37,14 @@ export const getWeekNumber = (d: Date) => {
 export const isWorkingDay = (date: Date, workingDays: number[]): boolean => {
   const jsDay = date.getDay();
   const isoDay = jsDay === 0 ? 7 : jsDay;
-  return workingDays.includes(isoDay);
+  if (!Array.isArray(workingDays)) return isoDay >= 1 && isoDay <= 5; // Fallback to Mon-Fri
+  // Ensure we are calling includes on an array. Some legacy data might have it as a non-array.
+  try {
+    return workingDays.includes(isoDay);
+  } catch (e) {
+    console.error("WorkingDays is not an array:", workingDays);
+    return isoDay >= 1 && isoDay <= 5;
+  }
 };
 
 export const getWorkingDaysCount = (start: Date, end: Date, workingDays: number[]): number => {
@@ -77,7 +85,7 @@ export const getAllocationColor = (alloc: Allocation, project: Project | undefin
   }
   if (mode === 'billable') {
     return {
-      className: alloc.billableType === 'Billable' 
+      className: alloc.billableType === 'Productive' 
         ? 'bg-blue-500 border-blue-600 text-white' 
         : 'bg-slate-400 border-slate-500 text-white'
     };

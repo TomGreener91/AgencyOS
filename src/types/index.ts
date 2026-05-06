@@ -2,6 +2,7 @@
 export type Sector = {
   id: string;
   name: string;
+  archived?: boolean;
 };
 
 export type ClientType = 'Company' | 'Person';
@@ -45,24 +46,51 @@ export type Engagement = {
 export type Region = {
   id: string;
   name: string;
+  archived?: boolean;
 };
 
 export type Office = {
   id: string;
   name: string;
   regionId: string;
+  archived?: boolean;
 };
 
 export type Team = {
   id: string;
   name: string;
+  archived?: boolean;
 };
 
-export type SystemRole = 'Admin' | 'User';
+export type PermissionId = 
+  | 'dashboard' 
+  | 'crm' | 'manage_crm'
+  | 'engagements' | 'manage_engagements'
+  | 'projects' | 'manage_projects' 
+  | 'resources' | 'manage_resources'
+  | 'view_hardware' | 'checkout_hardware' | 'manage_hardware'
+  | 'leave' | 'approve_leave'
+  | 'admin'
+  | 'view_financials';
+
+export type SystemPermission = {
+  id: PermissionId;
+  label: string;
+};
+
+export type Permission = {
+  id: string;
+  name: string;
+  permissions: PermissionId[]; // List of permitted page IDs
+  archived?: boolean;
+};
 
 export type LeaveAllowance = {
   year: number;
-  hours: number;
+  base: number;
+  brought: number;
+  sold: number;
+  carryOver: number;
 };
 
 export type Staff = {
@@ -72,14 +100,20 @@ export type Staff = {
   teamId: string;
   officeId: string; // New Field: Staff location
   lineManagerId?: string; // New Field: Approval hierarchy
-  allowances: LeaveAllowance[]; // CHANGED: Per-year tracking in hours
-  systemRole: SystemRole; // New Field: App permissions
+  allowances?: LeaveAllowance[]; // Optional for seeding purposes
+  permissionId?: string; // New Field: Link to Permission
   jobTitle: string;
   avatarUrl?: string;
   workingDays: number[]; // 1 = Monday, 5 = Friday
   startDate: string; // ISO Date: Employment start
   endDate?: string; // ISO Date: Employment end (if archived/left)
   archived?: boolean; // New Field to handle soft deletion
+  leaveStats?: { // New Field: Summary of leave for current year
+    taken: number;
+    pending: number;
+    remaining: number;
+  };
+  leaveRequests?: LeaveRequest[]; // New Field: Full requests stored on staff for efficiency
 };
 
 // Hardware Types
@@ -95,6 +129,7 @@ export type HardwareItem = {
   assignedUserId?: string; // If set, it is Checked Out
   purchaseDate?: string;
   condition: HardwareCondition;
+  archived?: boolean;
 };
 
 // New Temporal versioning for Staff
@@ -141,7 +176,7 @@ export type ProjectExpense = {
 };
 
 export type AllocationStatus = 'Provisional' | 'Confirmed';
-export type BillableType = 'Billable' | 'Non-Billable';
+export type BillableType = 'Productive' | 'Investment';
 
 export type Allocation = {
   id: string;
@@ -155,18 +190,18 @@ export type Allocation = {
   notes?: string; // New Field: Optional task description
 };
 
-// --- Quoting Types ---
+// --- Role (formerly RateCard) Types ---
 
 export type RateBand = 'Junior' | 'Mid' | 'Senior' | 'Director';
 
-export type RateCardItem = {
+export type StaffRole = {
   id: string;
   roleName: string; 
   band: RateBand;
   hourlyRate: number;
-  dailyRate: number;
+  dailyRate?: number;
   effectiveDate: string;
-  archived?: boolean; // New field for soft delete
+  archived?: boolean; 
 };
 
 export type QuoteSection = {

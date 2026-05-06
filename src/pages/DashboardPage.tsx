@@ -3,7 +3,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { dataService } from '../services/dataService';
 import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../types';
 import { 
-  DollarSign, Filter, Activity, Layout, List, ArrowRight, ClipboardList, CalendarRange, BarChart2, TrendingUp
+  PoundSterling, Filter, Activity, Layout, List, ArrowRight, ClipboardList, CalendarRange, BarChart2, TrendingUp
 } from 'lucide-react';
 import { getMonday, addDays, formatDateKey } from '../utils/dashboardUtils';
 
@@ -14,6 +14,7 @@ import { ProductivityTab } from '../components/Dashboard/ProductivityTab';
 import { PipelineTab } from '../components/Dashboard/PipelineTab';
 import { WeeklyReportTab } from '../components/Dashboard/WeeklyReportTab';
 import { YearlyReportTab } from '../components/Dashboard/YearlyReportTab';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 type ViewMode = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
 type DashboardTab = 'overview' | 'financials' | 'pipeline' | 'weekly_report' | 'yearly_report' | 'productivity';
@@ -41,28 +42,32 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
   const [endDate, setEndDate] = useState(addDays(new Date(), 28).toISOString().split('T')[0]); // Default 4 weeks
 
   useEffect(() => {
-    Promise.all([
+    (async () => {
+        const [p, c, a, t, l, reg, off] = await Promise.all([
       dataService.getProjects(),
       dataService.getClients(),
       dataService.getAllocations(),
       dataService.getTeams(),
-      dataService.getStaff(),
-      dataService.getStaffHistory(),
       dataService.getLeaveRequests(),
       dataService.getRegions(),
       dataService.getOffices()
-    ]).then(([p, c, a, t, s, h, l, reg, off]) => {
-      setProjects(p);
-      setClients(c);
-      setAllocations(a);
-      setTeams(t);
-      setStaff(s);
-      setStaffHistory(h);
-      setLeaveRequests(l);
-      setRegions(reg);
-      setOffices(off);
-      setLoading(false);
-    });
+    ]);
+    
+    setProjects(p);
+    setClients(c);
+    setAllocations(a);
+    setTeams(t);
+    setLeaveRequests(l);
+    setRegions(reg);
+    setOffices(off);
+    
+    const staff = await dataService.getStaff();
+    setStaff(staff);
+    const histories = await Promise.all(staff.map(s => dataService.getStaffHistory(s.id)));
+    setStaffHistory(histories.flat());
+    
+    setLoading(false);
+    })();
   }, []);
 
   const handleViewModeChange = (mode: ViewMode) => {
@@ -138,12 +143,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
       setEndDate(formatDateKey(end));
   };
 
-  if (loading) return <div className="p-8 flex items-center justify-center text-gray-500">Loading dashboard...</div>;
+  if (loading) return <LoadingScreen message="Loading dashboard..." />;
 
   return (
     <div className="space-y-6 pb-20">
       {/* Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <div>
            <h1 className="text-2xl font-bold text-gray-900">Executive Dashboard</h1>
            <p className="text-gray-500">Real-time agency performance overview.</p>
@@ -151,32 +156,32 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
         
         {/* Date Filter Controls based on ViewMode */}
         {activeTab !== 'weekly_report' && activeTab !== 'yearly_report' && (
-            <div className="flex items-center gap-2">
-            <div className="flex bg-gray-100 p-1 rounded-lg">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full xl:w-auto">
+            <div className="flex bg-gray-100 p-1 rounded-lg w-full sm:w-auto overflow-x-auto overflow-y-hidden no-scrollbar">
                 {['weekly', 'monthly', 'quarterly', 'yearly'].map((mode) => (
                     <button
                         key={mode}
                         onClick={() => handleViewModeChange(mode as ViewMode)}
-                        className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-all ${viewMode === mode ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`flex-1 sm:flex-none px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-all whitespace-nowrap ${viewMode === mode ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         {mode}
                     </button>
                 ))}
             </div>
             
-                <div className="flex items-center gap-2 bg-gray-50 p-1 rounded-lg border border-gray-200">
-                    <div className="relative">
-                        {viewMode === 'weekly' && <input type="date" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={startDate} onChange={e => setStartDate(e.target.value)} />}
-                        {viewMode === 'monthly' && <input type="month" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={startDate.substring(0, 7)} onChange={e => handleMonthStartChange(e.target.value)} />}
-                        {viewMode === 'quarterly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36 cursor-pointer" value={quarterOptions.find(o => o.value <= startDate && o.endValue >= startDate)?.value || startDate} onChange={e => handleQuarterStartChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
-                        {viewMode === 'yearly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-28 cursor-pointer" value={yearOptions.find(o => o.value.substring(0,4) === startDate.substring(0,4))?.value || startDate} onChange={e => handleYearStartChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
+                <div className="flex items-center gap-2 bg-gray-50 p-1 rounded-lg border border-gray-200 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:flex-none">
+                        {viewMode === 'weekly' && <input type="date" className="w-full sm:w-36 pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" value={startDate} onChange={e => setStartDate(e.target.value)} />}
+                        {viewMode === 'monthly' && <input type="month" className="w-full sm:w-36 pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" value={startDate.substring(0, 7)} onChange={e => handleMonthStartChange(e.target.value)} />}
+                        {viewMode === 'quarterly' && <select className="w-full sm:w-36 pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer" value={quarterOptions.find(o => o.value <= startDate && o.endValue >= startDate)?.value || startDate} onChange={e => handleQuarterStartChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
+                        {viewMode === 'yearly' && <select className="w-full sm:w-28 pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer" value={yearOptions.find(o => o.value.substring(0,4) === startDate.substring(0,4))?.value || startDate} onChange={e => handleYearStartChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
                     </div>
-                    <ArrowRight className="w-4 h-4 text-gray-400" />
-                    <div className="relative">
-                        {viewMode === 'weekly' && <input type="date" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={endDate} onChange={e => setEndDate(e.target.value)} />}
-                        {viewMode === 'monthly' && <input type="month" className="pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36" value={endDate.substring(0, 7)} onChange={e => handleMonthEndChange(e.target.value)} />}
-                        {viewMode === 'quarterly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-36 cursor-pointer" value={quarterOptions.find(o => o.endValue === endDate || o.value === endDate)?.value} onChange={e => handleQuarterEndChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
-                        {viewMode === 'yearly' && <select className="pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none w-28 cursor-pointer" value={yearOptions.find(o => o.endValue.substring(0,4) === endDate.substring(0,4))?.value} onChange={e => handleYearEndChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
+                    <ArrowRight className="w-4 h-4 text-gray-400 shrink-0" />
+                    <div className="relative flex-1 sm:flex-none">
+                        {viewMode === 'weekly' && <input type="date" className="w-full sm:w-36 pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" value={endDate} onChange={e => setEndDate(e.target.value)} />}
+                        {viewMode === 'monthly' && <input type="month" className="w-full sm:w-36 pl-3 pr-2 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" value={endDate.substring(0, 7)} onChange={e => handleMonthEndChange(e.target.value)} />}
+                        {viewMode === 'quarterly' && <select className="w-full sm:w-36 pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer" value={quarterOptions.find(o => o.endValue === endDate || o.value === endDate)?.value} onChange={e => handleQuarterEndChange(e.target.value)}>{quarterOptions.map(q => <option key={q.value} value={q.value}>{q.label}</option>)}</select>}
+                        {viewMode === 'yearly' && <select className="w-full sm:w-28 pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer" value={yearOptions.find(o => o.endValue.substring(0,4) === endDate.substring(0,4))?.value} onChange={e => handleYearEndChange(e.target.value)}>{yearOptions.map(y => <option key={y.value} value={y.value}>{y.label}</option>)}</select>}
                     </div>
                 </div>
             </div>
@@ -184,11 +189,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 overflow-x-auto">
+      <div className="border-b border-gray-200 overflow-x-auto overflow-y-hidden no-scrollbar">
         <nav className="-mb-px flex space-x-8">
            {[
              { id: 'overview', label: 'Overview', icon: Layout },
-             { id: 'financials', label: 'Financials', icon: DollarSign },
+             { id: 'financials', label: 'Financials', icon: PoundSterling },
              { id: 'pipeline', label: 'Pipeline', icon: Filter },
              { id: 'productivity', label: 'Productivity', icon: Activity },
              { id: 'weekly_report', label: 'Weekly Report', icon: ClipboardList },
@@ -212,10 +217,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
       {/* Tab Content */}
       <div className="space-y-6">
          {activeTab === 'overview' && (
-            <OverviewTab 
+             <OverviewTab 
                 projects={projects} clients={clients} allocations={allocations} teams={teams} 
                 staff={staff} leaveRequests={leaveRequests} regions={regions} offices={offices} 
-                startDate={startDate} endDate={endDate}
+                staffHistory={staffHistory} startDate={startDate} endDate={endDate}
             />
          )}
 
@@ -237,8 +242,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
          {activeTab === 'productivity' && (
              <ProductivityTab 
                 allocations={allocations} teams={teams} staff={staff} 
-                leaveRequests={leaveRequests} startDate={startDate} 
-                endDate={endDate} viewMode={viewMode}
+                leaveRequests={leaveRequests} staffHistory={staffHistory}
+                startDate={startDate} endDate={endDate} viewMode={viewMode}
              />
          )}
 

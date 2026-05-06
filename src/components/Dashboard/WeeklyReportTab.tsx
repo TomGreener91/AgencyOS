@@ -63,14 +63,15 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
         const overlapEnd = aEnd > reportEnd ? reportEnd : aEnd;
 
         if (overlapStart <= overlapEnd) {
-            const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd); 
-            const totalAllocDays = getWorkingDaysCount(aStart, aEnd);
+            const staffMember = staff.find(s => s.id === alloc.staffId);
+            if (!staffMember) return;
+            const workingDays = staffMember.workingDays || [1,2,3,4,5];
+
+            const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd, workingDays as number[]); 
+            const totalAllocDays = getWorkingDaysCount(aStart, aEnd, workingDays as number[]); 
 
             if (daysInOverlap > 0 && totalAllocDays > 0) {
                 const hoursInWeek = (alloc.hours / totalAllocDays) * daysInOverlap;
-                
-                const staffMember = staff.find(s => s.id === alloc.staffId);
-                if (!staffMember) return;
                 
                 const teamId = staffMember.teamId;
                 const officeId = staffMember.officeId;
@@ -83,23 +84,23 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                 const costRate = config ? config.hourlyRate : 0;
 
                 const cost = hoursInWeek * costRate;
-                const revenue = alloc.billableType === 'Billable' ? hoursInWeek * (costRate * uplift) : 0;
+                const revenue = alloc.billableType === 'Productive' ? hoursInWeek * (costRate * uplift) : 0;
 
                 if (teamStats[teamId]) {
                     teamStats[teamId].cost += cost;
                     teamStats[teamId].revenue += revenue;
-                    if (alloc.billableType === 'Billable') teamStats[teamId].billableHours += hoursInWeek;
+                    if (alloc.billableType === 'Productive') teamStats[teamId].billableHours += hoursInWeek;
                     else teamStats[teamId].nonBillableHours += hoursInWeek;
                 }
 
                 if (officeStats[officeId]) {
                     officeStats[officeId].revenue += revenue;
-                    if (alloc.billableType === 'Billable') officeStats[officeId].billableHours += hoursInWeek;
+                    if (alloc.billableType === 'Productive') officeStats[officeId].billableHours += hoursInWeek;
                 }
 
                 totalCost += cost;
                 totalRevenue += revenue;
-                if (alloc.billableType === 'Billable') totalBillableHours += hoursInWeek;
+                if (alloc.billableType === 'Productive') totalBillableHours += hoursInWeek;
             }
         }
     });
@@ -131,7 +132,9 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
         const overlapEnd = lEnd > reportEnd ? reportEnd : lEnd;
 
         if (overlapStart <= overlapEnd) {
-            const days = getWorkingDaysCount(overlapStart, overlapEnd);
+            const staffMember = staff.find(s => s.id === req.staffId);
+            const workingDays = staffMember?.workingDays || [1,2,3,4,5];
+            const days = getWorkingDaysCount(overlapStart, overlapEnd, workingDays as number[]);
             if (req.leaveType === 'Annual') annualLeave += days;
             else if (req.leaveType === 'Sick') sickLeave += days;
             else otherLeave += days;
@@ -175,12 +178,12 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card className="p-4 border-l-4 border-l-blue-600">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Total Revenue</div>
-                <div className="text-2xl font-bold text-gray-900">£{weeklyReportStats.totalRevenue.toLocaleString()}</div>
+                <div className="text-2xl font-bold text-gray-900">£{weeklyReportStats.totalRevenue?.toLocaleString() || '0'}</div>
                 <div className="text-xs text-gray-400 mt-1">Billable Output</div>
             </Card>
             <Card className="p-4 border-l-4 border-l-green-600">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Profit / Margin</div>
-                <div className="text-2xl font-bold text-green-700">£{weeklyReportStats.margin.toLocaleString()}</div>
+                <div className="text-2xl font-bold text-green-700">£{weeklyReportStats.margin?.toLocaleString() || '0'}</div>
                 <div className="text-xs text-gray-400 mt-1">Multiplier: {weeklyReportStats.effectiveMultiplier.toFixed(2)}x</div>
             </Card>
             <Card className="p-4 border-l-4 border-l-purple-600">
@@ -221,7 +224,7 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                     rows={weeklyReportStats.regionStats.map(reg => ({
                         id: reg.id,
                         label: reg.name,
-                        metrics: [{ value: `£${reg.revenue.toLocaleString()}`, className: 'font-medium' }, { value: reg.billableHours.toFixed(1) }],
+                        metrics: [{ value: `£${reg.revenue?.toLocaleString() || '0'}`, className: 'font-medium' }, { value: reg.billableHours.toFixed(1) }],
                         utilization: { value: reg.capacity > 0 ? (reg.billableHours / reg.capacity) * 100 : 0 }
                     }))}
                     emptyMessage="No region data available."
@@ -237,7 +240,7 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                     id: office.id,
                     label: office.name,
                     icon: <MapPin className="w-4 h-4" />,
-                    metrics: [{ value: office.region, align: 'left', className: 'text-gray-500' }, { value: `£${office.revenue.toLocaleString()}`, className: 'font-medium' }],
+                    metrics: [{ value: office.region, align: 'left', className: 'text-gray-500' }, { value: `£${office.revenue?.toLocaleString() || '0'}`, className: 'font-medium' }],
                     utilization: { value: office.capacity > 0 ? (office.billableHours / office.capacity) * 100 : 0 }
                 }))}
                 emptyMessage="No office data available."
@@ -249,7 +252,7 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                 rows={weeklyReportStats.teamStats.map((team) => ({
                     id: team.id,
                     label: team.name,
-                    metrics: [{ value: `£${team.revenue.toLocaleString()}`, className: 'font-medium text-green-700' }, { value: team.billableHours.toFixed(1) }],
+                    metrics: [{ value: `£${team.revenue?.toLocaleString() || '0'}`, className: 'font-medium text-green-700' }, { value: team.billableHours.toFixed(1) }],
                     utilization: { value: team.capacity > 0 ? (team.billableHours / team.capacity) * 100 : 0 }
                 }))}
             />

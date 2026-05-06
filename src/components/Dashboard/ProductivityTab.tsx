@@ -12,6 +12,7 @@ interface ProductivityTabProps {
   teams: Team[];
   staff: Staff[];
   leaveRequests: LeaveRequest[];
+  staffHistory: StaffHistory[];
   startDate: string;
   endDate: string;
   viewMode: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
@@ -19,14 +20,9 @@ interface ProductivityTabProps {
 
 const LINE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
-export const ProductivityTab: React.FC<ProductivityTabProps> = ({ allocations, teams, staff, leaveRequests, startDate, endDate, viewMode }) => {
+export const ProductivityTab: React.FC<ProductivityTabProps> = ({ allocations, teams, staff, leaveRequests, staffHistory, startDate, endDate, viewMode }) => {
   const [selectedUtilisationWeek, setSelectedUtilisationWeek] = useState(getMonday(new Date()));
   const [showLeave, setShowLeave] = useState(false);
-  const [staffHistory, setStaffHistory] = React.useState<StaffHistory[]>([]);
-
-  React.useEffect(() => {
-      dataService.getStaffHistory().then(setStaffHistory);
-  }, []);
 
   // --- Productivity Trend Logic ---
   const productivityTrend = useMemo(() => {
@@ -236,7 +232,7 @@ export const ProductivityTab: React.FC<ProductivityTabProps> = ({ allocations, t
                 const { netCapacity, grossCapacity } = getStaffNetCapacity(s, week.start, week.end, leaveRequests, staffHistory);
                 
                 // Get Detailed Leave
-                const leaves = getStaffLeaveHoursByType(s.id, week.start, week.end, leaveRequests);
+                const leaves = getStaffLeaveHoursByType(s.id, week.start, week.end, leaveRequests, s.workingDays);
                 leaveBreakdown.annual += leaves.annual;
                 leaveBreakdown.sick += leaves.sick;
                 leaveBreakdown.other += leaves.other;

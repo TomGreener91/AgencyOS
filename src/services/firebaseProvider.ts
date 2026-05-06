@@ -1,90 +1,668 @@
 
+import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, query, where, Timestamp, writeBatch, collectionGroup } from 'firebase/firestore';
+import { db, auth } from '../lib/firebase';
 import { IDataProvider, StaffFinancialConfig } from './types';
 import { 
   Client, Project, Staff, StaffHistory, Allocation, LeaveRequest, 
-  Quote, RateCardItem, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem
+  Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission
 } from '../types';
 
 export class FirebaseDataProvider implements IDataProvider {
-  constructor() {
-    console.log("Firebase Provider Initialized (Not implemented)");
+  constructor() {}
+
+  async wipeDatabase(): Promise<void> {
+    const rootCollections = [
+        'clients', 'engagements', 'staff', 'hardware', 'projects', 
+        'allocations', 'roles', 'quoteTemplates', 'timesheets',
+        'sectors', 'regions', 'offices', 'teams', 'projectExpenses',
+        'permissions', 'userRoles', 'rateCard', 'leave', 'user_roles', 'rate_card'
+    ];
+    
+    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions'];
+
+    // Wipe root collections
+    for (const collName of rootCollections) {
+        try {
+            const collRef = collection(db, collName);
+            const snapshot = await getDocs(collRef);
+            if (snapshot.empty) continue;
+            
+            const batch = writeBatch(db);
+            snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+            await batch.commit();
+            console.log(`Wiped root collection: ${collName}`);
+        } catch (e) {
+            console.warn(`Failed to wipe root collection ${collName}:`, e);
+        }
+    }
+
+    // Wipe configuration sub-collections
+    for (const subColl of configSubCollections) {
+        try {
+            const collRef = collection(db, 'configurations', 'master', subColl);
+            const snapshot = await getDocs(collRef);
+            if (snapshot.empty) continue;
+
+            const batch = writeBatch(db);
+            snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+            await batch.commit();
+            console.log(`Wiped config sub-collection: ${subColl}`);
+        } catch (e) {
+            console.warn(`Failed to wipe config sub-collection ${subColl}:`, e);
+        }
+    }
   }
 
-  // Fallback / Not Implemented stubs
-  async getClients(): Promise<Client[]> { return []; }
-  async getClientById(id: string): Promise<Client | undefined> { return undefined; }
-  async addClient(client: Client): Promise<Client> { throw new Error("Not implemented"); }
-  async updateClient(client: Client): Promise<Client> { throw new Error("Not implemented"); }
+  private async handleCommand<T>(promise: Promise<T>, operation: string, path: string | null = null): Promise<T> {
+    try {
+      return await promise;
+    } catch (error: any) {
+      console.error(`Firestore error during ${operation}:`, error);
+      const user = auth.currentUser;
+      const errorInfo = {
+        error: error.message,
+        operationType: operation,
+        path: path,
+        authInfo: {
+          userId: user?.uid || 'anonymous',
+          email: user?.email || '',
+          emailVerified: user?.emailVerified || false,
+          isAnonymous: user?.isAnonymous || true,
+          providerInfo: user?.providerData.map(p => ({
+            providerId: p.providerId,
+            displayName: p.displayName || '',
+            email: p.email || ''
+          })) || []
+        }
+      };
+      throw new Error(JSON.stringify(errorInfo));
+    }
+  }
 
-  // Engagements
-  async getEngagementsByClient(clientId: string): Promise<Engagement[]> { return []; }
-  async getAllEngagements(): Promise<Engagement[]> { return []; }
-  async addEngagement(engagement: Engagement): Promise<Engagement> { throw new Error("Not implemented"); }
+  private sanitize(obj: any): any {
+    if (obj === undefined) return null;
+    if (obj === null || typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) {
+      return obj.map(item => this.sanitize(item));
+    }
+    const sanitized = { ...obj };
+    Object.keys(sanitized).forEach(key => {
+      sanitized[key] = this.sanitize(sanitized[key]);
+    });
+    return sanitized;
+  }
 
-  async getProjects(): Promise<Project[]> { return []; }
-  async getProjectsByClient(clientId: string): Promise<Project[]> { return []; }
-  async getProjectById(id: string): Promise<Project | undefined> { return undefined; }
-  async addProject(project: Project): Promise<Project> { throw new Error("Not implemented"); }
-  async updateProject(project: Project): Promise<Project> { throw new Error("Not implemented"); }
-  async updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined> { return undefined; }
+  // --- Clients ---
+  async getClients(): Promise<Client[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'clients')).then(s => s.docs.map(d => d.data() as Client)),
+        'list', 'clients'
+    );
+  }
 
-  // Project Expenses
-  async getProjectExpenses(projectId: string): Promise<ProjectExpense[]> { return []; }
-  async addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense> { throw new Error("Not implemented"); }
-  async deleteProjectExpense(id: string): Promise<void> { throw new Error("Not implemented"); }
+  async getClientById(id: string): Promise<Client | undefined> {
+    return this.handleCommand(
+        getDoc(doc(db, 'clients', id)).then(d => d.exists() ? d.data() as Client : undefined),
+        'get', `clients/${id}`
+    );
+  }
+
+  async addClient(client: Client): Promise<Client> {
+    const sanitized = this.sanitize(client);
+    await this.handleCommand(setDoc(doc(db, 'clients', client.id), sanitized), 'create', `clients/${client.id}`);
+    return client;
+  }
+
+  async updateClient(client: Client): Promise<Client> {
+    const sanitized = this.sanitize(client);
+    await this.handleCommand(updateDoc(doc(db, 'clients', client.id), sanitized), 'update', `clients/${client.id}`);
+    return client;
+  }
+
+  // --- Engagements ---
+  async getEngagementsByClient(clientId: string): Promise<Engagement[]> {
+    return this.handleCommand(
+        getDocs(query(collection(db, 'engagements'), where('clientId', '==', clientId)))
+            .then(s => s.docs.map(d => d.data() as Engagement)),
+        'list', 'engagements'
+    );
+  }
+
+  async getAllEngagements(): Promise<Engagement[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'engagements')).then(s => s.docs.map(d => d.data() as Engagement)),
+        'list', 'engagements'
+    );
+  }
+
+  async addEngagement(engagement: Engagement): Promise<Engagement> {
+    const sanitized = this.sanitize(engagement);
+    await this.handleCommand(setDoc(doc(db, 'engagements', engagement.id), sanitized), 'create', `engagements/${engagement.id}`);
+    return engagement;
+  }
+
+  // --- Projects ---
+  async getProjects(): Promise<Project[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'projects')).then(s => s.docs.map(d => d.data() as Project)),
+        'list', 'projects'
+    );
+  }
+
+  async getProjectsByClient(clientId: string): Promise<Project[]> {
+    return this.handleCommand(
+        getDocs(query(collection(db, 'projects'), where('clientId', '==', clientId)))
+            .then(s => s.docs.map(d => d.data() as Project)),
+        'list', 'projects'
+    );
+  }
+
+  async getProjectById(id: string): Promise<Project | undefined> {
+    return this.handleCommand(
+        getDoc(doc(db, 'projects', id)).then(d => d.exists() ? d.data() as Project : undefined),
+        'get', `projects/${id}`
+    );
+  }
+
+  async addProject(project: Project): Promise<Project> {
+    const sanitized = this.sanitize(project);
+    await this.handleCommand(setDoc(doc(db, 'projects', project.id), sanitized), 'create', `projects/${project.id}`);
+    return project;
+  }
+
+  async updateProject(project: Project): Promise<Project> {
+    const sanitized = this.sanitize(project);
+    await this.handleCommand(updateDoc(doc(db, 'projects', project.id), sanitized as any), 'update', `projects/${project.id}`);
+    return project;
+  }
+
+  async updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined> {
+    await this.handleCommand(updateDoc(doc(db, 'projects', id), { status }), 'update', `projects/${id}`);
+    return this.getProjectById(id);
+  }
+
+  // --- Project Expenses ---
+  async getProjectExpenses(projectId: string): Promise<ProjectExpense[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'projects', projectId, 'expenses'))
+            .then(s => s.docs.map(d => d.data() as ProjectExpense)),
+        'list', `projects/${projectId}/expenses`
+    );
+  }
+
+  async addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense> {
+    const sanitized = this.sanitize(expense);
+    if (!expense.projectId) throw new Error("Expense must have a projectId");
+    await this.handleCommand(setDoc(doc(db, 'projects', expense.projectId, 'expenses', expense.id), sanitized), 'create', `projects/${expense.projectId}/expenses/${expense.id}`);
+    return expense;
+  }
+
+  async deleteProjectExpense(projectId: string, id: string): Promise<void> {
+    await this.handleCommand(deleteDoc(doc(db, 'projects', projectId, 'expenses', id)), 'delete', `projects/${projectId}/expenses/${id}`);
+  }
 
   async calculateProjectBurnRate(projectId: string): Promise<{ totalHours: number; totalCost: number }> {
-    return { totalHours: 0, totalCost: 0 };
+     // 1. Get Project settings for Uplift
+     const project = await this.getProjectById(projectId);
+     if (!project) return { totalHours: 0, totalCost: 0 };
+     const uplift = project.defaultUpliftMultiplier || 1.6;
+
+     // 2. Get Productive Allocations for this project
+     const allAllocations = await this.getAllocationsByProject(projectId);
+     const productiveAllocations = allAllocations.filter(a => a.billableType === 'Productive');
+     
+     let totalCost = 0;
+     let totalHours = 0;
+
+     for (const alloc of productiveAllocations) {
+       const config = await this.getStaffConfigForDate(alloc.staffId, alloc.startDate);
+       const internalHourlyRate = config ? config.hourlyRate : 0;
+       
+       const allocationValue = alloc.hours * (internalHourlyRate * uplift);
+
+       totalCost += allocationValue;
+       totalHours += alloc.hours;
+     }
+
+     return { totalHours, totalCost };
   }
 
-  async getStaff(): Promise<Staff[]> { return []; }
-  async getStaffHistory(): Promise<StaffHistory[]> { return []; }
-  async getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined> { return undefined; }
+  // --- Staff ---
+  async getStaff(): Promise<Staff[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'staff')).then(s => s.docs.map(d => d.data() as Staff)),
+        'list', 'staff'
+    );
+  }
+
+  async getStaffHistory(staffId: string): Promise<StaffHistory[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'staff', staffId, 'history')).then(s => s.docs.map(d => d.data() as StaffHistory)),
+        'list', `staff/${staffId}/history`
+    );
+  }
+
+  async getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined> {
+    const history = await this.getStaffHistory(staffId);
+    return history.filter(h => h.effectiveDate <= date)
+                  .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0];
+  }
   
-  async getTeams(): Promise<Team[]> { return []; }
-  async getLeaveRequests(): Promise<LeaveRequest[]> { return []; }
-  async addLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> { throw new Error("Not implemented"); }
-  async updateLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> { throw new Error("Not implemented"); }
-  async deleteLeaveRequest(id: string): Promise<void> { throw new Error("Not implemented"); }
+  async getTeams(): Promise<Team[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'configurations', 'master', 'teams')).then(s => s.docs.map(d => d.data() as Team)),
+        'list', 'configurations/master/teams'
+    );
+  }
 
-  // Admin
-  async addTeam(team: Team): Promise<Team> { throw new Error("Not implemented"); }
-  async updateTeam(team: Team): Promise<Team> { throw new Error("Not implemented"); }
-  async addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> { throw new Error("Not implemented"); }
-  async updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> { throw new Error("Not implemented"); }
+  async getLeaveRequests(): Promise<LeaveRequest[]> {
+    return this.handleCommand(
+        getDocs(collectionGroup(db, 'leave')).then(s => s.docs.map(d => d.data() as LeaveRequest)),
+        'list', 'leave (collectionGroup)'
+    );
+  }
 
-  // Locations
-  async getRegions(): Promise<Region[]> { return []; }
-  async addRegion(region: Region): Promise<Region> { throw new Error("Not implemented"); }
-  async updateRegion(region: Region): Promise<Region> { throw new Error("Not implemented"); }
-  async deleteRegion(id: string): Promise<void> { throw new Error("Not implemented"); }
-  async getOffices(): Promise<Office[]> { return []; }
-  async addOffice(office: Office): Promise<Office> { throw new Error("Not implemented"); }
-  async updateOffice(office: Office): Promise<Office> { throw new Error("Not implemented"); }
-  async deleteOffice(id: string): Promise<void> { throw new Error("Not implemented"); }
+  async addLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> {
+    const sanitized = this.sanitize(req);
+    await this.handleCommand(setDoc(doc(db, 'staff', req.staffId, 'leave', req.id), sanitized), 'create', `staff/${req.staffId}/leave/${req.id}`);
+    await this.updateStaffLeaveStats(req.staffId);
+    return req;
+  }
 
-  // Hardware
-  async getHardware(): Promise<HardwareItem[]> { return []; }
-  async addHardware(item: HardwareItem): Promise<HardwareItem> { throw new Error("Not implemented"); }
-  async updateHardware(item: HardwareItem): Promise<HardwareItem> { throw new Error("Not implemented"); }
-  async deleteHardware(id: string): Promise<void> { throw new Error("Not implemented"); }
+  async updateLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> {
+    const sanitized = this.sanitize(req);
+    await this.handleCommand(updateDoc(doc(db, 'staff', req.staffId, 'leave', req.id), sanitized as any), 'update', `staff/${req.staffId}/leave/${req.id}`);
+    await this.updateStaffLeaveStats(req.staffId);
+    return req;
+  }
 
-  async getAllocations(): Promise<Allocation[]> { return []; }
-  async getAllocationsByProject(projectId: string): Promise<Allocation[]> { return []; }
-  async addAllocation(alloc: Allocation): Promise<Allocation> { throw new Error("Not implemented"); }
-  async updateAllocation(alloc: Allocation): Promise<Allocation> { throw new Error("Not implemented"); }
-  async deleteAllocation(id: string): Promise<void> { throw new Error("Not implemented"); }
-  async getTimesheets(): Promise<Timesheet[]> { return []; }
+  async deleteLeaveRequest(id: string): Promise<void> {
+    // We need the staffId to delete from subcollection. 
+    // Since IDataProvider doesn't take staffId, we find it via collection group first or assume we have it.
+    // Better: update IDataProvider to take staffId if possible, but for now we search.
+    const snapshot = await getDocs(query(collectionGroup(db, 'leave'), where('id', '==', id)));
+    if (!snapshot.empty) {
+        const docRef = snapshot.docs[0].ref;
+        const staffId = docRef.parent.parent?.id;
+        await this.handleCommand(deleteDoc(docRef), 'delete', docRef.path);
+        if (staffId) await this.updateStaffLeaveStats(staffId);
+    }
+  }
 
-  async getSectors(): Promise<Sector[]> { return []; }
-  async getQuotesByProject(projectId: string): Promise<Quote[]> { return []; }
-  async getQuoteById(id: string): Promise<Quote | undefined> { return undefined; }
-  async addQuote(quote: Quote): Promise<Quote> { throw new Error("Not implemented"); }
-  async updateQuote(quote: Quote): Promise<Quote> { throw new Error("Not implemented"); }
-  async getQuoteTemplates(): Promise<QuoteTemplate[]> { return []; }
+  private async updateStaffLeaveStats(staffId: string): Promise<void> {
+    const leaveSnapshot = await getDocs(collection(db, 'staff', staffId, 'leave'));
+    const leaves = leaveSnapshot.docs.map(d => d.data() as LeaveRequest);
+    
+    // Fetch allowance for current year from sub-collection
+    const currentYear = new Date().getFullYear();
+    const annualLeaves = leaves.filter(l => l.leaveType === 'Annual' && new Date(l.startDate).getFullYear() === currentYear);
+    
+    const taken = annualLeaves.filter(l => l.status === 'Approved').reduce((acc, curr) => acc + curr.totalHours, 0);
+    const pending = annualLeaves.filter(l => l.status === 'Pending').reduce((acc, curr) => acc + curr.totalHours, 0);
+    
+    const allowanceDoc = await getDoc(doc(db, 'staff', staffId, 'allowances', currentYear.toString()));
+    const allowance = allowanceDoc.exists() ? allowanceDoc.data() : null;
+    const totalAllowance = allowance ? (allowance.base + allowance.brought - allowance.sold) : 0;
+    
+    const remaining = totalAllowance - taken;
+    
+    const sortedLeaves = [...leaves].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+
+    await updateDoc(doc(db, 'staff', staffId), {
+        leaveStats: { taken, pending, remaining },
+        leaveRequests: sortedLeaves
+    });
+  }
+
+  // --- Admin ---
+  async addTeam(team: Team): Promise<Team> {
+    const sanitized = this.sanitize(team);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'teams', team.id), sanitized), 'create', `configurations/master/teams/${team.id}`);
+    return team;
+  }
+
+  async updateTeam(team: Team): Promise<Team> {
+    const sanitized = this.sanitize(team);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'teams', team.id), sanitized as any), 'update', `configurations/master/teams/${team.id}`);
+    return team;
+  }
+
+  async deleteTeam(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'teams', id), { archived: true }), 'update', `configurations/master/teams/${id}`);
+  }
+
+  async addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
+    const sanitized = this.sanitize(staff);
+    await this.handleCommand(setDoc(doc(db, 'staff', staff.id), sanitized), 'create', `staff/${staff.id}`);
+    const historyId = `hist_${Date.now()}`;
+    const history: StaffHistory = {
+      id: historyId,
+      staffId: staff.id,
+      effectiveDate: staff.startDate,
+      ...config
+    };
+    await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'history', historyId), this.sanitize(history)), 'create', `staff/${staff.id}/history/${historyId}`);
+    return staff;
+  }
+
+  async updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
+    const sanitized = this.sanitize(staff);
+    await this.handleCommand(updateDoc(doc(db, 'staff', staff.id), sanitized as any), 'update', `staff/${staff.id}`);
+    // Check if we need to update history
+    const existing = await this.getStaffConfigForDate(staff.id, new Date().toISOString());
+    if (existing && (existing.hourlyRate !== config.hourlyRate || existing.weeklyCapacity !== config.weeklyCapacity || existing.targetUtilization !== config.targetUtilization)) {
+        const historyId = `hist_${Date.now()}`;
+        const history: StaffHistory = {
+            id: historyId,
+            staffId: staff.id,
+            effectiveDate: new Date().toISOString().split('T')[0],
+            ...config
+        };
+        await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'history', historyId), this.sanitize(history)), 'create', `staff/${staff.id}/history/${historyId}`);
+    }
+    return staff;
+  }
+
+  async deleteStaff(id: string): Promise<void> {
+    // Note: User mentioned we should prompt for EndDate when archiving staff.
+    // However, the interface only takes ID. We'll set archived: true.
+    // The UI handles Setting the endDate via updateStaff before calling "delete" if needed, 
+    // or we can just archive it here.
+    await this.handleCommand(updateDoc(doc(db, 'staff', id), { archived: true }), 'update', `staff/${id}`);
+  }
+
+  // --- Locations ---
+  async getRegions(): Promise<Region[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'configurations', 'master', 'regions')).then(s => s.docs.map(d => d.data() as Region)),
+        'list', 'configurations/master/regions'
+    );
+  }
+
+  async addRegion(region: Region): Promise<Region> {
+    const sanitized = this.sanitize(region);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'regions', region.id), sanitized), 'create', `configurations/master/regions/${region.id}`);
+    return region;
+  }
+
+  async updateRegion(region: Region): Promise<Region> {
+    const sanitized = this.sanitize(region);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'regions', region.id), sanitized as any), 'update', `configurations/master/regions/${region.id}`);
+    return region;
+  }
+
+  async deleteRegion(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'regions', id), { archived: true }), 'update', `configurations/master/regions/${id}`);
+  }
+
+  async getOffices(): Promise<Office[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'configurations', 'master', 'offices')).then(s => s.docs.map(d => d.data() as Office)),
+        'list', 'configurations/master/offices'
+    );
+  }
+
+  async addOffice(office: Office): Promise<Office> {
+    const sanitized = this.sanitize(office);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'offices', office.id), sanitized), 'create', `configurations/master/offices/${office.id}`);
+    return office;
+  }
+
+  async updateOffice(office: Office): Promise<Office> {
+    const sanitized = this.sanitize(office);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'offices', office.id), sanitized as any), 'update', `configurations/master/offices/${office.id}`);
+    return office;
+  }
+
+  async deleteOffice(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'offices', id), { archived: true }), 'update', `configurations/master/offices/${id}`);
+  }
+
+  // --- Hardware ---
+  async getHardware(): Promise<HardwareItem[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'hardware')).then(s => s.docs.map(d => d.data() as HardwareItem)),
+        'list', 'hardware'
+    );
+  }
+
+  async addHardware(item: HardwareItem): Promise<HardwareItem> {
+    const sanitized = this.sanitize(item);
+    await this.handleCommand(setDoc(doc(db, 'hardware', item.id), sanitized), 'create', `hardware/${item.id}`);
+    return item;
+  }
+
+  async updateHardware(item: HardwareItem): Promise<HardwareItem> {
+    const sanitized = this.sanitize(item);
+    await this.handleCommand(updateDoc(doc(db, 'hardware', item.id), sanitized as any), 'update', `hardware/${item.id}`);
+    return item;
+  }
+
+  async deleteHardware(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'hardware', id), { archived: true }), 'update', `hardware/${id}`);
+  }
+
+  // --- Allocations ---
+  async getAllocations(): Promise<Allocation[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'allocations')).then(s => s.docs.map(d => d.data() as Allocation)),
+        'list', 'allocations'
+    );
+  }
+
+  async getAllocationsByProject(projectId: string): Promise<Allocation[]> {
+    return this.handleCommand(
+        getDocs(query(collection(db, 'allocations'), where('projectId', '==', projectId)))
+            .then(s => s.docs.map(d => d.data() as Allocation)),
+        'list', 'allocations'
+    );
+  }
+
+  async addAllocation(alloc: Allocation): Promise<Allocation> {
+    const sanitized = this.sanitize(alloc);
+    await this.handleCommand(setDoc(doc(db, 'allocations', alloc.id), sanitized), 'create', `allocations/${alloc.id}`);
+    return alloc;
+  }
+
+  async updateAllocation(alloc: Allocation): Promise<Allocation> {
+    const sanitized = this.sanitize(alloc);
+    await this.handleCommand(updateDoc(doc(db, 'allocations', alloc.id), sanitized as any), 'update', `allocations/${alloc.id}`);
+    return alloc;
+  }
+
+  async deleteAllocation(id: string): Promise<void> {
+    await this.handleCommand(deleteDoc(doc(db, 'allocations', id)), 'delete', `allocations/${id}`);
+  }
+
+  // --- Timesheets ---
+  async getTimesheets(): Promise<Timesheet[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'timesheets')).then(s => s.docs.map(d => d.data() as Timesheet)),
+        'list', 'timesheets'
+    );
+  }
+
+  // --- Misc ---
+  async getSectors(): Promise<Sector[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'configurations', 'master', 'sectors')).then(s => s.docs.map(d => d.data() as Sector)),
+        'list', 'configurations/master/sectors'
+    );
+  }
+
+  async addSector(sector: Sector): Promise<Sector> {
+    const sanitized = this.sanitize(sector);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'sectors', sector.id), sanitized), 'create', `configurations/master/sectors/${sector.id}`);
+    return sector;
+  }
+
+  async updateSector(sector: Sector): Promise<Sector> {
+    const sanitized = this.sanitize(sector);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'sectors', sector.id), sanitized as any), 'update', `configurations/master/sectors/${sector.id}`);
+    return sector;
+  }
+
+  async deleteSector(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'sectors', id), { archived: true }), 'update', `configurations/master/sectors/${id}`);
+  }
+
+  async getQuotesByProject(projectId: string): Promise<Quote[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'projects', projectId, 'quotes'))
+            .then(s => s.docs.map(d => d.data() as Quote)),
+        'list', `projects/${projectId}/quotes`
+    );
+  }
+
+  async getQuoteById(id: string): Promise<Quote | undefined> {
+    return this.handleCommand(
+        getDocs(query(collectionGroup(db, 'quotes'), where('id', '==', id)))
+            .then(s => s.docs.length > 0 ? (s.docs[0].data() as Quote) : undefined),
+        'get', `quotes/${id} (collectionGroup)`
+    );
+  }
+
+  async addQuote(quote: Quote): Promise<Quote> {
+    const sanitized = this.sanitize(quote);
+    if (!quote.projectId) throw new Error("Quote must have a projectId to be saved.");
+    await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), sanitized), 'create', `projects/${quote.projectId}/quotes/${quote.id}`);
+    return quote;
+  }
+
+  async updateQuote(quote: Quote): Promise<Quote> {
+    const sanitized = this.sanitize(quote);
+    if (!quote.projectId) throw new Error("Quote must have a projectId to be updated.");
+    await this.handleCommand(updateDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), sanitized as any), 'update', `projects/${quote.projectId}/quotes/${quote.id}`);
+    return quote;
+  }
+
+  async getQuoteTemplates(): Promise<QuoteTemplate[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'quoteTemplates')).then(s => s.docs.map(d => d.data() as QuoteTemplate)),
+        'list', 'quoteTemplates'
+    );
+  }
   
-  async getRateCards(date: string): Promise<RateCardItem[]> { return []; }
-  async addRateCardItem(item: RateCardItem): Promise<RateCardItem> { throw new Error("Not implemented"); }
-  async updateRateCardItem(item: RateCardItem): Promise<RateCardItem> { throw new Error("Not implemented"); }
-  async deleteRateCardItem(id: string): Promise<void> { throw new Error("Not implemented"); }
+  async getRoles(date: string): Promise<StaffRole[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'roles')).then(s => s.docs.map(d => d.data() as StaffRole)),
+        'list', 'roles'
+    );
+  }
+
+  async addRole(item: StaffRole): Promise<StaffRole> {
+    const sanitized = this.sanitize(item);
+    await this.handleCommand(setDoc(doc(db, 'roles', item.id), sanitized), 'create', `roles/${item.id}`);
+    return item;
+  }
+
+  async updateRole(item: StaffRole): Promise<StaffRole> {
+    const sanitized = this.sanitize(item);
+    await this.handleCommand(updateDoc(doc(db, 'roles', item.id), sanitized as any), 'update', `roles/${item.id}`);
+    return item;
+  }
+
+  async deleteRole(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'roles', id), { archived: true }), 'update', `roles/${id}`);
+  }
+
+  // --- Permissions ---
+  async getPermissions(): Promise<Permission[]> {
+    return this.handleCommand(
+        getDocs(collection(db, 'configurations', 'master', 'permissions')).then(s => s.docs.map(d => d.data() as Permission)),
+        'list', 'configurations/master/permissions'
+    );
+  }
+
+  async addPermission(permission: Permission): Promise<Permission> {
+    const sanitized = this.sanitize(permission);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'permissions', permission.id), sanitized), 'create', `configurations/master/permissions/${permission.id}`);
+    return permission;
+  }
+
+  async updatePermission(permission: Permission): Promise<Permission> {
+    const sanitized = this.sanitize(permission);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'permissions', permission.id), sanitized as any), 'update', `configurations/master/permissions/${permission.id}`);
+    return permission;
+  }
+
+  async deletePermission(id: string): Promise<void> {
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'permissions', id), { archived: true }), 'update', `configurations/master/permissions/${id}`);
+  }
+
+    async seedDatabase(data: any): Promise<void> {
+    const collections = [
+        { key: 'clients', list: data.CLIENTS },
+        { key: 'engagements', list: data.ENGAGEMENTS },
+        { key: 'staff', list: data.STAFF },
+        { key: 'hardware', list: data.HARDWARE },
+        { key: 'projects', list: data.PROJECTS },
+        { key: 'allocations', list: data.ALLOCATIONS },
+        { key: 'roles', list: data.ROLES },
+        { key: 'quoteTemplates', list: data.QUOTE_TEMPLATES },
+        { key: 'timesheets', list: data.TIMESHEETS }
+    ];
+
+    for (const coll of collections) {
+        if (!coll.list) continue;
+        for (const item of coll.list) {
+            await this.handleCommand(setDoc(doc(db, coll.key, item.id), item), 'create', `${coll.key}/${item.id}`);
+        }
+    }
+
+    // Seed leave requests into staff sub-collections
+    if (data.LEAVE_REQUESTS) {
+        for (const req of data.LEAVE_REQUESTS) {
+            await this.handleCommand(setDoc(doc(db, 'staff', req.staffId, 'leave', req.id), req), 'create', `staff/${req.staffId}/leave/${req.id}`);
+        }
+    }
+    
+    // Seed nested configurations
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master'), { lastUpdated: new Date().toISOString() }), 'create', 'configurations/master');
+    const configs = [
+        { key: 'sectors', list: data.SECTORS },
+        { key: 'regions', list: data.REGIONS },
+        { key: 'offices', list: data.OFFICES },
+        { key: 'teams', list: data.TEAMS },
+        { key: 'permissions', list: data.PERMISSIONS }
+    ];
+    for (const config of configs) {
+        if (!config.list) continue;
+        for (const item of config.list) {
+            await this.handleCommand(setDoc(doc(db, 'configurations', 'master', config.key, item.id), item), 'create', `configurations/master/${config.key}/${item.id}`);
+        }
+    }
+    
+    // Seed quotes and expenses sub-collections
+    if (data.QUOTES) {
+        for (const quote of data.QUOTES) {
+            await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), quote), 'create', `projects/${quote.projectId}/quotes/${quote.id}`);
+        }
+    }
+
+    if (data.PROJECT_EXPENSES) {
+        for (const expense of data.PROJECT_EXPENSES) {
+            await this.handleCommand(setDoc(doc(db, 'projects', expense.projectId, 'expenses', expense.id), expense), 'create', `projects/${expense.projectId}/expenses/${expense.id}`);
+        }
+    }
+    
+    // Seed staff sub-collections (History and Allowances)
+    if (data.STAFF_HISTORY_MAP) {
+        for (const staffId in data.STAFF_HISTORY_MAP) {
+            for (const historyItem of data.STAFF_HISTORY_MAP[staffId]) {
+                 await this.handleCommand(setDoc(doc(db, 'staff', staffId, 'history', historyItem.id), historyItem), 'create', `staff/${staffId}/history/${historyItem.id}`);
+            }
+        }
+    }
+
+    if (data.STAFF) {
+        for (const staff of data.STAFF) {
+            if (staff.allowances) {
+                for (const allowance of staff.allowances) {
+                    await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'allowances', allowance.year.toString()), allowance), 'create', `staff/${staff.id}/allowances/${allowance.year}`);
+                }
+            }
+        }
+    }
+  }
 }

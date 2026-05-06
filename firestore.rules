@@ -1,0 +1,172 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function getStaff(uid) {
+      return get(/databases/$(database)/documents/staff/$(uid)).data;
+    }
+
+    function isAdmin() {
+      return (isSignedIn() && request.auth.token.email == 'thomas.greener1991@gmail.com') || 
+             (isSignedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)) && getStaff(request.auth.uid).permissionId == 'perm_admin');
+    }
+
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+        return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entities Validation ---
+
+    function isValidSector(data) {
+        return (data.keys().hasAll(['id', 'name', 'archived'])) || (request.method == 'update');
+    }
+
+    function isValidClient(data) {
+        return (data.keys().hasAll(['id', 'name', 'type', 'sectorId', 'status']) || (request.method == 'update')) &&
+               (!data.keys().hasAny(['id']) || (data.id is string)) &&
+               (!data.keys().hasAny(['name']) || (data.name is string)) &&
+               (!data.keys().hasAny(['type']) || (data.type in ['Company', 'Person'])) &&
+               (!data.keys().hasAny(['status']) || (data.status in ['Active', 'Prospect'])) &&
+               (!data.keys().hasAny(['archived']) || (data.archived is bool));
+    }
+
+    function isValidProject(data) {
+        return (data.keys().hasAll(['id', 'clientId', 'name', 'status', 'startDate', 'dueDate', 'totalBudgetValue']) || (request.method == 'update')) &&
+               (!data.keys().hasAny(['status']) || (data.status in ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'])) &&
+               (!data.keys().hasAny(['archived']) || (data.archived is bool));
+    }
+
+    function isValidPermissionSet(data) {
+        return (data.keys().hasAll(['id', 'name', 'permissions']) || (request.method == "update")) &&
+               (!data.keys().hasAny(['name']) || (data.name is string && data.name.size() > 0 && data.name.size() <= 100)) &&
+               (!data.keys().hasAny(['permissions']) || (data.permissions is list && data.permissions.size() <= 20));
+    }
+
+    // Rules for each collection
+    
+    match /configurations/{document=**} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || (request.path.size() >= 4 && request.path[3] == "sectors" && isValidSector(incoming())) || (request.path.size() >= 4 && request.path[3] == "permissions" && isValidPermissionSet(incoming()));
+        allow delete: if isAdmin();
+    }
+
+    match /staff/{staffId} {
+        allow read: if isSignedIn();
+        // Allow a user to create their own profile if it doesn't exist yet
+        allow create: if isAdmin() || (isSignedIn() && (request.auth.uid == staffId && incoming().email == request.auth.token.email));
+        allow update: if isAdmin() || (isOwner(staffId) && incoming().diff(existing()).affectedKeys().hasOnly(['avatarUrl', 'fullName']));
+        allow delete: if isAdmin();
+        
+        // Staff history sub-collection 
+        match /history/{historyId} {
+            allow read: if isSignedIn();
+            allow write: if isAdmin();
+        }
+
+        // Leave sub-collection 
+        match /leave/{leaveId} {
+            allow read: if isSignedIn();
+            allow create: if isAdmin() || (isOwner(staffId) && incoming().staffId == staffId);
+            allow update: if isAdmin() || (isOwner(staffId) && existing().status == 'Pending' && incoming().status == 'Pending' && incoming().staffId == staffId);
+            allow delete: if isAdmin() || (isOwner(staffId) && existing().status == 'Pending');
+        }
+
+        // Allowance sub-collection
+        match /allowances/{allowId} {
+            allow read: if isSignedIn();
+            allow write: if isAdmin();
+        }
+    }
+
+    match /clients/{clientId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || isValidClient(incoming());
+        allow delete: if isAdmin();
+    }
+
+    match /engagements/{engId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || isSignedIn();
+        allow delete: if isAdmin();
+    }
+
+    match /projects/{projectId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || isValidProject(incoming());
+        allow delete: if isAdmin();
+
+        match /expenses/{expenseId} {
+            allow read: if isSignedIn();
+            allow write: if isAdmin() || isSignedIn();
+            allow delete: if isAdmin();
+        }
+    }
+
+    match /allocations/{allocId} {
+        allow read: if isSignedIn();
+        allow create, update: if isAdmin() || isSignedIn();
+        allow delete: if isAdmin();
+    }
+
+    match /{path=**}/leave/{leaveId} {
+        allow read: if isSignedIn();
+    }
+
+    match /hardware/{hwId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+        allow delete: if isAdmin();
+    }
+    
+    match /roles/{roleId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+        allow delete: if isAdmin();
+    }
+
+    match /{path=**}/quotes/{quoteId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin() || isSignedIn();
+        allow delete: if isAdmin();
+    }
+
+    match /quoteTemplates/{templateId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+        allow delete: if isAdmin();
+    }
+
+    match /timesheets/{tsId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin() || (isSignedIn() && incoming().staffId == request.auth.uid);
+        allow delete: if isAdmin();
+    }
+
+  }
+}

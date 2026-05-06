@@ -3,23 +3,29 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { HardwareItem, Office, Staff, HardwareType, HardwareCondition } from '../types';
-import { Search, Filter, Plus, Monitor, Smartphone, MousePointer, MapPin, User, LogOut, LogIn, X, Briefcase, Tablet, Laptop, Check, Trash2, Edit2 } from 'lucide-react';
+import { HardwareItem, Office, Staff, HardwareType, HardwareCondition, PermissionId } from '../types';
+import { Search, Filter, Plus, Monitor, Smartphone, MousePointer, MapPin, User, LogOut, LogIn, X, Briefcase, Tablet, Laptop, Check, Edit2, Archive, ArchiveRestore } from 'lucide-react';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface HardwarePageProps {
   currentUser: Staff;
+  permissions: PermissionId[];
 }
 
-export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
+export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permissions }) => {
+  const canManage = permissions.includes('manage_hardware') || permissions.includes('admin');
+  const canCheckout = permissions.includes('checkout_hardware') || canManage;
   const [hardware, setHardware] = useState<HardwareItem[]>([]);
   const [offices, setOffices] = useState<Office[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [filterOffice, setFilterOffice] = useState('All');
   const [filterType, setFilterType] = useState('All');
+  const [showArchived, setShowArchived] = useState(false);
 
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -96,33 +102,54 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (processing) return;
     if (!formData.name || !formData.officeId) return;
 
-    const commonData = {
-        name: formData.name,
-        serialNumber: formData.serialNumber || 'N/A',
-        type: formData.type,
-        officeId: formData.officeId,
-        condition: formData.condition,
-        purchaseDate: formData.purchaseDate || new Date().toISOString().split('T')[0],
-        assignedUserId: formData.assignedUserId || undefined
-    };
-
-    if (editingItem) {
-        // Update
-        const updated: HardwareItem = { ...editingItem, ...commonData };
-        await dataService.updateHardware(updated);
-        setHardware(hardware.map(h => h.id === updated.id ? updated : h));
-    } else {
-        // Create
-        const newItem: HardwareItem = {
-            id: `hw_${Date.now()}`,
-            ...commonData
+    setProcessing(true);
+    try {
+        const commonData = {
+            name: formData.name,
+            serialNumber: formData.serialNumber || 'N/A',
+            type: formData.type,
+            officeId: formData.officeId,
+            condition: formData.condition,
+            purchaseDate: formData.purchaseDate || new Date().toISOString().split('T')[0],
+            assignedUserId: formData.assignedUserId || undefined,
+            archived: false
         };
-        await dataService.addHardware(newItem);
-        setHardware([...hardware, newItem]);
+
+        if (editingItem) {
+            // Update
+            const updated: HardwareItem = { ...editingItem, ...commonData };
+            await dataService.updateHardware(updated);
+            const latest = await dataService.getHardware();
+            setHardware(latest);
+        } else {
+            // Create
+            // Check for archived item with same serial
+            const existingArchived = hardware.find(h => h.archived && h.serialNumber !== 'N/A' && h.serialNumber?.toLowerCase() === formData.serialNumber?.toLowerCase());
+            
+            if (existingArchived) {
+                if (window.confirm(`An archived hardware item with serial "${existingArchived.serialNumber}" already exists. Restore it?`)) {
+                    await dataService.updateHardware({ ...existingArchived, ...commonData, archived: false });
+                    const latest = await dataService.getHardware();
+                    setHardware(latest);
+                    setIsModalOpen(false);
+                    return;
+                }
+            }
+
+            const newItem: HardwareItem = {
+                id: `hw_${Date.now()}`,
+                ...commonData
+            };
+            await dataService.addHardware(newItem);
+            setHardware([...hardware, newItem]);
+        }
+        setIsModalOpen(false);
+    } finally {
+        setProcessing(false);
     }
-    setIsModalOpen(false);
   };
 
   const handleOpenCheckOut = (item: HardwareItem) => {
@@ -132,13 +159,18 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
 
   const handleConfirmCheckOut = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem) return;
+    if (!selectedItem || processing) return;
     
-    const updated = { ...selectedItem, assignedUserId: currentUser.id };
-    await dataService.updateHardware(updated);
-    setHardware(hardware.map(h => h.id === selectedItem.id ? updated : h));
-    setIsCheckOutModalOpen(false);
-    setSelectedItem(null);
+    setProcessing(true);
+    try {
+        const updated = { ...selectedItem, assignedUserId: currentUser.id };
+        await dataService.updateHardware(updated);
+        setHardware(hardware.map(h => h.id === selectedItem.id ? updated : h));
+        setIsCheckOutModalOpen(false);
+        setSelectedItem(null);
+    } finally {
+        setProcessing(false);
+    }
   };
 
   const handleOpenCheckIn = (item: HardwareItem) => {
@@ -149,36 +181,58 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
 
   const handleCheckIn = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!selectedItem) return;
+      if (!selectedItem || processing) return;
 
-      const updated = { 
-          ...selectedItem, 
-          assignedUserId: undefined,
-          officeId: checkInLocationId // Update location on check-in (Move logic)
-      };
+      setProcessing(true);
+      try {
+          const updated = { 
+              ...selectedItem, 
+              assignedUserId: undefined,
+              officeId: checkInLocationId // Update location on check-in (Move logic)
+          };
 
-      await dataService.updateHardware(updated);
-      setHardware(hardware.map(h => h.id === selectedItem.id ? updated : h));
-      setIsCheckInModalOpen(false);
-      setSelectedItem(null);
+          await dataService.updateHardware(updated);
+          setHardware(hardware.map(h => h.id === selectedItem.id ? updated : h));
+          setIsCheckInModalOpen(false);
+          setSelectedItem(null);
+      } finally {
+          setProcessing(false);
+      }
   };
 
   const handleDelete = async (id: string) => {
-      if (!confirm("Are you sure you want to delete this hardware item?")) return;
-      await dataService.deleteHardware(id);
-      setHardware(hardware.filter(h => h.id !== id));
+      if (processing) return;
+      const item = hardware.find(h => h.id === id);
+      const isArchiving = !item?.archived;
+      if (!window.confirm(`Are you sure you want to ${isArchiving ? 'archive' : 'restore'} this hardware item?`)) return;
+      
+      setProcessing(true);
+      try {
+          if (isArchiving) {
+              await dataService.deleteHardware(id);
+          } else {
+              if (item) {
+                  await dataService.updateHardware({ ...item, archived: false });
+              }
+          }
+          const latest = await dataService.getHardware();
+          setHardware(latest);
+      } finally {
+          setProcessing(false);
+      }
   };
 
   // --- Filtering ---
   const filteredHardware = useMemo(() => {
     return hardware.filter(item => {
-      const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                            item.serialNumber.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesSearch = (item.name?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) || 
+                            (item.serialNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
       const matchesOffice = filterOffice === 'All' || item.officeId === filterOffice;
       const matchesType = filterType === 'All' || item.type === filterType;
-      return matchesSearch && matchesOffice && matchesType;
+      const matchesArchived = showArchived || !item.archived;
+      return matchesSearch && matchesOffice && matchesType && matchesArchived;
     });
-  }, [hardware, searchTerm, filterOffice, filterType]);
+  }, [hardware, searchTerm, filterOffice, filterType, showArchived]);
 
   // --- Stats ---
   const stats = useMemo(() => {
@@ -200,24 +254,35 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
       }
   };
 
-  if (loading) return <div className="p-8">Loading inventory...</div>;
+  if (loading) return <LoadingScreen message="Loading inventory..." />;
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Hardware Inventory</h2>
           <p className="text-gray-500">Track and manage office equipment.</p>
         </div>
-        {currentUser.systemRole === 'Admin' && (
-            <button 
-                type="button"
-                onClick={handleOpenAdd}
-                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center shadow-sm"
-            >
-                <Plus className="w-4 h-4 mr-2" /> Add Hardware
-            </button>
-        )}
+        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-lg shrink-0">
+               <span className="text-xs font-medium text-gray-600">Show Archived</span>
+               <button 
+                 onClick={() => setShowArchived(!showArchived)}
+                 className={`w-10 h-5 rounded-full transition-colors relative ${showArchived ? 'bg-blue-600' : 'bg-gray-300'}`}
+               >
+                  <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${showArchived ? 'translate-x-5' : ''}`} />
+               </button>
+            </div>
+            {canManage && (
+                <button 
+                    type="button"
+                    onClick={handleOpenAdd}
+                    className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center shadow-sm"
+                >
+                    <Plus className="w-4 h-4 mr-2" /> Add Hardware
+                </button>
+            )}
+        </div>
       </div>
 
       {/* Stats */}
@@ -308,15 +373,18 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                               const assignee = staff.find(s => s.id === item.assignedUserId);
                               const isAssigned = !!item.assignedUserId;
                               const isMyItem = item.assignedUserId === currentUser.id;
-                              const canCheckIn = isMyItem || currentUser.systemRole === 'Admin';
+                              const canUserCheckIn = (isMyItem && canCheckout) || canManage;
 
                               return (
-                                  <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                                  <tr key={item.id} className={`hover:bg-gray-50 transition-colors ${item.archived ? 'bg-gray-50 opacity-60 italic' : ''}`}>
                                       <td className="px-6 py-4 text-gray-400">
                                           {getIcon(item.type)}
                                       </td>
                                       <td className="px-6 py-4 font-medium text-gray-900">
-                                          {item.name}
+                                          <div className="flex items-center gap-2">
+                                              {item.name}
+                                              {item.archived && <Badge variant="default" className="text-[10px]">Archived</Badge>}
+                                          </div>
                                           <div className="text-xs text-gray-500">{item.condition}</div>
                                       </td>
                                       <td className="px-6 py-4 text-gray-500 font-mono text-xs">
@@ -344,7 +412,7 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                                       <td className="px-6 py-4 text-right">
                                           <div className="flex justify-end gap-2">
                                               {/* Check In Action */}
-                                              {isAssigned && canCheckIn && (
+                                              {isAssigned && canUserCheckIn && (
                                                   <button 
                                                       type="button"
                                                       onClick={() => handleOpenCheckIn(item)}
@@ -355,7 +423,7 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                                               )}
 
                                               {/* Check Out Action - Only if available */}
-                                              {!isAssigned && (
+                                              {!isAssigned && canCheckout && (
                                                   <button 
                                                       type="button"
                                                       onClick={() => handleOpenCheckOut(item)}
@@ -366,7 +434,7 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                                               )}
                                               
                                               {/* Admin Actions */}
-                                              {currentUser.systemRole === 'Admin' && (
+                                              {canManage && (
                                                   <>
                                                       <button 
                                                           type="button"
@@ -380,9 +448,9 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                                                           type="button"
                                                           onClick={() => handleDelete(item.id)}
                                                           className="text-gray-400 hover:text-red-500 p-1.5 rounded hover:bg-gray-100"
-                                                          title="Delete"
+                                                          title={item.archived ? 'Restore' : 'Archive'}
                                                       >
-                                                          <Trash2 className="w-4 h-4" />
+                                                          {item.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
                                                       </button>
                                                   </>
                                               )}
@@ -468,7 +536,7 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                           </select>
                       </div>
                       
-                      {currentUser.systemRole === 'Admin' && (
+                      {canManage && (
                           <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
                               <label className="block text-sm font-medium text-gray-700 mb-1">Assigned To (Admin Override)</label>
                               <select 
@@ -495,8 +563,8 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser }) => {
                           />
                       </div>
                       <div className="flex justify-end pt-4">
-                          <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700">
-                              {editingItem ? 'Save Changes' : 'Add Item'}
+                          <button disabled={processing} type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                              {processing ? 'Saving...' : (editingItem ? 'Save Changes' : 'Add Item')}
                           </button>
                       </div>
                   </form>

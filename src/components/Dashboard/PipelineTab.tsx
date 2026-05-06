@@ -53,7 +53,7 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({ projects, clients, sta
                 >
                     <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                     <td className="px-4 py-3">
-                        £{displayValue.toLocaleString()}
+                        £{displayValue?.toLocaleString()}
                         {p.status !== 'Active' && p.status !== 'Closed' && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
                     </td>
                     <td className="px-4 py-3">{new Date(p.dueDate).toLocaleDateString('en-GB')}</td>

@@ -54,7 +54,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ allocations, proje
         });
 
         allocations.forEach(alloc => {
-            if (alloc.billableType === 'Non-Billable') return; 
+            if (alloc.billableType === 'Investment') return; 
 
             const aStart = new Date(alloc.startDate);
             const aEnd = new Date(alloc.endDate);
@@ -63,8 +63,11 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ allocations, proje
             const overlapEnd = aEnd > week.end ? week.end : aEnd;
 
             if (overlapStart <= overlapEnd) {
-                const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd); 
-                const totalAllocDays = getWorkingDaysCount(aStart, aEnd);
+                const staffMember = staff.find(s => s.id === alloc.staffId);
+                const workingDays = staffMember?.workingDays || [1,2,3,4,5];
+
+                const daysInOverlap = getWorkingDaysCount(overlapStart, overlapEnd, workingDays as number[]); 
+                const totalAllocDays = getWorkingDaysCount(aStart, aEnd, workingDays as number[]); 
 
                 if (daysInOverlap > 0 && totalAllocDays > 0) {
                     const hoursInWeek = (alloc.hours / totalAllocDays) * daysInOverlap;
@@ -102,7 +105,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ allocations, proje
                         <CartesianGrid strokeDasharray="3 3" vertical={false} />
                         <XAxis dataKey="subLabel" tick={{fontSize: 12}} />
                         <YAxis tickFormatter={(value) => `£${(value/1000).toFixed(0)}k`} />
-                        <Tooltip formatter={(value) => `£${Number(value).toLocaleString()}`} />
+                        <Tooltip formatter={(value) => `£${Number(value)?.toLocaleString() || '0'}`} />
                         <Bar dataKey="revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Revenue" />
                     </BarChart>
                 </ResponsiveContainer>
@@ -127,7 +130,7 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ allocations, proje
                                     <div className="text-xs text-gray-500">{week.subLabel}</div>
                                 </td>
                                 <td className="px-4 py-4 text-right font-mono font-bold text-green-700 align-top">
-                                    £{week.revenue.toLocaleString()}
+                                    £{week.revenue?.toLocaleString() || '0'}
                                 </td>
                                 <td className="px-4 py-4 text-right align-top">
                                     <div className="flex items-center justify-end gap-2">

@@ -3,14 +3,16 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Project, Client, ProjectStatus } from '../types';
-import { ArrowRight, DollarSign, Calendar, X, Plus, Globe, Search, Filter } from 'lucide-react';
+import { Project, Client, ProjectStatus, PermissionId } from '../types';
+import { ArrowRight, PoundSterling, Calendar, X, Plus, Globe, Search, Filter } from 'lucide-react';
 
 interface ProjectsPageProps {
   onManageProject: (projectId: string) => void;
+  permissions: PermissionId[];
 }
 
-export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) => {
+export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, permissions }) => {
+  const canManage = permissions.includes('manage_projects') || permissions.includes('admin');
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   
@@ -20,6 +22,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
 
   // Create Modal
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [createForm, setCreateForm] = useState<Partial<Project>>({
     name: '',
     clientId: '',
@@ -42,38 +45,44 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (processing) return;
     if (!createForm.name || !createForm.clientId) return;
+    setProcessing(true);
 
-    const newProject: Project = {
-      id: `prj_${Date.now()}`,
-      clientId: createForm.clientId,
-      name: createForm.name,
-      description: createForm.description || '',
-      status: 'Lead', // Default status
-      startDate: createForm.startDate || new Date().toISOString().split('T')[0],
-      dueDate: createForm.dueDate || '',
-      totalBudgetValue: 0,
-      estimatedBudgetValue: Number(createForm.estimatedBudgetValue),
-      defaultUpliftMultiplier: Number(createForm.defaultUpliftMultiplier) || 1.6,
-      isExternal: createForm.isExternal || false,
-      color: createForm.color || '#3b82f6'
-    };
+    try {
+      const newProject: Project = {
+        id: `prj_${Date.now()}`,
+        clientId: createForm.clientId,
+        name: createForm.name,
+        description: createForm.description || '',
+        status: 'Lead', // Default status
+        startDate: createForm.startDate || new Date().toISOString().split('T')[0],
+        dueDate: createForm.dueDate || '',
+        totalBudgetValue: 0,
+        estimatedBudgetValue: Number(createForm.estimatedBudgetValue),
+        defaultUpliftMultiplier: Number(createForm.defaultUpliftMultiplier) || 1.6,
+        isExternal: createForm.isExternal || false,
+        color: createForm.color || '#3b82f6'
+      };
 
-    await dataService.addProject(newProject);
-    setProjects([...projects, newProject]);
-    setIsCreateModalOpen(false);
-    // Reset
-    setCreateForm({
-        name: '',
-        clientId: '',
-        startDate: new Date().toISOString().split('T')[0],
-        dueDate: '',
-        estimatedBudgetValue: 0,
-        description: '',
-        defaultUpliftMultiplier: 1.6,
-        isExternal: false,
-        color: '#3b82f6'
-    });
+      await dataService.addProject(newProject);
+      setProjects([...projects, newProject]);
+      setIsCreateModalOpen(false);
+      // Reset
+      setCreateForm({
+          name: '',
+          clientId: '',
+          startDate: new Date().toISOString().split('T')[0],
+          dueDate: '',
+          estimatedBudgetValue: 0,
+          description: '',
+          defaultUpliftMultiplier: 1.6,
+          isExternal: false,
+          color: '#3b82f6'
+      });
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const filteredProjects = useMemo(() => {
@@ -82,8 +91,8 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
         const searchLower = searchTerm.toLowerCase();
         
         const matchesSearch = 
-            project.name.toLowerCase().includes(searchLower) || 
-            clientName.toLowerCase().includes(searchLower);
+            (project.name?.toLowerCase().includes(searchLower) ?? false) || 
+            (clientName?.toLowerCase().includes(searchLower) ?? false);
             
         const matchesFilter = statusFilter === 'All' ? true : project.status === statusFilter;
 
@@ -100,17 +109,19 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
         <div>
             <h2 className="text-2xl font-bold text-gray-900">Projects</h2>
             <p className="text-gray-500">Manage ongoing work and pipeline opportunities.</p>
         </div>
-        <button 
-          onClick={() => setIsCreateModalOpen(true)}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center"
-        >
-          <Plus className="w-4 h-4 mr-2" /> New Project
-        </button>
+        {canManage && (
+          <button 
+            onClick={() => setIsCreateModalOpen(true)}
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
+          >
+            <Plus className="w-4 h-4 mr-2" /> New Project
+          </button>
+        )}
       </div>
 
       {/* Search & Filter Bar */}
@@ -151,14 +162,14 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
           return (
             <Card key={project.id} className="transition-all hover:border-blue-300 group cursor-pointer border border-gray-200 shadow-sm hover:shadow-md">
               <div 
-                className="flex flex-col md:flex-row justify-between md:items-center gap-4"
+                className="flex flex-col sm:flex-row justify-between sm:items-center gap-4"
                 onClick={() => onManageProject(project.id)}
               >
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
+                <div className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     {/* Color dot if set */}
                     {project.color && (
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: project.color }} title="Resource Color" />
+                        <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: project.color }} title="Resource Color" />
                     )}
                     <h3 className="text-lg font-bold text-gray-900 group-hover:text-blue-600 transition-colors">{project.name}</h3>
                     <Badge variant={
@@ -174,23 +185,23 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
                   </div>
                   <p className="text-sm text-gray-500 mb-2">{clientName} • {project.description}</p>
                   
-                  <div className="flex items-center gap-4 text-sm text-gray-600">
-                    <div className="flex items-center">
-                      <Calendar className="w-4 h-4 mr-1 text-gray-400" />
+                  <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                    <div className="flex items-center whitespace-nowrap">
+                      <Calendar className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
                       Due: {project.dueDate ? new Date(project.dueDate).toLocaleDateString('en-GB') : 'TBD'}
                     </div>
-                    <div className="flex items-center">
-                      <DollarSign className="w-4 h-4 mr-1 text-gray-400" />
-                      Budget: £{displayValue.toLocaleString()}
+                    <div className="flex items-center whitespace-nowrap">
+                      <PoundSterling className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
+                      Budget: £{displayValue?.toLocaleString()}
                       {project.totalBudgetValue === 0 && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto mt-4 sm:mt-0">
                   <button 
-                    onClick={() => onManageProject(project.id)}
-                    className="px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-white hover:text-blue-600 transition-all flex items-center shadow-sm"
+                    onClick={(e) => { e.stopPropagation(); onManageProject(project.id); }}
+                    className="w-full sm:w-auto justify-center px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-white hover:text-blue-600 transition-all flex items-center shadow-sm"
                   >
                     Manage Details
                     <ArrowRight className="w-4 h-4 ml-2" />
@@ -325,7 +336,9 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject }) =
                       
                       <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
                           <button type="button" onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
-                          <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700">Create Project</button>
+                          <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                              {processing ? 'Creating...' : 'Create Project'}
+                          </button>
                       </div>
                   </form>
               </div>

@@ -25,19 +25,23 @@ export const getWeekNumber = (d: Date) => {
   return Math.ceil(( ( (d.getTime() - yearStart.getTime()) / 86400000) + 1)/7);
 };
 
-export const isWorkingDay = (date: Date): boolean => {
+export const isWorkingDay = (date: Date, workingDays?: number[]): boolean => {
   const day = date.getDay();
-  return day !== 0 && day !== 6;
+  const isoDay = day === 0 ? 7 : day;
+  if (!workingDays || !Array.isArray(workingDays)) {
+    return day !== 0 && day !== 6;
+  }
+  return workingDays.includes(isoDay);
 };
 
-export const getWorkingDaysCount = (start: Date, end: Date): number => {
+export const getWorkingDaysCount = (start: Date, end: Date, workingDays?: number[]): number => {
   let count = 0;
   let current = new Date(start);
   current.setHours(0,0,0,0);
   const targetEnd = new Date(end);
   targetEnd.setHours(23,59,59,999);
   while (current <= targetEnd) {
-    if (isWorkingDay(current)) count++;
+    if (isWorkingDay(current, workingDays)) count++;
     current.setDate(current.getDate() + 1);
   }
   return count;
@@ -66,18 +70,20 @@ export const getStaffNetCapacity = (
     }
 
     // 2. Get Config (Capacity per week)
-    // Simplified: takes the config effective at start of period
     const hist = staffHistory.filter(h => h.staffId === staff.id).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
     const config = hist.find(h => new Date(h.effectiveDate) <= periodStart) || hist[hist.length - 1];
     const weeklyCapacity = config ? config.weeklyCapacity : 40;
-    const dailyCapacity = weeklyCapacity / 5;
+    
+    // Use actual working days for daily capacity if possible, else default to 5
+    const staffWorkingDaysCount = (staff.workingDays && staff.workingDays.length > 0) ? staff.workingDays.length : 5;
+    const dailyCapacity = weeklyCapacity / staffWorkingDaysCount;
 
     // 3. Calculate Gross Capacity (Working Days in Window * Daily Cap)
-    const workingDays = getWorkingDaysCount(periodStart, periodEnd);
+    const workingDays = getWorkingDaysCount(periodStart, periodEnd, staff.workingDays);
     const grossCapacity = workingDays * dailyCapacity;
 
     // 4. Calculate Leave in Window
-    const leaveHours = getStaffLeaveHours(staff.id, periodStart, periodEnd, leaveRequests);
+    const leaveHours = getStaffLeaveHours(staff.id, periodStart, periodEnd, leaveRequests, staff.workingDays);
 
     // 5. Net
     const netCapacity = Math.max(0, grossCapacity - leaveHours);
@@ -85,7 +91,7 @@ export const getStaffNetCapacity = (
     return { netCapacity, grossCapacity, leaveHours };
 };
 
-export const getStaffLeaveHours = (staffId: string, start: Date, end: Date, leaveRequests: LeaveRequest[]) => {
+export const getStaffLeaveHours = (staffId: string, start: Date, end: Date, leaveRequests: LeaveRequest[], workingDays?: number[]) => {
     let hours = 0;
     leaveRequests.filter(r => r.staffId === staffId && r.status === 'Approved').forEach(req => {
         const rStart = new Date(req.startDate);
@@ -96,8 +102,8 @@ export const getStaffLeaveHours = (staffId: string, start: Date, end: Date, leav
         const oEnd = rEnd > end ? end : rEnd;
         
         if (oStart <= oEnd) {
-            const overlapDays = getWorkingDaysCount(oStart, oEnd);
-            const totalDays = getWorkingDaysCount(rStart, rEnd);
+            const overlapDays = getWorkingDaysCount(oStart, oEnd, workingDays);
+            const totalDays = getWorkingDaysCount(rStart, rEnd, workingDays);
             if (totalDays > 0) {
                 hours += (req.totalHours / totalDays) * overlapDays;
             }
@@ -106,7 +112,7 @@ export const getStaffLeaveHours = (staffId: string, start: Date, end: Date, leav
     return hours;
 };
 
-export const getStaffLeaveHoursByType = (staffId: string, start: Date, end: Date, leaveRequests: LeaveRequest[]) => {
+export const getStaffLeaveHoursByType = (staffId: string, start: Date, end: Date, leaveRequests: LeaveRequest[], workingDays?: number[]) => {
     let annual = 0;
     let sick = 0;
     let other = 0;
@@ -120,8 +126,8 @@ export const getStaffLeaveHoursByType = (staffId: string, start: Date, end: Date
         const oEnd = rEnd > end ? end : rEnd;
         
         if (oStart <= oEnd) {
-            const overlapDays = getWorkingDaysCount(oStart, oEnd);
-            const totalDays = getWorkingDaysCount(rStart, rEnd);
+            const overlapDays = getWorkingDaysCount(oStart, oEnd, workingDays);
+            const totalDays = getWorkingDaysCount(rStart, rEnd, workingDays);
             if (totalDays > 0) {
                 const hours = (req.totalHours / totalDays) * overlapDays;
                 if (req.leaveType === 'Annual') annual += hours;

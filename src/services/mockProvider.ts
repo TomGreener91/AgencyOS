@@ -2,11 +2,11 @@
 import { IDataProvider, StaffFinancialConfig } from './types';
 import { 
   CLIENTS, PROJECTS, STAFF, STAFF_HISTORY, TEAMS, ALLOCATIONS, 
-  LEAVE_REQUESTS, SECTORS, TIMESHEETS, QUOTES, RATE_CARDS, ENGAGEMENTS, QUOTE_TEMPLATES, REGIONS, OFFICES, HARDWARE
+  LEAVE_REQUESTS, SECTORS, TIMESHEETS, QUOTES, ROLES, ENGAGEMENTS, QUOTE_TEMPLATES, REGIONS, OFFICES, HARDWARE
 } from '../data/mockData';
 import { 
   Client, Project, Staff, StaffHistory, Allocation, LeaveRequest, 
-  Quote, RateCardItem, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem
+  Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission
 } from '../types';
 
 export class MockDataProvider implements IDataProvider {
@@ -19,7 +19,7 @@ export class MockDataProvider implements IDataProvider {
   private allocations = [...ALLOCATIONS];
   private leaveRequests = [...LEAVE_REQUESTS];
   private quotes = [...QUOTES];
-  private rateCards = [...RATE_CARDS];
+  private roles = [...ROLES];
   private timesheets = [...TIMESHEETS];
   private engagements = [...ENGAGEMENTS];
   private projectExpenses: ProjectExpense[] = []; // In-memory project expenses
@@ -27,6 +27,11 @@ export class MockDataProvider implements IDataProvider {
   private regions = [...REGIONS];
   private offices = [...OFFICES];
   private hardware = [...HARDWARE];
+  private sectors = [...SECTORS];
+  private permissions: Permission[] = [
+    { id: 'role_admin', name: 'Administrator', permissions: ['dashboard', 'crm', 'engagements', 'projects', 'resources', 'view_hardware', 'manage_hardware', 'checkout_hardware', 'leave', 'admin'] },
+    { id: 'role_user', name: 'Standard User', permissions: ['dashboard', 'crm', 'engagements', 'projects', 'resources', 'view_hardware', 'checkout_hardware', 'leave'] }
+  ];
 
   async getClients(): Promise<Client[]> { return this.clients; }
   async getClientById(id: string): Promise<Client | undefined> {
@@ -83,7 +88,7 @@ export class MockDataProvider implements IDataProvider {
     this.projectExpenses.push(expense);
     return expense;
   }
-  async deleteProjectExpense(id: string): Promise<void> {
+  async deleteProjectExpense(_projectId: string, id: string): Promise<void> {
     this.projectExpenses = this.projectExpenses.filter(e => e.id !== id);
   }
 
@@ -110,12 +115,10 @@ export class MockDataProvider implements IDataProvider {
     const project = this.projects.find(p => p.id === projectId);
     const uplift = project?.defaultUpliftMultiplier || 1.6;
 
-    // 2. Get Allocations for this project (Using Allocations as the source of "Planned/Actual Spend" per user request)
-    // Note: In a real app, "Actual" comes from timesheets, "Forecast" from allocations. 
-    // Here, to satisfy the user request of seeing updates when "adding/removing hours", we use Allocations as the primary driver.
-    const projectAllocations = this.allocations.filter(a => a.projectId === projectId);
+    // 2. Get Productive Allocations for this project
+    const projectAllocations = this.allocations.filter(a => a.projectId === projectId && a.billableType === 'Productive');
     
-    let totalCost = 0; // Represents Total Billable Value Consumed
+    let totalCost = 0; // Represents Total Productive Value Consumed
     let totalHours = 0;
 
     for (const alloc of projectAllocations) {
@@ -124,7 +127,7 @@ export class MockDataProvider implements IDataProvider {
       
       const internalHourlyRate = config ? config.hourlyRate : 0;
       
-      // Calculate Billable Value for this block
+      // Calculate Productive Value for this block
       // Formula: Hours * (Internal Rate * Project Uplift)
       // This represents the "Burn" against the budget.
       const allocationValue = alloc.hours * (internalHourlyRate * uplift);
@@ -139,7 +142,7 @@ export class MockDataProvider implements IDataProvider {
   // -------------------------------------
 
   async getStaff(): Promise<Staff[]> { return this.staff; }
-  async getStaffHistory(): Promise<StaffHistory[]> { return this.staffHistory; }
+  async getStaffHistory(staffId: string): Promise<StaffHistory[]> { return this.staffHistory.filter(h => h.staffId === staffId); }
   
   async getTeams(): Promise<Team[]> { return this.teams; }
   async getLeaveRequests(): Promise<LeaveRequest[]> { return this.leaveRequests; }
@@ -166,6 +169,10 @@ export class MockDataProvider implements IDataProvider {
   async updateTeam(team: Team): Promise<Team> {
     this.teams = this.teams.map(t => t.id === team.id ? team : t);
     return team;
+  }
+
+  async deleteTeam(id: string): Promise<void> {
+    this.teams = this.teams.map(t => t.id === id ? { ...t, archived: true } : t);
   }
 
   async addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
@@ -207,6 +214,10 @@ export class MockDataProvider implements IDataProvider {
     return staff;
   }
 
+  async deleteStaff(id: string): Promise<void> {
+    this.staff = this.staff.map(s => s.id === id ? { ...s, archived: true } : s);
+  }
+
   // --- Locations ---
   async getRegions(): Promise<Region[]> { return this.regions; }
   async addRegion(region: Region): Promise<Region> {
@@ -218,8 +229,7 @@ export class MockDataProvider implements IDataProvider {
       return region;
   }
   async deleteRegion(id: string): Promise<void> {
-      // Simple delete, in prod check for office constraint
-      this.regions = this.regions.filter(r => r.id !== id);
+      this.regions = this.regions.map(r => r.id === id ? { ...r, archived: true } : r);
   }
 
   async getOffices(): Promise<Office[]> { return this.offices; }
@@ -232,8 +242,7 @@ export class MockDataProvider implements IDataProvider {
       return office;
   }
   async deleteOffice(id: string): Promise<void> {
-      // Simple delete, in prod check for staff constraint
-      this.offices = this.offices.filter(o => o.id !== id);
+      this.offices = this.offices.map(o => o.id === id ? { ...o, archived: true } : o);
   }
 
   // --- Hardware ---
@@ -247,7 +256,7 @@ export class MockDataProvider implements IDataProvider {
       return item;
   }
   async deleteHardware(id: string): Promise<void> {
-      this.hardware = this.hardware.filter(h => h.id !== id);
+      this.hardware = this.hardware.map(h => h.id === id ? { ...h, archived: true } : h);
   }
 
   // ---------------------
@@ -270,7 +279,22 @@ export class MockDataProvider implements IDataProvider {
   
   async getTimesheets(): Promise<Timesheet[]> { return this.timesheets; }
 
-  async getSectors(): Promise<Sector[]> { return SECTORS; }
+  async getSectors(): Promise<Sector[]> { return this.sectors; }
+  
+  async addSector(sector: Sector): Promise<Sector> {
+    this.sectors.push(sector);
+    return sector;
+  }
+
+  async updateSector(sector: Sector): Promise<Sector> {
+    this.sectors = this.sectors.map(s => s.id === sector.id ? sector : s);
+    return sector;
+  }
+
+  async deleteSector(id: string): Promise<void> {
+    this.sectors = this.sectors.map(s => s.id === id ? { ...s, archived: true } : s);
+  }
+
   async getQuotesByProject(projectId: string): Promise<Quote[]> {
     return this.quotes.filter(q => q.projectId === projectId);
   }
@@ -289,20 +313,42 @@ export class MockDataProvider implements IDataProvider {
     return this.quoteTemplates;
   }
   
-  // Rate Cards
-  async getRateCards(date: string): Promise<RateCardItem[]> {
-    return this.rateCards;
+  // Roles
+  async getRoles(date: string): Promise<StaffRole[]> {
+    return this.roles;
   }
-  async addRateCardItem(item: RateCardItem): Promise<RateCardItem> {
-    this.rateCards.push(item);
+  async addRole(item: StaffRole): Promise<StaffRole> {
+    this.roles.push(item);
     return item;
   }
-  async updateRateCardItem(item: RateCardItem): Promise<RateCardItem> {
-    this.rateCards = this.rateCards.map(rc => rc.id === item.id ? item : rc);
+  async updateRole(item: StaffRole): Promise<StaffRole> {
+    this.roles = this.roles.map(rc => rc.id === item.id ? item : rc);
     return item;
   }
-  async deleteRateCardItem(id: string): Promise<void> {
+  async deleteRole(id: string): Promise<void> {
     // Archive instead of delete
-    this.rateCards = this.rateCards.map(rc => rc.id === id ? { ...rc, archived: true } : rc);
+    this.roles = this.roles.map(rc => rc.id === id ? { ...rc, archived: true } : rc);
+  }
+
+  // --- Permissions ---
+  async getPermissions(): Promise<Permission[]> { return this.permissions; }
+  async addPermission(permission: Permission): Promise<Permission> {
+    this.permissions.push(permission);
+    return permission;
+  }
+  async updatePermission(permission: Permission): Promise<Permission> {
+    this.permissions = this.permissions.map(r => r.id === permission.id ? permission : r);
+    return permission;
+  }
+  async deletePermission(id: string): Promise<void> {
+    this.permissions = this.permissions.map(r => r.id === id ? { ...r, archived: true } : r);
+  }
+
+  async seedDatabase(data: any): Promise<void> {
+    console.warn("Seeding not implemented for Mock provider");
+  }
+
+  async wipeDatabase(): Promise<void> {
+      console.warn("Wipe not implemented for Mock provider");
   }
 }

@@ -1,7 +1,7 @@
 
 import { 
     Client, Project, Staff, StaffHistory, Allocation, LeaveRequest, 
-    Quote, RateCardItem, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem
+    Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission
   } from '../types';
   
   export type StaffFinancialConfig = {
@@ -33,7 +33,7 @@ import {
     // Project Expenses (Actuals)
     getProjectExpenses(projectId: string): Promise<ProjectExpense[]>;
     addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense>;
-    deleteProjectExpense(id: string): Promise<void>;
+    deleteProjectExpense(projectId: string, id: string): Promise<void>;
 
     // Financials & Burn Rate
     // Calculates actual spend based on Timesheets * Historical Staff Rates
@@ -41,7 +41,7 @@ import {
   
     // Staff & HR
     getStaff(): Promise<Staff[]>;
-    getStaffHistory(): Promise<StaffHistory[]>;
+    getStaffHistory(staffId: string): Promise<StaffHistory[]>;
     // Retrieves the specific staff configuration (rate, capacity) for a specific point in time
     getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined>;
     getTeams(): Promise<Team[]>;
@@ -53,8 +53,10 @@ import {
     // Admin / Management
     addTeam(team: Team): Promise<Team>;
     updateTeam(team: Team): Promise<Team>;
+    deleteTeam(id: string): Promise<void>;
     addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
     updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
+    deleteStaff(id: string): Promise<void>;
 
     // Locations
     getRegions(): Promise<Region[]>;
@@ -82,15 +84,28 @@ import {
   
     // Commercials
     getSectors(): Promise<Sector[]>;
+    addSector(sector: Sector): Promise<Sector>;
+    updateSector(sector: Sector): Promise<Sector>;
+    deleteSector(id: string): Promise<void>;
     getQuotesByProject(projectId: string): Promise<Quote[]>;
     getQuoteById(id: string): Promise<Quote | undefined>; // New Method
     addQuote(quote: Quote): Promise<Quote>;
     updateQuote(quote: Quote): Promise<Quote>;
     getQuoteTemplates(): Promise<QuoteTemplate[]>; // New Template Method
     
-    // Rate Cards (Roles)
-    getRateCards(date: string): Promise<RateCardItem[]>;
-    addRateCardItem(item: RateCardItem): Promise<RateCardItem>;
-    updateRateCardItem(item: RateCardItem): Promise<RateCardItem>;
-    deleteRateCardItem(id: string): Promise<void>;
+    // Roles (formerly Rate Cards)
+    getRoles(date: string): Promise<StaffRole[]>;
+    addRole(item: StaffRole): Promise<StaffRole>;
+    updateRole(item: StaffRole): Promise<StaffRole>;
+    deleteRole(id: string): Promise<void>;
+
+    // Permissions
+    getPermissions(): Promise<Permission[]>;
+    addPermission(permission: Permission): Promise<Permission>;
+    updatePermission(permission: Permission): Promise<Permission>;
+    deletePermission(id: string): Promise<void>;
+
+    // System
+    seedDatabase(data: any): Promise<void>;
+    wipeDatabase(): Promise<void>;
   }

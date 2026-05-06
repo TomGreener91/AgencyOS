@@ -3,14 +3,21 @@ import React, { useState, useEffect } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Engagement, Client, Staff, EngagementType } from '../types';
+import { Engagement, Client, Staff, EngagementType, PermissionId } from '../types';
 import { MessageSquare, Calendar, User, Search, CheckCircle, Plus, X, Users, Phone } from 'lucide-react';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
-export const EngagementsPage: React.FC = () => {
+interface EngagementsPageProps {
+  permissions: PermissionId[];
+}
+
+export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions }) => {
+  const canManage = permissions.includes('manage_engagements') || permissions.includes('admin');
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
+  const [processing, setProcessing] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modal State
@@ -55,37 +62,42 @@ export const EngagementsPage: React.FC = () => {
 
   const handleAddEngagement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.clientId) return;
+    if (!formData.clientId || processing) return;
 
-    const externalNames = formData.externalAttendeeNames.split(',').map(s => s.trim()).filter(s => s);
+    setProcessing(true);
+    try {
+      const externalNames = formData.externalAttendeeNames.split(',').map(s => s.trim()).filter(s => s);
 
-    const newEngagement: Engagement = {
-      id: `eng_${Date.now()}`,
-      clientId: formData.clientId,
-      date: formData.date,
-      type: formData.type,
-      subject: formData.subject,
-      notes: formData.notes,
-      internalAttendeeIds: formData.internalAttendeeIds,
-      externalAttendeeNames: externalNames,
-      actionItems: formData.actionItems
-    };
+      const newEngagement: Engagement = {
+        id: `eng_${Date.now()}`,
+        clientId: formData.clientId,
+        date: formData.date,
+        type: formData.type,
+        subject: formData.subject,
+        notes: formData.notes,
+        internalAttendeeIds: formData.internalAttendeeIds,
+        externalAttendeeNames: externalNames,
+        actionItems: formData.actionItems
+      };
 
-    await dataService.addEngagement(newEngagement);
-    setEngagements([newEngagement, ...engagements]);
-    setIsModalOpen(false);
-    
-    // Reset form
-    setFormData({
-        clientId: '',
-        date: new Date().toISOString().split('T')[0],
-        type: 'Meeting',
-        subject: '',
-        notes: '',
-        internalAttendeeIds: [],
-        externalAttendeeNames: '',
-        actionItems: ''
-    });
+      await dataService.addEngagement(newEngagement);
+      setEngagements([newEngagement, ...engagements]);
+      setIsModalOpen(false);
+      
+      // Reset form
+      setFormData({
+          clientId: '',
+          date: new Date().toISOString().split('T')[0],
+          type: 'Meeting',
+          subject: '',
+          notes: '',
+          internalAttendeeIds: [],
+          externalAttendeeNames: '',
+          actionItems: ''
+      });
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const toggleInternalAttendee = (id: string) => {
@@ -105,26 +117,28 @@ export const EngagementsPage: React.FC = () => {
     
     return (
       eng.subject.toLowerCase().includes(search) ||
-      client?.name.toLowerCase().includes(search) ||
+      (client?.name?.toLowerCase().includes(search) ?? false) ||
       eng.type.toLowerCase().includes(search)
     );
   });
 
-  if (loading) return <div className="p-8">Loading engagements...</div>;
+  if (loading) return <LoadingScreen message="Loading engagements..." />;
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">All Engagements</h2>
           <p className="text-gray-500">History of all client interactions.</p>
         </div>
-        <button 
-            onClick={() => setIsModalOpen(true)}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center"
-        >
-            <Plus className="w-4 h-4 mr-2" /> Log Engagement
-        </button>
+        {canManage && (
+          <button 
+              onClick={() => setIsModalOpen(true)}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
+          >
+              <Plus className="w-4 h-4 mr-2" /> Log Engagement
+          </button>
+        )}
       </div>
 
       <div className="relative">

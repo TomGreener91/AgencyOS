@@ -30,6 +30,7 @@ interface ResourceTimelineProps {
   
   // If provided, the timeline acts in "Project Mode"
   filterProjectId?: string;
+  readOnly?: boolean;
   
   onAllocationUpdate: (updated: Allocation) => Promise<void>;
   onAllocationAdd: (newAlloc: Allocation) => Promise<void>;
@@ -38,7 +39,7 @@ interface ResourceTimelineProps {
 
 export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
   staff, teams, allocations, projects, leaves, staffHistory,
-  filterProjectId, onAllocationUpdate, onAllocationAdd, onAllocationDelete
+  filterProjectId, readOnly = false, onAllocationUpdate, onAllocationAdd, onAllocationDelete
 }) => {
   // State
   const [viewMode, setViewMode] = useState<ViewMode>('bookings');
@@ -64,6 +65,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
   // Modals
   const [editingAllocation, setEditingAllocation] = useState<Allocation | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
   
   // Form State
   const [allocForm, setAllocForm] = useState({
@@ -73,7 +75,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
     endDate: formatDateKey(addDays(new Date(), 7)),
     hours: 40,
     status: 'Confirmed' as AllocationStatus,
-    billableType: 'Billable' as BillableType,
+    billableType: 'Productive' as BillableType,
     notes: ''
   });
 
@@ -133,14 +135,6 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
     return cellWidth / daysInPeriod;
   }, [cellWidth, granularity]);
 
-  const snapModifier = useMemo(() => {
-    return ({ transform }: { transform: any }) => ({
-      ...transform,
-      x: Math.round(transform.x / pxPerDay) * pxPerDay,
-      y: transform.y,
-    });
-  }, [pxPerDay]);
-
   const activeAllocation = useMemo(() => 
     allocations.find(a => a.id === activeDragId),
     [allocations, activeDragId]
@@ -163,7 +157,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
     const member = staff.find(s => s.id === staffId);
     if (!member) return { bookedHours: 0, maxHours: 0, targetHours: 0, hasWorkingDays: false };
 
-    const memberWorkingDays = member.workingDays || [1, 2, 3, 4, 5]; 
+    const memberWorkingDays = Array.isArray(member.workingDays) ? member.workingDays : [1, 2, 3, 4, 5]; 
     const config = getStaffConfig(staffId);
     const workingDaysPerWeek = memberWorkingDays.length || 5; 
     const dailyStandardCapacity = config.weeklyCapacity / workingDaysPerWeek;
@@ -325,6 +319,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
 
   const handleToday = () => {
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
     let start: Date;
     let count: number;
 
@@ -340,6 +335,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
       count = 12; // 4 before, 1 current, 7 after
     }
 
+    start.setHours(0, 0, 0, 0);
     setViewStartDate(start);
     setVisibleCount(count);
     isResettingToToday.current = true;
@@ -386,6 +382,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
     if (scrollRef.current && periods.length > 0) {
       if (isResettingToToday.current) {
         const today = new Date();
+        today.setHours(0, 0, 0, 0);
         const start = periods[0]?.start;
         let todayX: number;
         
@@ -395,14 +392,12 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
               today.getMonth() === p.start.getMonth()
            );
            if (monthIndex !== -1) {
-             const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-             const dayOffset = (today.getDate() - 1) / daysInMonth;
-             todayX = (monthIndex + dayOffset) * cellWidth;
-             const scrollPos = todayX - (scrollRef.current.clientWidth / 2) + 128;
+             todayX = monthIndex * cellWidth;
+             const scrollPos = todayX - (scrollRef.current.clientWidth / 2) + 128 + (cellWidth / 2);
              scrollRef.current.scrollLeft = Math.max(0, scrollPos);
            }
         } else {
-           const diffDays = (today.getTime() - start.getTime()) / (1000 * 60 * 60 * 24);
+           const diffDays = Math.floor((today.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
            todayX = diffDays * pxPerDay;
            const scrollPos = todayX - (scrollRef.current.clientWidth / 2) + 128;
            scrollRef.current.scrollLeft = Math.max(0, scrollPos);
@@ -419,14 +414,21 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
 
   const handleSaveNewAllocation = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newAlloc: Allocation = {
-      id: `alloc_${Date.now()}`,
-      ...allocForm,
-      hours: Number(allocForm.hours)
-    };
-    await onAllocationAdd(newAlloc);
-    setIsAddModalOpen(false);
-    setAllocForm(prev => ({ ...prev, notes: '' }));
+    if (processing) return;
+    setProcessing(true);
+    
+    try {
+      const newAlloc: Allocation = {
+        id: `alloc_${Date.now()}`,
+        ...allocForm,
+        hours: Number(allocForm.hours)
+      };
+      await onAllocationAdd(newAlloc);
+      setIsAddModalOpen(false);
+      setAllocForm(prev => ({ ...prev, notes: '' }));
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const handleDeleteAllocationClick = async (e: React.MouseEvent) => {
@@ -456,28 +458,85 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
     return map;
   }, [staff, teams]);
 
+  const rowPositions = useMemo(() => {
+    let currentY = 0;
+    const positions: { staffId: string, y: number, height: number }[] = [];
+    
+    teams.forEach(team => {
+      const teamStaff = staffByTeam.get(team.id) || [];
+      if (teamStaff.length === 0) return;
+      
+      // Team header height (corresponds to sticky left-0 w-64 px-4 py-1.5)
+      currentY += 28; 
+      
+      teamStaff.forEach(member => {
+        const { maxStack } = staffLayouts[member.id] || { maxStack: 0 };
+        let rowHeight = ROW_HEIGHT;
+        if (viewMode === 'bookings') {
+           rowHeight = Math.max(ROW_HEIGHT + 10, (maxStack + 1) * ROW_HEIGHT + 12);
+        }
+        positions.push({ staffId: member.id, y: currentY, height: rowHeight });
+        currentY += rowHeight;
+      });
+    });
+    return positions;
+  }, [teams, staffByTeam, staffLayouts, viewMode]);
+
+  const snapModifier = useMemo(() => {
+    return ({ transform, active }: { transform: any, active: any }) => {
+      const x = Math.round(transform.x / pxPerDay) * pxPerDay;
+      let y = transform.y;
+      
+      if (active && active.data.current?.type === 'allocation' && viewMode === 'bookings' && rowPositions.length > 0) {
+        const allocation = active.data.current.allocation;
+        if (allocation && allocation.staffId) {
+          const startRow = rowPositions.find(p => p.staffId === allocation.staffId);
+          
+          if (startRow) {
+            const currentCenterY = startRow.y + transform.y + (startRow.height / 2);
+            let closestRow = startRow;
+            let minDiff = Infinity;
+            
+            rowPositions.forEach(row => {
+              const rowCenterY = row.y + (row.height / 2);
+              const diff = Math.abs(rowCenterY - currentCenterY);
+              if (diff < minDiff) {
+                minDiff = diff;
+                closestRow = row;
+              }
+            });
+            
+            y = closestRow.y - startRow.y;
+          }
+        }
+      }
+      
+      return { ...transform, x, y };
+    };
+  }, [pxPerDay, rowPositions, viewMode]);
+
   return (
     <div className="flex flex-col h-full bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden font-sans">
       {/* Controls Header */}
-      <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center px-4 py-3 border-b border-gray-200 gap-3 bg-white">
-        <div className="flex flex-wrap items-center gap-2">
-            <div className="bg-gray-100 p-1 rounded-lg flex">
-               <button onClick={() => setViewMode('bookings')} className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-all ${viewMode === 'bookings' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center px-4 py-3 border-b border-gray-200 gap-3 bg-white">
+        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2 w-full lg:w-auto">
+            <div className="bg-gray-100 p-1 rounded-lg flex w-full sm:w-auto overflow-x-auto overflow-y-hidden no-scrollbar">
+               <button onClick={() => setViewMode('bookings')} className={`flex-1 sm:flex-none justify-center px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-all whitespace-nowrap ${viewMode === 'bookings' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>
                  <LayoutGrid className="w-3 h-3" /> Bookings
                </button>
-               <button onClick={() => setViewMode('capacity')} className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-all ${viewMode === 'capacity' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>
+               <button onClick={() => setViewMode('capacity')} className={`flex-1 sm:flex-none justify-center px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1 transition-all whitespace-nowrap ${viewMode === 'capacity' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>
                  <BarChart3 className="w-3 h-3" /> Capacity
                </button>
             </div>
 
-            <div className="bg-gray-100 p-1 rounded-lg flex">
-               <button onClick={() => { setGranularity('day'); setViewStartDate(new Date()); }} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${granularity === 'day' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Day</button>
-               <button onClick={() => { setGranularity('week'); setViewStartDate(getMonday(new Date())); }} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${granularity === 'week' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Week</button>
-               <button onClick={() => { setGranularity('month'); setViewStartDate(new Date(new Date().getFullYear(), 0, 1)); }} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${granularity === 'month' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Month</button>
+            <div className="bg-gray-100 p-1 rounded-lg flex w-full sm:w-auto overflow-x-auto overflow-y-hidden no-scrollbar">
+               <button onClick={() => { setGranularity('day'); setViewStartDate(new Date()); }} className={`flex-1 sm:flex-none justify-center px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap ${granularity === 'day' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Day</button>
+               <button onClick={() => { setGranularity('week'); setViewStartDate(getMonday(new Date())); }} className={`flex-1 sm:flex-none justify-center px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap ${granularity === 'week' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Week</button>
+               <button onClick={() => { setGranularity('month'); setViewStartDate(new Date(new Date().getFullYear(), 0, 1)); }} className={`flex-1 sm:flex-none justify-center px-3 py-1.5 text-xs font-medium rounded-md transition-all whitespace-nowrap ${granularity === 'month' ? 'bg-white shadow text-blue-600' : 'text-gray-500 hover:text-gray-700'}`}>Month</button>
             </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 w-full lg:w-auto justify-end">
             <button 
               onClick={handleToday}
               className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50 shadow-sm transition-colors"
@@ -485,20 +544,22 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
               Today
             </button>
 
-            <button 
-              onClick={() => setIsAddModalOpen(true)}
-              className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-700 flex items-center shadow-sm transition-colors"
-            >
-              <Plus className="w-3 h-3 mr-1" /> Add
-            </button>
+            {!readOnly && (
+              <button 
+                onClick={() => setIsAddModalOpen(true)}
+                className="bg-blue-600 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-blue-700 flex items-center shadow-sm transition-colors"
+              >
+                <Plus className="w-3 h-3 mr-1" /> Add
+              </button>
+            )}
         </div>
       </div>
       
       {!filterProjectId && viewMode === 'bookings' && (
-        <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex gap-2 overflow-x-auto no-scrollbar">
+        <div className="px-4 py-2 bg-gray-50 border-b border-gray-200 flex gap-2 overflow-x-auto overflow-y-hidden no-scrollbar">
             <button onClick={() => setColorMode('project')} className={`px-2 py-0.5 text-[10px] rounded border transition-all ${colorMode === 'project' ? 'bg-white border-gray-300 shadow-sm font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>By Project</button>
             <button onClick={() => setColorMode('status')} className={`px-2 py-0.5 text-[10px] rounded border transition-all ${colorMode === 'status' ? 'bg-white border-gray-300 shadow-sm font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>By Status</button>
-            <button onClick={() => setColorMode('billable')} className={`px-2 py-0.5 text-[10px] rounded border transition-all ${colorMode === 'billable' ? 'bg-white border-gray-300 shadow-sm font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>By Billable</button>
+            <button onClick={() => setColorMode('billable')} className={`px-2 py-0.5 text-[10px] rounded border transition-all ${colorMode === 'billable' ? 'bg-white border-gray-300 shadow-sm font-medium' : 'border-transparent text-gray-500 hover:text-gray-700'}`}>By Billable Type</button>
         </div>
       )}
 
@@ -676,6 +737,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                                     timelineEnd={timelineEnd}
                                     onClick={setEditingAllocation}
                                     onResizeEnd={handleResizeEnd}
+                                    readOnly={readOnly}
                                   />
                                 ))}
                                 {cellLeaves.map(leave => (
@@ -786,6 +848,18 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                             <option value="Provisional">Provisional</option>
                         </select>
                     </div>
+                 </div>
+
+                 <div>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Billable Type</label>
+                    <select 
+                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={editingAllocation.billableType}
+                        onChange={e => setEditingAllocation({...editingAllocation, billableType: e.target.value as BillableType})}
+                    >
+                        <option value="Productive">Productive (Billable)</option>
+                        <option value="Investment">Investment (Non-Billable)</option>
+                    </select>
                  </div>
 
                  <div>
@@ -912,6 +986,18 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                     </div>
                  </div>
 
+                 <div>
+                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Billable Type</label>
+                    <select 
+                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={allocForm.billableType}
+                        onChange={e => setAllocForm({...allocForm, billableType: e.target.value as BillableType})}
+                    >
+                        <option value="Productive">Productive (Billable)</option>
+                        <option value="Investment">Investment (Non-Billable)</option>
+                    </select>
+                 </div>
+
                  <div className="flex gap-3 pt-4 border-t border-gray-100">
                     <div className="flex-1" />
                     <button 
@@ -923,9 +1009,10 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                     </button>
                     <button 
                         type="submit"
-                        className="px-6 py-3 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-xl shadow-lg shadow-blue-200 transition-all"
+                        disabled={processing}
+                        className="px-6 py-3 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-xl shadow-lg shadow-blue-200 transition-all disabled:opacity-50"
                     >
-                        Create Booking
+                        {processing ? 'Creating...' : 'Create Booking'}
                     </button>
                  </div>
               </form>

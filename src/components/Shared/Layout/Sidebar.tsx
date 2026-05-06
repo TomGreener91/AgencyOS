@@ -1,7 +1,7 @@
 
 import React from 'react';
 import { LayoutDashboard, Users, Briefcase, Calendar, PieChart, Settings, LogOut, X, Shield, MessageSquare, Monitor } from 'lucide-react';
-import { Staff } from '../../../types';
+import { Staff, PermissionId } from '../../../types';
 
 interface SidebarProps {
   activePage: string;
@@ -10,19 +10,20 @@ interface SidebarProps {
   onClose: () => void;
   currentUser?: Staff;
   onLogout?: () => void;
+  permissions?: PermissionId[];
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, isOpen, onClose, currentUser, onLogout }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, isOpen, onClose, currentUser, onLogout, permissions = [] }) => {
   const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'crm', label: 'CRM', icon: Users },
-    { id: 'engagements', label: 'Engagements', icon: MessageSquare },
-    { id: 'projects', label: 'Projects', icon: Briefcase },
-    { id: 'resources', label: 'Resourcing', icon: Calendar },
-    { id: 'hardware', label: 'Hardware', icon: Monitor },
-    { id: 'leave', label: 'Leave', icon: Settings },
-    { id: 'admin', label: 'Admin', icon: Shield },
-  ];
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, pageId: 'dashboard' },
+    { id: 'crm', label: 'CRM', icon: Users, pageId: 'crm' },
+    { id: 'engagements', label: 'Engagements', icon: MessageSquare, pageId: 'engagements' },
+    { id: 'projects', label: 'Projects', icon: Briefcase, pageId: 'projects' },
+    { id: 'resources', label: 'Resourcing', icon: Calendar, pageId: 'resources' },
+    { id: 'view_hardware', label: 'Hardware', icon: Monitor, pageId: 'hardware' },
+    { id: 'leave', label: 'Leave', icon: Settings, pageId: 'leave' },
+    { id: 'admin', label: 'Admin', icon: Shield, pageId: 'admin' },
+  ].filter(item => permissions.includes(item.id as PermissionId));
 
   return (
     <>
@@ -49,11 +50,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, isOpen
         <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activePage === item.id;
+            const isActive = activePage === item.pageId;
             return (
               <button
                 key={item.id}
-                onClick={() => onNavigate(item.id)}
+                onClick={() => onNavigate(item.pageId)}
                 className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
                   isActive
                     ? 'bg-blue-600 text-white'

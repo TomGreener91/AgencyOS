@@ -1,5 +1,25 @@
 
-import { Sector, Client, Team, Staff, Project, Allocation, LeaveRequest, Timesheet, Quote, RateCardItem, StaffHistory, Engagement, QuoteTemplate, Region, Office, HardwareItem } from '../types';
+import { Sector, Client, Team, Staff, Project, Allocation, LeaveRequest, Timesheet, Quote, StaffRole, StaffHistory, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission } from '../types';
+
+// --- PERMISSIONS ---
+export const PERMISSIONS: Permission[] = [
+  {
+    id: 'perm_admin',
+    name: 'Administrator',
+    permissions: [
+      'dashboard', 'crm', 'manage_crm', 'engagements', 'manage_engagements', 
+      'projects', 'manage_projects', 'resources', 'manage_resources', 
+      'view_hardware', 'checkout_hardware', 'manage_hardware', 'leave', 'approve_leave', 'admin', 'view_financials'
+    ]
+  },
+  {
+    id: 'perm_user',
+    name: 'Standard User',
+    permissions: [
+        'dashboard', 'crm', 'engagements', 'projects', 'resources', 'view_hardware', 'checkout_hardware', 'leave'
+    ]
+  }
+];
 
 // --- SECTORS ---
 export const SECTORS: Sector[] = [
@@ -33,24 +53,25 @@ export const TEAMS: Team[] = [
 
 // --- STAFF (10 Members) ---
 // Note: Allowances are now in hours. e.g. 25 days * 8 hours = 200 hours.
+// Each year tracks base, brought forward, sold, and carry over.
 export const STAFF: Staff[] = [
   { 
-    id: 'st_10', fullName: 'Ron Swanson', email: 'ron@agency.com', teamId: 'team_cs', officeId: 'off_man', jobTitle: 'Project Director', workingDays: [1, 2, 3, 4], systemRole: 'Admin', 
-    allowances: [{ year: 2025, hours: 240 }, { year: 2026, hours: 240 }], startDate: '2024-01-01'
+    id: 'st_10', fullName: 'Ron Swanson', email: 'ron@agency.com', teamId: 'team_cs', officeId: 'off_man', jobTitle: 'Project Director', workingDays: [1, 2, 3, 4], permissionId: 'perm_admin', 
+    allowances: [{ year: 2025, base: 240, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 240, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
   },
   { 
-    id: 'st_9', fullName: 'Leslie Knope', email: 'leslie@agency.com', teamId: 'team_cs', officeId: 'off_lon', jobTitle: 'Account Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_10', systemRole: 'User', 
-    allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-01-01'
+    id: 'st_9', fullName: 'Leslie Knope', email: 'leslie@agency.com', teamId: 'team_cs', officeId: 'off_lon', jobTitle: 'Account Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_10', permissionId: 'perm_user', 
+    allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
   },
   
-  { id: 'st_1', fullName: 'Sarah Jenkins', email: 'sarah@agency.com', teamId: 'team_strat', officeId: 'off_lon', jobTitle: 'Strategy Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-03-01' },
-  { id: 'st_2', fullName: 'Mike Ross', email: 'mike@agency.com', teamId: 'team_create', officeId: 'off_man', jobTitle: 'Senior Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-02-15' },
-  { id: 'st_3', fullName: 'Jessica Pearson', email: 'jessica@agency.com', teamId: 'team_create', officeId: 'off_lon', jobTitle: 'Creative Director', workingDays: [1, 2, 3, 4], lineManagerId: 'st_10', systemRole: 'User', allowances: [{ year: 2025, hours: 224 }, { year: 2026, hours: 224 }], startDate: '2023-06-01' },
-  { id: 'st_4', fullName: 'Tom Haverford', email: 'tom@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Lead Developer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-01-01' },
-  { id: 'st_5', fullName: 'Ben Wyatt', email: 'ben@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Frontend Dev', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_4', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-05-01' },
-  { id: 'st_6', fullName: 'Andy Dwyer', email: 'andy@agency.com', teamId: 'team_motion', officeId: 'off_lon', jobTitle: 'Motion Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-04-01' },
-  { id: 'st_7', fullName: 'April Ludgate', email: 'april@agency.com', teamId: 'team_social', officeId: 'off_man', jobTitle: 'Social Manager', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-01-01' },
-  { id: 'st_8', fullName: 'Donna Meagle', email: 'donna@agency.com', teamId: 'team_social', officeId: 'off_ny', jobTitle: 'Content Creator', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', systemRole: 'User', allowances: [{ year: 2025, hours: 200 }, { year: 2026, hours: 200 }], startDate: '2024-01-01' },
+  { id: 'st_1', fullName: 'Sarah Jenkins', email: 'sarah@agency.com', teamId: 'team_strat', officeId: 'off_lon', jobTitle: 'Strategy Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-03-01' },
+  { id: 'st_2', fullName: 'Mike Ross', email: 'mike@agency.com', teamId: 'team_create', officeId: 'off_man', jobTitle: 'Senior Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-02-15' },
+  { id: 'st_3', fullName: 'Jessica Pearson', email: 'jessica@agency.com', teamId: 'team_create', officeId: 'off_lon', jobTitle: 'Creative Director', workingDays: [1, 2, 3, 4], lineManagerId: 'st_10', permissionId: 'perm_user', allowances: [{ year: 2025, base: 224, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 224, brought: 0, sold: 0, carryOver: 0 }], startDate: '2023-06-01' },
+  { id: 'st_4', fullName: 'Tom Haverford', email: 'tom@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Lead Developer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
+  { id: 'st_5', fullName: 'Ben Wyatt', email: 'ben@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Frontend Dev', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_4', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-05-01' },
+  { id: 'st_6', fullName: 'Andy Dwyer', email: 'andy@agency.com', teamId: 'team_motion', officeId: 'off_lon', jobTitle: 'Motion Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-04-01' },
+  { id: 'st_7', fullName: 'April Ludgate', email: 'april@agency.com', teamId: 'team_social', officeId: 'off_man', jobTitle: 'Social Manager', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
+  { id: 'st_8', fullName: 'Donna Meagle', email: 'donna@agency.com', teamId: 'team_social', officeId: 'off_ny', jobTitle: 'Content Creator', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
 ];
 
 // --- HARDWARE ---
@@ -64,8 +85,8 @@ export const HARDWARE: HardwareItem[] = [
   { id: 'hw_7', name: 'Magic Mouse 2', serialNumber: 'MM-001', type: 'Accessory', officeId: 'off_lon', assignedUserId: 'st_1', condition: 'Good' },
 ];
 
-// --- RATES ---
-export const RATE_CARDS: RateCardItem[] = [
+// --- STAFF ROLES (Job Role Rates) ---
+export const ROLES: StaffRole[] = [
   { id: 'rc_1', roleName: 'Strategy Director', band: 'Director', hourlyRate: 200, dailyRate: 1600, effectiveDate: '2025-01-01' },
   { id: 'rc_2', roleName: 'Creative Director', band: 'Director', hourlyRate: 180, dailyRate: 1440, effectiveDate: '2025-01-01' },
   { id: 'rc_3', roleName: 'Senior Designer', band: 'Senior', hourlyRate: 140, dailyRate: 1120, effectiveDate: '2025-01-01' },
@@ -126,212 +147,227 @@ export const CLIENTS: Client[] = [
     type: 'Company',
     sectorId: 'sec_health', 
     contactEmail: 'info@medicare.org', 
-    status: 'Prospect', 
+    status: 'Active', 
     ownerIds: ['st_1'],
+    contacts: [{ id: 'cc_3', name: 'Dr. Gregory', role: 'Head of IT', email: 'greg@medicare.org', isPrimary: true }]
+  },
+  {
+    id: 'cl_auto',
+    name: 'Velocity Motors',
+    type: 'Company',
+    sectorId: 'sec_tech',
+    contactEmail: 'sales@velocity.com',
+    status: 'Prospect',
+    ownerIds: ['st_9'],
     contacts: []
   }
 ];
 
-// --- PROJECTS (Sep 2025 - Mar 2026) ---
+// --- PROJECTS ---
+// Current Date: 2026-05-05
+// 3 Weeks Ago: 2026-04-14
 export const PROJECTS: Project[] = [
-  // 1. Completed Project (Sep - Nov)
+  // Existing Historical
+  { id: 'prj_1', clientId: 'cl_tech', name: 'Q4 Brand Audit', description: 'Comprehensive brand review.', status: 'Closed', closureType: 'Won', startDate: '2025-09-01', dueDate: '2025-11-30', totalBudgetValue: 45000, estimatedBudgetValue: 45000, defaultUpliftMultiplier: 1.6, color: '#10b981' },
+  { id: 'prj_2', clientId: 'cl_retail', name: 'Holiday Campaign 2025', description: 'Christmas social & digital push.', status: 'Closed', closureType: 'Won', startDate: '2025-10-15', dueDate: '2025-12-20', totalBudgetValue: 85000, estimatedBudgetValue: 80000, defaultUpliftMultiplier: 1.8, color: '#f43f5e' },
+
+  // Active Projects starting 3 weeks ago
   { 
-    id: 'prj_1', 
+    id: 'prj_new_1', 
     clientId: 'cl_tech', 
-    name: 'Q4 Brand Audit', 
-    description: 'Comprehensive brand review.', 
-    status: 'Closed', 
-    closureType: 'Won',
-    startDate: '2025-09-01', 
-    dueDate: '2025-11-30', 
-    totalBudgetValue: 45000, 
-    estimatedBudgetValue: 45000, 
-    defaultUpliftMultiplier: 1.6, 
-    color: '#10b981',
-    closureReason: 'Delivered successfully on time.'
-  },
-  
-  // 2. Completed Project (Oct - Dec)
-  { 
-    id: 'prj_2', 
-    clientId: 'cl_retail', 
-    name: 'Holiday Campaign 2025', 
-    description: 'Christmas social & digital push.', 
-    status: 'Closed', 
-    closureType: 'Won',
-    startDate: '2025-10-15', 
-    dueDate: '2025-12-20', 
-    totalBudgetValue: 85000, 
-    estimatedBudgetValue: 80000, 
-    defaultUpliftMultiplier: 1.8, 
-    color: '#f43f5e'
-  },
-
-  // 3. Active (In Process) (Nov - Mar)
-  { 
-    id: 'prj_3', 
-    clientId: 'cl_retail', 
-    name: 'E-Commerce Platform Rebuild', 
-    description: 'Frontend overhaul.', 
+    name: 'AI Integration Sprint', 
+    description: 'Implementing LLM wrappers for internal tools.', 
     status: 'Active', 
-    startDate: '2025-11-01', 
-    dueDate: '2026-03-15', 
-    totalBudgetValue: 150000, 
-    estimatedBudgetValue: 150000, 
+    startDate: '2026-04-14', 
+    dueDate: '2026-06-30', 
+    totalBudgetValue: 65000, 
+    estimatedBudgetValue: 65000, 
     defaultUpliftMultiplier: 2.0, 
-    color: '#3b82f6'
+    color: '#06b6d4' 
   },
-
-  // 4. Active (In Process) (Dec - Feb)
   { 
-    id: 'prj_4', 
-    clientId: 'cl_fin', 
-    name: 'Corporate Explainer Video', 
-    description: 'Motion graphics for internal comms.', 
-    status: 'Active', 
-    startDate: '2025-12-01', 
-    dueDate: '2026-02-28', 
-    totalBudgetValue: 35000, 
-    estimatedBudgetValue: 35000, 
-    defaultUpliftMultiplier: 1.6, 
-    color: '#8b5cf6'
-  },
-
-  // 5. Cancelled (Jan)
-  { 
-    id: 'prj_5', 
-    clientId: 'cl_tech', 
-    name: 'Q1 Innovation Workshop', 
-    description: 'Product ideation sprint.', 
-    status: 'Closed', 
-    closureType: 'Cancelled',
-    closureReason: 'Budget Constraints: Client cut budget for Q1 innovation.',
-    startDate: '2026-01-10', 
-    dueDate: '2026-01-25', 
-    totalBudgetValue: 12000, 
-    estimatedBudgetValue: 12000, 
-    defaultUpliftMultiplier: 1.6, 
-    color: '#94a3b8'
-  },
-
-  // 6. Quoting (Feb - Mar)
-  { 
-    id: 'prj_6', 
-    clientId: 'cl_fin', 
-    name: '2026 Strategy Roadmap', 
-    description: 'Annual strategic planning.', 
-    status: 'Quoting', 
-    startDate: '2026-02-01', 
-    dueDate: '2026-03-30', 
-    totalBudgetValue: 0, 
-    estimatedBudgetValue: 25000, 
-    defaultUpliftMultiplier: 2.0, 
-    color: '#f59e0b'
-  },
-
-  // 7. Signed Off / Not Started (Future Start: Feb 15)
-  { 
-    id: 'prj_7', 
+    id: 'prj_new_2', 
     clientId: 'cl_retail', 
-    name: 'Spring Social Assets', 
-    description: 'Production of static and motion assets.', 
+    name: 'Summer Refresh Lookbook', 
+    description: 'Digital assets for summer collection.', 
     status: 'Active', 
-    startDate: '2026-02-15', 
-    dueDate: '2026-03-31', 
-    totalBudgetValue: 20000, 
-    estimatedBudgetValue: 20000, 
+    startDate: '2026-04-20', 
+    dueDate: '2026-07-15', 
+    totalBudgetValue: 40000, 
+    estimatedBudgetValue: 40000, 
     defaultUpliftMultiplier: 1.6, 
-    color: '#ec4899'
+    color: '#f97316' 
   },
-  
-  // 8. Lead (Pipeline)
   { 
-    id: 'prj_8', 
+    id: 'prj_new_3', 
     clientId: 'cl_health', 
-    name: 'Website Audit', 
-    description: 'Performance and accessibility review.', 
-    status: 'Lead', 
-    startDate: '2026-03-01', 
-    dueDate: '2026-03-15', 
-    totalBudgetValue: 0, 
-    estimatedBudgetValue: 8000, 
-    defaultUpliftMultiplier: 1.6, 
-    color: '#6366f1'
-  }
+    name: 'Patient Portal UI Redesign', 
+    description: 'Accessibility-first mobile redesign.', 
+    status: 'Active', 
+    startDate: '2026-04-14', 
+    dueDate: '2026-08-01', 
+    totalBudgetValue: 95000, 
+    estimatedBudgetValue: 95000, 
+    defaultUpliftMultiplier: 1.8, 
+    color: '#8b5cf6' 
+  },
+  { 
+    id: 'prj_new_4', 
+    clientId: 'cl_fin', 
+    name: 'Compliance Dashboard', 
+    description: 'Internal tracking for new regulations.', 
+    status: 'Active', 
+    startDate: '2026-04-25', 
+    dueDate: '2026-07-20', 
+    totalBudgetValue: 120000, 
+    estimatedBudgetValue: 120000, 
+    defaultUpliftMultiplier: 2.0, 
+    color: '#ef4444' 
+  },
+
+  // Quoting
+  { id: 'prj_6', clientId: 'cl_fin', name: '2026 Strategy Roadmap', description: 'Annual strategic planning.', status: 'Quoting', startDate: '2026-05-15', dueDate: '2026-06-30', totalBudgetValue: 0, estimatedBudgetValue: 25000, defaultUpliftMultiplier: 2.0, color: '#f59e0b' },
+  { id: 'prj_lead_1', clientId: 'cl_auto', name: 'Electric Launch Assets', description: 'CGI and social campaign.', status: 'Lead', startDate: '2026-06-01', dueDate: '2026-08-30', totalBudgetValue: 0, estimatedBudgetValue: 150000, defaultUpliftMultiplier: 1.8, color: '#334155' }
 ];
 
 // --- ALLOCATIONS ---
-// Mapping staff to projects based on dates and roles
+// Covering 3 weeks ago to 2 months from now (~2026-07-05)
 export const ALLOCATIONS: Allocation[] = [
-  // 1. Q4 Brand Audit (Sep-Nov) - Sarah (Strat) & Mike (Design)
-  { id: 'al_1', projectId: 'prj_1', staffId: 'st_1', hours: 40, startDate: '2025-09-01', endDate: '2025-09-30', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_2', projectId: 'prj_1', staffId: 'st_2', hours: 80, startDate: '2025-10-01', endDate: '2025-11-15', status: 'Confirmed', billableType: 'Billable' },
+  // AI Integration (Apr 14 - Jun 30)
+  { id: 'al_new_1', projectId: 'prj_new_1', staffId: 'st_4', hours: 160, startDate: '2026-04-14', endDate: '2026-06-30', status: 'Confirmed', billableType: 'Productive' }, // Tom
+  { id: 'al_new_2', projectId: 'prj_new_1', staffId: 'st_5', hours: 160, startDate: '2026-04-14', endDate: '2026-06-30', status: 'Confirmed', billableType: 'Productive' }, // Ben
   
-  // 2. Holiday Campaign (Oct-Dec) - Jessica (Creative) & April (Social) & Donna (Content)
-  { id: 'al_3', projectId: 'prj_2', staffId: 'st_3', hours: 60, startDate: '2025-10-15', endDate: '2025-11-30', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_4', projectId: 'prj_2', staffId: 'st_7', hours: 100, startDate: '2025-11-01', endDate: '2025-12-20', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_5', projectId: 'prj_2', staffId: 'st_8', hours: 80, startDate: '2025-11-01', endDate: '2025-12-15', status: 'Confirmed', billableType: 'Billable' },
+  // Summer Refresh (Apr 20 - Jul 15)
+  { id: 'al_new_3', projectId: 'prj_new_2', staffId: 'st_2', hours: 120, startDate: '2026-04-20', endDate: '2026-07-15', status: 'Confirmed', billableType: 'Productive' }, // Mike
+  { id: 'al_new_4', projectId: 'prj_new_2', staffId: 'st_6', hours: 80, startDate: '2026-05-01', endDate: '2026-07-05', status: 'Confirmed', billableType: 'Productive' }, // Andy
+  { id: 'al_new_5', projectId: 'prj_new_2', staffId: 'st_8', hours: 100, startDate: '2026-04-20', endDate: '2026-07-15', status: 'Confirmed', billableType: 'Productive' }, // Donna
+  
+  // Patient Portal (Apr 14 - Aug 1)
+  { id: 'al_new_6', projectId: 'prj_new_3', staffId: 'st_3', hours: 200, startDate: '2026-04-14', endDate: '2026-07-05', status: 'Confirmed', billableType: 'Productive' }, // Jessica
+  { id: 'al_new_7', projectId: 'prj_new_3', staffId: 'st_1', hours: 40, startDate: '2026-05-01', endDate: '2026-06-01', status: 'Confirmed', billableType: 'Productive' }, // Sarah
+  { id: 'al_new_8', projectId: 'prj_new_3', staffId: 'st_9', hours: 30, startDate: '2026-04-14', endDate: '2026-07-30', status: 'Confirmed', billableType: 'Productive' }, // Leslie
 
-  // 3. E-Comm Platform (Nov-Mar) - Tom (Lead Dev) & Ben (FE Dev) & Mike (Design)
-  { id: 'al_6', projectId: 'prj_3', staffId: 'st_4', hours: 300, startDate: '2025-11-01', endDate: '2026-03-15', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_7', projectId: 'prj_3', staffId: 'st_5', hours: 300, startDate: '2025-11-15', endDate: '2026-03-15', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_8', projectId: 'prj_3', staffId: 'st_2', hours: 100, startDate: '2025-11-01', endDate: '2026-01-31', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_9', projectId: 'prj_3', staffId: 'st_10', hours: 50, startDate: '2025-11-01', endDate: '2026-03-15', status: 'Confirmed', billableType: 'Non-Billable', notes: 'Project Oversight' },
-
-  // 4. Corporate Video (Dec-Feb) - Andy (Motion) & Leslie (Account)
-  { id: 'al_10', projectId: 'prj_4', staffId: 'st_6', hours: 120, startDate: '2025-12-01', endDate: '2026-02-20', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_11', projectId: 'prj_4', staffId: 'st_9', hours: 20, startDate: '2025-12-01', endDate: '2026-02-28', status: 'Confirmed', billableType: 'Billable' },
-
-  // 5. Cancelled Workshop (Jan) - Sarah (Strat) - Was confirmed then cancelled
-  { id: 'al_12', projectId: 'prj_5', staffId: 'st_1', hours: 10, startDate: '2026-01-10', endDate: '2026-01-15', status: 'Confirmed', billableType: 'Billable' },
-
-  // 6. Strategy Roadmap (Quoting - Feb-Mar) - Sarah (Strat) - Provisional
-  { id: 'al_13', projectId: 'prj_6', staffId: 'st_1', hours: 60, startDate: '2026-02-01', endDate: '2026-03-30', status: 'Provisional', billableType: 'Billable' },
-
-  // 7. Spring Assets (Future Active - Feb-Mar) - Mike (Design) & Donna (Content)
-  { id: 'al_14', projectId: 'prj_7', staffId: 'st_2', hours: 40, startDate: '2026-02-15', endDate: '2026-03-15', status: 'Confirmed', billableType: 'Billable' },
-  { id: 'al_15', projectId: 'prj_7', staffId: 'st_8', hours: 40, startDate: '2026-02-20', endDate: '2026-03-31', status: 'Confirmed', billableType: 'Billable' },
+  // Compliance (Apr 25 - Jul 20)
+  { id: 'al_new_9', projectId: 'prj_new_4', staffId: 'st_4', hours: 80, startDate: '2026-05-15', endDate: '2026-07-05', status: 'Confirmed', billableType: 'Productive' }, // Tom (Shared)
+  { id: 'al_new_10', projectId: 'prj_new_4', staffId: 'st_7', hours: 140, startDate: '2026-04-25', endDate: '2026-07-20', status: 'Confirmed', billableType: 'Productive' }, // April
+  { id: 'al_new_11', projectId: 'prj_new_4', staffId: 'st_10', hours: 40, startDate: '2026-04-25', endDate: '2026-07-20', status: 'Confirmed', billableType: 'Investment' }, // Ron (Oversight)
+  
+  // Internal/Admin Bookings
+  { id: 'al_int_1', projectId: '', staffId: 'st_10', hours: 80, startDate: '2026-05-01', endDate: '2026-07-31', status: 'Confirmed', billableType: 'Investment', notes: 'Mgmt Admin' }
 ];
 
 // --- ENGAGEMENTS ---
 export const ENGAGEMENTS: Engagement[] = [
-  { id: 'eng_1', clientId: 'cl_tech', date: '2025-08-15', type: 'Meeting', subject: 'Q4 Planning', notes: 'Initial scope for audit discussed.', internalAttendeeIds: ['st_1', 'st_9'], externalAttendeeNames: ['Elon M.'], actionItems: 'Send Proposal' },
-  { id: 'eng_2', clientId: 'cl_retail', date: '2025-10-01', type: 'Call', subject: 'Holiday Kickoff', notes: 'Creative brief confirmed.', internalAttendeeIds: ['st_3', 'st_10'], externalAttendeeNames: ['Jeff B.'] },
-  { id: 'eng_3', clientId: 'cl_fin', date: '2025-11-20', type: 'Email', subject: 'Video Stylescapes', notes: 'Client approved option B.', internalAttendeeIds: ['st_6', 'st_9'], externalAttendeeNames: ['Procurement'] },
-  { id: 'eng_4', clientId: 'cl_tech', date: '2026-01-08', type: 'Call', subject: 'Cancellation Notice', notes: 'Client informed us of budget cuts for the workshop.', internalAttendeeIds: ['st_1'], externalAttendeeNames: ['Elon M.'] },
+  { id: 'eng_1', clientId: 'cl_tech', date: '2026-04-14', type: 'Meeting', subject: 'LLM Strategy', notes: 'Defined the core wrappers for the AI sprint.', internalAttendeeIds: ['st_4', 'st_9'], externalAttendeeNames: ['Elon M.'], actionItems: 'Setup repo' },
+  { id: 'eng_new_1', clientId: 'cl_health', date: '2026-04-28', type: 'Call', subject: 'Accessibility Check', notes: 'Dr. Gregory reviewed the initial wireframes.', internalAttendeeIds: ['st_3', 'st_1'], externalAttendeeNames: ['Dr. Gregory'] },
+  { id: 'eng_new_2', clientId: 'cl_auto', date: '2026-05-02', type: 'Meeting', subject: 'Intro Meeting', notes: 'Prospecting for the EV launch campaign.', internalAttendeeIds: ['st_9'], externalAttendeeNames: ['Sarah Green (CMO)'] },
 ];
 
 // --- QUOTES ---
-// Just one sample quote to make the UI populated
 export const QUOTES: Quote[] = [
   { 
-    id: 'qt_1', 
-    quoteGroupId: 'qg_1',
-    projectId: 'prj_3', 
+    id: 'qt_new_1', 
+    quoteGroupId: 'qg_new_1',
+    projectId: 'prj_new_1', 
     version: 1, 
-    description: 'E-Comm Rebuild Estimate', 
+    description: 'AI Sprint V1', 
     status: 'Approved', 
-    dateCreated: '2025-10-25',
+    dateCreated: '2026-04-10',
     items: [
-      { id: 'qi_1', roleId: 'rc_4', roleName: 'Lead Developer', band: 'Senior', hours: 300, rate: 160, total: 48000, sectionId: 'sec_dev' },
-      { id: 'qi_2', roleId: 'rc_5', roleName: 'Frontend Dev', band: 'Mid', hours: 300, rate: 110, total: 33000, sectionId: 'sec_dev' }
+      { id: 'qi_3', roleId: 'rc_4', roleName: 'Lead Developer', band: 'Senior', hours: 200, rate: 160, total: 32000, sectionId: 's_dev' },
+      { id: 'qi_4', roleId: 'rc_5', roleName: 'Frontend Dev', band: 'Mid', hours: 150, rate: 110, total: 16500, sectionId: 's_dev' }
     ],
-    sections: [{ id: 'sec_dev', name: 'Development' }],
+    sections: [{ id: 's_dev', name: 'Platform Development' }],
     percentageItems: [],
     expenses: [],
-    config: { upliftMultiplier: 2.0, contingencyPercent: 10, quoteDate: '2025-10-25' },
-    baseLaborCost: 81000,
+    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-10' },
+    baseLaborCost: 48500,
     percentageLaborCost: 0,
-    upliftedLaborCost: 162000,
+    upliftedLaborCost: 97000,
     totalExpenses: 0,
-    contingencyAmount: 16200,
-    totalAmount: 178200 // Roughly matches budget
+    contingencyAmount: 4850,
+    totalAmount: 101850
+  },
+  { 
+    id: 'qt_new_2', 
+    quoteGroupId: 'qg_new_2',
+    projectId: 'prj_new_2', 
+    version: 1, 
+    description: 'Summer Refresh Initial Quote', 
+    status: 'Approved', 
+    dateCreated: '2026-04-15',
+    items: [
+      { id: 'qi_5', roleId: 'rc_3', roleName: 'Senior Designer', band: 'Senior', hours: 120, rate: 140, total: 16800, sectionId: 's_exec' }
+    ],
+    sections: [{ id: 's_exec', name: 'Execution' }],
+    percentageItems: [],
+    expenses: [],
+    config: { upliftMultiplier: 1.6, contingencyPercent: 5, quoteDate: '2026-04-15' },
+    baseLaborCost: 16800,
+    percentageLaborCost: 0,
+    upliftedLaborCost: 26880,
+    totalExpenses: 0,
+    contingencyAmount: 1344,
+    totalAmount: 28224
+  },
+  { 
+    id: 'qt_new_3', 
+    quoteGroupId: 'qg_new_3',
+    projectId: 'prj_new_3', 
+    version: 1, 
+    description: 'Portal Redesign V1', 
+    status: 'Approved', 
+    dateCreated: '2026-04-12',
+    items: [
+      { id: 'qi_6', roleId: 'rc_2', roleName: 'Creative Director', band: 'Director', hours: 40, rate: 180, total: 7200, sectionId: 's_creative' },
+      { id: 'qi_7', roleId: 'rc_3', roleName: 'Senior Designer', band: 'Senior', hours: 160, rate: 140, total: 22400, sectionId: 's_creative' }
+    ],
+    sections: [{ id: 's_creative', name: 'Creative Phase' }],
+    percentageItems: [],
+    expenses: [],
+    config: { upliftMultiplier: 1.8, contingencyPercent: 5, quoteDate: '2026-04-12' },
+    baseLaborCost: 29600,
+    percentageLaborCost: 0,
+    upliftedLaborCost: 53280,
+    totalExpenses: 0,
+    contingencyAmount: 2664,
+    totalAmount: 55944
+  },
+  { 
+    id: 'qt_new_4', 
+    quoteGroupId: 'qg_new_4',
+    projectId: 'prj_new_4', 
+    version: 1, 
+    description: 'Compliance Tool Quote', 
+    status: 'Approved', 
+    dateCreated: '2026-04-20',
+    items: [
+      { id: 'qi_8', roleId: 'rc_4', roleName: 'Lead Developer', band: 'Senior', hours: 300, rate: 160, total: 48000 }
+    ],
+    percentageItems: [],
+    expenses: [],
+    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-20' },
+    baseLaborCost: 48000,
+    percentageLaborCost: 0,
+    upliftedLaborCost: 96000,
+    totalExpenses: 0,
+    contingencyAmount: 4800,
+    totalAmount: 100800
   }
 ];
 
+// --- LEAVE ---
 export const LEAVE_REQUESTS: LeaveRequest[] = [
-  { id: 'lv_1', staffId: 'st_4', startDate: '2025-12-24', endDate: '2026-01-02', totalHours: 64, leaveType: 'Annual', status: 'Approved' },
-  { id: 'lv_2', staffId: 'st_7', startDate: '2025-12-20', endDate: '2025-12-31', totalHours: 72, leaveType: 'Annual', status: 'Pending' },
+  { id: 'lv_new_1', staffId: 'st_1', startDate: '2026-06-15', endDate: '2026-06-25', totalHours: 80, leaveType: 'Annual', status: 'Approved' },
+  { id: 'lv_new_2', staffId: 'st_5', startDate: '2026-07-06', endDate: '2026-07-10', totalHours: 40, leaveType: 'Annual', status: 'Pending' },
+  { id: 'lv_curr_1', staffId: 'st_2', startDate: '2026-05-15', endDate: '2026-05-18', totalHours: 16, leaveType: 'Unpaid', status: 'Approved' },
+];
+
+// --- EXPENSES ---
+export const PROJECT_EXPENSES: ProjectExpense[] = [
+  { id: 'pexp_1', projectId: 'prj_new_1', description: 'API Subscription (OpenAI)', amount: 250, date: '2026-04-20', category: 'Software' },
+  { id: 'pexp_2', projectId: 'prj_new_1', description: 'Cloud Credits', amount: 500, date: '2026-05-01', category: 'Software' },
+  { id: 'pexp_3', projectId: 'prj_new_3', description: 'Accessibility Testing Kit', amount: 1200, date: '2026-04-25', category: 'Equipment' },
 ];
 
 export const TIMESHEETS: Timesheet[] = []; // Empty for now

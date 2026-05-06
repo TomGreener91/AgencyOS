@@ -3,21 +3,25 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { LeaveRequest, Staff, LeaveType, Team, Office } from '../types';
-import { Calendar as CalendarIcon, Check, X, Plus, Edit2, Trash2, PieChart, Clock, Shield, Filter, User, ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react';
+import { LeaveRequest, Staff, LeaveType, Team, Office, PermissionId } from '../types';
+import { Calendar as CalendarIcon, Check, X, Plus, Edit2, Archive, PieChart, Clock, Shield, Filter, User, ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react';
 import { PieChart as RePieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
+import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
 interface LeavePageProps {
   currentUser: Staff;
+  permissions: PermissionId[];
 }
 
 const STANDARD_DAY_HOURS = 8;
 
-export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
+export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }) => {
+  const canApprove = permissions.includes('approve_leave') || permissions.includes('admin');
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [offices, setOffices] = useState<Office[]>([]);
+  const [loading, setLoading] = useState(true);
   
   const [activeTab, setActiveTab] = useState<'my_leave' | 'team_approvals' | 'all_leave' | 'balances'>('my_leave');
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
@@ -48,6 +52,7 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
   }, []);
 
   const fetchData = async () => {
+    setLoading(true);
     const [reqs, st, tm, off] = await Promise.all([
         dataService.getLeaveRequests(), 
         dataService.getStaff(),
@@ -58,6 +63,7 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
     setStaff(st);
     setTeams(tm);
     setOffices(off);
+    setLoading(false);
   };
 
   // --- Logic Helpers ---
@@ -129,8 +135,8 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
   }, [requests, currentUser, selectedYear]);
   
   const teamLeaves = useMemo(() => {
-      // If Admin, they can manage everyone's leave (including their own if needed, to avoid getting stuck)
-      if (currentUser.systemRole === 'Admin') {
+      // If user has approve permission, they can manage organization-wide leave
+      if (canApprove) {
           return requests;
       }
 
@@ -178,7 +184,14 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
 
     return filteredStaff.map(s => {
         // Allowance for selected year
-        const allowance = s.allowances?.find(a => a.year === selectedYear)?.hours || 0;
+        const sAllowances = Array.isArray(s.allowances) ? s.allowances : [];
+        const allowanceObj = sAllowances.find(a => a.year === selectedYear);
+        const allowance = allowanceObj ? (
+          (allowanceObj.base || 0) + 
+          (allowanceObj.brought || 0) - 
+          (allowanceObj.sold || 0) + 
+          (allowanceObj.carryOver || 0)
+        ) : 0;
 
         // Annual requests for this staff in this year (overlapping)
         const annualRequests = requests.filter(r => 
@@ -216,8 +229,14 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
   // Stats Calculation (Annual Leave Only, in Hours) for Current User
   const stats = useMemo(() => {
       // Find allowance for selected year
-      const allowanceObj = currentUser.allowances?.find(a => a.year === selectedYear);
-      const allowance = allowanceObj ? allowanceObj.hours : 0;
+      const myAllowances = Array.isArray(currentUser.allowances) ? currentUser.allowances : [];
+      const allowanceObj = myAllowances.find(a => a.year === selectedYear);
+      const allowance = allowanceObj ? (
+        (allowanceObj.base || 0) + 
+        (allowanceObj.brought || 0) - 
+        (allowanceObj.sold || 0) + 
+        (allowanceObj.carryOver || 0)
+      ) : 0;
       
       const takenHours = myLeaves
         .filter(r => r.leaveType === 'Annual' && r.status === 'Approved')
@@ -286,7 +305,14 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
         // Simple check for the start year allowance (approximate for simplicity in validation)
         // A more rigorous check would split the request and check both years' allowances if spanning.
         // For now, we warn based on the year of the start date.
-        const yearAllowance = currentUser.allowances?.find(a => a.year === startYear)?.hours || 0;
+        const myAllowances = Array.isArray(currentUser.allowances) ? currentUser.allowances : [];
+        const allowanceObj = myAllowances.find(a => a.year === startYear);
+        const yearAllowance = allowanceObj ? (
+          (allowanceObj.base || 0) + 
+          (allowanceObj.brought || 0) - 
+          (allowanceObj.sold || 0) + 
+          (allowanceObj.carryOver || 0)
+        ) : 0;
         
         const existingUsage = requests
             .filter(r => r.staffId === currentUser.id && r.leaveType === 'Annual' && r.id !== editingLeave?.id && r.status !== 'Rejected')
@@ -336,23 +362,33 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
 
   const pendingApprovalCount = teamLeaves.filter(r => r.status === 'Pending').length;
 
+  if (loading) return <LoadingScreen message="Loading leave data..." />;
+
   return (
     <div className="space-y-6 pb-20">
       
       {/* Header & Dashboard */}
       <div className="flex flex-col md:flex-row justify-between items-start gap-6">
           <div className="flex-1 w-full">
-              <div className="flex justify-between items-start">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">Leave Dashboard</h2>
-                    <p className="text-gray-500 mb-6">Manage your holidays and team absence.</p>
+                    <p className="text-gray-500">Manage your holidays and team absence.</p>
                   </div>
                   
                   {/* Year Selector */}
-                  <div className="flex items-center bg-white border border-gray-200 rounded-lg p-1 shadow-sm">
-                      <button onClick={() => setSelectedYear(y => y - 1)} className="p-2 hover:bg-gray-100 rounded text-gray-600"><ChevronLeft className="w-4 h-4" /></button>
-                      <span className="px-3 font-bold text-gray-800">{selectedYear}</span>
-                      <button onClick={() => setSelectedYear(y => y + 1)} className="p-2 hover:bg-gray-100 rounded text-gray-600"><ChevronRight className="w-4 h-4" /></button>
+                  <div className="flex items-center bg-white border border-gray-200 rounded-lg p-2 shadow-sm w-full sm:w-auto">
+                      <CalendarIcon className="w-4 h-4 text-gray-400 mr-2 shrink-0" />
+                      <select 
+                        className="bg-transparent border-none text-sm font-bold text-gray-800 focus:ring-0 cursor-pointer py-0 pr-8"
+                        value={selectedYear}
+                        onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                      >
+                        {[...Array(5)].map((_, i) => {
+                          const year = new Date().getFullYear() - 2 + i;
+                          return <option key={year} value={year}>{year}</option>
+                        })}
+                      </select>
                   </div>
               </div>
               
@@ -416,18 +452,18 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
                   <User className="w-4 h-4 mr-2" /> My Leave
               </button>
               
-              <button
+               <button
                   onClick={() => setActiveTab('team_approvals')}
                   className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'team_approvals' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
               >
                   <Check className="w-4 h-4 mr-2" /> 
-                  {currentUser.systemRole === 'Admin' ? 'Approvals (Admin)' : 'Team Approvals'}
+                  {canApprove ? 'Approvals (Admin)' : 'Team Approvals'}
                   {pendingApprovalCount > 0 && (
                       <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{pendingApprovalCount}</span>
                   )}
               </button>
 
-              {currentUser.systemRole === 'Admin' && (
+              {canApprove && (
                   <>
                     <button
                         onClick={() => setActiveTab('all_leave')}
@@ -496,8 +532,8 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
       {activeTab === 'team_approvals' && (
           <div className="space-y-4">
               <p className="text-sm text-gray-500">
-                  {currentUser.systemRole === 'Admin' 
-                    ? 'Manage leave requests for the entire organization (Admin Override).' 
+                  {canApprove 
+                    ? 'Manage leave requests for the entire organization.' 
                     : 'Manage leave requests for staff you line manage.'}
               </p>
               {teamLeaves.length === 0 ? (
@@ -612,7 +648,6 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
                             <tr>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Employee</th>
                                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Team</th>
-                                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Total (Hrs)</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Used (Hrs)</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Pending (Hrs)</th>
                                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Remaining</th>
@@ -630,7 +665,6 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
                                         <tr key={sb.id} className="hover:bg-gray-50">
                                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{sb.name}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{teamName}</td>
-                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900 font-medium">{sb.stats.allowance}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-blue-600">{sb.stats.taken}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-amber-600">{sb.stats.pending}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-right">
@@ -709,7 +743,7 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser }) => {
                     <div className="flex justify-between items-center pt-4 border-t border-gray-100">
                         {editingLeave ? (
                             <button type="button" onClick={() => handleDelete(editingLeave.id)} className="text-red-600 hover:text-red-800 text-sm font-medium flex items-center">
-                                <Trash2 className="w-4 h-4 mr-1" /> Withdraw
+                                <Archive className="w-4 h-4 mr-1" /> Withdraw
                             </button>
                         ) : <div></div>}
                         <div className="flex gap-2">
