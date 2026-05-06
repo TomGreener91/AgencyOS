@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../types';
+import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office, Quote } from '../types';
 import { 
   PoundSterling, Filter, Activity, Layout, List, ArrowRight, ClipboardList, CalendarRange, BarChart2, TrendingUp
 } from 'lucide-react';
@@ -34,6 +34,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [regions, setRegions] = useState<Region[]>([]);
   const [offices, setOffices] = useState<Office[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
   
   // Advanced Filter State
@@ -43,14 +44,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
 
   useEffect(() => {
     (async () => {
-        const [p, c, a, t, l, reg, off] = await Promise.all([
+        const [p, c, a, t, l, reg, off, q] = await Promise.all([
       dataService.getProjects(),
       dataService.getClients(),
       dataService.getAllocations(),
       dataService.getTeams(),
       dataService.getLeaveRequests(),
       dataService.getRegions(),
-      dataService.getOffices()
+      dataService.getOffices(),
+      dataService.getQuotesByProject('all')
     ]);
     
     setProjects(p);
@@ -60,6 +62,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
     setLeaveRequests(l);
     setRegions(reg);
     setOffices(off);
+    setQuotes(q || []);
     
     const staff = await dataService.getStaff();
     setStaff(staff);
@@ -221,6 +224,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
                 projects={projects} clients={clients} allocations={allocations} teams={teams} 
                 staff={staff} leaveRequests={leaveRequests} regions={regions} offices={offices} 
                 staffHistory={staffHistory} startDate={startDate} endDate={endDate}
+                quotes={quotes}
             />
          )}
 
@@ -236,6 +240,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
                 projects={projects} clients={clients} 
                 startDate={startDate} endDate={endDate} 
                 onNavigateToProject={onNavigateToProject}
+                quotes={quotes}
              />
          )}
          

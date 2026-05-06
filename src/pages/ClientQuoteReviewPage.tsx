@@ -47,9 +47,11 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
     const updatedQuote = { ...quote, status: 'Approved' as const };
     await dataService.updateQuote(updatedQuote);
     
-    // Potentially update Project Budget to match this approved quote if Lead/Quoting
+    // Transition project to Active if it was in Lead/Quoting stage
     if (project.status === 'Lead' || project.status === 'Quoting') {
-       await dataService.updateProject({ ...project, totalBudgetValue: updatedQuote.totalAmount, status: 'Active' });
+       const updatedProject = { ...project, status: 'Active' as const };
+       await dataService.updateProject(updatedProject);
+       setProject(updatedProject);
     }
 
     setQuote(updatedQuote);

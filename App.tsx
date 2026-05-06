@@ -134,7 +134,7 @@ const App: React.FC = () => {
     }
     
     const role = permissions.find(r => r.id === currentUser.permissionId);
-    if (role) return role.permissions;
+    if (role) return role.permissions || [];
     
     // If no permissionId is set, they get a minimal set of permissions (just dashboard)
     return ['dashboard'] as PermissionId[];

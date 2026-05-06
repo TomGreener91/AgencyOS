@@ -3,7 +3,8 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType, PermissionId } from '../types';
+import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType, PermissionId, Quote } from '../types';
+import { calculateApprovedProjectBudget } from '../utils/projectUtils';
 import { 
   ArrowLeft, Building2, Mail, Phone, Globe, MapPin, 
   Plus, Filter, X, User, Calendar, MessageSquare, Briefcase, CheckCircle, Users,
@@ -30,6 +31,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [engagements, setEngagements] = useState<Engagement[]>([]);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter State
@@ -88,14 +90,16 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
       dataService.getProjectsByClient(clientId),
       dataService.getSectors(),
       dataService.getStaff(),
-      dataService.getEngagementsByClient(clientId)
-    ]).then(([c, p, s, st, e]) => {
+      dataService.getEngagementsByClient(clientId),
+      dataService.getQuotesByProject('all') // Or filter by client if we had that, but standard is all and we filter
+    ]).then(([c, p, s, st, e, q]) => {
       setClient(c || null);
       if (c) setEditForm(c);
       setProjects(p);
       setSectors(s);
       setStaff(st);
       setEngagements(e);
+      setQuotes(q);
       setLoading(false);
     });
   }, [clientId]);
@@ -129,7 +133,6 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
         status: 'Lead',
         startDate: oppForm.startDate,
         dueDate: oppForm.dueDate,
-        totalBudgetValue: 0,
         estimatedBudgetValue: Number(oppForm.budget),
         defaultUpliftMultiplier: 1.6
       };
@@ -386,7 +389,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
   const upcomingProjects = filteredProjects.filter(p => ['Lead', 'Quoting'].includes(p.status));
   
   // 1. Lifetime Revenue (Total Won - Approved Budget)
-  const totalRevenue = wonProjects.reduce((sum, p) => sum + p.totalBudgetValue, 0);
+  const totalRevenue = wonProjects.reduce((sum, p) => {
+    const projectQuotes = quotes.filter(q => q.projectId === p.id);
+    return sum + calculateApprovedProjectBudget(projectQuotes);
+  }, 0);
   
   // 2. Win Rate (Won / (Won + Lost))
   // Ignore active/pipeline for Win Rate as they are undecided
@@ -394,7 +400,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
   const winRate = settledProjectsCount > 0 ? Math.round((wonProjects.length / settledProjectsCount) * 100) : 0;
   
   // 3. Pipeline Value (Approved Budget of Active projects)
-  const approvedPipelineValue = activeProjects.reduce((sum, p) => sum + p.totalBudgetValue, 0);
+  const approvedPipelineValue = activeProjects.reduce((sum, p) => {
+    const projectQuotes = quotes.filter(q => q.projectId === p.id);
+    return sum + calculateApprovedProjectBudget(projectQuotes);
+  }, 0);
   
   // 4. Estimated Upcoming (Estimated Budget of Leads)
   const estimatedUpcomingValue = upcomingProjects.reduce((sum, p) => sum + (p.estimatedBudgetValue || 0), 0);
@@ -528,7 +537,10 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                     <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-500">No projects found for this period.</td></tr>
                   ) : (
                     filteredProjects.map(p => {
-                      const displayValue = (p.status === 'Active' || p.status === 'Closed') ? p.totalBudgetValue : (p.estimatedBudgetValue || 0);
+                      const projectQuotes = quotes.filter(q => q.projectId === p.id);
+                      const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+                      const isSecure = p.status === 'Active' || p.status === 'Closed';
+                      const displayValue = isSecure ? approvedBudget : (p.estimatedBudgetValue || 0);
                       
                       return (
                         <tr 
@@ -540,7 +552,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                           <td className="px-4 py-3 text-gray-600">{new Date(p.startDate).toLocaleDateString('en-GB')} — {new Date(p.dueDate).toLocaleDateString('en-GB')}</td>
                           <td className="px-4 py-3 text-gray-900 font-medium">
                              £{displayValue?.toLocaleString()}
-                             {p.status !== 'Active' && p.status !== 'Closed' && <span className="text-xs text-gray-400 ml-1">(Est)</span>}
+                             {!isSecure && <span className="text-xs text-gray-400 ml-1">(Est)</span>}
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant={

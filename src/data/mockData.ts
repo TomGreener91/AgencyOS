@@ -168,8 +168,8 @@ export const CLIENTS: Client[] = [
 // 3 Weeks Ago: 2026-04-14
 export const PROJECTS: Project[] = [
   // Existing Historical
-  { id: 'prj_1', clientId: 'cl_tech', name: 'Q4 Brand Audit', description: 'Comprehensive brand review.', status: 'Closed', closureType: 'Won', startDate: '2025-09-01', dueDate: '2025-11-30', totalBudgetValue: 45000, estimatedBudgetValue: 45000, defaultUpliftMultiplier: 1.6, color: '#10b981' },
-  { id: 'prj_2', clientId: 'cl_retail', name: 'Holiday Campaign 2025', description: 'Christmas social & digital push.', status: 'Closed', closureType: 'Won', startDate: '2025-10-15', dueDate: '2025-12-20', totalBudgetValue: 85000, estimatedBudgetValue: 80000, defaultUpliftMultiplier: 1.8, color: '#f43f5e' },
+  { id: 'prj_1', clientId: 'cl_tech', name: 'Q4 Brand Audit', description: 'Comprehensive brand review.', status: 'Closed', closureType: 'Won', startDate: '2025-09-01', dueDate: '2025-11-30', estimatedBudgetValue: 45000, defaultUpliftMultiplier: 1.6, color: '#10b981' },
+  { id: 'prj_2', clientId: 'cl_retail', name: 'Holiday Campaign 2025', description: 'Christmas social & digital push.', status: 'Closed', closureType: 'Won', startDate: '2025-10-15', dueDate: '2025-12-20', estimatedBudgetValue: 80000, defaultUpliftMultiplier: 1.8, color: '#f43f5e' },
 
   // Active Projects starting 3 weeks ago
   { 
@@ -180,7 +180,6 @@ export const PROJECTS: Project[] = [
     status: 'Active', 
     startDate: '2026-04-14', 
     dueDate: '2026-06-30', 
-    totalBudgetValue: 65000, 
     estimatedBudgetValue: 65000, 
     defaultUpliftMultiplier: 2.0, 
     color: '#06b6d4' 
@@ -193,7 +192,6 @@ export const PROJECTS: Project[] = [
     status: 'Active', 
     startDate: '2026-04-20', 
     dueDate: '2026-07-15', 
-    totalBudgetValue: 40000, 
     estimatedBudgetValue: 40000, 
     defaultUpliftMultiplier: 1.6, 
     color: '#f97316' 
@@ -206,7 +204,6 @@ export const PROJECTS: Project[] = [
     status: 'Active', 
     startDate: '2026-04-14', 
     dueDate: '2026-08-01', 
-    totalBudgetValue: 95000, 
     estimatedBudgetValue: 95000, 
     defaultUpliftMultiplier: 1.8, 
     color: '#8b5cf6' 
@@ -219,15 +216,15 @@ export const PROJECTS: Project[] = [
     status: 'Active', 
     startDate: '2026-04-25', 
     dueDate: '2026-07-20', 
-    totalBudgetValue: 120000, 
     estimatedBudgetValue: 120000, 
     defaultUpliftMultiplier: 2.0, 
     color: '#ef4444' 
   },
 
   // Quoting
-  { id: 'prj_6', clientId: 'cl_fin', name: '2026 Strategy Roadmap', description: 'Annual strategic planning.', status: 'Quoting', startDate: '2026-05-15', dueDate: '2026-06-30', totalBudgetValue: 0, estimatedBudgetValue: 25000, defaultUpliftMultiplier: 2.0, color: '#f59e0b' },
-  { id: 'prj_lead_1', clientId: 'cl_auto', name: 'Electric Launch Assets', description: 'CGI and social campaign.', status: 'Lead', startDate: '2026-06-01', dueDate: '2026-08-30', totalBudgetValue: 0, estimatedBudgetValue: 150000, defaultUpliftMultiplier: 1.8, color: '#334155' }
+  { id: 'prj_6', clientId: 'cl_fin', name: '2026 Strategy Roadmap', description: 'Annual strategic planning.', status: 'Quoting', startDate: '2026-05-15', dueDate: '2026-06-30', estimatedBudgetValue: 25000, defaultUpliftMultiplier: 2.0, color: '#f59e0b' },
+  { id: 'prj_lead_1', clientId: 'cl_auto', name: 'Electric Launch Assets', description: 'CGI and social campaign.', status: 'Lead', startDate: '2026-06-01', dueDate: '2026-08-30', estimatedBudgetValue: 150000, defaultUpliftMultiplier: 1.8, color: '#334155' }
+
 ];
 
 // --- ALLOCATIONS ---
@@ -342,8 +339,9 @@ export const QUOTES: Quote[] = [
     status: 'Approved', 
     dateCreated: '2026-04-20',
     items: [
-      { id: 'qi_8', roleId: 'rc_4', roleName: 'Lead Developer', band: 'Senior', hours: 300, rate: 160, total: 48000 }
+      { id: 'qi_8', roleId: 'rc_4', roleName: 'Lead Developer', band: 'Senior', hours: 300, rate: 160, total: 48000, sectionId: 's_build' }
     ],
+    sections: [{ id: 's_build', name: 'Software Build' }],
     percentageItems: [],
     expenses: [],
     config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-20' },

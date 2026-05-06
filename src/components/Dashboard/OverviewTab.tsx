@@ -2,11 +2,11 @@
 import React, { useMemo } from 'react';
 import { Card } from '../Shared/UI/Card';
 import { Badge } from '../Shared/UI/Badge';
-import { Project, Client, Allocation, Team, Staff, LeaveRequest, Region, Office, StaffHistory } from '../../types';
+import { Project, Client, Allocation, Team, Staff, LeaveRequest, Region, Office, StaffHistory, Quote } from '../../types';
 import { CheckCircle, Activity, FileQuestion, Trophy, Users, MapPin, TrendingUp } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, BarChart, CartesianGrid, XAxis, YAxis, Bar } from 'recharts';
 import { getWorkingDaysCount, getStaffNetCapacity } from '../../utils/dashboardUtils';
-import { dataService } from '../../services/dataService'; // Assuming we need to fetch history if not passed, but props usually pass it
+import { calculateApprovedProjectBudget } from '../../utils/projectUtils';
 
 interface OverviewTabProps {
   projects: Project[];
@@ -18,12 +18,13 @@ interface OverviewTabProps {
   regions: Region[];
   offices: Office[];
   staffHistory: StaffHistory[];
+  quotes: Quote[];
   startDate: string;
   endDate: string;
 }
 
 export const OverviewTab: React.FC<OverviewTabProps> = ({
-  projects, clients, allocations, teams, staff, leaveRequests, staffHistory, regions, offices, startDate, endDate
+  projects, clients, allocations, teams, staff, leaveRequests, staffHistory, regions, offices, quotes, startDate, endDate
 }) => {
   
   // --- Filtering & Stats Logic ---
@@ -39,11 +40,14 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     });
 
     const calculatedStats = relevant.reduce((acc, p) => {
+        const projectQuotes = quotes.filter(q => q.projectId === p.id);
+        const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+
         if (p.status === 'Closed' && p.closureType === 'Won') {
-            acc.revenueDelivered += p.totalBudgetValue;
+            acc.revenueDelivered += approvedBudget;
             acc.wonCount++;
         } else if (p.status === 'Active') {
-            acc.revenueActive += p.totalBudgetValue;
+            acc.revenueActive += approvedBudget;
             acc.activeCount++;
             acc.wonCount++;
         } else if (p.status === 'Quoting' || p.status === 'Lead') {
@@ -59,7 +63,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     });
 
     return { filteredProjects: relevant, stats: calculatedStats };
-  }, [projects, startDate, endDate]);
+  }, [projects, quotes, startDate, endDate]);
 
   const totalSettled = stats.wonCount + stats.lostCount;
   const winRatio = totalSettled > 0 ? Math.round((stats.wonCount / totalSettled) * 100) : 0;
@@ -138,7 +142,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         .reduce((acc, p) => {
             if (p.status === 'Closed' && p.closureType !== 'Won') return acc;
             const isSecure = p.status === 'Active' || p.status === 'Closed';
-            return acc + (isSecure ? p.totalBudgetValue : (p.estimatedBudgetValue || 0));
+            const projectQuotes = quotes.filter(q => q.projectId === p.id);
+            const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+            return acc + (isSecure ? approvedBudget : (p.estimatedBudgetValue || 0));
         }, 0)
   })).filter(d => d.value > 0);
 

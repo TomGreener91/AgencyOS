@@ -3,8 +3,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Project, Client, ProjectStatus, PermissionId } from '../types';
+import { Project, Client, ProjectStatus, PermissionId, Quote } from '../types';
 import { ArrowRight, PoundSterling, Calendar, X, Plus, Globe, Search, Filter } from 'lucide-react';
+import { calculateApprovedProjectBudget } from '../utils/projectUtils';
 
 interface ProjectsPageProps {
   onManageProject: (projectId: string) => void;
@@ -15,6 +16,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
   const canManage = permissions.includes('manage_projects') || permissions.includes('admin');
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [allQuotes, setAllQuotes] = useState<Quote[]>([]);
   
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,10 +38,18 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
   });
 
   useEffect(() => {
-    Promise.all([dataService.getProjects(), dataService.getClients()])
-      .then(([p, c]) => {
+    // We want to fetch all projects, clients and their quotes to calculate budgets
+    Promise.all([
+      dataService.getProjects(), 
+      dataService.getClients(),
+      // In a real large app we might only fetch approved quotes for projects in view, 
+      // but for internal agency tools, fetching all approved quotes once is usually fine.
+      dataService.getQuotesByProject('all') // Need to add this or use collectionGroup
+    ])
+      .then(([p, c, q]) => {
         setProjects(p);
         setClients(c);
+        setAllQuotes(q || []);
       });
   }, []);
 
@@ -58,7 +68,6 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
         status: 'Lead', // Default status
         startDate: createForm.startDate || new Date().toISOString().split('T')[0],
         dueDate: createForm.dueDate || '',
-        totalBudgetValue: 0,
         estimatedBudgetValue: Number(createForm.estimatedBudgetValue),
         defaultUpliftMultiplier: Number(createForm.defaultUpliftMultiplier) || 1.6,
         isExternal: createForm.isExternal || false,
@@ -156,8 +165,11 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
       <div className="space-y-4">
         {filteredProjects.map(project => {
           const clientName = clients.find(c => c.id === project.clientId)?.name || 'Unknown Client';
-          // Use estimate if no quote yet
-          const displayValue = project.totalBudgetValue > 0 ? project.totalBudgetValue : (project.estimatedBudgetValue || 0);
+          
+          // Calculate approved budget dynamically
+          const projectQuotes = allQuotes.filter(q => q.projectId === project.id);
+          const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+          const displayValue = approvedBudget > 0 ? approvedBudget : (project.estimatedBudgetValue || 0);
           
           return (
             <Card key={project.id} className="transition-all hover:border-blue-300 group cursor-pointer border border-gray-200 shadow-sm hover:shadow-md">
@@ -193,7 +205,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
                     <div className="flex items-center whitespace-nowrap">
                       <PoundSterling className="w-4 h-4 mr-1 text-gray-400 shrink-0" />
                       Budget: £{displayValue?.toLocaleString()}
-                      {project.totalBudgetValue === 0 && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
+                      {approvedBudget === 0 && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
                     </div>
                   </div>
                 </div>

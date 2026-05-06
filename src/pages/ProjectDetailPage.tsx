@@ -269,15 +269,29 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   // --- Calculations ---
   
   const approvedBudget = useMemo(() => {
-    return quotes
-      .filter(q => q.status === 'Approved')
-      .reduce((sum, q) => sum + q.totalAmount, 0);
+    const approvedQuotes = quotes.filter(q => q.status === 'Approved');
+    const latestVersions: Record<string, Quote> = {};
+    
+    approvedQuotes.forEach(q => {
+      if (!latestVersions[q.quoteGroupId] || q.version > latestVersions[q.quoteGroupId].version) {
+        latestVersions[q.quoteGroupId] = q;
+      }
+    });
+
+    return Object.values(latestVersions).reduce((sum, q) => sum + q.totalAmount, 0);
   }, [quotes]);
 
   const approvedLevy = useMemo(() => {
-      return quotes
-        .filter(q => q.status === 'Approved')
-        .reduce((sum, q) => sum + (q.externalLevyAmount || 0), 0);
+    const approvedQuotes = quotes.filter(q => q.status === 'Approved');
+    const latestVersions: Record<string, Quote> = {};
+    
+    approvedQuotes.forEach(q => {
+      if (!latestVersions[q.quoteGroupId] || q.version > latestVersions[q.quoteGroupId].version) {
+        latestVersions[q.quoteGroupId] = q;
+      }
+    });
+
+    return Object.values(latestVersions).reduce((sum, q) => sum + (q.externalLevyAmount || 0), 0);
   }, [quotes]);
 
   const financials = useMemo(() => {
@@ -364,15 +378,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
     };
   }, [allocations, projectId, staffHistory, projectExpenses, project, staff, teams, approvedLevy]);
 
-  useEffect(() => {
-    if (project && project.totalBudgetValue !== approvedBudget) {
-       if (Math.abs(project.totalBudgetValue - approvedBudget) > 0.01) {
-           const updated = { ...project, totalBudgetValue: approvedBudget };
-           setProject(updated);
-           dataService.updateProject(updated);
-       }
-    }
-  }, [approvedBudget, project]);
+  // Removed redundant totalBudgetValue sync - calculating dynamically in UI
 
   const estimatedBudget = project?.estimatedBudgetValue || 0;
   const budgetToTrackAgainst = approvedBudget > 0 ? approvedBudget : estimatedBudget;

@@ -296,6 +296,7 @@ export class MockDataProvider implements IDataProvider {
   }
 
   async getQuotesByProject(projectId: string): Promise<Quote[]> {
+    if (projectId === 'all') return this.quotes;
     return this.quotes.filter(q => q.projectId === projectId);
   }
   async getQuoteById(id: string): Promise<Quote | undefined> {

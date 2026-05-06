@@ -2,17 +2,19 @@
 import React from 'react';
 import { Card } from '../Shared/UI/Card';
 import { Badge } from '../Shared/UI/Badge';
-import { Project, Client } from '../../types';
+import { Project, Client, Quote } from '../../types';
+import { calculateApprovedProjectBudget } from '../../utils/projectUtils';
 
 interface PipelineTabProps {
   projects: Project[];
   clients: Client[];
+  quotes: Quote[];
   startDate: string;
   endDate: string;
   onNavigateToProject?: (id: string) => void;
 }
 
-export const PipelineTab: React.FC<PipelineTabProps> = ({ projects, clients, startDate, endDate, onNavigateToProject }) => {
+export const PipelineTab: React.FC<PipelineTabProps> = ({ projects, clients, quotes, startDate, endDate, onNavigateToProject }) => {
   const filteredProjects = React.useMemo(() => {
     const start = new Date(startDate);
     const end = new Date(endDate);
@@ -44,17 +46,19 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({ projects, clients, sta
             </thead>
             <tbody className="divide-y divide-gray-100">
             {projList.length > 0 ? projList.map((p) => {
-                const displayValue = (p.status === 'Active' || p.status === 'Closed') ? p.totalBudgetValue : p.estimatedBudgetValue || 0;
+                const projectQuotes = quotes.filter(q => q.projectId === p.id);
+                const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+                const isSecure = p.status === 'Active' || p.status === 'Closed';
+                const displayValue = isSecure ? approvedBudget : p.estimatedBudgetValue || 0;
                 return (
                 <tr 
                     key={p.id} 
                     className="hover:bg-gray-50 cursor-pointer transition-colors"
-                    onClick={() => onNavigateToProject?.(p.id)}
                 >
                     <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                     <td className="px-4 py-3">
                         £{displayValue?.toLocaleString()}
-                        {p.status !== 'Active' && p.status !== 'Closed' && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
+                        {!isSecure && <span className="text-[10px] text-gray-400 ml-1">(Est)</span>}
                     </td>
                     <td className="px-4 py-3">{new Date(p.dueDate).toLocaleDateString('en-GB')}</td>
                     <td className="px-4 py-3">

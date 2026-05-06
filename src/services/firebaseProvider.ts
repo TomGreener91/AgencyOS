@@ -12,15 +12,24 @@ export class FirebaseDataProvider implements IDataProvider {
 
   async wipeDatabase(): Promise<void> {
     const rootCollections = [
-        'clients', 'engagements', 'staff', 'hardware', 'projects', 
-        'allocations', 'roles', 'quoteTemplates', 'timesheets',
-        'sectors', 'regions', 'offices', 'teams', 'projectExpenses',
-        'permissions', 'userRoles', 'rateCard', 'leave', 'user_roles', 'rate_card'
+        'clients', 'engagements', 'staff', 'projects', 
+        'allocations', 'quoteTemplates', 'timesheets',
+        'projectExpenses', 'hardware', 'roles', 'sectors',
+        'regions', 'offices', 'teams', 'permissions',
+        'rateCard', 'leave', 'rate_card'
     ];
     
-    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions'];
+    // Config sub-collections (new structure)
+    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions', 'hardware', 'roles'];
 
-    // Wipe root collections
+    // Also need to wipe nested collections like projects/{id}/quotes, projects/{id}/quoteGroups/{id}/versions and projects/{id}/expenses
+    // Since we don't have a list of all project IDs easily without fetching, 
+    // we'll rely on the fact that we're wiping the projects collection.
+    // However, sub-collections in Firestore PERSIST even if parent doc is deleted.
+    // So we use collectionGroup for deep wipe.
+    const deepCollections = ['quotes', 'versions', 'expenses', 'history', 'allowances', 'leave'];
+
+    // 1. Wipe root collections
     for (const collName of rootCollections) {
         try {
             const collRef = collection(db, collName);
@@ -36,7 +45,7 @@ export class FirebaseDataProvider implements IDataProvider {
         }
     }
 
-    // Wipe configuration sub-collections
+    // 2. Wipe configuration sub-collections
     for (const subColl of configSubCollections) {
         try {
             const collRef = collection(db, 'configurations', 'master', subColl);
@@ -49,6 +58,21 @@ export class FirebaseDataProvider implements IDataProvider {
             console.log(`Wiped config sub-collection: ${subColl}`);
         } catch (e) {
             console.warn(`Failed to wipe config sub-collection ${subColl}:`, e);
+        }
+    }
+
+    // 3. Wipe any remaining nested data using collectionGroup
+    for (const collName of deepCollections) {
+        try {
+            const snapshot = await getDocs(collectionGroup(db, collName));
+            if (snapshot.empty) continue;
+
+            const batch = writeBatch(db);
+            snapshot.docs.forEach((doc) => batch.delete(doc.ref));
+            await batch.commit();
+            console.log(`Deep wiped collection group: ${collName}`);
+        } catch (e) {
+            console.warn(`Failed to deep wipe collection group ${collName}:`, e);
         }
     }
   }
@@ -421,25 +445,25 @@ export class FirebaseDataProvider implements IDataProvider {
   // --- Hardware ---
   async getHardware(): Promise<HardwareItem[]> {
     return this.handleCommand(
-        getDocs(collection(db, 'hardware')).then(s => s.docs.map(d => d.data() as HardwareItem)),
-        'list', 'hardware'
+        getDocs(collection(db, 'configurations', 'master', 'hardware')).then(s => s.docs.map(d => d.data() as HardwareItem)),
+        'list', 'configurations/master/hardware'
     );
   }
 
   async addHardware(item: HardwareItem): Promise<HardwareItem> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(setDoc(doc(db, 'hardware', item.id), sanitized), 'create', `hardware/${item.id}`);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'hardware', item.id), sanitized), 'create', `configurations/master/hardware/${item.id}`);
     return item;
   }
 
   async updateHardware(item: HardwareItem): Promise<HardwareItem> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(updateDoc(doc(db, 'hardware', item.id), sanitized as any), 'update', `hardware/${item.id}`);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'hardware', item.id), sanitized as any), 'update', `configurations/master/hardware/${item.id}`);
     return item;
   }
 
   async deleteHardware(id: string): Promise<void> {
-    await this.handleCommand(updateDoc(doc(db, 'hardware', id), { archived: true }), 'update', `hardware/${id}`);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'hardware', id), { archived: true }), 'update', `configurations/master/hardware/${id}`);
   }
 
   // --- Allocations ---
@@ -507,16 +531,19 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   async getQuotesByProject(projectId: string): Promise<Quote[]> {
+    const qBase = collectionGroup(db, 'versions');
+    const qFinal = projectId === 'all' ? qBase : query(qBase, where('projectId', '==', projectId));
+    
     return this.handleCommand(
-        getDocs(collection(db, 'projects', projectId, 'quotes'))
+        getDocs(qFinal)
             .then(s => s.docs.map(d => d.data() as Quote)),
-        'list', `projects/${projectId}/quotes`
+        'list', `quotes (collectionGroup for ${projectId})`
     );
   }
 
   async getQuoteById(id: string): Promise<Quote | undefined> {
     return this.handleCommand(
-        getDocs(query(collectionGroup(db, 'quotes'), where('id', '==', id)))
+        getDocs(query(collectionGroup(db, 'versions'), where('id', '==', id)))
             .then(s => s.docs.length > 0 ? (s.docs[0].data() as Quote) : undefined),
         'get', `quotes/${id} (collectionGroup)`
     );
@@ -525,14 +552,20 @@ export class FirebaseDataProvider implements IDataProvider {
   async addQuote(quote: Quote): Promise<Quote> {
     const sanitized = this.sanitize(quote);
     if (!quote.projectId) throw new Error("Quote must have a projectId to be saved.");
-    await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), sanitized), 'create', `projects/${quote.projectId}/quotes/${quote.id}`);
+    if (!quote.quoteGroupId) throw new Error("Quote must have a quoteGroupId to be saved.");
+    
+    // Create the group document if it doesn't exist (metadata can be added here if needed)
+    await setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.quoteGroupId), { id: quote.quoteGroupId, projectId: quote.projectId }, { merge: true });
+    
+    await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.quoteGroupId, 'versions', quote.id), sanitized), 'create', `projects/${quote.projectId}/quotes/${quote.quoteGroupId}/versions/${quote.id}`);
     return quote;
   }
 
   async updateQuote(quote: Quote): Promise<Quote> {
     const sanitized = this.sanitize(quote);
     if (!quote.projectId) throw new Error("Quote must have a projectId to be updated.");
-    await this.handleCommand(updateDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), sanitized as any), 'update', `projects/${quote.projectId}/quotes/${quote.id}`);
+    if (!quote.quoteGroupId) throw new Error("Quote must have a quoteGroupId to be updated.");
+    await this.handleCommand(updateDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.quoteGroupId, 'versions', quote.id), sanitized as any), 'update', `projects/${quote.projectId}/quotes/${quote.quoteGroupId}/versions/${quote.id}`);
     return quote;
   }
 
@@ -545,25 +578,25 @@ export class FirebaseDataProvider implements IDataProvider {
   
   async getRoles(date: string): Promise<StaffRole[]> {
     return this.handleCommand(
-        getDocs(collection(db, 'roles')).then(s => s.docs.map(d => d.data() as StaffRole)),
-        'list', 'roles'
+        getDocs(collection(db, 'configurations', 'master', 'roles')).then(s => s.docs.map(d => d.data() as StaffRole)),
+        'list', 'configurations/master/roles'
     );
   }
 
   async addRole(item: StaffRole): Promise<StaffRole> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(setDoc(doc(db, 'roles', item.id), sanitized), 'create', `roles/${item.id}`);
+    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'roles', item.id), sanitized), 'create', `configurations/master/roles/${item.id}`);
     return item;
   }
 
   async updateRole(item: StaffRole): Promise<StaffRole> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(updateDoc(doc(db, 'roles', item.id), sanitized as any), 'update', `roles/${item.id}`);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'roles', item.id), sanitized as any), 'update', `configurations/master/roles/${item.id}`);
     return item;
   }
 
   async deleteRole(id: string): Promise<void> {
-    await this.handleCommand(updateDoc(doc(db, 'roles', id), { archived: true }), 'update', `roles/${id}`);
+    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'roles', id), { archived: true }), 'update', `configurations/master/roles/${id}`);
   }
 
   // --- Permissions ---
@@ -595,10 +628,8 @@ export class FirebaseDataProvider implements IDataProvider {
         { key: 'clients', list: data.CLIENTS },
         { key: 'engagements', list: data.ENGAGEMENTS },
         { key: 'staff', list: data.STAFF },
-        { key: 'hardware', list: data.HARDWARE },
         { key: 'projects', list: data.PROJECTS },
         { key: 'allocations', list: data.ALLOCATIONS },
-        { key: 'roles', list: data.ROLES },
         { key: 'quoteTemplates', list: data.QUOTE_TEMPLATES },
         { key: 'timesheets', list: data.TIMESHEETS }
     ];
@@ -624,7 +655,9 @@ export class FirebaseDataProvider implements IDataProvider {
         { key: 'regions', list: data.REGIONS },
         { key: 'offices', list: data.OFFICES },
         { key: 'teams', list: data.TEAMS },
-        { key: 'permissions', list: data.PERMISSIONS }
+        { key: 'permissions', list: data.PERMISSIONS },
+        { key: 'hardware', list: data.HARDWARE },
+        { key: 'roles', list: data.ROLES }
     ];
     for (const config of configs) {
         if (!config.list) continue;
@@ -636,7 +669,9 @@ export class FirebaseDataProvider implements IDataProvider {
     // Seed quotes and expenses sub-collections
     if (data.QUOTES) {
         for (const quote of data.QUOTES) {
-            await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.id), quote), 'create', `projects/${quote.projectId}/quotes/${quote.id}`);
+            // Seed hierarchically
+            await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.quoteGroupId), { id: quote.quoteGroupId, projectId: quote.projectId }, { merge: true }), 'create', `projects/${quote.projectId}/quotes/${quote.quoteGroupId}`);
+            await this.handleCommand(setDoc(doc(db, 'projects', quote.projectId, 'quotes', quote.quoteGroupId, 'versions', quote.id), quote), 'create', `projects/${quote.projectId}/quotes/${quote.quoteGroupId}/versions/${quote.id}`);
         }
     }
 
@@ -647,6 +682,12 @@ export class FirebaseDataProvider implements IDataProvider {
     }
     
     // Seed staff sub-collections (History and Allowances)
+    if (data.STAFF_HISTORY) {
+        for (const historyItem of data.STAFF_HISTORY) {
+             await this.handleCommand(setDoc(doc(db, 'staff', historyItem.staffId, 'history', historyItem.id), historyItem), 'create', `staff/${historyItem.staffId}/history/${historyItem.id}`);
+        }
+    }
+    
     if (data.STAFF_HISTORY_MAP) {
         for (const staffId in data.STAFF_HISTORY_MAP) {
             for (const historyItem of data.STAFF_HISTORY_MAP[staffId]) {

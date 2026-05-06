@@ -153,7 +153,6 @@ export type Project = {
   status: ProjectStatus;
   startDate: string;
   dueDate: string;
-  totalBudgetValue: number; // Represents the Approved / Working Budget
   estimatedBudgetValue?: number; // Represents the Initial / Estimated Budget
   defaultUpliftMultiplier: number;
   isExternal?: boolean; // New Field: 8% Levy Flag

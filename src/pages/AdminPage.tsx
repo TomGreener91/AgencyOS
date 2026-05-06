@@ -1140,7 +1140,7 @@ export const AdminPage: React.FC = () => {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex flex-wrap gap-1 max-w-md">
-                          {permission.permissions.map(p => {
+                          {(permission.permissions || []).map(p => {
                             const details = PERMISSIONS.find(perm => perm.id === p);
                             return (
                               <span key={p} className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium border border-blue-100">
@@ -1148,7 +1148,7 @@ export const AdminPage: React.FC = () => {
                               </span>
                             );
                           })}
-                          {permission.permissions.length === 0 && <span className="text-xs text-gray-400 italic">No access granted</span>}
+                          {(!permission.permissions || permission.permissions.length === 0) && <span className="text-xs text-gray-400 italic">No access granted</span>}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

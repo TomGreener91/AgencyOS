@@ -163,7 +163,6 @@
         "status": { "type": "string", "enum": ["Lead", "Quoting", "With Client", "Active", "Closed"] },
         "startDate": { "type": "string", "format": "date" },
         "dueDate": { "type": "string", "format": "date" },
-        "totalBudgetValue": { "type": "number" },
         "estimatedBudgetValue": { "type": "number" },
         "defaultUpliftMultiplier": { "type": "number" },
         "isExternal": { "type": "boolean" },
@@ -173,7 +172,7 @@
         "closureType": { "type": "string", "enum": ["Won", "Lost", "Cancelled"] },
         "closureReason": { "type": "string" }
       },
-      "required": ["id", "clientId", "name", "status", "startDate", "dueDate", "totalBudgetValue"]
+      "required": ["id", "clientId", "name", "status", "startDate", "dueDate"]
     },
     "ProjectExpense": {
       "title": "ProjectExpense",
@@ -235,17 +234,23 @@
     },
     "QuoteVersion": {
       "title": "QuoteVersion",
-      "description": "A specific version of a quote",
+      "description": "A specific version of a quote with full snapshot data",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "quoteGroupId": { "type": "string" },
+        "projectId": { "type": "string" },
         "version": { "type": "number" },
         "description": { "type": "string" },
         "status": { "type": "string", "enum": ["Draft", "Sent", "Approved", "Rejected"] },
         "dateCreated": { "type": "string", "format": "date-time" },
+        "items": { "type": "array" },
+        "percentageItems": { "type": "array" },
+        "expenses": { "type": "array" },
+        "config": { "type": "object" },
         "totalAmount": { "type": "number" }
       },
-      "required": ["id", "version", "status", "dateCreated", "totalAmount"]
+      "required": ["id", "quoteGroupId", "projectId", "version", "status", "dateCreated", "totalAmount"]
     },
     "QuoteTemplate": {
       "title": "QuoteTemplate",
@@ -305,17 +310,17 @@
     "/configurations/master/offices": { "schema": "Office", "description": "Agency physical offices" },
     "/configurations/master/teams": { "schema": "Team", "description": "Internal departments/teams" },
     "/configurations/master/permissions": { "schema": "Permission", "description": "System access definitions and permissions" },
+    "/configurations/master/hardware": { "schema": "HardwareItem", "description": "Inventory of hardware" },
+    "/configurations/master/roles": { "schema": "StaffRole", "description": "Global role rate definitions" },
     "/clients": { "schema": "Client", "description": "Agency clients" },
     "/engagements": { "schema": "Engagement", "description": "Log of client interactions" },
     "/staff": { "schema": "Staff", "description": "Staff directory" },
     "/staff/{staffId}/leave": { "schema": "LeaveRequest", "description": "Abscence tracker per staff member" },
     "/staff/{staffId}/allowances": { "schema": "LeaveAllowance", "description": "Yearly leave allowance" },
-    "/hardware": { "schema": "HardwareItem", "description": "Inventory of hardware" },
     "/staff/{staffId}/history": { "schema": "StaffHistory", "description": "Staff cost rates and capacity history grouped by staff" },
     "/projects": { "schema": "Project", "description": "Project tracker" },
     "/projects/{projectId}/expenses": { "schema": "ProjectExpense", "description": "Expenses logged per project" },
     "/allocations": { "schema": "Allocation", "description": "Resource schedule" },
-    "/roles": { "schema": "StaffRole", "description": "Global role rate definitions" },
     "/projects/{projectId}/quotes": { "schema": "QuoteGroup", "description": "Quote groups per project" },
     "/projects/{projectId}/quotes/{quoteGroupId}/versions": { "schema": "QuoteVersion", "description": "Quote versions within a group" },
     "/quoteTemplates": { "schema": "QuoteTemplate", "description": "Reusable quote skeletons" },
