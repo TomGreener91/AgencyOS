@@ -3,16 +3,19 @@ import React, { useState, useEffect } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Engagement, Client, Staff, EngagementType, PermissionId } from '../types';
+import { Engagement, Client, Staff, EngagementType, Permission } from '../types';
 import { MessageSquare, Calendar, User, Search, CheckCircle, Plus, X, Users, Phone } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
 
 interface EngagementsPageProps {
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions }) => {
-  const canManage = permissions.includes('manage_engagements') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canModify = isAdmin || permissions?.access?.engagements?.actions?.modify;
+  const canAddEngagement = canModify || isAdmin;
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -131,7 +134,7 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
           <h2 className="text-2xl font-bold text-gray-900">All Engagements</h2>
           <p className="text-gray-500">History of all client interactions.</p>
         </div>
-        {canManage && (
+        {canAddEngagement && (
           <button 
               onClick={() => setIsModalOpen(true)}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
@@ -220,121 +223,138 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
         </div>
       </Card>
 
-      {/* Add Engagement Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-bold">Log New Engagement</h3>
-               <button onClick={() => setIsModalOpen(false)}><X className="w-5 h-5 text-gray-400 hover:text-gray-600" /></button>
+      <Modal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        title="Log New Engagement"
+      >
+        <form onSubmit={handleAddEngagement} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="md:col-span-2">
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Client</label>
+              <select
+                  required
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  value={formData.clientId}
+                  onChange={e => setFormData({...formData, clientId: e.target.value})}
+              >
+                  <option value="">Select Client...</option>
+                  {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
             </div>
-            <form onSubmit={handleAddEngagement} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Client</label>
-                <select
+            <div>
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Date</label>
+              <div className="relative">
+                <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+                <input 
                     required
-                    className="w-full border border-gray-300 rounded-lg p-2"
-                    value={formData.clientId}
-                    onChange={e => setFormData({...formData, clientId: e.target.value})}
-                >
-                    <option value="">Select Client...</option>
-                    {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                    <input 
-                        required
-                        type="date"
-                        className="w-full border border-gray-300 rounded-lg p-2"
-                        value={formData.date}
-                        onChange={e => setFormData({...formData, date: e.target.value})}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                    <select
-                        className="w-full border border-gray-300 rounded-lg p-2"
-                        value={formData.type}
-                        onChange={e => setFormData({...formData, type: e.target.value as EngagementType})}
-                    >
-                        <option value="Meeting">Meeting</option>
-                        <option value="Call">Call</option>
-                        <option value="Email">Email</option>
-                        <option value="Workshop">Workshop</option>
-                        <option value="Other">Other</option>
-                    </select>
-                  </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
-                <input 
-                  required
-                  type="text"
-                  placeholder="e.g. Q1 Strategy Sync"
-                  className="w-full border border-gray-300 rounded-lg p-2"
-                  value={formData.subject}
-                  onChange={e => setFormData({...formData, subject: e.target.value})}
+                    type="date"
+                    className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={formData.date}
+                    onChange={e => setFormData({...formData, date: e.target.value})}
                 />
               </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">External Attendees</label>
-                <input 
-                  type="text"
-                  placeholder="Names (comma separated)..."
-                  className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                  value={formData.externalAttendeeNames}
-                  onChange={e => setFormData({...formData, externalAttendeeNames: e.target.value})}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Internal Attendees</label>
-                <div className="flex flex-wrap gap-2">
-                    {activeStaff.map(s => (
-                        <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleInternalAttendee(s.id)}
-                            className={`px-2 py-1 text-xs rounded-full border ${formData.internalAttendeeIds.includes(s.id) ? 'bg-blue-100 border-blue-300 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            {s.fullName}
-                        </button>
-                    ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea 
-                  required
-                  className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
-                  value={formData.notes}
-                  onChange={e => setFormData({...formData, notes: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Action Items (Optional)</label>
-                <input 
-                  type="text"
-                  className="w-full border border-gray-300 rounded-lg p-2"
-                  value={formData.actionItems}
-                  onChange={e => setFormData({...formData, actionItems: e.target.value})}
-                />
-              </div>
-              <div className="flex justify-end pt-4">
-                <button 
-                  type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
-                >
-                  Log Engagement
-                </button>
-              </div>
-            </form>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Type</label>
+              <select
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  value={formData.type}
+                  onChange={e => setFormData({...formData, type: e.target.value as EngagementType})}
+              >
+                  <option value="Meeting">Meeting</option>
+                  <option value="Call">Call</option>
+                  <option value="Email">Email</option>
+                  <option value="Workshop">Workshop</option>
+                  <option value="Other">Other</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Subject</label>
+            <input 
+              required
+              type="text"
+              placeholder="e.g. Q1 Strategy Sync"
+              className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+              value={formData.subject}
+              onChange={e => setFormData({...formData, subject: e.target.value})}
+            />
+          </div>
+          
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">External Attendees</label>
+            <div className="relative">
+              <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input 
+                type="text"
+                placeholder="Names (comma separated)..."
+                className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                value={formData.externalAttendeeNames}
+                onChange={e => setFormData({...formData, externalAttendeeNames: e.target.value})}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Internal Attendees</label>
+            <div className="flex flex-wrap gap-2 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+                {activeStaff.map(s => (
+                    <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleInternalAttendee(s.id)}
+                        className={`px-4 py-2 text-[10px] font-black uppercase tracking-tighter rounded-xl transition-all ${formData.internalAttendeeIds.includes(s.id) ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white text-gray-400 hover:text-gray-600 hober:bg-gray-100 shadow-sm'}`}
+                    >
+                        {s.fullName}
+                    </button>
+                ))}
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Notes & Summary</label>
+            <textarea 
+              required
+              rows={4}
+              className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none placeholder:text-gray-300"
+              placeholder="What was discussed?"
+              value={formData.notes}
+              onChange={e => setFormData({...formData, notes: e.target.value})}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Follow-up Action Items</label>
+            <div className="relative">
+              <CheckCircle className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <input 
+                type="text"
+                className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                placeholder="Enter key next steps..."
+                value={formData.actionItems}
+                onChange={e => setFormData({...formData, actionItems: e.target.value})}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 pt-6 border-t border-gray-100">
+            <button 
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+              Cancel
+            </button>
+            <button 
+              type="submit" 
+              disabled={processing}
+              className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px] disabled:opacity-50"
+            >
+              {processing ? 'Logging...' : 'Log Engagement'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
     </div>
   );
 };

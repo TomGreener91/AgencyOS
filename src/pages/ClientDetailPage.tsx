@@ -3,13 +3,14 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType, PermissionId, Quote } from '../types';
+import { Client, Project, Sector, Staff, ClientContact, Engagement, EngagementType, Permission, Quote } from '../types';
 import { calculateApprovedProjectBudget } from '../utils/projectUtils';
 import { 
   ArrowLeft, Building2, Mail, Phone, Globe, MapPin, 
   Plus, Filter, X, User, Calendar, MessageSquare, Briefcase, CheckCircle, Users,
   ChevronLeft, ChevronRight, Edit2, Archive, Clock
 } from 'lucide-react';
+import { Modal } from '../components/Shared/UI/Modal';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
@@ -17,7 +18,7 @@ interface ClientDetailPageProps {
   clientId: string;
   onBack: () => void;
   onProjectClick: (projectId: string) => void;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 type TimeFilter = 'all' | 'this_week' | 'this_month' | 'last_month' | 'this_year' | 'last_year';
@@ -25,7 +26,11 @@ type TimeFilter = 'all' | 'this_week' | 'this_month' | 'last_month' | 'this_year
 const ENGAGEMENTS_PER_PAGE = 5;
 
 export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, onBack, onProjectClick, permissions }) => {
-  const canManage = permissions.includes('manage_crm') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canEditCRM = isAdmin || permissions?.access?.crm?.actions?.edit;
+  const canManageCRM = isAdmin || permissions?.access?.crm?.actions?.manage;
+  const canAddEngagement = isAdmin || permissions?.access?.engagements?.actions?.modify;
+  const canAddProject = isAdmin || permissions?.access?.projects?.actions?.edit;
   const [client, setClient] = useState<Client | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -470,7 +475,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
              </select>
            </div>
 
-           {canManage && (
+           {canEditCRM && (
              <button 
                onClick={() => setIsEditModalOpen(true)}
                className="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 text-gray-700 transition-colors w-full sm:w-auto text-center"
@@ -478,7 +483,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                Edit Details
              </button>
            )}
-           {canManage && (
+           {canAddProject && (
              <button 
                onClick={() => setIsOppModalOpen(true)}
                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm transition-colors w-full sm:w-auto text-center"
@@ -575,7 +580,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
           <Card 
             title="Engagement History" 
             action={
-                canManage && (
+                canAddEngagement && (
                   <button onClick={() => setIsEngagementModalOpen(true)} className="text-sm bg-blue-50 text-blue-700 hover:bg-blue-100 px-3 py-1 rounded-lg flex items-center font-medium transition-colors">
                       <MessageSquare className="w-3 h-3 mr-1.5" /> Log Engagement
                   </button>
@@ -707,7 +712,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
               <Card 
                 title="Key Contacts"
                 action={
-                    canManage && (
+                    canEditCRM && (
                       <button onClick={() => openContactModal()} className="p-1 hover:bg-gray-100 rounded-full text-blue-600">
                           <Plus className="w-4 h-4" />
                       </button>
@@ -723,7 +728,7 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
                                   <a href={`mailto:${contact.email}`} className="text-xs text-blue-600 hover:underline block mt-0.5">{contact.email}</a>
                               </div>
                               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                {canManage && (
+                                {canEditCRM && (
                                   <>
                                     <button onClick={() => openContactModal(contact)} className="p-1 text-gray-400 hover:text-blue-600">
                                         <Edit2 className="w-3.5 h-3.5" />
@@ -773,363 +778,352 @@ export const ClientDetailPage: React.FC<ClientDetailPageProps> = ({ clientId, on
       </div>
 
       {/* Edit Client Modal */}
-      {isEditModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-bold">Edit Client</h3>
-               <button onClick={() => setIsEditModalOpen(false)}><X className="w-5 h-5 text-gray-400 hover:text-gray-600" /></button>
-            </div>
-            <form onSubmit={handleUpdateClient} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
-                <input 
-                  required
-                  type="text"
-                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                  value={editForm.name || ''}
-                  onChange={e => setEditForm({ ...editForm, name: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Sector</label>
-                  <select 
-                    className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                    value={editForm.sectorId || ''}
-                    onChange={e => setEditForm({ ...editForm, sectorId: e.target.value })}
-                  >
-                    {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select 
-                    className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                    value={editForm.status || 'Active'}
-                    onChange={e => setEditForm({ ...editForm, status: e.target.value as 'Active' | 'Prospect' })}
-                  >
-                    <option value="Active">Active</option>
-                    <option value="Prospect">Prospect</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Contact Email</label>
-                <input 
-                  required
-                  type="email"
-                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                  value={editForm.contactEmail || ''}
-                  onChange={e => setEditForm({ ...editForm, contactEmail: e.target.value })}
-                />
-              </div>
-
-              {/* Internal Owners Selection */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Internal Owner(s)</label>
-                <div className="border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-gray-50">
-                  {activeStaff.map(member => (
-                    <label key={member.id} className="flex items-center gap-3 p-2 bg-white rounded border border-gray-100 hover:bg-blue-50 cursor-pointer transition-colors">
-                      <input 
-                        type="checkbox"
-                        className="rounded text-blue-600 focus:ring-blue-500"
-                        checked={Array.isArray(editForm.ownerIds) ? editForm.ownerIds.includes(member.id) : false}
-                        onChange={() => toggleOwner(member.id)}
-                      />
-                      <div className="flex items-center gap-2">
-                         <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs text-slate-600 border border-slate-200">
-                             {member.fullName.slice(0,2).toUpperCase()}
-                         </div>
-                         <div className="text-sm">
-                           <span className="font-medium text-gray-900">{member.fullName}</span>
-                           <span className="text-gray-400 ml-1 text-xs">({member.jobTitle})</span>
-                         </div>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                <p className="text-xs text-gray-500 mt-1">Select staff members responsible for this account.</p>
-              </div>
-
-              <div className="flex justify-end pt-4 border-t border-gray-100">
-                <button 
-                  type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
-                >
-                  Save Changes
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isEditModalOpen}
+        onClose={() => setIsEditModalOpen(false)}
+        title="Edit Client"
+        maxWidth="max-lg"
+      >
+        <form onSubmit={handleUpdateClient} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Company Name</label>
+            <input 
+              required
+              type="text"
+              className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+              value={editForm.name || ''}
+              onChange={e => setEditForm({ ...editForm, name: e.target.value })}
+            />
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Sector</label>
+              <select 
+                className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+                value={editForm.sectorId || ''}
+                onChange={e => setEditForm({ ...editForm, sectorId: e.target.value })}
+              >
+                {sectors.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+              <select 
+                className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+                value={editForm.status || 'Active'}
+                onChange={e => setEditForm({ ...editForm, status: e.target.value as 'Active' | 'Prospect' })}
+              >
+                <option value="Active">Active</option>
+                <option value="Prospect">Prospect</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Contact Email</label>
+            <input 
+              required
+              type="email"
+              className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+              value={editForm.contactEmail || ''}
+              onChange={e => setEditForm({ ...editForm, contactEmail: e.target.value })}
+            />
+          </div>
+
+          {/* Internal Owners Selection */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Internal Owner(s)</label>
+            <div className="border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-gray-50">
+              {activeStaff.map(member => (
+                <label key={member.id} className="flex items-center gap-3 p-2 bg-white rounded border border-gray-100 hover:bg-blue-50 cursor-pointer transition-colors">
+                  <input 
+                    type="checkbox"
+                    className="rounded text-blue-600 focus:ring-blue-500"
+                    checked={Array.isArray(editForm.ownerIds) ? editForm.ownerIds.includes(member.id) : false}
+                    onChange={() => toggleOwner(member.id)}
+                  />
+                  <div className="flex items-center gap-2">
+                     <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs text-slate-600 border border-slate-200">
+                         {member.fullName.slice(0,2).toUpperCase()}
+                     </div>
+                     <div className="text-sm">
+                       <span className="font-medium text-gray-900">{member.fullName}</span>
+                       <span className="text-gray-400 ml-1 text-xs">({member.jobTitle})</span>
+                     </div>
+                  </div>
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Select staff members responsible for this account.</p>
+          </div>
+
+          <div className="flex justify-end pt-4 border-t border-gray-100">
+            <button 
+              type="submit" 
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors"
+            >
+              Save Changes
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* New Opportunity Modal */}
-      {isOppModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl animate-scale-in">
-            <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-bold">Create Opportunity</h3>
-               <button onClick={() => setIsOppModalOpen(false)}><X className="w-5 h-5 text-gray-400 hover:text-gray-600" /></button>
-            </div>
-            <form onSubmit={handleCreateOpportunity} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Opportunity Name</label>
-                <input 
-                  required
-                  type="text"
-                  placeholder="e.g. Q1 Marketing Campaign"
-                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                  value={oppForm.name}
-                  onChange={e => setOppForm({ ...oppForm, name: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                <textarea 
-                  className="w-full border border-gray-300 rounded-lg p-2 h-24 resize-none focus:ring-2 focus:ring-blue-500 outline-none"
-                  placeholder="Brief details about the project scope..."
-                  value={oppForm.description}
-                  onChange={e => setOppForm({ ...oppForm, description: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Est. Start Date</label>
-                    <input 
-                      type="date"
-                      className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                      value={oppForm.startDate}
-                      onChange={e => setOppForm({ ...oppForm, startDate: e.target.value })}
-                    />
-                 </div>
-                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Target Due Date</label>
-                    <input 
-                      type="date"
-                      className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                      value={oppForm.dueDate}
-                      onChange={e => setOppForm({ ...oppForm, dueDate: e.target.value })}
-                    />
-                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Estimated Budget (£)</label>
-                <input 
-                  type="number"
-                  min="0"
-                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
-                  value={oppForm.budget}
-                  onChange={e => setOppForm({ ...oppForm, budget: parseFloat(e.target.value) })}
-                />
-              </div>
-              <div className="flex justify-end pt-4">
-                <button 
-                  disabled={processing}
-                  type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 flex items-center transition-colors disabled:opacity-50"
-                >
-                  <Plus className="w-4 h-4 mr-2" /> {processing ? 'Creating...' : 'Create Opportunity'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isOppModalOpen}
+        onClose={() => setIsOppModalOpen(false)}
+        title="Create Opportunity"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleCreateOpportunity} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Opportunity Name</label>
+            <input 
+              required
+              type="text"
+              placeholder="e.g. Q1 Marketing Campaign"
+              className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+              value={oppForm.name}
+              onChange={e => setOppForm({ ...oppForm, name: e.target.value })}
+            />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <textarea 
+              className="w-full border border-gray-300 rounded-lg p-2 h-24 resize-none focus:ring-2 focus:ring-blue-500 outline-none"
+              placeholder="Brief details about the project scope..."
+              value={oppForm.description}
+              onChange={e => setOppForm({ ...oppForm, description: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+             <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Est. Start Date</label>
+                <input 
+                  type="date"
+                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={oppForm.startDate}
+                  onChange={e => setOppForm({ ...oppForm, startDate: e.target.value })}
+                />
+             </div>
+             <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Target Due Date</label>
+                <input 
+                  type="date"
+                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={oppForm.dueDate}
+                  onChange={e => setOppForm({ ...oppForm, dueDate: e.target.value })}
+                />
+             </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Estimated Budget (£)</label>
+            <input 
+              type="number"
+              min="0"
+              className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none"
+              value={oppForm.budget}
+              onChange={e => setOppForm({ ...oppForm, budget: parseFloat(e.target.value) })}
+            />
+          </div>
+          <div className="flex justify-end pt-4">
+            <button 
+              disabled={processing}
+              type="submit" 
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 flex items-center transition-colors disabled:opacity-50"
+            >
+              <Plus className="w-4 h-4 mr-2" /> {processing ? 'Creating...' : 'Create Opportunity'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Log Engagement Modal */}
-      {isEngagementModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-scale-in">
-            <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-bold">Log Engagement</h3>
-               <button onClick={() => setIsEngagementModalOpen(false)}><X className="w-5 h-5 text-gray-400 hover:text-gray-600" /></button>
-            </div>
-            <form onSubmit={handleLogEngagement} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                    <input 
-                        required
-                        type="date"
-                        className="w-full border border-gray-300 rounded-lg p-2"
-                        value={engagementForm.date}
-                        onChange={e => setEngagementForm({...engagementForm, date: e.target.value})}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                    <select
-                        className="w-full border border-gray-300 rounded-lg p-2"
-                        value={engagementForm.type}
-                        onChange={e => setEngagementForm({...engagementForm, type: e.target.value as EngagementType})}
-                    >
-                        <option value="Meeting">Meeting</option>
-                        <option value="Call">Call</option>
-                        <option value="Email">Email</option>
-                        <option value="Workshop">Workshop</option>
-                        <option value="Other">Other</option>
-                    </select>
-                  </div>
-              </div>
+      <Modal
+        isOpen={isEngagementModalOpen}
+        onClose={() => setIsEngagementModalOpen(false)}
+        title="Log Engagement"
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleLogEngagement} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
                 <input 
-                  required
-                  type="text"
-                  placeholder="e.g. Q1 Strategy Sync"
-                  className="w-full border border-gray-300 rounded-lg p-2"
-                  value={engagementForm.subject}
-                  onChange={e => setEngagementForm({...engagementForm, subject: e.target.value})}
-                />
-              </div>
-              
-              {/* External Attendees (Key Contacts Checkboxes) */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Client Attendees</label>
-                {activeContacts.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-                        {activeContacts.map(c => (
-                            <label key={c.id} className="flex items-center gap-2 p-2 border rounded cursor-pointer hover:bg-gray-50 text-sm">
-                                <input 
-                                    type="checkbox"
-                                    checked={engagementForm.selectedContactIds.includes(c.id)}
-                                    onChange={() => toggleContactSelection(c.id)}
-                                    className="rounded text-blue-600 focus:ring-blue-500"
-                                />
-                                <span className="truncate">{c.name}</span>
-                            </label>
-                        ))}
-                    </div>
-                ) : (
-                    <p className="text-sm text-gray-400 italic mb-2">No key contacts available. Add some to the client first.</p>
-                )}
-                
-                <input 
-                  type="text"
-                  placeholder="Or enter other names manually (comma separated)..."
-                  className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                  value={engagementForm.externalAttendeeNames}
-                  onChange={e => setEngagementForm({...engagementForm, externalAttendeeNames: e.target.value})}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Internal Attendees</label>
-                <div className="flex flex-wrap gap-2">
-                    {activeStaff.map(s => (
-                        <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => toggleInternalAttendee(s.id)}
-                            className={`px-2 py-1 text-xs rounded-full border ${engagementForm.internalAttendeeIds.includes(s.id) ? 'bg-blue-100 border-blue-300 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'}`}
-                        >
-                            {s.fullName}
-                        </button>
-                    ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea 
-                  required
-                  className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
-                  value={engagementForm.notes}
-                  onChange={e => setEngagementForm({...engagementForm, notes: e.target.value})}
+                    required
+                    type="date"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={engagementForm.date}
+                    onChange={e => setEngagementForm({...engagementForm, date: e.target.value})}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Action Items (Optional)</label>
-                <input 
-                  type="text"
-                  className="w-full border border-gray-300 rounded-lg p-2"
-                  value={engagementForm.actionItems}
-                  onChange={e => setEngagementForm({...engagementForm, actionItems: e.target.value})}
-                />
-              </div>
-              <div className="flex justify-end pt-4">
-                <button 
-                  disabled={processing}
-                  type="submit" 
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+                <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                <select
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={engagementForm.type}
+                    onChange={e => setEngagementForm({...engagementForm, type: e.target.value as EngagementType})}
                 >
-                  {processing ? 'Logging...' : 'Log Engagement'}
-                </button>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Call">Call</option>
+                    <option value="Email">Email</option>
+                    <option value="Workshop">Workshop</option>
+                    <option value="Other">Other</option>
+                </select>
               </div>
-            </form>
           </div>
-        </div>
-      )}
-
-      {/* Add/Edit Contact Modal */}
-      {isContactModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-xl animate-scale-in">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-bold">{editingContact ? 'Edit Contact' : 'Add New Contact'}</h3>
-                    <button onClick={() => setIsContactModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
-                </div>
-                <form onSubmit={handleSaveContact} className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                        <input 
-                            required
-                            type="text"
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={contactForm.name}
-                            onChange={e => setContactForm({...contactForm, name: e.target.value})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Role / Job Title</label>
-                        <input 
-                            required
-                            type="text"
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={contactForm.role}
-                            onChange={e => setContactForm({...contactForm, role: e.target.value})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                        <input 
-                            required
-                            type="email"
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={contactForm.email}
-                            onChange={e => setContactForm({...contactForm, email: e.target.value})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Phone (Optional)</label>
-                        <input 
-                            type="tel"
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={contactForm.phone}
-                            onChange={e => setContactForm({...contactForm, phone: e.target.value})}
-                        />
-                    </div>
-                    <div>
-                        <label className="flex items-center gap-2 cursor-pointer">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+            <input 
+              required
+              type="text"
+              placeholder="e.g. Q1 Strategy Sync"
+              className="w-full border border-gray-300 rounded-lg p-2"
+              value={engagementForm.subject}
+              onChange={e => setEngagementForm({...engagementForm, subject: e.target.value})}
+            />
+          </div>
+          
+          {/* External Attendees (Key Contacts Checkboxes) */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Client Attendees</label>
+            {activeContacts.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                    {activeContacts.map(c => (
+                        <label key={c.id} className="flex items-center gap-2 p-2 border rounded cursor-pointer hover:bg-gray-50 text-sm">
                             <input 
                                 type="checkbox"
+                                checked={engagementForm.selectedContactIds.includes(c.id)}
+                                onChange={() => toggleContactSelection(c.id)}
                                 className="rounded text-blue-600 focus:ring-blue-500"
-                                checked={contactForm.isPrimary}
-                                onChange={e => setContactForm({...contactForm, isPrimary: e.target.checked})}
                             />
-                            <span className="text-sm font-medium text-gray-700">Primary Contact</span>
+                            <span className="truncate">{c.name}</span>
                         </label>
-                    </div>
-                    <div className="flex justify-end pt-4">
-                        <button disabled={processing} type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
-                            {processing ? 'Saving...' : (editingContact ? 'Save Changes' : 'Add Contact')}
-                        </button>
-                    </div>
-                </form>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-sm text-gray-400 italic mb-2">No key contacts available. Add some to the client first.</p>
+            )}
+            
+            <input 
+              type="text"
+              placeholder="Or enter other names manually (comma separated)..."
+              className="w-full border border-gray-300 rounded-lg p-2 text-sm"
+              value={engagementForm.externalAttendeeNames}
+              onChange={e => setEngagementForm({...engagementForm, externalAttendeeNames: e.target.value})}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Internal Attendees</label>
+            <div className="flex flex-wrap gap-2">
+                {activeStaff.map(s => (
+                    <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleInternalAttendee(s.id)}
+                        className={`px-2 py-1 text-xs rounded-full border ${engagementForm.internalAttendeeIds.includes(s.id) ? 'bg-blue-100 border-blue-300 text-blue-700' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'}`}
+                    >
+                        {s.fullName}
+                    </button>
+                ))}
             </div>
-        </div>
-      )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
+            <textarea 
+              required
+              className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
+              value={engagementForm.notes}
+              onChange={e => setEngagementForm({...engagementForm, notes: e.target.value})}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Action Items (Optional)</label>
+            <input 
+              type="text"
+              className="w-full border border-gray-300 rounded-lg p-2"
+              value={engagementForm.actionItems}
+              onChange={e => setEngagementForm({...engagementForm, actionItems: e.target.value})}
+            />
+          </div>
+          <div className="flex justify-end pt-4">
+            <button 
+              disabled={processing}
+              type="submit" 
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 transition-colors disabled:opacity-50"
+            >
+              {processing ? 'Logging...' : 'Log Engagement'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add/Edit Contact Modal */}
+      <Modal
+        isOpen={isContactModalOpen}
+        onClose={() => setIsContactModalOpen(false)}
+        title={editingContact ? 'Edit Contact' : 'Add New Contact'}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveContact} className="space-y-4">
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                <input 
+                    required
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={contactForm.name}
+                    onChange={e => setContactForm({...contactForm, name: e.target.value})}
+                />
+            </div>
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Role / Job Title</label>
+                <input 
+                    required
+                    type="text"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={contactForm.role}
+                    onChange={e => setContactForm({...contactForm, role: e.target.value})}
+                />
+            </div>
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input 
+                    required
+                    type="email"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={contactForm.email}
+                    onChange={e => setContactForm({...contactForm, email: e.target.value})}
+                />
+            </div>
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Phone (Optional)</label>
+                <input 
+                    type="tel"
+                    className="w-full border border-gray-300 rounded-lg p-2"
+                    value={contactForm.phone}
+                    onChange={e => setContactForm({...contactForm, phone: e.target.value})}
+                />
+            </div>
+            <div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                    <input 
+                        type="checkbox"
+                        className="rounded text-blue-600 focus:ring-blue-500"
+                        checked={contactForm.isPrimary}
+                        onChange={e => setContactForm({...contactForm, isPrimary: e.target.checked})}
+                    />
+                    <span className="text-sm font-medium text-gray-700">Primary Contact</span>
+                </label>
+            </div>
+            <div className="flex justify-end pt-4">
+                <button disabled={processing} type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
+                    {processing ? 'Saving...' : (editingContact ? 'Save Changes' : 'Add Contact')}
+                </button>
+            </div>
+        </form>
+      </Modal>
+
     </div>
   );
 };

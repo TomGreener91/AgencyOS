@@ -1,7 +1,7 @@
 
 import { 
     Client, Project, Staff, StaffHistory, Allocation, LeaveRequest, 
-    Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission
+    Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission, LeaveAllowance
   } from '../types';
   
   export type StaffFinancialConfig = {
@@ -46,6 +46,8 @@ import {
     getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined>;
     getTeams(): Promise<Team[]>;
     getLeaveRequests(): Promise<LeaveRequest[]>;
+    getStaffAllowances(staffId?: string): Promise<LeaveAllowance[]>;
+    updateStaffAllowance(staffId: string, allowance: LeaveAllowance): Promise<void>;
     addLeaveRequest(req: LeaveRequest): Promise<LeaveRequest>;
     updateLeaveRequest(req: LeaveRequest): Promise<LeaveRequest>; // New
     deleteLeaveRequest(id: string): Promise<void>; // New
@@ -56,6 +58,8 @@ import {
     deleteTeam(id: string): Promise<void>;
     addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
     updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
+    updateStaffProfile(staffId: string, updates: Partial<Staff>): Promise<void>;
+    updateUidMapping(uid: string, staffId: string): Promise<void>;
     deleteStaff(id: string): Promise<void>;
 
     // Locations
@@ -104,6 +108,9 @@ import {
     addPermission(permission: Permission): Promise<Permission>;
     updatePermission(permission: Permission): Promise<Permission>;
     deletePermission(id: string): Promise<void>;
+
+    // Media
+    uploadProfilePicture(staffId: string, file: File): Promise<string>;
 
     // System
     seedDatabase(data: any): Promise<void>;

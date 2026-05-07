@@ -47,8 +47,22 @@ export const getWorkingDaysCount = (start: Date, end: Date, workingDays?: number
   return count;
 };
 
+// Helper to aggregate staff history up to a specific date (handling deltas)
+export const getStaffHistoryForDate = (staffId: string, date: Date, history: StaffHistory[]): StaffHistory | undefined => {
+    const applicable = history
+        .filter(h => h.staffId === staffId && new Date(h.effectiveDate) <= date)
+        .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+    
+    if (applicable.length === 0) return undefined;
+
+    return applicable.reduce((acc, curr) => ({
+        ...acc,
+        ...curr
+    }), {} as StaffHistory);
+};
+
 // Calculates the net working hours capacity for a specific staff member in a specific period
-// respecting their employment Start and End dates.
+// respecting their employment Start and End dates and historical changes (Rate/Capacity).
 export const getStaffNetCapacity = (
     staff: Staff, 
     start: Date, 
@@ -69,23 +83,29 @@ export const getStaffNetCapacity = (
         return { netCapacity: 0, grossCapacity: 0, leaveHours: 0 };
     }
 
-    // 2. Get Config (Capacity per week)
-    const hist = staffHistory.filter(h => h.staffId === staff.id).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-    const config = hist.find(h => new Date(h.effectiveDate) <= periodStart) || hist[hist.length - 1];
-    const weeklyCapacity = config ? config.weeklyCapacity : 40;
-    
-    // Use actual working days for daily capacity if possible, else default to 5
-    const staffWorkingDaysCount = (staff.workingDays && staff.workingDays.length > 0) ? staff.workingDays.length : 5;
-    const dailyCapacity = weeklyCapacity / staffWorkingDaysCount;
+    // 2. Iterate day by day to ensure capacity changes mid-period are captured
+    let grossCapacity = 0;
+    let current = new Date(periodStart);
+    current.setHours(0,0,0,0);
+    const targetEnd = new Date(periodEnd);
+    targetEnd.setHours(23,59,59,999);
 
-    // 3. Calculate Gross Capacity (Working Days in Window * Daily Cap)
-    const workingDays = getWorkingDaysCount(periodStart, periodEnd, staff.workingDays);
-    const grossCapacity = workingDays * dailyCapacity;
+    while (current <= targetEnd) {
+        if (isWorkingDay(current, staff.workingDays)) {
+            const config = getStaffHistoryForDate(staff.id, current, staffHistory);
+            const weeklyCapacity = config ? config.weeklyCapacity : 40;
+            const staffWorkingDaysCount = (staff.workingDays && staff.workingDays.length > 0) ? staff.workingDays.length : 5;
+            const dailyCapacity = (weeklyCapacity || 40) / staffWorkingDaysCount;
+            
+            grossCapacity += dailyCapacity;
+        }
+        current.setDate(current.getDate() + 1);
+    }
 
-    // 4. Calculate Leave in Window
+    // 3. Calculate Leave in Window
     const leaveHours = getStaffLeaveHours(staff.id, periodStart, periodEnd, leaveRequests, staff.workingDays);
 
-    // 5. Net
+    // 4. Net
     const netCapacity = Math.max(0, grossCapacity - leaveHours);
 
     return { netCapacity, grossCapacity, leaveHours };

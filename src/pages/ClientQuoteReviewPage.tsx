@@ -6,6 +6,7 @@ import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { CheckCircle2, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { calculateQuoteValues } from '../utils/projectUtils';
 
 interface ClientQuoteReviewPageProps {
   quoteId: string;
@@ -68,6 +69,8 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
       if (sectionId === 'sec_legacy') return quote.items;
       return quote.items.filter(i => i.sectionId === sectionId);
   };
+
+  const calculated = calculateQuoteValues(quote);
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col items-center py-10 px-4">
@@ -182,24 +185,24 @@ export const ClientQuoteReviewPage: React.FC<ClientQuoteReviewPageProps> = ({ qu
                 {/* Summary */}
                 <div className="bg-gray-50 p-4 rounded-lg space-y-2 text-sm border border-gray-100 mt-6">
                    <div className="flex justify-between text-gray-600">
-                      <span>Subtotal</span>
-                      <span>£{(quote.upliftedLaborCost + quote.totalExpenses)?.toLocaleString()}</span>
+                      <span>Subtotal (Labor + Expenses)</span>
+                      <span>£{(calculated.upliftedLaborCost + calculated.totalExpenses)?.toLocaleString()}</span>
                    </div>
-                   {quote.contingencyAmount > 0 && (
+                   {calculated.contingencyAmount > 0 && (
                        <div className="flex justify-between text-gray-600">
                           <span>Contingency ({quote.config.contingencyPercent}%)</span>
-                          <span>£{quote.contingencyAmount?.toLocaleString()}</span>
+                          <span>£{calculated.contingencyAmount?.toLocaleString()}</span>
                        </div>
                    )}
-                   {quote.externalLevyAmount && quote.externalLevyAmount > 0 && (
+                   {calculated.externalLevyAmount > 0 && (
                        <div className="flex justify-between text-gray-600">
-                          <span>External Levy (8%)</span>
-                          <span>£{quote.externalLevyAmount?.toLocaleString()}</span>
+                          <span>External Levy ({quote.externalLevyPercent || 0}%)</span>
+                          <span>£{calculated.externalLevyAmount?.toLocaleString()}</span>
                        </div>
                    )}
                    <div className="border-t border-gray-200 pt-2 flex justify-between items-center mt-2">
                       <span className="font-bold text-lg text-gray-900">Total Estimate</span>
-                      <span className="font-bold text-2xl text-blue-600">£{quote.totalAmount?.toLocaleString()}</span>
+                      <span className="font-bold text-2xl text-blue-600">£{calculated.totalAmount?.toLocaleString()}</span>
                    </div>
                 </div>
 

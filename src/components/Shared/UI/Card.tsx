@@ -6,11 +6,16 @@ interface CardProps {
   title?: string;
   description?: string;
   action?: React.ReactNode;
+  onClick?: () => void;
+  noPadding?: boolean;
 }
 
-export const Card: React.FC<CardProps> = ({ children, className = '', title, description, action }) => {
+export const Card: React.FC<CardProps> = ({ children, className = '', title, description, action, onClick, noPadding = false }) => {
   return (
-    <div className={`bg-white rounded-xl border border-gray-200 shadow-sm ${className}`}>
+    <div 
+      className={`bg-white rounded-xl border border-gray-200 shadow-sm ${onClick ? 'cursor-pointer' : ''} ${className}`}
+      onClick={onClick}
+    >
       {(title || action) && (
         <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
           <div>
@@ -20,7 +25,7 @@ export const Card: React.FC<CardProps> = ({ children, className = '', title, des
           {action && <div>{action}</div>}
         </div>
       )}
-      <div className="p-6">
+      <div className={noPadding ? '' : 'p-6'}>
         {children}
       </div>
     </div>

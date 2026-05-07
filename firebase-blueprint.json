@@ -112,7 +112,7 @@
         "teamId": { "type": "string" },
         "officeId": { "type": "string" },
         "lineManagerId": { "type": "string" },
-        "permissionId": { "type": "string" },
+        "permissionIds": { "type": "array", "items": { "type": "string" } },
         "jobTitle": { "type": "string" },
         "avatarUrl": { "type": "string" },
         "workingDays": { "type": "array", "items": { "type": "number" } },
@@ -298,10 +298,10 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "permissions": { "type": "array", "items": { "type": "string" } },
+        "access": { "type": "object" },
         "archived": { "type": "boolean" }
       },
-      "required": ["id", "name", "permissions"]
+      "required": ["id", "name", "access"]
     }
   },
   "firestore": {
@@ -310,13 +310,13 @@
     "/configurations/master/offices": { "schema": "Office", "description": "Agency physical offices" },
     "/configurations/master/teams": { "schema": "Team", "description": "Internal departments/teams" },
     "/configurations/master/permissions": { "schema": "Permission", "description": "System access definitions and permissions" },
-    "/configurations/master/hardware": { "schema": "HardwareItem", "description": "Inventory of hardware" },
     "/configurations/master/roles": { "schema": "StaffRole", "description": "Global role rate definitions" },
+    "/hardware": { "schema": "HardwareItem", "description": "Inventory of hardware" },
     "/clients": { "schema": "Client", "description": "Agency clients" },
     "/engagements": { "schema": "Engagement", "description": "Log of client interactions" },
     "/staff": { "schema": "Staff", "description": "Staff directory" },
     "/staff/{staffId}/leave": { "schema": "LeaveRequest", "description": "Abscence tracker per staff member" },
-    "/staff/{staffId}/allowances": { "schema": "LeaveAllowance", "description": "Yearly leave allowance" },
+    "/staff/{staffId}/leaveAllowances": { "schema": "LeaveAllowance", "description": "Yearly leave allowance" },
     "/staff/{staffId}/history": { "schema": "StaffHistory", "description": "Staff cost rates and capacity history grouped by staff" },
     "/projects": { "schema": "Project", "description": "Project tracker" },
     "/projects/{projectId}/expenses": { "schema": "ProjectExpense", "description": "Expenses logged per project" },

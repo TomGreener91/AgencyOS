@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import { Card } from '../Shared/UI/Card';
 import { Project, Allocation, Staff, StaffHistory, LeaveRequest } from '../../types';
 import { ResponsiveContainer, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Bar } from 'recharts';
-import { getMonday, addDays, getWeekNumber, getWorkingDaysCount, formatDateKey, getStaffNetCapacity } from '../../utils/dashboardUtils';
+import { getMonday, addDays, getWeekNumber, getWorkingDaysCount, formatDateKey, getStaffNetCapacity, getStaffHistoryForDate, isWorkingDay } from '../../utils/dashboardUtils';
 import { dataService } from '../../services/dataService';
 
 interface FinancialsTabProps {
@@ -76,12 +76,25 @@ export const FinancialsTab: React.FC<FinancialsTabProps> = ({ allocations, proje
                     const project = projects.find(p => p.id === alloc.projectId);
                     const uplift = project?.defaultUpliftMultiplier || 1.6;
                     
-                    const hist = staffHistory.filter(h => h.staffId === alloc.staffId).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-                    const config = hist.find(h => new Date(h.effectiveDate) <= week.start) || hist[0];
-                    const costRate = config ? config.hourlyRate : 0;
+                    // Daily calculation to ensure rate changes within the week are captured
+                    let weekAllocRevenue = 0;
+                    let currDay = new Date(overlapStart);
+                    currDay.setHours(0,0,0,0);
+                    const overEnd = new Date(overlapEnd);
+                    overEnd.setHours(23,59,59,999);
+
+                    const dailyAllocHours = (alloc.hours / totalAllocDays);
+
+                    while (currDay <= overEnd) {
+                        if (isWorkingDay(currDay, workingDays as number[])) {
+                            const config = getStaffHistoryForDate(alloc.staffId, currDay, staffHistory);
+                            const costRate = config ? (config.hourlyRate || 0) : 0;
+                            weekAllocRevenue += dailyAllocHours * (costRate * uplift);
+                        }
+                        currDay.setDate(currDay.getDate() + 1);
+                    }
                     
-                    const revenue = hoursInWeek * (costRate * uplift);
-                    totalRevenue += revenue;
+                    totalRevenue += weekAllocRevenue;
                 }
             }
         });

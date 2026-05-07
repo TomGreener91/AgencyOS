@@ -3,17 +3,21 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Client, ClientType, Sector, Engagement, Project, PermissionId } from '../types';
-import { Plus, Search, Building2, Mail, User } from 'lucide-react';
+import { Client, ClientType, Sector, Engagement, Project, Permission } from '../types';
+import { Plus, Search, Building2, Mail, User, X } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
 
 interface CRMPageProps {
   onClientClick?: (clientId: string) => void;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) => {
-  const canManage = permissions.includes('manage_crm') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canModify = isAdmin || permissions?.access?.crm?.actions?.modify;
+  const canEdit = isAdmin || permissions?.access?.crm?.actions?.edit;
+  const canAddClient = canEdit || isAdmin;
   const [clients, setClients] = useState<Client[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
   const [engagements, setEngagements] = useState<Engagement[]>([]);
@@ -101,7 +105,7 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
         </div>
         
         <div className="flex gap-2 w-full sm:w-auto">
-          {canManage && (
+          {canAddClient && (
             <button 
               onClick={() => setIsModalOpen(true)}
               className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center whitespace-nowrap w-full sm:w-auto"
@@ -166,17 +170,17 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
             );
           })}
         </div>
-      )}
-
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 animate-fade-in">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md shadow-2xl animate-scale-in">
-            <h3 className="text-xl font-bold mb-4">Add New CRM Entity</h3>
-            <form onSubmit={handleAddClient} className="space-y-4">
+      )}      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Add CRM Entity"
+        maxWidth="max-w-md"
+      >
+            <form onSubmit={handleAddClient} className="space-y-6">
               <div>
-                 <label className="block text-sm font-medium text-gray-700 mb-2">Type</label>
+                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Entity Type</label>
                  <div className="flex gap-4">
-                    <label className={`flex-1 border rounded-lg p-3 flex items-center justify-center gap-2 cursor-pointer transition-all ${newClientType === 'Company' ? 'bg-blue-50 border-blue-500 text-blue-700 ring-1 ring-blue-500' : 'border-gray-200 hover:bg-gray-50'}`}>
+                    <label className={`flex-1 border rounded-2xl p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${newClientType === 'Company' ? 'bg-blue-600 border-blue-600 shadow-xl shadow-blue-100' : 'bg-gray-50 border-gray-100 hover:bg-gray-100'}`}>
                         <input 
                            type="radio" 
                            name="type" 
@@ -184,9 +188,10 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
                            checked={newClientType === 'Company'} 
                            onChange={() => setNewClientType('Company')} 
                         />
-                        <Building2 className="w-4 h-4" /> Company
+                        <Building2 className={`w-6 h-6 ${newClientType === 'Company' ? 'text-white' : 'text-gray-400'}`} /> 
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${newClientType === 'Company' ? 'text-white' : 'text-gray-400'}`}>Company</span>
                     </label>
-                    <label className={`flex-1 border rounded-lg p-3 flex items-center justify-center gap-2 cursor-pointer transition-all ${newClientType === 'Person' ? 'bg-purple-50 border-purple-500 text-purple-700 ring-1 ring-purple-500' : 'border-gray-200 hover:bg-gray-50'}`}>
+                    <label className={`flex-1 border rounded-2xl p-4 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all ${newClientType === 'Person' ? 'bg-purple-600 border-purple-600 shadow-xl shadow-purple-100' : 'bg-gray-50 border-gray-100 hover:bg-gray-100'}`}>
                         <input 
                            type="radio" 
                            name="type" 
@@ -194,25 +199,30 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
                            checked={newClientType === 'Person'} 
                            onChange={() => setNewClientType('Person')} 
                         />
-                        <User className="w-4 h-4" /> Person
+                        <User className={`w-6 h-6 ${newClientType === 'Person' ? 'text-white' : 'text-gray-400'}`} />
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${newClientType === 'Person' ? 'text-white' : 'text-gray-400'}`}>Person</span>
                     </label>
                  </div>
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{newClientType === 'Company' ? 'Company Name' : 'Full Name'}</label>
-                <input 
-                  required
-                  type="text"
-                  className="w-full border border-gray-300 rounded-md p-2"
-                  value={newClientName}
-                  onChange={e => setNewClientName(e.target.value)}
-                />
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">{newClientType === 'Company' ? 'Legal Company Name' : 'Full Professional Name'}</label>
+                <div className="relative">
+                  {newClientType === 'Company' ? <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" /> : <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />}
+                  <input 
+                    required
+                    type="text"
+                    className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                    placeholder={newClientType === 'Company' ? 'e.g. Acme Corp' : 'e.g. John Smith'}
+                    value={newClientName}
+                    onChange={e => setNewClientName(e.target.value)}
+                  />
+                </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Sector / Industry</label>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Industry Sector</label>
                 <select 
-                  className="w-full border border-gray-300 rounded-md p-2"
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   value={newClientSector}
                   onChange={e => setNewClientSector(e.target.value)}
                 >
@@ -220,35 +230,37 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Main Contact Email</label>
-                <input 
-                  required
-                  type="email"
-                  className="w-full border border-gray-300 rounded-md p-2"
-                  value={newClientEmail}
-                  onChange={e => setNewClientEmail(e.target.value)}
-                />
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Primary Contact Email</label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                  <input 
+                    required
+                    type="email"
+                    className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                    placeholder="email@example.com"
+                    value={newClientEmail}
+                    onChange={e => setNewClientEmail(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="flex justify-end space-x-2 mt-6 border-t pt-4">
+              <div className="flex justify-end gap-3 pt-8 border-t border-gray-100">
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-md font-medium"
+                  className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={processing}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 font-medium disabled:opacity-50"
+                  className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
                 >
-                  {processing ? 'Creating...' : 'Create'}
+                  {processing ? 'Creating...' : 'Add to Network'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 };

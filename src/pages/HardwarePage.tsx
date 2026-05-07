@@ -3,18 +3,23 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { HardwareItem, Office, Staff, HardwareType, HardwareCondition, PermissionId } from '../types';
+import { HardwareItem, Office, Staff, HardwareType, HardwareCondition, Permission } from '../types';
 import { Search, Filter, Plus, Monitor, Smartphone, MousePointer, MapPin, User, LogOut, LogIn, X, Briefcase, Tablet, Laptop, Check, Edit2, Archive, ArchiveRestore } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
 
 interface HardwarePageProps {
   currentUser: Staff;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permissions }) => {
-  const canManage = permissions.includes('manage_hardware') || permissions.includes('admin');
-  const canCheckout = permissions.includes('checkout_hardware') || canManage;
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canManage = isAdmin || permissions?.access?.hardware?.actions?.manage_inventory;
+  const canAllocate = isAdmin || permissions?.access?.hardware?.actions?.allocate;
+  const canCheckout = isAdmin || permissions?.access?.hardware?.actions?.checkout || canAllocate || canManage;
+  const canAdd = isAdmin || permissions?.access?.hardware?.actions?.manage_inventory;
+  const canEdit = isAdmin || permissions?.access?.hardware?.actions?.manage_inventory;
   const [hardware, setHardware] = useState<HardwareItem[]>([]);
   const [offices, setOffices] = useState<Office[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -273,7 +278,7 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
                   <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${showArchived ? 'translate-x-5' : ''}`} />
                </button>
             </div>
-            {canManage && (
+            {canAdd && (
                 <button 
                     type="button"
                     onClick={handleOpenAdd}
@@ -434,24 +439,28 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
                                               )}
                                               
                                               {/* Admin Actions */}
-                                              {canManage && (
+                                              {(canEdit || canManage) && (
                                                   <>
-                                                      <button 
-                                                          type="button"
-                                                          onClick={() => handleOpenEdit(item)}
-                                                          className="text-gray-400 hover:text-blue-600 p-1.5 rounded hover:bg-gray-100"
-                                                          title="Edit"
-                                                      >
-                                                          <Edit2 className="w-4 h-4" />
-                                                      </button>
-                                                      <button 
-                                                          type="button"
-                                                          onClick={() => handleDelete(item.id)}
-                                                          className="text-gray-400 hover:text-red-500 p-1.5 rounded hover:bg-gray-100"
-                                                          title={item.archived ? 'Restore' : 'Archive'}
-                                                      >
-                                                          {item.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
-                                                      </button>
+                                                      {canEdit && (
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => handleOpenEdit(item)}
+                                                            className="text-gray-400 hover:text-blue-600 p-1.5 rounded hover:bg-gray-100"
+                                                            title="Edit"
+                                                        >
+                                                            <Edit2 className="w-4 h-4" />
+                                                        </button>
+                                                      )}
+                                                      {canManage && (
+                                                        <button 
+                                                            type="button"
+                                                            onClick={() => handleDelete(item.id)}
+                                                            className="text-gray-400 hover:text-red-500 p-1.5 rounded hover:bg-gray-100"
+                                                            title={item.archived ? 'Restore' : 'Archive'}
+                                                        >
+                                                            {item.archived ? <ArchiveRestore className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+                                                        </button>
+                                                      )}
                                                   </>
                                               )}
                                           </div>
@@ -465,182 +474,201 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
           </div>
       </Card>
 
-      {/* Add / Edit Modal */}
-      {isModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-xl animate-scale-in max-h-[90vh] overflow-y-auto">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">{editingItem ? 'Edit Hardware' : 'Add Hardware'}</h3>
-                      <button onClick={() => setIsModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
-                  </div>
-                  <form onSubmit={handleSave} className="space-y-4">
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Item Name</label>
-                          <input 
-                              required
-                              type="text"
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={formData.name}
-                              onChange={e => setFormData({...formData, name: e.target.value})}
-                              placeholder="e.g. MacBook Pro 16"
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Serial Number</label>
-                          <input 
-                              type="text"
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={formData.serialNumber}
-                              onChange={e => setFormData({...formData, serialNumber: e.target.value})}
-                          />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-                              <select 
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={formData.type}
-                                  onChange={e => setFormData({...formData, type: e.target.value as HardwareType})}
-                              >
-                                  <option value="Laptop">Laptop</option>
-                                  <option value="Phone">Phone</option>
-                                  <option value="Tablet">Tablet</option>
-                                  <option value="Monitor">Monitor</option>
-                                  <option value="Accessory">Accessory</option>
-                                  <option value="Other">Other</option>
-                              </select>
-                          </div>
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Condition</label>
-                              <select 
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={formData.condition}
-                                  onChange={e => setFormData({...formData, condition: e.target.value as HardwareCondition})}
-                              >
-                                  <option value="New">New</option>
-                                  <option value="Good">Good</option>
-                                  <option value="Fair">Fair</option>
-                                  <option value="Poor">Poor</option>
-                              </select>
-                          </div>
-                      </div>
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-                          <select 
-                              required
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={formData.officeId}
-                              onChange={e => setFormData({...formData, officeId: e.target.value})}
-                          >
-                              {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                          </select>
-                      </div>
-                      
-                      {canManage && (
-                          <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Assigned To (Admin Override)</label>
-                              <select 
-                                  className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                                  value={formData.assignedUserId}
-                                  onChange={e => setFormData({...formData, assignedUserId: e.target.value})}
-                              >
-                                  <option value="">-- Unassigned (In Office) --</option>
-                                  {staff.filter(s => !s.archived).map(s => (
-                                      <option key={s.id} value={s.id}>{s.fullName}</option>
-                                  ))}
-                              </select>
-                              <p className="text-xs text-gray-500 mt-1">Use this to force check-out or fix assignments.</p>
-                          </div>
-                      )}
-
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Purchase Date (Optional)</label>
-                          <input 
-                              type="date"
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={formData.purchaseDate}
-                              onChange={e => setFormData({...formData, purchaseDate: e.target.value})}
-                          />
-                      </div>
-                      <div className="flex justify-end pt-4">
-                          <button disabled={processing} type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
-                              {processing ? 'Saving...' : (editingItem ? 'Save Changes' : 'Add Item')}
-                          </button>
-                      </div>
-                  </form>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingItem ? 'Edit Hardware' : 'Add Hardware'}
+        maxWidth="max-w-md"
+      >
+          <form onSubmit={handleSave} className="space-y-6">
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Item Name</label>
+                  <input 
+                      required
+                      type="text"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                      value={formData.name}
+                      onChange={e => setFormData({...formData, name: e.target.value})}
+                      placeholder="e.g. MacBook Pro 16"
+                  />
               </div>
-          </div>
-      )}
-
-      {/* Check Out Confirmation Modal */}
-      {isCheckOutModalOpen && selectedItem && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-xl animate-scale-in">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">Check Out Item</h3>
-                      <button onClick={() => setIsCheckOutModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
-                  </div>
-                  <form onSubmit={handleConfirmCheckOut} className="space-y-4">
-                      <div className="p-3 bg-blue-50 rounded-lg text-sm text-blue-800 mb-4 border border-blue-100">
-                          Confirming check out of <strong>{selectedItem.name}</strong>.
-                      </div>
-                      
-                      <div className="text-sm text-gray-600">
-                          This item will be assigned to <strong>{currentUser.fullName}</strong>.
-                      </div>
-
-                      <div className="flex justify-end pt-4 gap-2">
-                          <button 
-                            type="button"
-                            onClick={() => setIsCheckOutModalOpen(false)} 
-                            className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium"
-                          >
-                            Cancel
-                          </button>
-                          <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 flex items-center">
-                              <LogOut className="w-4 h-4 mr-2" /> Confirm Check Out
-                          </button>
-                      </div>
-                  </form>
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Serial Number</label>
+                  <input 
+                      type="text"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                      value={formData.serialNumber}
+                      onChange={e => setFormData({...formData, serialNumber: e.target.value})}
+                  />
               </div>
-          </div>
-      )}
-
-      {/* Check In / Move Modal */}
-      {isCheckInModalOpen && selectedItem && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-xl animate-scale-in">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">Check In Item</h3>
-                      <button onClick={() => setIsCheckInModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
+              <div className="grid grid-cols-2 gap-4">
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Type</label>
+                      <select 
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          value={formData.type}
+                          onChange={e => setFormData({...formData, type: e.target.value as HardwareType})}
+                      >
+                          <option value="Laptop">Laptop</option>
+                          <option value="Phone">Phone</option>
+                          <option value="Tablet">Tablet</option>
+                          <option value="Monitor">Monitor</option>
+                          <option value="Accessory">Accessory</option>
+                          <option value="Other">Other</option>
+                      </select>
                   </div>
-                  <form onSubmit={handleCheckIn} className="space-y-4">
-                      <div className="p-3 bg-gray-50 rounded-lg text-sm text-gray-600 mb-4">
-                          Checking in <strong>{selectedItem.name}</strong>.
-                      </div>
-                      
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Return Location</label>
-                          <p className="text-xs text-gray-500 mb-2">If you are returning this item to a different office, select it below.</p>
-                          <select 
-                              required
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={checkInLocationId}
-                              onChange={e => setCheckInLocationId(e.target.value)}
-                          >
-                              {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-                          </select>
-                      </div>
-
-                      <div className="flex justify-end pt-2">
-                          <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 flex items-center">
-                              <Check className="w-4 h-4 mr-2" /> Confirm Return
-                          </button>
-                      </div>
-                  </form>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Condition</label>
+                      <select 
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          value={formData.condition}
+                          onChange={e => setFormData({...formData, condition: e.target.value as HardwareCondition})}
+                      >
+                          <option value="New">New</option>
+                          <option value="Good">Good</option>
+                          <option value="Fair">Fair</option>
+                          <option value="Poor">Poor</option>
+                      </select>
+                  </div>
               </div>
-          </div>
-      )}
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Location</label>
+                  <select 
+                      required
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={formData.officeId}
+                      onChange={e => setFormData({...formData, officeId: e.target.value})}
+                  >
+                      {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                  </select>
+              </div>
+              
+              {(canEdit || canManage) && (
+                  <div className="p-4 bg-gray-50 border border-gray-100 rounded-2xl">
+                      <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Assigned To (Admin Override)</label>
+                      <select 
+                          className="w-full bg-white border border-gray-200 rounded-xl px-4 py-2 font-medium text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          value={formData.assignedUserId}
+                          onChange={e => setFormData({...formData, assignedUserId: e.target.value})}
+                      >
+                          <option value="">-- Unassigned (In Office) --</option>
+                          {staff.filter(s => !s.archived).map(s => (
+                              <option key={s.id} value={s.id}>{s.fullName}</option>
+                          ))}
+                      </select>
+                      <p className="text-[10px] text-gray-400 mt-2 font-bold uppercase tracking-tight">Manual override of asset status</p>
+                  </div>
+              )}
+
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Purchase Date</label>
+                  <input 
+                      type="date"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={formData.purchaseDate}
+                      onChange={e => setFormData({...formData, purchaseDate: e.target.value})}
+                  />
+              </div>
+              <div className="flex justify-end gap-3 pt-6 border-t border-gray-100">
+                  <button 
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    disabled={processing} 
+                    type="submit" 
+                    className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
+                  >
+                      {processing ? 'Saving...' : (editingItem ? 'Save Changes' : 'Register Hardware')}
+                  </button>
+              </div>
+          </form>
+      </Modal>
+
+
+      <Modal
+        isOpen={isCheckOutModalOpen && !!selectedItem}
+        onClose={() => setIsCheckOutModalOpen(false)}
+        title="Check Out Asset"
+        maxWidth="max-w-sm"
+      >
+          {selectedItem && (
+            <form onSubmit={handleConfirmCheckOut} className="space-y-6">
+                <div className="p-4 bg-blue-50/50 rounded-2xl text-sm text-blue-900 border border-blue-100 font-medium">
+                    You are checking out <strong className="font-black underline">{selectedItem.name}</strong>.
+                </div>
+                
+                <div className="text-xs font-bold text-gray-400 uppercase tracking-widest leading-relaxed">
+                    This asset will be registered to your professional profile: <strong className="text-gray-900">{currentUser.fullName}</strong>.
+                </div>
+
+                <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
+                    <button 
+                      type="submit" 
+                      className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center"
+                    >
+                        <LogOut className="w-4 h-4 mr-2" /> Confirm Assignment
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => setIsCheckOutModalOpen(false)} 
+                      className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                    >
+                      Cancel
+                    </button>
+                </div>
+            </form>
+          )}
+      </Modal>
+
+
+      <Modal
+        isOpen={isCheckInModalOpen && !!selectedItem}
+        onClose={() => setIsCheckInModalOpen(false)}
+        title="Return Hardware"
+        maxWidth="max-w-sm"
+      >
+          {selectedItem && (
+            <form onSubmit={handleCheckIn} className="space-y-6">
+                <div className="p-4 bg-green-50/50 rounded-2xl text-sm text-green-900 border border-green-100 font-medium">
+                    Returning <strong className="font-black underline">{selectedItem.name}</strong> to office inventory.
+                </div>
+                
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Return Location</label>
+                    <select 
+                        required
+                        className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-green-500 outline-none transition-all"
+                        value={checkInLocationId}
+                        onChange={e => setCheckInLocationId(e.target.value)}
+                    >
+                        {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                    </select>
+                    <p className="text-[10px] text-gray-400 mt-2 font-bold uppercase tracking-tight">Select office where asset was left</p>
+                </div>
+
+                <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
+                    <button 
+                      type="submit" 
+                      className="w-full py-4 bg-green-600 text-white rounded-2xl font-black hover:bg-green-700 shadow-xl shadow-green-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center"
+                    >
+                        <Check className="w-4 h-4 mr-2" /> Complete Return
+                    </button>
+                    <button 
+                      type="button"
+                      onClick={() => setIsCheckInModalOpen(false)}
+                      className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                    >
+                      Cancel
+                    </button>
+                </div>
+            </form>
+          )}
+      </Modal>
+
     </div>
   );
 };

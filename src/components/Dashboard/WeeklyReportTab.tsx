@@ -4,7 +4,7 @@ import { Card } from '../Shared/UI/Card';
 import { PerformanceTable } from './PerformanceTable';
 import { Project, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../../types';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { getMonday, addDays, getWeekNumber, getWorkingDaysCount, formatDateKey, getStaffNetCapacity } from '../../utils/dashboardUtils';
+import { getMonday, addDays, getWeekNumber, getWorkingDaysCount, formatDateKey, getStaffNetCapacity, getStaffHistoryForDate, isWorkingDay } from '../../utils/dashboardUtils';
 
 interface WeeklyReportTabProps {
   allocations: Allocation[];
@@ -79,27 +79,44 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                 const project = projects.find(p => p.id === alloc.projectId);
                 const uplift = project?.defaultUpliftMultiplier || 1.6;
                 
-                const hist = staffHistory.filter(h => h.staffId === alloc.staffId).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-                const config = hist.find(h => new Date(h.effectiveDate) <= reportStart) || hist[0];
-                const costRate = config ? config.hourlyRate : 0;
+                // Detailed daily calculation for specific accuracy
+                let periodCost = 0;
+                let periodRevenue = 0;
+                const dailyAllocHours = (alloc.hours / totalAllocDays);
 
-                const cost = hoursInWeek * costRate;
-                const revenue = alloc.billableType === 'Productive' ? hoursInWeek * (costRate * uplift) : 0;
+                let calcCursor = new Date(overlapStart);
+                calcCursor.setHours(0,0,0,0);
+                const calcEnd = new Date(overlapEnd);
+                calcEnd.setHours(23,59,59,999);
+
+                while (calcCursor <= calcEnd) {
+                    if (isWorkingDay(calcCursor, workingDays as number[])) {
+                        const config = getStaffHistoryForDate(alloc.staffId, calcCursor, staffHistory);
+                        const costRate = config ? (config.hourlyRate || 0) : 0;
+                        
+                        const dayCost = dailyAllocHours * costRate;
+                        const dayRevenue = alloc.billableType === 'Productive' ? dailyAllocHours * (costRate * uplift) : 0;
+                        
+                        periodCost += dayCost;
+                        periodRevenue += dayRevenue;
+                    }
+                    calcCursor.setDate(calcCursor.getDate() + 1);
+                }
 
                 if (teamStats[teamId]) {
-                    teamStats[teamId].cost += cost;
-                    teamStats[teamId].revenue += revenue;
+                    teamStats[teamId].cost += periodCost;
+                    teamStats[teamId].revenue += periodRevenue;
                     if (alloc.billableType === 'Productive') teamStats[teamId].billableHours += hoursInWeek;
                     else teamStats[teamId].nonBillableHours += hoursInWeek;
                 }
 
                 if (officeStats[officeId]) {
-                    officeStats[officeId].revenue += revenue;
+                    officeStats[officeId].revenue += periodRevenue;
                     if (alloc.billableType === 'Productive') officeStats[officeId].billableHours += hoursInWeek;
                 }
 
-                totalCost += cost;
-                totalRevenue += revenue;
+                totalCost += periodCost;
+                totalRevenue += periodRevenue;
                 if (alloc.billableType === 'Productive') totalBillableHours += hoursInWeek;
             }
         }

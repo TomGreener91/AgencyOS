@@ -1,8 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { Quote, StaffRole, QuoteLineItem, QuoteExpense, QuoteConfig, UpliftMultiplier, QuotePercentageItem, QuoteSection, QuoteTemplate } from '../../types';
-import { Plus, Archive, Calculator, AlertCircle, X, Save, Percent, Globe, Layers, MoreHorizontal } from 'lucide-react';
+import { Quote, StaffRole, QuoteLineItem, QuoteExpense, QuoteConfig, UpliftMultiplier, QuotePercentageItem, QuoteSection, QuoteTemplate, Staff } from '../../types';
+import { Plus, Archive, Calculator, AlertCircle, X, Save, Percent, Globe, Layers, MoreHorizontal, RotateCcw, User } from 'lucide-react';
 import { dataService } from '../../services/dataService';
+import { calculateQuoteValues } from '../../utils/projectUtils';
 
 interface QuoteBuilderProps {
   projectId: string;
@@ -18,6 +19,7 @@ const PERCENTAGE_OPTIONS = [5, 10, 15, 20, 25, 30];
 
 export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, onSave, baseQuote, initialData, defaultUplift, isExternal }) => {
   const [roles, setRoles] = useState<StaffRole[]>([]);
+  const [staff, setStaff] = useState<Staff[]>([]);
   
   // -- Initialization Logic --
   
@@ -112,8 +114,12 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
 
   // Load Rates & Initialize Defaults (Only if Blank)
   useEffect(() => {
-    dataService.getRoles(quoteDate).then(cards => {
+    Promise.all([
+      dataService.getRoles(quoteDate),
+      dataService.getStaff()
+    ]).then(([cards, allStaff]) => {
       setRoles(cards);
+      setStaff(allStaff.filter(s => !s.archived));
 
       // Auto-populate defaults for completely new blank quotes only
       if (!baseQuote && !initialData && !hasInitializedDefaults && cards.length > 0) {
@@ -135,9 +141,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                     roleName: match.roleName,
                     band: match.band,
                     percentage: target.pct,
-                    rate: match.hourlyRate,
-                    calculatedHours: 0,
-                    total: 0
+                    rate: match.hourlyRate
                 });
             }
         });
@@ -160,39 +164,23 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
 
   // 1. Base Labor from Standard Resources
   const baseStandardLaborHours = items.reduce((acc, item) => acc + item.hours, 0);
-  const baseStandardLaborCost = items.reduce((acc, item) => acc + item.total, 0);
 
-  // 2. Percentage Based Resources
-  // Calculate their hours based on the Total Base Hours
-  const calculatedPercentageItems = percentageItems.map(item => {
-    const hours = roundToQuarter(baseStandardLaborHours * (item.percentage / 100));
-    const total = hours * item.rate;
-    return { ...item, calculatedHours: hours, total };
-  });
+  const quotePreview: Quote = {
+    id: 'temp',
+    quoteGroupId: 'temp',
+    projectId,
+    version: 1,
+    description,
+    status: 'Draft',
+    dateCreated: quoteDate,
+    items,
+    percentageItems,
+    expenses,
+    config: { upliftMultiplier: uplift, contingencyPercent, quoteDate },
+    externalLevyPercent: isExternal ? 8 : 0
+  };
 
-  const percentageLaborCost = calculatedPercentageItems.reduce((acc, item) => acc + item.total, 0);
-
-  // 3. Total Labor (Standard + Percentage)
-  const totalBaseLaborCost = baseStandardLaborCost + percentageLaborCost;
-
-  // 4. Uplift
-  const upliftedLaborCost = totalBaseLaborCost * uplift;
-
-  // 5. Contingency 
-  // Applied to Labor Only
-  const contingencyAmount = upliftedLaborCost * (contingencyPercent / 100);
-
-  // 6. Expenses
-  const totalExpenses = expenses.reduce((acc, exp) => acc + exp.amount, 0);
-
-  // 7. Subtotal (Labor + Contingency + Expenses)
-  const subTotal = upliftedLaborCost + contingencyAmount + totalExpenses;
-  
-  // 8. External Levy (8% on top of Subtotal if external)
-  const externalLevyAmount = isExternal ? subTotal * 0.08 : 0;
-
-  // 9. Final Total
-  const totalAmount = subTotal + externalLevyAmount;
+  const calculated = calculateQuoteValues(quotePreview);
 
   // --- Handlers: Section Management ---
 
@@ -279,9 +267,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
          roleName: pmRole.roleName,
          band: pmRole.band,
          percentage: 10,
-         rate: pmRole.hourlyRate,
-         calculatedHours: 0,
-         total: 0
+         rate: pmRole.hourlyRate
      };
      setPercentageItems([...percentageItems, newItem]);
   };
@@ -323,6 +309,23 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
 
   // --- Save ---
 
+  const handleResetRate = async (itemId: string, isPercentage: boolean) => {
+    // Re-fetch roles for the target date to be sure, or use existing if already filtered
+    const roleCard = roles.find(r => 
+        isPercentage 
+        ? percentageItems.find(i => i.id === itemId)?.roleId === r.id
+        : items.find(i => i.id === itemId)?.roleId === r.id
+    );
+    
+    if (roleCard) {
+        if (isPercentage) {
+            handleUpdatePercentageItem(itemId, 'rate', roleCard.hourlyRate);
+        } else {
+            handleUpdateItem(itemId, 'rate', roleCard.hourlyRate);
+        }
+    }
+  };
+
   const handleFinalSave = () => {
     const newQuote: Quote = {
       id: `qt_${Date.now()}`,
@@ -334,20 +337,14 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
       dateCreated: new Date().toISOString().split('T')[0],
       sections,
       items,
-      percentageItems: calculatedPercentageItems, // Save with calculated values at this point in time
+      percentageItems,
       expenses,
       config: {
         upliftMultiplier: uplift,
         contingencyPercent: contingencyPercent,
         quoteDate
       },
-      baseLaborCost: baseStandardLaborCost,
-      percentageLaborCost: percentageLaborCost,
-      upliftedLaborCost,
-      totalExpenses,
-      contingencyAmount,
-      externalLevyAmount,
-      totalAmount
+      externalLevyPercent: isExternal ? 8 : 0
     };
     onSave(newQuote);
   };
@@ -464,8 +461,9 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                                 <thead className="bg-gray-50">
                                     <tr>
                                         <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase min-w-[200px]">Role & Band</th>
+                                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase min-w-[150px]">Person (Optional)</th>
                                         <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase min-w-[80px]">Hours</th>
-                                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase min-w-[100px]">Rate</th>
+                                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase min-w-[120px]">Rate</th>
                                         <th className="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase min-w-[100px]">Total</th>
                                         <th className="px-4 py-2 w-10"></th>
                                     </tr>
@@ -487,6 +485,18 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                                                 </select>
                                             </td>
                                             <td className="px-4 py-2">
+                                                <select 
+                                                className="w-full border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 py-1"
+                                                value={item.staffId || ''}
+                                                onChange={(e) => handleUpdateItem(item.id, 'staffId', e.target.value || undefined)}
+                                                >
+                                                <option value="">N/A</option>
+                                                {staff.filter(s => s.jobTitle === item.roleName || !item.roleName).map(s => (
+                                                    <option key={s.id} value={s.id}>{s.fullName}</option>
+                                                ))}
+                                                </select>
+                                            </td>
+                                            <td className="px-4 py-2">
                                                 <input 
                                                 type="number" 
                                                 min="0" step="1"
@@ -496,14 +506,23 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                                                 />
                                             </td>
                                             <td className="px-4 py-2">
-                                                <div className="relative">
-                                                <span className="absolute left-2 top-1.5 text-gray-400 text-xs">£</span>
-                                                <input 
-                                                    type="number" 
-                                                    className="w-full text-right pl-4 border-gray-300 rounded-md text-sm py-1 bg-gray-50"
-                                                    value={item.rate}
-                                                    onChange={(e) => handleUpdateItem(item.id, 'rate', parseFloat(e.target.value))}
-                                                />
+                                                <div className="flex items-center gap-1">
+                                                    <div className="relative flex-1">
+                                                        <span className="absolute left-2 top-1.5 text-gray-400 text-xs">£</span>
+                                                        <input 
+                                                            type="number" 
+                                                            className="w-full text-right pl-4 border-gray-300 rounded-md text-sm py-1 bg-gray-50"
+                                                            value={item.rate}
+                                                            onChange={(e) => handleUpdateItem(item.id, 'rate', parseFloat(e.target.value))}
+                                                        />
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => handleResetRate(item.id, false)}
+                                                        className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
+                                                        title="Reset to Rate Card value"
+                                                    >
+                                                        <RotateCcw className="w-3.5 h-3.5" />
+                                                    </button>
                                                 </div>
                                             </td>
                                             <td className="px-4 py-2 text-right font-medium text-gray-900">
@@ -536,7 +555,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
             <div className="flex justify-end text-sm text-gray-600 border-t border-gray-200 pt-3">
               <div className="flex gap-4">
                   <span>Total Hours: <span className="font-semibold">{baseStandardLaborHours}</span></span>
-                  <span>Base Total: <span className="font-semibold">£{baseStandardLaborCost?.toLocaleString()}</span></span>
+                  <span>Base Total: <span className="font-semibold">£{calculated.baseLaborCost?.toLocaleString()}</span></span>
               </div>
             </div>
           </div>
@@ -561,6 +580,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                     <thead className="bg-gray-50">
                         <tr>
                             <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase min-w-[200px]">Role & Band</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase min-w-[150px]">Person (Optional)</th>
                             <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase min-w-[120px]">Allocation %</th>
                             <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase min-w-[100px]">Calc. Hours</th>
                             <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase min-w-[100px]">Rate</th>
@@ -569,56 +589,83 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                         </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                        {calculatedPercentageItems.map(item => (
-                            <tr key={item.id}>
-                                <td className="px-4 py-2">
-                                    <select 
-                                        className="w-full border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 py-1"
-                                        value={item.roleId}
-                                        onChange={(e) => handleUpdatePercentageItem(item.id, 'roleId', e.target.value)}
-                                    >
-                                        {roles.map(rc => (
-                                            <option key={rc.id} value={rc.id}>
-                                                {rc.roleName} — {rc.band}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </td>
-                                <td className="px-4 py-2">
-                                    <select
-                                        className="w-full text-right border-gray-300 rounded-md text-sm py-1"
-                                        value={item.percentage}
-                                        onChange={(e) => handleUpdatePercentageItem(item.id, 'percentage', parseFloat(e.target.value))}
-                                    >
-                                        {PERCENTAGE_OPTIONS.map(opt => (
-                                            <option key={opt} value={opt}>{opt}%</option>
-                                        ))}
-                                    </select>
-                                </td>
-                                <td className="px-4 py-2 text-right text-gray-700 bg-gray-50">
-                                    {item.calculatedHours}
-                                </td>
-                                <td className="px-4 py-2">
-                                    <div className="relative">
-                                        <span className="absolute left-2 top-1.5 text-gray-400 text-xs">£</span>
-                                        <input 
-                                            type="number" 
-                                            className="w-full text-right pl-4 border-gray-300 rounded-md text-sm py-1 bg-gray-50"
-                                            value={item.rate}
-                                            disabled
-                                        />
-                                    </div>
-                                </td>
-                                <td className="px-4 py-2 text-right font-medium text-gray-900">
-                                    £{item.total?.toLocaleString()}
-                                </td>
-                                <td className="px-4 py-2 text-center">
-                                    <button onClick={() => handleRemovePercentageItem(item.id)} className="text-gray-400 hover:text-red-500">
-                                        <Archive className="w-4 h-4" />
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
+                        {percentageItems.map(item => {
+                            const baseHours = items.reduce((acc, i) => acc + i.hours, 0);
+                            const calcHours = Math.round(baseHours * (item.percentage / 100) * 4) / 4;
+                            const itemTotal = calcHours * item.rate;
+
+                            return (
+                                <tr key={item.id}>
+                                    <td className="px-4 py-2">
+                                        <select 
+                                            className="w-full border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 py-1"
+                                            value={item.roleId}
+                                            onChange={(e) => handleUpdatePercentageItem(item.id, 'roleId', e.target.value)}
+                                        >
+                                            {roles.map(rc => (
+                                                <option key={rc.id} value={rc.id}>
+                                                    {rc.roleName} — {rc.band}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </td>
+                                    <td className="px-4 py-2">
+                                        <select 
+                                            className="w-full border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500 py-1"
+                                            value={item.staffId || ''}
+                                            onChange={(e) => handleUpdatePercentageItem(item.id, 'staffId', e.target.value || undefined)}
+                                        >
+                                            <option value="">N/A</option>
+                                            {staff.filter(s => s.jobTitle === item.roleName || !item.roleName).map(s => (
+                                                <option key={s.id} value={s.id}>{s.fullName}</option>
+                                            ))}
+                                        </select>
+                                    </td>
+                                    <td className="px-4 py-2">
+                                        <select
+                                            className="w-full text-right border-gray-300 rounded-md text-sm py-1"
+                                            value={item.percentage}
+                                            onChange={(e) => handleUpdatePercentageItem(item.id, 'percentage', parseFloat(e.target.value))}
+                                        >
+                                            {PERCENTAGE_OPTIONS.map(opt => (
+                                                <option key={opt} value={opt}>{opt}%</option>
+                                            ))}
+                                        </select>
+                                    </td>
+                                    <td className="px-4 py-2 text-right text-gray-700 bg-gray-50">
+                                        {calcHours}
+                                    </td>
+                                    <td className="px-4 py-2">
+                                        <div className="flex items-center gap-1">
+                                            <div className="relative flex-1">
+                                                <span className="absolute left-2 top-1.5 text-gray-400 text-xs">£</span>
+                                                <input 
+                                                    type="number" 
+                                                    className="w-full text-right pl-4 border-gray-300 rounded-md text-sm py-1 bg-gray-50"
+                                                    value={item.rate}
+                                                    onChange={(e) => handleUpdatePercentageItem(item.id, 'rate', parseFloat(e.target.value))}
+                                                />
+                                            </div>
+                                            <button 
+                                                onClick={() => handleResetRate(item.id, true)}
+                                                className="p-1 text-gray-400 hover:text-blue-600 transition-colors"
+                                                title="Reset to Rate Card value"
+                                            >
+                                                <RotateCcw className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td className="px-4 py-2 text-right font-medium text-gray-900">
+                                        £{itemTotal?.toLocaleString()}
+                                    </td>
+                                    <td className="px-4 py-2 text-center">
+                                        <button onClick={() => handleRemovePercentageItem(item.id)} className="text-gray-400 hover:text-red-500">
+                                            <Archive className="w-4 h-4" />
+                                        </button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
                          {percentageItems.length === 0 && (
                              <tr><td colSpan={6} className="px-4 py-4 text-center text-gray-400 text-sm italic">No percentage-based resources added.</td></tr>
                          )}
@@ -688,24 +735,24 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between text-slate-600">
                   <span>Standard Labor</span>
-                  <span>£{baseStandardLaborCost?.toLocaleString()}</span>
+                  <span>£{calculated.baseLaborCost?.toLocaleString()}</span>
                 </div>
-                {percentageLaborCost > 0 && (
+                {calculated.percentageLaborCost > 0 && (
                     <div className="flex justify-between text-slate-600">
                         <span>Percentage-based Resources</span>
-                        <span>£{percentageLaborCost?.toLocaleString()}</span>
+                        <span>£{calculated.percentageLaborCost?.toLocaleString()}</span>
                     </div>
                 )}
                 <div className="flex justify-between text-slate-800 font-medium pt-1">
                   <span>Total Base Labor</span>
-                  <span>£{totalBaseLaborCost?.toLocaleString()}</span>
+                  <span>£{calculated.totalLaborCost?.toLocaleString()}</span>
                 </div>
                 
                 <div className="h-px bg-slate-200 my-1"></div>
 
                 <div className="flex justify-between text-slate-600">
                   <span>Uplifted Labor ({uplift}x)</span>
-                  <span className="font-medium text-slate-900">£{upliftedLaborCost?.toLocaleString()}</span>
+                  <span className="font-medium text-slate-900">£{calculated.upliftedLaborCost?.toLocaleString()}</span>
                 </div>
                 
                 {/* Contingency Row */}
@@ -714,14 +761,14 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                      <span>Contingency</span>
                      <span className="text-xs text-slate-400">({contingencyPercent}%)</span>
                    </div>
-                   <span>£{contingencyAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                   <span>£{calculated.contingencyAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
 
                 <div className="h-px bg-slate-200 my-1"></div>
 
                 <div className="flex justify-between text-slate-600">
                   <span>Expenses</span>
-                  <span>£{totalExpenses?.toLocaleString()}</span>
+                  <span>£{calculated.totalExpenses?.toLocaleString()}</span>
                 </div>
 
                 {isExternal && (
@@ -732,7 +779,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
                                 <Globe className="w-3 h-3" />
                                 <span>External Levy (8%)</span>
                             </div>
-                            <span>£{externalLevyAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                            <span>£{calculated.externalLevyAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                         </div>
                     </>
                 )}
@@ -744,7 +791,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
               <div className="pt-4 border-t border-slate-300 mt-4">
                 <div className="flex justify-between items-end">
                   <span className="text-lg font-bold text-slate-900">Total Estimate</span>
-                  <span className="text-2xl font-bold text-blue-600">£{totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+                  <span className="text-2xl font-bold text-blue-600">£{calculated.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                 </div>
               </div>
             </div>

@@ -14,8 +14,10 @@ import { ClientDetailPage } from './src/pages/ClientDetailPage';
 import { EngagementsPage } from './src/pages/EngagementsPage';
 import { HardwarePage } from './src/pages/HardwarePage';
 import { ClientQuoteReviewPage } from './src/pages/ClientQuoteReviewPage'; 
+import { MyDataPage } from './src/pages/MyDataPage';
+import { AccessDeniedPage } from './src/pages/AccessDeniedPage';
 import { Menu, PieChart } from 'lucide-react';
-import { Staff, Permission, PermissionId } from './src/types';
+import { Staff, Permission, PermissionId, PermissionAction, PageAccess } from './src/types';
 import { dataService } from './src/services/dataService';
 import { auth, signInWithGoogle, logOut } from './src/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -27,7 +29,7 @@ const App: React.FC = () => {
   const [authError, setAuthError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [allStaff, setAllStaff] = useState<Staff[]>([]);
-  const [currentPage, setCurrentPage] = useState('dashboard');
+  const [currentPage, setCurrentPage] = useState('my_data');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
@@ -39,20 +41,53 @@ const App: React.FC = () => {
       setAuthError(null);
       if (user) {
         // If logged in via Firebase, find corresponding staff record
-        const [staffList, roles] = await Promise.all([
+        const [staffList, roles, allAllowances] = await Promise.all([
           dataService.getStaff(),
-          dataService.getPermissions()
+          dataService.getPermissions(),
+          dataService.getStaffAllowances()
         ]);
-        setAllStaff(staffList);
+
+        const staffWithAllowances: Staff[] = staffList.map(s => ({
+          ...s,
+          leaveAllowances: allAllowances.filter((a: any) => a.staffId === s.id)
+        }));
+
+        setAllStaff(staffWithAllowances);
         setPermissions(roles);
         
-        let member = staffList.find(s => s.email === user.email);
+        let member = staffWithAllowances.find(s => s.email === user.email);
         
         if (member) {
+          // Sync authUid if it's missing or different - this helps with security rules
+          if (member.authUid !== user.uid) {
+            const { leaveAllowances, ...staffData } = member;
+            const updatedMember = { ...staffData, authUid: user.uid };
+            // Fetch baseline config
+            const history = await dataService.getStaffHistory(member.id);
+            const latest = history.sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0];
+            const config = latest ? {
+              hourlyRate: latest.hourlyRate || 100,
+              weeklyCapacity: latest.weeklyCapacity || 40,
+              targetUtilization: latest.targetUtilization || 0.8
+            } : { hourlyRate: 150, weeklyCapacity: 40, targetUtilization: 0.8 };
+            
+            await dataService.updateStaff(updatedMember as Staff, config as any);
+            member = { ...updatedMember, leaveAllowances };
+          }
+          
+          // Ensure UID to StaffID mapping exists for rules
+          await dataService.updateUidMapping(user.uid, member.id);
+
           // Force admin role if it's the developer
-          if (user.email === 'thomas.greener1991@gmail.com' && member.permissionId !== 'perm_admin') {
-            await dataService.updateStaff({ ...member, permissionId: 'perm_admin' }, { hourlyRate: 150, weeklyCapacity: 40, targetUtilization: 0.8 });
-            member.permissionId = 'perm_admin'; // Update local object
+          if (user.email === 'thomas.greener1991@gmail.com' && (!member.permissionIds?.includes('perm_admin') || member.officeId === 'off_1')) {
+            const { leaveAllowances, ...staffData } = member;
+            const updatedMember = { ...staffData, permissionIds: [...(member.permissionIds || []), 'perm_admin'] };
+            // Ensure uniqueness
+            updatedMember.permissionIds = Array.from(new Set(updatedMember.permissionIds));
+            
+            if (member.officeId === 'off_1') updatedMember.officeId = 'off_lon';
+            await dataService.updateStaff(updatedMember as Staff, { hourlyRate: 150, weeklyCapacity: 40, targetUtilization: 0.8 });
+            member = { ...updatedMember, leaveAllowances };
           }
         }
         
@@ -64,12 +99,12 @@ const App: React.FC = () => {
                fullName: user.displayName || 'Admin User',
                email: user.email!,
                teamId: 't_mgmt', // Default management team
-               officeId: 'off_1', // Default office
-               permissionId: 'perm_admin',
+               officeId: 'off_lon', // Default office
+               permissionIds: ['perm_admin'],
                jobTitle: 'System Administrator',
                avatarUrl: user.photoURL || undefined,
                workingDays: [1,2,3,4,5],
-               allowances: [{ year: new Date().getFullYear(), base: 200, brought: 0, sold: 0, carryOver: 0 }],
+               leaveAllowances: [{ year: new Date().getFullYear(), base: 200, brought: 0, sold: 0, carryOver: 0 }],
                startDate: new Date().toISOString().split('T')[0]
              };
              await dataService.addStaff(newAdmin, { hourlyRate: 150, weeklyCapacity: 40, targetUtilization: 0.8 });
@@ -99,7 +134,7 @@ const App: React.FC = () => {
 
   const handleLogout = async () => {
     await logOut();
-    setCurrentPage('dashboard');
+    setCurrentPage('my_data');
   };
 
   const handleNavigate = (page: string) => {
@@ -125,20 +160,69 @@ const App: React.FC = () => {
     setCurrentPage('quote-review');
   }
 
-  const userPermissions = React.useMemo(() => {
-    if (!currentUser) return [];
-    
-    // Developer override
-    if (currentUser.email === 'thomas.greener1991@gmail.com') {
-      return ['dashboard', 'crm', 'manage_crm', 'engagements', 'manage_engagements', 'projects', 'manage_projects', 'resources', 'manage_resources', 'view_hardware', 'checkout_hardware', 'manage_hardware', 'leave', 'approve_leave', 'admin', 'view_financials'] as PermissionId[];
+  const userRole = React.useMemo(() => {
+    if (!currentUser || !currentUser.permissionIds || currentUser.permissionIds.length === 0) {
+      // Fallback for old data or users with no explicit permissions
+      const legacyId = currentUser ? (currentUser as any).permissionId : null;
+      if (legacyId) {
+        return permissions.find(r => r.id === legacyId) || null;
+      }
+      return null;
     }
     
-    const role = permissions.find(r => r.id === currentUser.permissionId);
-    if (role) return role.permissions || [];
+    const userPermissions = permissions.filter(p => currentUser.permissionIds?.includes(p.id));
     
-    // If no permissionId is set, they get a minimal set of permissions (just dashboard)
-    return ['dashboard'] as PermissionId[];
+    if (userPermissions.length === 0) return null;
+    if (userPermissions.length === 1) return userPermissions[0];
+
+    // Merge multiple permissions
+    const merged: Permission = {
+      id: 'merged',
+      name: 'Combined Permissions',
+      access: {}
+    };
+
+    userPermissions.forEach(p => {
+      if (!p.access) return;
+      Object.entries(p.access).forEach(([page, accessValue]) => {
+        const pageId = page as PermissionId;
+        const access = accessValue as PageAccess;
+        if (!merged.access[pageId]) {
+          merged.access[pageId] = { enabled: access.enabled, actions: { ...access.actions } };
+        } else {
+          // Both have access to this page, merge enabled and actions
+          const mergedAccess = merged.access[pageId]!;
+          mergedAccess.enabled = mergedAccess.enabled || access.enabled;
+          
+          Object.entries(access.actions).forEach(([action, value]) => {
+            const actionKey = action as PermissionAction;
+            if (value) {
+              mergedAccess.actions[actionKey] = true;
+            }
+          });
+        }
+      });
+    });
+
+    return merged;
   }, [currentUser, permissions]);
+
+  const hasAccess = (pageId: PermissionId, action: PermissionAction = 'view') => {
+    if (!currentUser) return false;
+    
+    // Admin role has full access
+    if (userRole?.id === 'perm_admin') return true;
+
+    if (!userRole || !userRole.access) {
+      return pageId === 'my_data'; // Minimal access fallback
+    }
+
+    const access = userRole.access[pageId];
+    if (!access || !access.enabled) return false;
+    
+    if (action === 'view') return true;
+    return !!access.actions[action];
+  };
 
   if (isLoading) {
     return <LoadingScreen fullPage message="Initialising AgencyOS..." />;
@@ -149,13 +233,26 @@ const App: React.FC = () => {
   }
 
   const renderPage = () => {
-    const hasAccess = (perm: PermissionId) => userPermissions.includes(perm);
+    const renderMyData = () => (
+      <MyDataPage 
+        currentUser={currentUser!} 
+        onNavigateToProject={handleManageProject} 
+        onNavigateToLeave={() => handleNavigate('leave')} 
+        onAvatarUpdate={(url) => setCurrentUser({ ...currentUser!, avatarUrl: url })}
+      />
+    );
+
+    const renderAccessDenied = () => (
+      <AccessDeniedPage 
+        onNavigateHome={() => handleNavigate('my_data')} 
+      />
+    );
 
     switch(currentPage) {
-      case 'dashboard': return <DashboardPage onNavigateToProject={handleManageProject} />;
-      case 'crm': return hasAccess('crm') ? <CRMPage onClientClick={handleManageClient} permissions={userPermissions} /> : <DashboardPage />;
-      case 'engagements': return hasAccess('engagements') ? <EngagementsPage permissions={userPermissions} /> : <DashboardPage />;
-      case 'projects': return hasAccess('projects') ? <ProjectsPage onManageProject={handleManageProject} permissions={userPermissions} /> : <DashboardPage />;
+      case 'dashboard': return hasAccess('dashboard') ? <DashboardPage onNavigateToProject={handleManageProject} permissions={userRole} /> : renderAccessDenied();
+      case 'crm': return hasAccess('crm') ? <CRMPage onClientClick={handleManageClient} permissions={userRole} /> : renderAccessDenied();
+      case 'engagements': return hasAccess('engagements') ? <EngagementsPage permissions={userRole} /> : renderAccessDenied();
+      case 'projects': return hasAccess('projects') ? <ProjectsPage onNavigateToProject={handleManageProject} permissions={userRole} /> : renderAccessDenied();
       
       case 'project-detail': 
         return selectedProjectId 
@@ -163,9 +260,9 @@ const App: React.FC = () => {
               projectId={selectedProjectId} 
               onBack={() => handleNavigate('projects')} 
               onViewQuote={handleReviewQuote} 
-              permissions={userPermissions}
+              permissions={userRole}
             /> 
-          : <DashboardPage />;
+          : renderAccessDenied();
       
       case 'client-detail':
         return selectedClientId
@@ -173,20 +270,21 @@ const App: React.FC = () => {
               clientId={selectedClientId} 
               onBack={() => handleNavigate('crm')} 
               onProjectClick={handleManageProject} 
-              permissions={userPermissions}
+              permissions={userRole}
             />
-          : <DashboardPage />;
+          : renderAccessDenied();
 
       case 'quote-review':
         return selectedQuoteId 
           ? <ClientQuoteReviewPage quoteId={selectedQuoteId} onBack={() => handleNavigate('project-detail')} />
-          : <DashboardPage />;
+          : renderAccessDenied();
 
-      case 'resources': return hasAccess('resources') ? <ResourcePage /> : <DashboardPage />;
-      case 'hardware': return hasAccess('view_hardware') ? <HardwarePage currentUser={currentUser} permissions={userPermissions} /> : <DashboardPage />;
-      case 'leave': return hasAccess('leave') ? <LeavePage currentUser={currentUser} permissions={userPermissions} /> : <DashboardPage />;
-      case 'admin': return hasAccess('admin') ? <AdminPage permissions={userPermissions} /> : <DashboardPage />;
-      default: return <DashboardPage />;
+      case 'resources': return hasAccess('resources') ? <ResourcePage permissions={userRole} /> : renderAccessDenied();
+      case 'hardware': return hasAccess('hardware') ? <HardwarePage currentUser={currentUser} permissions={userRole} /> : renderAccessDenied();
+      case 'leave': return hasAccess('leave') ? <LeavePage currentUser={currentUser} permissions={userRole} /> : renderAccessDenied();
+      case 'my_data': return renderMyData();
+      case 'admin': return hasAccess('admin') ? <AdminPage userPermissions={userRole} /> : renderAccessDenied();
+      default: return renderMyData();
     }
   };
 
@@ -230,7 +328,7 @@ const App: React.FC = () => {
         onClose={() => setIsSidebarOpen(false)}
         currentUser={currentUser}
         onLogout={handleLogout}
-        permissions={userPermissions}
+        permissions={userRole}
       />
       
       {currentUser?.email === 'thomas.greener1991@gmail.com' && <DevOverlay />}

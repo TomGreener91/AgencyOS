@@ -10,11 +10,12 @@ import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, u
 
 import { 
   ROW_HEIGHT, getMonday, addDays, addMonths, formatDateKey, getWeekNumber, 
-  isWorkingDay, getWorkingDaysCount, calculateStackingLayout 
+  isWorkingDay, getWorkingDaysCount, calculateStackingLayout, getStaffHistoryForDate 
 } from './Timeline/utils';
 import { AllocationBlock } from './Timeline/AllocationBlock';
 import { LeaveBlock } from './Timeline/LeaveBlock';
 import { GridCell } from './Timeline/GridCell';
+import { Modal } from '../Shared/UI/Modal';
 
 type ViewMode = 'bookings' | 'capacity';
 type Granularity = 'day' | 'week' | 'month';
@@ -147,32 +148,33 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
 
   // --- Calculations ---
 
-  const getStaffConfig = (staffId: string) => {
-    const hist = staffHistory.filter(h => h.staffId === staffId)
-      .sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-    return hist[0] || { weeklyCapacity: 40, targetUtilization: 0.8 };
-  };
-
   const calculateCapacity = (staffId: string, start: Date, end: Date) => {
     const member = staff.find(s => s.id === staffId);
     if (!member) return { bookedHours: 0, maxHours: 0, targetHours: 0, hasWorkingDays: false };
 
     const memberWorkingDays = Array.isArray(member.workingDays) ? member.workingDays : [1, 2, 3, 4, 5]; 
-    const config = getStaffConfig(staffId);
     const workingDaysPerWeek = memberWorkingDays.length || 5; 
-    const dailyStandardCapacity = config.weeklyCapacity / workingDaysPerWeek;
 
     let totalMaxHours = 0;
+    let totalTargetHours = 0;
     let totalBookedHours = 0;
     let hasWorkingDays = false;
 
     const current = new Date(start);
-    const safetyBreak = new Date(end);
-    safetyBreak.setDate(safetyBreak.getDate() + 1);
+    current.setHours(0,0,0,0);
+    const stop = new Date(end);
+    stop.setHours(23,59,59,999);
 
-    while (current <= end) {
+    while (current <= stop) {
       if (isWorkingDay(current, memberWorkingDays)) {
         hasWorkingDays = true;
+        
+        // 1. Get correct historical config for THIS day
+        const config = getStaffHistoryForDate(staffId, current, staffHistory) || { weeklyCapacity: 40, targetUtilization: 0.8 };
+        const dailyStandardCapacity = (config.weeklyCapacity || 40) / workingDaysPerWeek;
+        const targetUtilization = config.targetUtilization || 0.8;
+
+        // 2. Check for leave on this day
         const isLeave = leaves.some(l => {
           if (l.staffId !== staffId || l.status === 'Rejected') return false;
           const lStart = new Date(l.startDate + 'T00:00:00');
@@ -183,7 +185,9 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
 
         const dayAvailability = isLeave ? 0 : dailyStandardCapacity;
         totalMaxHours += dayAvailability;
+        totalTargetHours += dayAvailability * targetUtilization;
 
+        // 3. Add billable allocations for this day
         allocations.filter(a => a.staffId === staffId).forEach(alloc => {
            const aStart = new Date(alloc.startDate + 'T00:00:00');
            const aEnd = new Date(alloc.endDate + 'T00:00:00');
@@ -198,8 +202,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
       }
       current.setDate(current.getDate() + 1);
     }
-    const targetHours = totalMaxHours * config.targetUtilization;
-    return { bookedHours: totalBookedHours, maxHours: totalMaxHours, targetHours, hasWorkingDays };
+    return { bookedHours: totalBookedHours, maxHours: totalMaxHours, targetHours: totalTargetHours, hasWorkingDays };
   };
 
   const getCapacityColor = (booked: number, max: number, target: number, hasWorkingDays: boolean) => {
@@ -783,242 +786,234 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
         )}
       </DndContext>
 
-      {/* Edit Modal */}
-      {editingAllocation && (
-        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200">
-              <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-lg font-bold text-gray-900">Edit Booking</h3>
-                  <button onClick={() => setEditingAllocation(null)} className="p-1 hover:bg-gray-100 rounded-full transition-colors"><X className="w-5 h-5 text-gray-400" /></button>
-              </div>
-              
-              <div className="space-y-5">
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Staff Member</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        value={editingAllocation.staffId}
-                        onChange={e => setEditingAllocation({...editingAllocation, staffId: e.target.value})}
-                    >
-                        {staff.filter(s => !s.archived || s.id === editingAllocation.staffId).map(s => (
-                            <option key={s.id} value={s.id}>{s.fullName}</option>
-                        ))}
-                    </select>
-                 </div>
+      <Modal
+        isOpen={!!editingAllocation}
+        onClose={() => setEditingAllocation(null)}
+        title="Edit Booking"
+        maxWidth="max-w-md"
+      >
+        {editingAllocation && (
+          <div className="space-y-6">
+             <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Staff Member</label>
+                <select 
+                    className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={editingAllocation.staffId}
+                    onChange={e => setEditingAllocation({...editingAllocation, staffId: e.target.value})}
+                >
+                    {staff.filter(s => !s.archived || s.id === editingAllocation.staffId).map(s => (
+                        <option key={s.id} value={s.id}>{s.fullName}</option>
+                    ))}
+                </select>
+             </div>
 
-                 <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Start Date</label>
-                        <input 
-                            type="date" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={editingAllocation.startDate}
-                            onChange={e => setEditingAllocation({...editingAllocation, startDate: e.target.value})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">End Date</label>
-                        <input 
-                            type="date" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={editingAllocation.endDate}
-                            onChange={e => setEditingAllocation({...editingAllocation, endDate: e.target.value})}
-                        />
-                    </div>
-                 </div>
-
-                 <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Total Hours</label>
-                        <input 
-                            type="number" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={editingAllocation.hours}
-                            onChange={e => setEditingAllocation({...editingAllocation, hours: Number(e.target.value)})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Status</label>
-                        <select 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={editingAllocation.status}
-                            onChange={e => setEditingAllocation({...editingAllocation, status: e.target.value as AllocationStatus})}
-                        >
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Provisional">Provisional</option>
-                        </select>
-                    </div>
-                 </div>
-
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Billable Type</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        value={editingAllocation.billableType}
-                        onChange={e => setEditingAllocation({...editingAllocation, billableType: e.target.value as BillableType})}
-                    >
-                        <option value="Productive">Productive (Billable)</option>
-                        <option value="Investment">Investment (Non-Billable)</option>
-                    </select>
-                 </div>
-
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Notes</label>
-                    <textarea 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all h-20 resize-none"
-                        value={editingAllocation.notes || ''}
-                        onChange={e => setEditingAllocation({...editingAllocation, notes: e.target.value})}
-                        placeholder="Add any notes about this booking..."
+             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
+                    <input 
+                        type="date" 
+                        className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={editingAllocation.startDate}
+                        onChange={e => setEditingAllocation({...editingAllocation, startDate: e.target.value})}
                     />
-                 </div>
+                </div>
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">End Date</label>
+                    <input 
+                        type="date" 
+                        className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={editingAllocation.endDate}
+                        onChange={e => setEditingAllocation({...editingAllocation, endDate: e.target.value})}
+                    />
+                </div>
+             </div>
 
-                 <div className="flex gap-3 pt-4 border-t border-gray-100">
-                    <button 
-                        onClick={handleDeleteAllocationClick}
-                        className="p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
-                        title="Delete Booking"
+             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Total Hours</label>
+                    <input 
+                        type="number" 
+                        className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-black text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={editingAllocation.hours}
+                        onChange={e => setEditingAllocation({...editingAllocation, hours: Number(e.target.value)})}
+                    />
+                </div>
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Status</label>
+                    <select 
+                        className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={editingAllocation.status}
+                        onChange={e => setEditingAllocation({...editingAllocation, status: e.target.value as AllocationStatus})}
                     >
-                        <Trash2 className="w-5 h-5" />
-                    </button>
-                    <div className="flex-1" />
-                    <button 
-                        onClick={() => setEditingAllocation(null)}
-                        className="px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button 
-                        onClick={() => { onAllocationUpdate(editingAllocation); setEditingAllocation(null); }}
-                        className="px-6 py-3 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-xl shadow-lg shadow-blue-200 transition-all"
-                    >
-                        Save Changes
-                    </button>
-                 </div>
-              </div>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Provisional">Provisional</option>
+                    </select>
+                </div>
+             </div>
+
+             <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Billable Type</label>
+                <select 
+                    className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    value={editingAllocation.billableType}
+                    onChange={e => setEditingAllocation({...editingAllocation, billableType: e.target.value as BillableType})}
+                >
+                    <option value="Productive">Productive (Billable)</option>
+                    <option value="Investment">Investment (Non-Billable)</option>
+                </select>
+             </div>
+
+             <div>
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Notes</label>
+                <textarea 
+                    className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all h-24 resize-none"
+                    value={editingAllocation.notes || ''}
+                    onChange={e => setEditingAllocation({...editingAllocation, notes: e.target.value})}
+                    placeholder="Add any notes about this booking..."
+                />
+             </div>
+
+             <div className="flex gap-4 pt-8 border-t border-gray-100">
+                <button 
+                    onClick={handleDeleteAllocationClick}
+                    className="p-3 text-red-500 hover:bg-red-50 rounded-2xl transition-all"
+                    title="Delete Booking"
+                >
+                    <Trash2 className="w-5 h-5" />
+                </button>
+                <div className="flex-1" />
+                <button 
+                    onClick={() => setEditingAllocation(null)}
+                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                >
+                    Cancel
+                </button>
+                <button 
+                    onClick={() => { if (editingAllocation) onAllocationUpdate(editingAllocation); setEditingAllocation(null); }}
+                    className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
+                >
+                    Save Changes
+                </button>
+             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {/* Add Modal */}
-      {isAddModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-in zoom-in-95 duration-200">
-              <div className="flex justify-between items-center mb-6">
-                  <h3 className="text-lg font-bold text-gray-900">New Booking</h3>
-                  <button onClick={() => setIsAddModalOpen(false)} className="p-1 hover:bg-gray-100 rounded-full transition-colors"><X className="w-5 h-5 text-gray-400" /></button>
+      <Modal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title="New Booking"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleSaveNewAllocation} className="space-y-6">
+           <div>
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Project</label>
+              <select 
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  value={allocForm.projectId}
+                  onChange={e => setAllocForm({...allocForm, projectId: e.target.value})}
+                  required
+              >
+                  <option value="">Select a project...</option>
+                  {projects.filter(p => p.status === 'Active').map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+              </select>
+           </div>
+
+           <div>
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Staff Member</label>
+              <select 
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  value={allocForm.staffId}
+                  onChange={e => setAllocForm({...allocForm, staffId: e.target.value})}
+                  required
+              >
+                  <option value="">Select staff...</option>
+                  {activeStaff.map(s => (
+                      <option key={s.id} value={s.id}>{s.fullName}</option>
+                  ))}
+              </select>
+           </div>
+
+           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
+                  <input 
+                      type="date" 
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={allocForm.startDate}
+                      onChange={e => setAllocForm({...allocForm, startDate: e.target.value})}
+                      required
+                  />
               </div>
-              
-              <form onSubmit={handleSaveNewAllocation} className="space-y-5">
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Project</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        value={allocForm.projectId}
-                        onChange={e => setAllocForm({...allocForm, projectId: e.target.value})}
-                        required
-                    >
-                        <option value="">Select a project...</option>
-                        {projects.filter(p => p.status === 'Active').map(p => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                        ))}
-                    </select>
-                 </div>
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">End Date</label>
+                  <input 
+                      type="date" 
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={allocForm.endDate}
+                      onChange={e => setAllocForm({...allocForm, endDate: e.target.value})}
+                      required
+                  />
+              </div>
+           </div>
 
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Staff Member</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        value={allocForm.staffId}
-                        onChange={e => setAllocForm({...allocForm, staffId: e.target.value})}
-                        required
-                    >
-                        <option value="">Select staff...</option>
-                        {activeStaff.map(s => (
-                            <option key={s.id} value={s.id}>{s.fullName}</option>
-                        ))}
-                    </select>
-                 </div>
+           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Total Hours</label>
+                  <input 
+                      type="number" 
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-black text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={allocForm.hours}
+                      onChange={e => setAllocForm({...allocForm, hours: Number(e.target.value)})}
+                      required
+                  />
+              </div>
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Status</label>
+                  <select 
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                      value={allocForm.status}
+                      onChange={e => setAllocForm({...allocForm, status: e.target.value as AllocationStatus})}
+                  >
+                      <option value="Confirmed">Confirmed</option>
+                      <option value="Provisional">Provisional</option>
+                  </select>
+              </div>
+           </div>
 
-                 <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Start Date</label>
-                        <input 
-                            type="date" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={allocForm.startDate}
-                            onChange={e => setAllocForm({...allocForm, startDate: e.target.value})}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">End Date</label>
-                        <input 
-                            type="date" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={allocForm.endDate}
-                            onChange={e => setAllocForm({...allocForm, endDate: e.target.value})}
-                            required
-                        />
-                    </div>
-                 </div>
+           <div>
+              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Billable Type</label>
+              <select 
+                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  value={allocForm.billableType}
+                  onChange={e => setAllocForm({...allocForm, billableType: e.target.value as BillableType})}
+              >
+                  <option value="Productive">Productive (Billable)</option>
+                  <option value="Investment">Investment (Non-Billable)</option>
+              </select>
+           </div>
 
-                 <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Total Hours</label>
-                        <input 
-                            type="number" 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={allocForm.hours}
-                            onChange={e => setAllocForm({...allocForm, hours: Number(e.target.value)})}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Status</label>
-                        <select 
-                            className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                            value={allocForm.status}
-                            onChange={e => setAllocForm({...allocForm, status: e.target.value as AllocationStatus})}
-                        >
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Provisional">Provisional</option>
-                        </select>
-                    </div>
-                 </div>
-
-                 <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Billable Type</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                        value={allocForm.billableType}
-                        onChange={e => setAllocForm({...allocForm, billableType: e.target.value as BillableType})}
-                    >
-                        <option value="Productive">Productive (Billable)</option>
-                        <option value="Investment">Investment (Non-Billable)</option>
-                    </select>
-                 </div>
-
-                 <div className="flex gap-3 pt-4 border-t border-gray-100">
-                    <div className="flex-1" />
-                    <button 
-                        type="button"
-                        onClick={() => setIsAddModalOpen(false)}
-                        className="px-6 py-3 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
-                    >
-                        Cancel
-                    </button>
-                    <button 
-                        type="submit"
-                        disabled={processing}
-                        className="px-6 py-3 text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-xl shadow-lg shadow-blue-200 transition-all disabled:opacity-50"
-                    >
-                        {processing ? 'Creating...' : 'Create Booking'}
-                    </button>
-                 </div>
-              </form>
-          </div>
-        </div>
-      )}
+           <div className="flex gap-4 pt-8 border-t border-gray-100">
+              <div className="flex-1" />
+              <button 
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                  Cancel
+              </button>
+              <button 
+                  type="submit"
+                  disabled={processing}
+                  className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
+              >
+                  {processing ? 'Creating...' : 'Create Booking'}
+              </button>
+           </div>
+        </form>
+      </Modal>
     </div>
   );
 };

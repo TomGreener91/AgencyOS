@@ -17,6 +17,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, externalError
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const handleDebugLogin = async (debugEmail: string, debugName: string) => {
+    setLoading(true);
+    setError(null);
+    const pass = 'AgencyOS2026!';
+    try {
+      // Try to login first
+      await loginWithEmail(debugEmail, pass);
+      onLogin();
+    } catch (err: any) {
+      // If user doesn't exist, try to create them
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+        try {
+          const { createUserWithEmailAndPassword, auth: firebaseAuth } = await import('../../lib/firebase');
+          const { updateProfile } = await import('firebase/auth');
+          
+          const userCred = await createUserWithEmailAndPassword(firebaseAuth, debugEmail, pass);
+          await updateProfile(userCred.user, { displayName: debugName });
+          
+          // Login after creation
+          await loginWithEmail(debugEmail, pass);
+          onLogin();
+        } catch (createErr: any) {
+          setError(createErr.message || 'Failed to auto-provision debug account');
+        }
+      } else {
+        setError(err.message || 'Failed to sign in');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -103,6 +135,48 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin, externalError
               <Mail className="w-5 h-5" />
               Email & Password
             </button>
+
+            {/* Debug Logins Section */}
+            <div className="pt-6 border-t border-gray-100">
+               <div className="flex items-center justify-center gap-2 mb-4">
+                  <div className="h-px bg-gray-100 flex-1"></div>
+                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Debug Accounts</span>
+                  <div className="h-px bg-gray-100 flex-1"></div>
+               </div>
+               <div className="grid grid-cols-2 gap-3">
+                  <button 
+                    onClick={() => handleDebugLogin('ron@agency.com', 'Ron Swanson')}
+                    className="p-3 bg-blue-50 border border-blue-100 rounded-xl text-left hover:bg-blue-100 transition-colors group"
+                  >
+                    <p className="text-[10px] font-black text-blue-600 uppercase tracking-tighter mb-0.5">Admin</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-blue-700">Ron Swanson</p>
+                  </button>
+                  <button 
+                    onClick={() => handleDebugLogin('leslie@agency.com', 'Leslie Knope')}
+                    className="p-3 bg-purple-50 border border-purple-100 rounded-xl text-left hover:bg-purple-100 transition-colors group"
+                  >
+                    <p className="text-[10px] font-black text-purple-600 uppercase tracking-tighter mb-0.5">Manager</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-purple-700">Leslie Knope</p>
+                  </button>
+                  <button 
+                    onClick={() => handleDebugLogin('tom@agency.com', 'Tom Haverford')}
+                    className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl text-left hover:bg-emerald-100 transition-colors group"
+                  >
+                    <p className="text-[10px] font-black text-emerald-600 uppercase tracking-tighter mb-0.5">Developer</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-emerald-700">Tom Haverford</p>
+                  </button>
+                  <button 
+                    onClick={() => handleDebugLogin('ben@agency.com', 'Ben Wyatt')}
+                    className="p-3 bg-amber-50 border border-amber-100 rounded-xl text-left hover:bg-amber-100 transition-colors group"
+                  >
+                    <p className="text-[10px] font-black text-amber-600 uppercase tracking-tighter mb-0.5">Staff</p>
+                    <p className="text-xs font-bold text-gray-900 group-hover:text-amber-700">Ben Wyatt</p>
+                  </button>
+               </div>
+               <p className="text-[9px] text-gray-400 text-center mt-3 font-medium italic">
+                 Note: These accounts will be auto-created if they don't exist.
+               </p>
+            </div>
           </div>
         )}
 

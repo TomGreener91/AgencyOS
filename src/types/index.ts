@@ -62,26 +62,38 @@ export type Team = {
   archived?: boolean;
 };
 
+export type PermissionAction = string;
+
 export type PermissionId = 
   | 'dashboard' 
-  | 'crm' | 'manage_crm'
-  | 'engagements' | 'manage_engagements'
-  | 'projects' | 'manage_projects' 
-  | 'resources' | 'manage_resources'
-  | 'view_hardware' | 'checkout_hardware' | 'manage_hardware'
-  | 'leave' | 'approve_leave'
-  | 'admin'
-  | 'view_financials';
+  | 'crm'
+  | 'engagements'
+  | 'projects' 
+  | 'resources'
+  | 'hardware'
+  | 'leave'
+  | 'my_data'
+  | 'admin';
+
+export type PageAccess = {
+  enabled: boolean;
+  actions: {
+    [key in PermissionAction]?: boolean;
+  };
+};
 
 export type SystemPermission = {
   id: PermissionId;
   label: string;
+  availableActions: PermissionAction[];
 };
 
 export type Permission = {
   id: string;
   name: string;
-  permissions: PermissionId[]; // List of permitted page IDs
+  access: {
+    [key in PermissionId]?: PageAccess;
+  };
   archived?: boolean;
 };
 
@@ -97,11 +109,12 @@ export type Staff = {
   id: string;
   fullName: string;
   email: string;
+  authUid?: string; // New: Firebase Auth UID
   teamId: string;
   officeId: string; // New Field: Staff location
   lineManagerId?: string; // New Field: Approval hierarchy
-  allowances?: LeaveAllowance[]; // Optional for seeding purposes
-  permissionId?: string; // New Field: Link to Permission
+  leaveAllowances?: LeaveAllowance[]; // Optional for seeding purposes
+  permissionIds?: string[]; // New Field: Link to Permissions
   jobTitle: string;
   avatarUrl?: string;
   workingDays: number[]; // 1 = Monday, 5 = Friday
@@ -137,9 +150,9 @@ export type StaffHistory = {
   id: string;
   staffId: string;
   effectiveDate: string; // ISO Date String
-  hourlyRate: number; // Cost rate to the agency
-  weeklyCapacity: number;
-  targetUtilization: number; // Decimal (e.g., 0.8 for 80%)
+  hourlyRate?: number; // Cost rate to the agency
+  weeklyCapacity?: number;
+  targetUtilization?: number; // Decimal (e.g., 0.8 for 80%)
 };
 
 export type ProjectStatus = 'Lead' | 'Quoting' | 'With Client' | 'Active' | 'Closed';
@@ -213,10 +226,11 @@ export type QuoteLineItem = {
   roleId: string; 
   roleName: string;
   band: RateBand;
+  staffId?: string; // New: Optional person selection
   hours: number;
   rate: number; 
   total: number;
-  sectionId?: string; // New field for grouping
+  sectionId?: string;
 };
 
 export type QuotePercentageItem = {
@@ -224,12 +238,9 @@ export type QuotePercentageItem = {
   roleId: string;
   roleName: string;
   band: RateBand;
+  staffId?: string; // New: Optional person selection
   percentage: number; // e.g. 10 for 10%
   rate: number;
-  // Calculated fields not strictly needed in DB but useful for UI types, 
-  // but we usually calculate them on the fly. We'll store them for snapshots.
-  calculatedHours: number;
-  total: number;
 };
 
 export type QuoteExpense = {
@@ -249,27 +260,20 @@ export type QuoteConfig = {
 
 export type Quote = {
   id: string;
-  quoteGroupId: string; // Identifies a lineage of quote versions
+  quoteGroupId: string;
   projectId: string;
   version: number;
   description: string;
   status: 'Draft' | 'Sent' | 'Approved' | 'Rejected';
   dateCreated: string;
   
-  sections?: QuoteSection[]; // New field for ordering sections
+  sections?: QuoteSection[];
   items: QuoteLineItem[];
-  percentageItems: QuotePercentageItem[]; // New Field
+  percentageItems: QuotePercentageItem[];
   expenses: QuoteExpense[];
   config: QuoteConfig;
   
-  baseLaborCost: number;
-  percentageLaborCost: number; // New Field: cost of the % based items
-  upliftedLaborCost: number; // (Base + Percentage) * Uplift
-  totalExpenses: number;
-  // managementFeeAmount: number; // Removed
-  contingencyAmount: number;
-  externalLevyAmount?: number; // New Field: 8% levy if external
-  totalAmount: number;
+  externalLevyPercent?: number; // Store the percentage if applicable
 };
 
 // Template Structure

@@ -1,10 +1,11 @@
 
 import { collection, doc, getDocs, getDoc, setDoc, updateDoc, deleteDoc, query, where, Timestamp, writeBatch, collectionGroup } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db, auth, storage } from '../lib/firebase';
 import { IDataProvider, StaffFinancialConfig } from './types';
 import { 
   Client, Project, Staff, StaffHistory, Allocation, LeaveRequest, 
-  Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission
+  Quote, StaffRole, Team, Sector, Timesheet, ProjectStatus, Engagement, ProjectExpense, QuoteTemplate, Region, Office, HardwareItem, Permission, LeaveAllowance
 } from '../types';
 
 export class FirebaseDataProvider implements IDataProvider {
@@ -20,14 +21,14 @@ export class FirebaseDataProvider implements IDataProvider {
     ];
     
     // Config sub-collections (new structure)
-    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions', 'hardware', 'roles'];
+    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions', 'roles'];
 
     // Also need to wipe nested collections like projects/{id}/quotes, projects/{id}/quoteGroups/{id}/versions and projects/{id}/expenses
     // Since we don't have a list of all project IDs easily without fetching, 
     // we'll rely on the fact that we're wiping the projects collection.
     // However, sub-collections in Firestore PERSIST even if parent doc is deleted.
     // So we use collectionGroup for deep wipe.
-    const deepCollections = ['quotes', 'versions', 'expenses', 'history', 'allowances', 'leave'];
+    const deepCollections = ['quotes', 'versions', 'expenses', 'history', 'leaveAllowances', 'leave', 'allowances'];
 
     // 1. Wipe root collections
     for (const collName of rootCollections) {
@@ -91,7 +92,7 @@ export class FirebaseDataProvider implements IDataProvider {
           userId: user?.uid || 'anonymous',
           email: user?.email || '',
           emailVerified: user?.emailVerified || false,
-          isAnonymous: user?.isAnonymous || true,
+          isAnonymous: user?.isAnonymous ?? true,
           providerInfo: user?.providerData.map(p => ({
             providerId: p.providerId,
             displayName: p.displayName || '',
@@ -260,6 +261,12 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   async getStaffHistory(staffId: string): Promise<StaffHistory[]> {
+    if (staffId === 'all') {
+        return this.handleCommand(
+            getDocs(collectionGroup(db, 'history')).then(s => s.docs.map(d => d.data() as StaffHistory)),
+            'list', 'staffHistory (collectionGroup)'
+        );
+    }
     return this.handleCommand(
         getDocs(collection(db, 'staff', staffId, 'history')).then(s => s.docs.map(d => d.data() as StaffHistory)),
         'list', `staff/${staffId}/history`
@@ -268,8 +275,16 @@ export class FirebaseDataProvider implements IDataProvider {
 
   async getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined> {
     const history = await this.getStaffHistory(staffId);
-    return history.filter(h => h.effectiveDate <= date)
-                  .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0];
+    // Merge all history records up to the target date
+    const applicable = history.filter(h => h.effectiveDate <= date)
+                              .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+    
+    if (applicable.length === 0) return undefined;
+
+    return applicable.reduce((acc, curr) => ({
+        ...acc,
+        ...curr
+    }), {} as StaffHistory);
   }
   
   async getTeams(): Promise<Team[]> {
@@ -283,6 +298,28 @@ export class FirebaseDataProvider implements IDataProvider {
     return this.handleCommand(
         getDocs(collectionGroup(db, 'leave')).then(s => s.docs.map(d => d.data() as LeaveRequest)),
         'list', 'leave (collectionGroup)'
+    );
+  }
+
+  async getStaffAllowances(staffId?: string): Promise<LeaveAllowance[]> {
+    if (staffId) {
+        return this.handleCommand(
+            getDocs(collection(db, 'staff', staffId, 'leaveAllowances')).then(s => s.docs.map(d => d.data() as LeaveAllowance)),
+            'list', `staff/${staffId}/leaveAllowances`
+        );
+    }
+    const snapshot = await this.handleCommand(getDocs(collectionGroup(db, 'leaveAllowances')), 'list', 'leaveAllowances (collectionGroup)');
+    return snapshot.docs.map(d => ({
+        ...d.data(),
+        staffId: d.ref.parent.parent?.id
+    })) as any;
+  }
+
+  async updateStaffAllowance(staffId: string, allowance: LeaveAllowance): Promise<void> {
+    const sanitized = this.sanitize(allowance);
+    await this.handleCommand(
+        setDoc(doc(db, 'staff', staffId, 'leaveAllowances', allowance.year.toString()), sanitized),
+        'update', `staff/${staffId}/leaveAllowances/${allowance.year}`
     );
   }
 
@@ -324,7 +361,7 @@ export class FirebaseDataProvider implements IDataProvider {
     const taken = annualLeaves.filter(l => l.status === 'Approved').reduce((acc, curr) => acc + curr.totalHours, 0);
     const pending = annualLeaves.filter(l => l.status === 'Pending').reduce((acc, curr) => acc + curr.totalHours, 0);
     
-    const allowanceDoc = await getDoc(doc(db, 'staff', staffId, 'allowances', currentYear.toString()));
+    const allowanceDoc = await getDoc(doc(db, 'staff', staffId, 'leaveAllowances', currentYear.toString()));
     const allowance = allowanceDoc.exists() ? allowanceDoc.data() : null;
     const totalAllowance = allowance ? (allowance.base + allowance.brought - allowance.sold) : 0;
     
@@ -356,35 +393,79 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   async addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
-    const sanitized = this.sanitize(staff);
+    const { leaveAllowances, ...staffData } = staff;
+    const sanitized = this.sanitize(staffData);
     await this.handleCommand(setDoc(doc(db, 'staff', staff.id), sanitized), 'create', `staff/${staff.id}`);
+    
+    if (leaveAllowances) {
+        for (const allowance of leaveAllowances) {
+            await this.updateStaffAllowance(staff.id, allowance);
+        }
+    }
+    
+    // Initial history record contains full baseline
     const historyId = `hist_${Date.now()}`;
     const history: StaffHistory = {
       id: historyId,
       staffId: staff.id,
       effectiveDate: staff.startDate,
-      ...config
+      hourlyRate: config.hourlyRate,
+      weeklyCapacity: config.weeklyCapacity,
+      targetUtilization: config.targetUtilization
     };
     await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'history', historyId), this.sanitize(history)), 'create', `staff/${staff.id}/history/${historyId}`);
     return staff;
   }
 
   async updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
-    const sanitized = this.sanitize(staff);
+    const { leaveAllowances, ...staffData } = staff;
+    const sanitized = this.sanitize(staffData);
     await this.handleCommand(updateDoc(doc(db, 'staff', staff.id), sanitized as any), 'update', `staff/${staff.id}`);
-    // Check if we need to update history
-    const existing = await this.getStaffConfigForDate(staff.id, new Date().toISOString());
-    if (existing && (existing.hourlyRate !== config.hourlyRate || existing.weeklyCapacity !== config.weeklyCapacity || existing.targetUtilization !== config.targetUtilization)) {
-        const historyId = `hist_${Date.now()}`;
-        const history: StaffHistory = {
-            id: historyId,
-            staffId: staff.id,
-            effectiveDate: new Date().toISOString().split('T')[0],
-            ...config
-        };
-        await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'history', historyId), this.sanitize(history)), 'create', `staff/${staff.id}/history/${historyId}`);
+    
+    if (leaveAllowances) {
+        for (const allowance of leaveAllowances) {
+            await this.updateStaffAllowance(staff.id, allowance);
+        }
+    }
+    
+    // Delta History Optimization: Only store fields that changed
+    const current = await this.getStaffConfigForDate(staff.id, new Date().toISOString().split('T')[0]);
+    
+    const delta: Partial<StaffHistory> = {};
+    if (!current || current.hourlyRate !== config.hourlyRate) delta.hourlyRate = config.hourlyRate;
+    if (!current || current.weeklyCapacity !== config.weeklyCapacity) delta.weeklyCapacity = config.weeklyCapacity;
+    if (!current || current.targetUtilization !== config.targetUtilization) delta.targetUtilization = config.targetUtilization;
+
+    if (Object.keys(delta).length > 0) {
+        const today = new Date().toISOString().split('T')[0];
+        
+        // Check if we already have a record for today to avoid multiple entries
+        const history = await this.getStaffHistory(staff.id);
+        const existingToday = history.find(h => h.effectiveDate === today);
+
+        if (existingToday) {
+            await this.handleCommand(updateDoc(doc(db, 'staff', staff.id, 'history', existingToday.id), this.sanitize(delta)), 'update', `staff/${staff.id}/history/${existingToday.id}`);
+        } else {
+            const historyId = `hist_${Date.now()}`;
+            const historyObj: StaffHistory = {
+                id: historyId,
+                staffId: staff.id,
+                effectiveDate: today,
+                ...delta
+            };
+            await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'history', historyId), this.sanitize(historyObj)), 'create', `staff/${staff.id}/history/${historyId}`);
+        }
     }
     return staff;
+  }
+
+  async updateStaffProfile(staffId: string, updates: Partial<Staff>): Promise<void> {
+    const sanitized = this.sanitize(updates);
+    await this.handleCommand(updateDoc(doc(db, 'staff', staffId), sanitized as any), 'update', `staff/${staffId}`);
+  }
+
+  async updateUidMapping(uid: string, staffId: string): Promise<void> {
+    await this.handleCommand(setDoc(doc(db, 'uid_to_staff', uid), { staffId }), 'create', `uid_to_staff/${uid}`);
   }
 
   async deleteStaff(id: string): Promise<void> {
@@ -445,25 +526,25 @@ export class FirebaseDataProvider implements IDataProvider {
   // --- Hardware ---
   async getHardware(): Promise<HardwareItem[]> {
     return this.handleCommand(
-        getDocs(collection(db, 'configurations', 'master', 'hardware')).then(s => s.docs.map(d => d.data() as HardwareItem)),
-        'list', 'configurations/master/hardware'
+        getDocs(collection(db, 'hardware')).then(s => s.docs.map(d => d.data() as HardwareItem)),
+        'list', 'hardware'
     );
   }
 
   async addHardware(item: HardwareItem): Promise<HardwareItem> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(setDoc(doc(db, 'configurations', 'master', 'hardware', item.id), sanitized), 'create', `configurations/master/hardware/${item.id}`);
+    await this.handleCommand(setDoc(doc(db, 'hardware', item.id), sanitized), 'create', `hardware/${item.id}`);
     return item;
   }
 
   async updateHardware(item: HardwareItem): Promise<HardwareItem> {
     const sanitized = this.sanitize(item);
-    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'hardware', item.id), sanitized as any), 'update', `configurations/master/hardware/${item.id}`);
+    await this.handleCommand(updateDoc(doc(db, 'hardware', item.id), sanitized as any), 'update', `hardware/${item.id}`);
     return item;
   }
 
   async deleteHardware(id: string): Promise<void> {
-    await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'hardware', id), { archived: true }), 'update', `configurations/master/hardware/${id}`);
+    await this.handleCommand(updateDoc(doc(db, 'hardware', id), { archived: true }), 'update', `hardware/${id}`);
   }
 
   // --- Allocations ---
@@ -623,6 +704,17 @@ export class FirebaseDataProvider implements IDataProvider {
     await this.handleCommand(updateDoc(doc(db, 'configurations', 'master', 'permissions', id), { archived: true }), 'update', `configurations/master/permissions/${id}`);
   }
 
+  async uploadProfilePicture(staffId: string, file: File): Promise<string> {
+    const fileRef = ref(storage, `profile_pictures/${staffId}_${Date.now()}`);
+    await this.handleCommand(uploadBytes(fileRef, file), 'write', fileRef.fullPath);
+    const downloadUrl = await getDownloadURL(fileRef);
+    
+    // Update staff document with new avatar URL
+    await this.handleCommand(updateDoc(doc(db, 'staff', staffId), { avatarUrl: downloadUrl }), 'update', `staff/${staffId}`);
+    
+    return downloadUrl;
+  }
+
     async seedDatabase(data: any): Promise<void> {
     const collections = [
         { key: 'clients', list: data.CLIENTS },
@@ -637,7 +729,18 @@ export class FirebaseDataProvider implements IDataProvider {
     for (const coll of collections) {
         if (!coll.list) continue;
         for (const item of coll.list) {
-            await this.handleCommand(setDoc(doc(db, coll.key, item.id), item), 'create', `${coll.key}/${item.id}`);
+            let dataToSave = item;
+            if (coll.key === 'staff') {
+                const { leaveAllowances, ...rest } = item;
+                dataToSave = rest;
+                
+                if (leaveAllowances) {
+                    for (const allowance of leaveAllowances) {
+                        await this.updateStaffAllowance(item.id, allowance);
+                    }
+                }
+            }
+            await this.handleCommand(setDoc(doc(db, coll.key, item.id), dataToSave), 'create', `${coll.key}/${item.id}`);
         }
     }
 
@@ -656,13 +759,19 @@ export class FirebaseDataProvider implements IDataProvider {
         { key: 'offices', list: data.OFFICES },
         { key: 'teams', list: data.TEAMS },
         { key: 'permissions', list: data.PERMISSIONS },
-        { key: 'hardware', list: data.HARDWARE },
         { key: 'roles', list: data.ROLES }
     ];
     for (const config of configs) {
         if (!config.list) continue;
         for (const item of config.list) {
             await this.handleCommand(setDoc(doc(db, 'configurations', 'master', config.key, item.id), item), 'create', `configurations/master/${config.key}/${item.id}`);
+        }
+    }
+
+    // Seed top-level Hardware
+    if (data.HARDWARE) {
+        for (const item of data.HARDWARE) {
+            await this.handleCommand(setDoc(doc(db, 'hardware', item.id), item), 'create', `hardware/${item.id}`);
         }
     }
     
@@ -691,17 +800,7 @@ export class FirebaseDataProvider implements IDataProvider {
     if (data.STAFF_HISTORY_MAP) {
         for (const staffId in data.STAFF_HISTORY_MAP) {
             for (const historyItem of data.STAFF_HISTORY_MAP[staffId]) {
-                 await this.handleCommand(setDoc(doc(db, 'staff', staffId, 'history', historyItem.id), historyItem), 'create', `staff/${staffId}/history/${historyItem.id}`);
-            }
-        }
-    }
-
-    if (data.STAFF) {
-        for (const staff of data.STAFF) {
-            if (staff.allowances) {
-                for (const allowance of staff.allowances) {
-                    await this.handleCommand(setDoc(doc(db, 'staff', staff.id, 'allowances', allowance.year.toString()), allowance), 'create', `staff/${staff.id}/allowances/${allowance.year}`);
-                }
+                await this.handleCommand(setDoc(doc(db, 'staff', staffId, 'history', historyItem.id), historyItem), 'create', `staff/${staffId}/history/${historyItem.id}`);
             }
         }
     }

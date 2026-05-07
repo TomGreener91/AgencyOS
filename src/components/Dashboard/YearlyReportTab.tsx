@@ -5,7 +5,7 @@ import { PerformanceTable } from './PerformanceTable';
 import { Project, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../../types';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
-import { getWorkingDaysCount, getStaffLeaveHours, getWeekNumber, isWorkingDay, getStaffNetCapacity } from '../../utils/dashboardUtils';
+import { getWorkingDaysCount, getStaffLeaveHours, getWeekNumber, isWorkingDay, getStaffNetCapacity, getStaffHistoryForDate } from '../../utils/dashboardUtils';
 
 interface YearlyReportTabProps {
   allocations: Allocation[];
@@ -82,43 +82,57 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                 const hours = (alloc.hours / totalAllocDays) * daysInOverlap;
                 const project = projects.find(p => p.id === alloc.projectId);
                 const uplift = project?.defaultUpliftMultiplier || 1.6;
-                const hist = staffHistory.filter(h => h.staffId === alloc.staffId).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-                const config = hist.find(h => new Date(h.effectiveDate) <= overlapStart) || hist[0];
-                const costRate = config ? config.hourlyRate : 0;
+                
+                // Detailed daily calculation for specific accuracy
+                let periodCost = 0;
+                let periodRevenue = 0;
+                const dailyAllocHours = (alloc.hours / totalAllocDays);
 
-                const cost = hours * costRate;
-                const revenue = alloc.billableType === 'Productive' ? hours * (costRate * uplift) : 0;
+                let calcCursor = new Date(overlapStart);
+                calcCursor.setHours(0,0,0,0);
+                const calcEnd = new Date(overlapEnd);
+                calcEnd.setHours(23,59,59,999);
+
+                while (calcCursor <= calcEnd) {
+                    if (isWorkingDay(calcCursor, workingDays as number[])) {
+                        const config = getStaffHistoryForDate(alloc.staffId, calcCursor, staffHistory);
+                        const costRate = config ? (config.hourlyRate || 0) : 0;
+                        
+                        const dayCost = dailyAllocHours * costRate;
+                        const dayRevenue = alloc.billableType === 'Productive' ? dailyAllocHours * (costRate * uplift) : 0;
+                        
+                        periodCost += dayCost;
+                        periodRevenue += dayRevenue;
+
+                        // Add to weekly chart data
+                        const weekNum = getWeekNumber(calcCursor);
+                        const weekIndex = weekNum - 1;
+                        if (weeklyData[weekIndex]) {
+                            weeklyData[weekIndex].revenue += dayRevenue;
+                        }
+                    }
+                    calcCursor.setDate(calcCursor.getDate() + 1);
+                }
 
                 const st = staffStats.get(alloc.staffId);
                 if (st) {
-                    st.cost += cost;
-                    st.revenue += revenue;
+                    st.cost += periodCost;
+                    st.revenue += periodRevenue;
                     if (alloc.billableType === 'Productive') st.billable += hours;
                 }
 
                 if (staffMember) {
                     const tm = teamStats.get(staffMember.teamId);
                     if (tm) {
-                        tm.cost += cost;
-                        tm.revenue += revenue;
+                        tm.cost += periodCost;
+                        tm.revenue += periodRevenue;
                         if (alloc.billableType === 'Productive') tm.billable += hours;
                     }
                     const off = officeStatsMap.get(staffMember.officeId);
                     if (off) {
-                        off.revenue += revenue;
+                        off.revenue += periodRevenue;
                         if (alloc.billableType === 'Productive') off.billable += hours;
                     }
-                }
-
-                let chartCursor = new Date(overlapStart);
-                while (chartCursor <= overlapEnd) {
-                    const weekNum = getWeekNumber(chartCursor);
-                    const weekIndex = weekNum - 1; 
-                    if (weeklyData[weekIndex]) {
-                        const dailyRev = revenue / daysInOverlap;
-                        if (isWorkingDay(chartCursor, workingDays as number[])) weeklyData[weekIndex].revenue += dailyRev;
-                    }
-                    chartCursor.setDate(chartCursor.getDate() + 1);
                 }
             }
         }

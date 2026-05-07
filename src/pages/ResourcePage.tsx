@@ -1,11 +1,22 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Staff, Team, Allocation, Project, LeaveRequest, StaffHistory } from '../types';
+import { Staff, Team, Allocation, Project, LeaveRequest, StaffHistory, Permission } from '../types';
 import { ResourceTimeline } from '../components/Resources/ResourceTimeline';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 
-export const ResourcePage: React.FC = () => {
+interface ResourcePageProps {
+  permissions?: Permission | null;
+}
+
+export const ResourcePage: React.FC<ResourcePageProps> = ({ permissions }) => {
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canManageResources = isAdmin || permissions?.access?.resources?.actions?.manage;
+  const canModifyResources = isAdmin || permissions?.access?.resources?.actions?.modify;
+  const canEditResources = isAdmin || permissions?.access?.resources?.actions?.edit;
+  
+  const isReadOnly = !canModifyResources && !canEditResources && !canManageResources;
+
   const [teams, setTeams] = useState<Team[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [staffHistory, setStaffHistory] = useState<StaffHistory[]>([]);
@@ -20,19 +31,24 @@ export const ResourcePage: React.FC = () => {
 
   const fetchData = async () => {
     setLoading(true);
-    const [t, a, p, l] = await Promise.all([
+    const [t, a, p, l, sList, allAllowances, hAll] = await Promise.all([
       dataService.getTeams(),
       dataService.getAllocations(),
       dataService.getProjects(),
-      dataService.getLeaveRequests()
+      dataService.getLeaveRequests(),
+      dataService.getStaff(),
+      dataService.getStaffAllowances(),
+      dataService.getStaffHistory('all')
     ]);
     
-    const s = await dataService.getStaff();
-    const h = (await Promise.all(s.map(staff => dataService.getStaffHistory(staff.id)))).flat();
+    const sWithAllowances = sList.map(member => ({
+        ...member,
+        leaveAllowances: allAllowances.filter((al: any) => al.staffId === member.id)
+    }));
     
     setTeams(t);
-    setStaff(s);
-    setStaffHistory(h);
+    setStaff(sWithAllowances);
+    setStaffHistory(hAll);
     setAllocations(a);
     setProjects(p);
     setLeaveRequests(l);
@@ -90,6 +106,7 @@ export const ResourcePage: React.FC = () => {
           onAllocationUpdate={handleUpdate}
           onAllocationAdd={handleAdd}
           onAllocationDelete={handleDelete}
+          readOnly={isReadOnly}
         />
       </div>
     </div>

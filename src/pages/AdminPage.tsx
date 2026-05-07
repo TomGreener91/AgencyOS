@@ -1,11 +1,12 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Staff, Team, StaffHistory, StaffRole, RateBand, Region, Office, LeaveAllowance, Permission, PermissionId } from '../types';
+import { Staff, Team, StaffHistory, StaffRole, RateBand, Region, Office, LeaveAllowance, Permission, PermissionId, SystemPermission, PermissionAction, PageAccess } from '../types';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
-import { Plus, Edit2, User, Users, PoundSterling, Activity, Calendar, Tag, Archive, MapPin, Globe, Minus, Database, Settings, ShieldCheck, AlertTriangle, Eye, EyeOff, ArchiveRestore, RefreshCcw, UserMinus, X, LayoutGrid } from 'lucide-react';
+import { Plus, Edit2, User, Users, PoundSterling, Activity, Calendar, Tag, Archive, MapPin, Globe, Minus, Database, Settings, ShieldCheck, AlertTriangle, Eye, EyeOff, ArchiveRestore, RefreshCcw, UserMinus, X, LayoutGrid, Check } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
 import { StaffFinancialConfig } from '../services/types';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { getAdminAuth } from '../lib/firebase';
@@ -13,27 +14,119 @@ import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 
 type Tab = 'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions';
 
-const PERMISSIONS: { id: PermissionId; label: string; description: string; category: string }[] = [
-  // Page Access
-  { id: 'dashboard', label: 'View Dashboard', description: 'Access to main overview and personal stats', category: 'Pages' },
-  { id: 'crm', label: 'View CRM', description: 'Access to client directory and details', category: 'Pages' },
-  { id: 'projects', label: 'View Projects', description: 'Access to project list and project details', category: 'Pages' },
-  { id: 'engagements', label: 'View Engagements', description: 'Access to client interaction logs', category: 'Pages' },
-  { id: 'resources', label: 'View Resourcing', description: 'Access to staff allocation timeline', category: 'Pages' },
-  { id: 'view_hardware', label: 'View Hardware', description: 'Access to hardware inventory list', category: 'Pages' },
-  { id: 'leave', label: 'View Leave', description: 'Access to personal leave bookings', category: 'Pages' },
-  { id: 'admin', label: 'View Admin', description: 'Access to system settings and configuration', category: 'Pages' },
-
-  // Action Permissions
-  { id: 'manage_crm', label: 'Manage Clients', description: 'Ability to add, edit, and archive clients', category: 'Actions' },
-  { id: 'manage_projects', label: 'Manage Projects', description: 'Ability to create projects and manage quotes', category: 'Actions' },
-  { id: 'manage_engagements', label: 'Manage Engagements', description: 'Ability to log new interactions', category: 'Actions' },
-  { id: 'manage_resources', label: 'Manage All Allocations', description: 'Ability to create/edit/delete staff bookings', category: 'Actions' },
-  { id: 'checkout_hardware', label: 'Check In/Out Hardware', description: 'Ability to assign hardware to yourself or others', category: 'Actions' },
-  { id: 'manage_hardware', label: 'Manage Hardware Inventory', description: 'Ability to add/edit/delete hardware assets', category: 'Actions' },
-  { id: 'approve_leave', label: 'Approve Leave', description: 'Ability to approve or reject leave requests', category: 'Actions' },
-  { id: 'view_financials', label: 'View Financial Data', description: 'See hourly rates, project costs, and quote values', category: 'Actions' },
+export const SYSTEM_MODULES: SystemPermission[] = [
+  { id: 'dashboard', label: 'Dashboard', availableActions: ['view'] },
+  { id: 'my_data', label: 'My Data', availableActions: ['view', 'edit_avatar'] },
+  { 
+    id: 'crm', 
+    label: 'CRM / Client List', 
+    availableActions: ['view', 'view_details', 'create_client', 'edit_client', 'archive_client', 'manage_contacts'] 
+  },
+  { 
+    id: 'engagements', 
+    label: 'Engagements', 
+    availableActions: ['view', 'create', 'edit', 'delete'] 
+  },
+  { 
+    id: 'projects', 
+    label: 'Projects & Quotes', 
+    availableActions: [
+      'view', 
+      'create_project', 
+      'edit_project', 
+      'view_financials', 
+      'create_quote', 
+      'approve_quote', 
+      'manage_templates'
+    ] 
+  },
+  { 
+    id: 'resources', 
+    label: 'Resourcing', 
+    availableActions: ['view', 'manage_allocations', 'view_financial_impact'] 
+  },
+  { 
+    id: 'hardware', 
+    label: 'Hardware Inventory', 
+    availableActions: ['view', 'allocate', 'manage_inventory', 'checkout', 'checkin'] 
+  },
+  { 
+    id: 'leave', 
+    label: 'Leave Management', 
+    availableActions: [
+      'view_own', 
+      'request_own', 
+      'edit_own', 
+      'view_reports', 
+      'approve_reports', 
+      'view_department', 
+      'view_everyone', 
+      'approve_everyone', 
+      'manage_allowances'
+    ] 
+  },
+  { 
+    id: 'admin', 
+    label: 'System Admin', 
+    availableActions: [
+      'view', 
+      'manage_teams', 
+      'manage_staff', 
+      'manage_locations', 
+      'manage_roles', 
+      'manage_permissions', 
+      'manage_sectors'
+    ] 
+  },
 ];
+
+const ACTION_LABELS: Record<string, string> = {
+  view: 'Basic View Access',
+  // My Data
+  edit_avatar: 'Update Profile Photo',
+  // CRM
+  view_details: 'View Contact Details & Notes',
+  create_client: 'Create New Client',
+  edit_client: 'Edit Client Master Data',
+  archive_client: 'Archive Clients',
+  manage_contacts: 'Manage Key Contacts',
+  // Engagements
+  create: 'Log New Engagement',
+  edit: 'Edit History',
+  delete: 'Remove Entries',
+  // Projects
+  create_project: 'Create Projects',
+  edit_project: 'Edit Project Settings',
+  view_financials: 'View Budgets & GP',
+  create_quote: 'Build Quotes',
+  approve_quote: 'Approve & Send Quotes',
+  manage_templates: 'Edit Quote Templates',
+  // Resources
+  manage_allocations: 'CRUD Allocations',
+  view_financial_impact: 'View Financial Impact (GP/Profit)',
+  // Hardware
+  allocate: 'Assign Hardware to Staff',
+  manage_inventory: 'CRUD Hardware Inventory',
+  checkout: 'Check Out Hardware',
+  checkin: 'Check In Hardware',
+  // Leave
+  view_own: 'View Personal Balance',
+  request_own: 'Submit Own Leave',
+  edit_own: 'Modify Own Pending Leave',
+  view_reports: 'View Line Management Reports',
+  approve_reports: 'Approve Line Management Reports',
+  view_department: 'View Same Team Leave',
+  view_everyone: 'View All Agency Leave',
+  approve_everyone: 'Approve Anyone\'s Leave',
+  manage_allowances: 'Adjust Staff Leave Buffers',
+  // Admin
+  manage_teams: 'Manage Teams',
+  manage_staff: 'Manage Staff Members',
+  manage_locations: 'Manage Regions & Offices',
+  manage_roles: 'Manage Job Titles & Rates',
+  manage_permissions: 'Manage Permission Sets',
+  manage_sectors: 'Manage Sectors',
+};
 
 const WORKING_DAYS = [
   { id: 1, label: 'M' },
@@ -45,7 +138,14 @@ const WORKING_DAYS = [
 
 const BANDS: RateBand[] = ['Junior', 'Mid', 'Senior', 'Director'];
 
-export const AdminPage: React.FC = () => {
+interface AdminPageProps {
+  userPermissions?: Permission | null;
+}
+
+export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
+  const isAdmin = userPermissions?.id === 'perm_admin';
+  const canManageAdmin = isAdmin || userPermissions?.access?.admin?.actions?.manage;
+
   const [activeTab, setActiveTab] = useState<Tab>('teams');
   const [teams, setTeams] = useState<Team[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -73,6 +173,7 @@ export const AdminPage: React.FC = () => {
   const [editingLocation, setEditingLocation] = useState<{ id: string, type: 'region' | 'office' } | null>(null);
   const [editingSector, setEditingSector] = useState<import('../types').Sector | null>(null);
   const [editingPermission, setEditingPermission] = useState<Permission | null>(null);
+  const [selectedModuleId, setSelectedModuleId] = useState<PermissionId>(SYSTEM_MODULES[0].id);
 
   // Form State - Team
   const [teamForm, setTeamForm] = useState<Partial<Team>>({});
@@ -121,21 +222,28 @@ export const AdminPage: React.FC = () => {
   }, []);
 
   const fetchData = async () => {
-    const [t, s, r, reg, off, sec, p] = await Promise.all([
+    const [t, s, r, reg, off, sec, p, allAllowances] = await Promise.all([
       dataService.getTeams(),
       dataService.getStaff(),
       dataService.getRoles(new Date().toISOString()),
       dataService.getRegions(),
       dataService.getOffices(),
       dataService.getSectors(),
-      dataService.getPermissions()
+      dataService.getPermissions(),
+      dataService.getStaffAllowances()
     ]);
     
+    // Merge leaveAllowances back into staff
+    const staffWithAllowances = s.map(member => ({
+        ...member,
+        leaveAllowances: allAllowances.filter((a: any) => a.staffId === member.id)
+    }));
+    
     // Fetch individual staff history
-    const histories = await Promise.all(s.map(staff => dataService.getStaffHistory(staff.id)));
+    const histories = await Promise.all(staffWithAllowances.map(staff => dataService.getStaffHistory(staff.id)));
     
     setTeams(t);
-    setStaff(s);
+    setStaff(staffWithAllowances);
     setHistory(histories.flat());
     setRoles(r);
     setRegions(reg);
@@ -258,7 +366,7 @@ export const AdminPage: React.FC = () => {
     setStaffError(null);
     if (member) {
       setEditingStaff(member);
-      setStaffForm({ ...member });
+      setStaffForm({ ...member, permissionIds: member.permissionIds || [] });
       setStaffConfigForm(getLatestConfig(member.id));
     } else {
       setEditingStaff(null);
@@ -272,8 +380,8 @@ export const AdminPage: React.FC = () => {
         teamId: teams[0]?.id || '',
         officeId: offices[0]?.id || '',
         workingDays: [1, 2, 3, 4, 5],
-        allowances: [{ year: new Date().getFullYear(), base: 200, brought: 0, sold: 0, carryOver: 0 }], // Default 200h (25d)
-        permissionId: permissions.find(r => r.name?.toLowerCase()?.includes('user'))?.id || permissions[0]?.id || '',
+        leaveAllowances: [{ year: new Date().getFullYear(), base: 200, brought: 0, sold: 0, carryOver: 0 }], // Default 200h (25d)
+        permissionIds: [permissions.find(r => r.name?.toLowerCase()?.includes('user'))?.id || permissions[0]?.id || ''],
         archived: false,
         startDate: new Date().toISOString().split('T')[0]
       });
@@ -374,19 +482,19 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleUpdateAllowance = (year: number, field: keyof LeaveAllowance, value: number) => {
-      const currentAllowances = Array.isArray(staffForm.allowances) ? staffForm.allowances : [];
+      const currentAllowances = Array.isArray(staffForm.leaveAllowances) ? staffForm.leaveAllowances : [];
       const exists = currentAllowances.find(a => a.year === year);
       if (exists) {
-          setStaffForm({ ...staffForm, allowances: currentAllowances.map(a => a.year === year ? { ...a, [field]: value } : a) });
+          setStaffForm({ ...staffForm, leaveAllowances: currentAllowances.map(a => a.year === year ? { ...a, [field]: value } : a) });
       } else {
-          setStaffForm({ ...staffForm, allowances: [...currentAllowances, { year, base: 0, brought: 0, sold: 0, carryOver: 0, [field]: value }] });
+          setStaffForm({ ...staffForm, leaveAllowances: [...currentAllowances, { year, base: 0, brought: 0, sold: 0, carryOver: 0, [field]: value }] });
       }
   };
 
   const handleAddAllowanceYear = () => {
-      const currentAllowances = Array.isArray(staffForm.allowances) ? staffForm.allowances : [];
+      const currentAllowances = Array.isArray(staffForm.leaveAllowances) ? staffForm.leaveAllowances : [];
       const maxYear = currentAllowances.length > 0 ? Math.max(...currentAllowances.map(a => a.year)) : new Date().getFullYear() - 1;
-      setStaffForm({ ...staffForm, allowances: [...currentAllowances, { year: maxYear + 1, base: 200, brought: 0, sold: 0, carryOver: 0 }] });
+      setStaffForm({ ...staffForm, leaveAllowances: [...currentAllowances, { year: maxYear + 1, base: 200, brought: 0, sold: 0, carryOver: 0 }] });
   };
 
   // --- Role Handlers ---
@@ -497,9 +605,16 @@ export const AdminPage: React.FC = () => {
       setPermissionForm({ ...permission });
     } else {
       setEditingPermission(null);
+      const initialAccess: Record<string, PageAccess> = {};
+      SYSTEM_MODULES.forEach(module => {
+        initialAccess[module.id] = {
+          enabled: false,
+          actions: module.availableActions.reduce((acc, action) => ({ ...acc, [action]: false }), {}),
+        };
+      });
       setPermissionForm({ 
         name: '', 
-        permissions: ['dashboard'] // Default minimal permission
+        access: initialAccess
       });
     }
     setIsPermissionModalOpen(true);
@@ -521,7 +636,7 @@ export const AdminPage: React.FC = () => {
         
         if (existing) {
           if (existing.archived) {
-            await dataService.updatePermission({ ...existing, archived: false, permissions: permissionForm.permissions || [] });
+            await dataService.updatePermission({ ...existing, archived: false, access: permissionForm.access || {} });
           } else {
             setPermissionError("A permission set with this name already exists.");
             setProcessing(false);
@@ -531,7 +646,7 @@ export const AdminPage: React.FC = () => {
           const newPermission = { 
             id: `role_${Date.now()}`, 
             name: permissionForm.name!,
-            permissions: permissionForm.permissions || [],
+            access: permissionForm.access || {},
             archived: false 
           };
           await dataService.addPermission(newPermission);
@@ -561,13 +676,37 @@ export const AdminPage: React.FC = () => {
     }
   };
 
-  const togglePermission = (permId: PermissionId) => {
-    const current = permissionForm.permissions || [];
-    if (current.includes(permId)) {
-      setPermissionForm({ ...permissionForm, permissions: current.filter(p => p !== permId) });
-    } else {
-      setPermissionForm({ ...permissionForm, permissions: [...current, permId] });
+  const toggleAction = (moduleId: PermissionId, action: PermissionAction) => {
+    const access = { ...permissionForm.access };
+    const moduleAccess = access[moduleId] || { enabled: false, actions: {} };
+    const actions = { ...moduleAccess.actions };
+    const viewAction = moduleId === 'leave' ? 'view_own' : 'view';
+    
+    const newValue = !actions[action];
+    actions[action] = newValue;
+    
+    let newEnabled = moduleAccess.enabled;
+    
+    // If we enable any action, we must enable the module and the view action
+    if (newValue) {
+      newEnabled = true;
+      actions[viewAction] = true;
+    } else if (action === viewAction) {
+      // If we disable the view action, we disable the whole module and all actions
+      newEnabled = false;
+      const module = SYSTEM_MODULES.find(m => m.id === moduleId);
+      module?.availableActions.forEach(a => {
+        actions[a] = false;
+      });
     }
+    
+    access[moduleId] = {
+      ...moduleAccess,
+      enabled: newEnabled,
+      actions
+    };
+    
+    setPermissionForm({ ...permissionForm, access });
   };
 
   // --- Location Handlers ---
@@ -1122,33 +1261,19 @@ export const AdminPage: React.FC = () => {
               <thead className="bg-gray-50 text-left">
                 <tr>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Set Name</th>
-                  <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Page Access</th>
                   <th className="px-6 py-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Members</th>
                   <th className="relative px-6 py-3 text-right"></th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {permissions.filter(r => !r.archived || showArchived).map((permission) => {
-                  const permissionMembers = staff.filter(s => s.permissionId === permission.id && !s.archived);
+                  const permissionMembers = staff.filter(s => s.permissionIds?.includes(permission.id) && !s.archived);
                   return (
                     <tr key={permission.id} className={`${permission.archived ? 'bg-gray-50 opacity-60' : 'hover:bg-gray-50 transition-colors'}`}>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         <div className="flex items-center gap-2">
                           {permission.name}
                           {permission.archived && <span className="text-[10px] bg-gray-200 text-gray-500 px-1.5 py-0.5 rounded">Archived</span>}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-wrap gap-1 max-w-md">
-                          {(permission.permissions || []).map(p => {
-                            const details = PERMISSIONS.find(perm => perm.id === p);
-                            return (
-                              <span key={p} className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium border border-blue-100">
-                                {details?.label || p}
-                              </span>
-                            );
-                          })}
-                          {(!permission.permissions || permission.permissions.length === 0) && <span className="text-xs text-gray-400 italic">No access granted</span>}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -1175,7 +1300,7 @@ export const AdminPage: React.FC = () => {
                 })}
                 {permissions.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-6 py-12 text-center text-gray-400 italic bg-gray-50/30">
+                    <td colSpan={3} className="px-6 py-12 text-center text-gray-400 italic bg-gray-50/30">
                       No permission sets defined. Add one to manage page access.
                     </td>
                   </tr>
@@ -1185,82 +1310,72 @@ export const AdminPage: React.FC = () => {
           </div>
         </div>
       )}
-      {isStaffModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 animate-fade-in">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto animate-scale-in">
-            <h3 className="text-lg font-bold mb-4">{editingStaff ? 'Edit Staff Member' : 'Add Staff Member'}</h3>
-            {staffError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
-                {staffError}
-              </div>
-            )}
-            <form onSubmit={handleSaveStaff} className="space-y-4">
-              {/* Existing Fields */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
-                  <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.fullName || ''} onChange={e => setStaffForm({ ...staffForm, fullName: e.target.value })} />
+      <Modal
+        isOpen={isStaffModalOpen}
+        onClose={() => setIsStaffModalOpen(false)}
+        title={editingStaff ? 'Edit Staff Member' : 'Add Staff Member'}
+        maxWidth="max-w-6xl"
+      >
+        {staffError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
+            {staffError}
+          </div>
+        )}
+        <form onSubmit={handleSaveStaff} className="space-y-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-6">
+            <div className="space-y-6">
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Full Name</label>
+                    <input required type="text" className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" value={staffForm.fullName || ''} onChange={e => setStaffForm({ ...staffForm, fullName: e.target.value })} />
                 </div>
-                <div className="col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                  <input required type="email" className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.email || ''} onChange={e => setStaffForm({ ...staffForm, email: e.target.value })} />
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Email Address</label>
+                    <input required type="email" className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" value={staffForm.email || ''} onChange={e => setStaffForm({ ...staffForm, email: e.target.value })} />
                 </div>
                 
                 {!editingStaff && (
-                  <div className="col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Initial Password</label>
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Initial Password</label>
                     <div className="relative">
-                      <input 
+                    <input 
                         required={!editingStaff} 
                         type={showPassword ? 'text' : 'password'} 
-                        className="w-full border border-gray-300 rounded-lg p-2 pr-10" 
+                        className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-10 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" 
                         placeholder="Assign a default password"
                         value={staffPassword} 
                         onChange={e => setStaffPassword(e.target.value)} 
-                      />
-                      <button 
+                    />
+                    <button 
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                      >
+                    >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
+                    </button>
                     </div>
-                    <p className="text-[10px] text-gray-400 mt-1">Users can change their password or log in with Google (if emails match) later.</p>
-                  </div>
-                )}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Job Title</label>
-                  <select required className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.jobTitle || ''} onChange={e => setStaffForm({ ...staffForm, jobTitle: e.target.value })}>
-                    <option value="">Select Role...</option>
-                    {availableRoles.map(role => <option key={role} value={role}>{role}</option>)}
-                  </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Team</label>
-                  <select className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.teamId || ''} onChange={e => setStaffForm({ ...staffForm, teamId: e.target.value })}>
-                    <option value="" disabled>Select Team</option>
-                    {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </select>
+                )}
+
+                <div className="grid grid-cols-2 gap-4">
+                    <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Job Role</label>
+                        <select required className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.jobTitle || ''} onChange={e => setStaffForm({ ...staffForm, jobTitle: e.target.value })}>
+                            <option value="">Select Role...</option>
+                            {availableRoles.map(role => <option key={role} value={role}>{role}</option>)}
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Team</label>
+                        <select className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.teamId || ''} onChange={e => setStaffForm({ ...staffForm, teamId: e.target.value })}>
+                            <option value="" disabled>Select Team</option>
+                            {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                        </select>
+                    </div>
                 </div>
                 
-                {/* Employment Dates */}
-                <div className="col-span-2 grid grid-cols-2 gap-4 border-t border-gray-100 pt-2">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                        <input required type="date" className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.startDate || ''} onChange={e => setStaffForm({ ...staffForm, startDate: e.target.value })} />
-                    </div>
-                     {staffForm.archived && (
-                       <div>
-                           <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                           <input required={staffForm.archived} type="date" className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.endDate || ''} onChange={e => setStaffForm({ ...staffForm, endDate: e.target.value })} />
-                       </div>
-                     )}
-                </div>
-
-                <div className="col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Office</label>
-                    <select className="w-full border border-gray-300 rounded-lg p-2" value={staffForm.officeId || ''} onChange={e => setStaffForm({...staffForm, officeId: e.target.value})}>
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Office Location</label>
+                    <select className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.officeId || ''} onChange={e => setStaffForm({...staffForm, officeId: e.target.value})}>
                         <option value="" disabled>Select Office</option>
                         {regions.map(region => (
                             <optgroup key={region.id} label={region.name}>
@@ -1269,64 +1384,26 @@ export const AdminPage: React.FC = () => {
                         ))}
                     </select>
                 </div>
+            </div>
 
-                {/* Working Days */}
-                <div className="col-span-2">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Working Days</label>
-                    <div className="flex gap-2">
-                        {WORKING_DAYS.map(day => (
-                            <button
-                                key={day.id}
-                                type="button"
-                                onClick={() => toggleWorkingDay(day.id)}
-                                className={`w-8 h-8 rounded-full text-xs font-medium transition-colors ${
-                                    (Array.isArray(staffForm.workingDays) ? staffForm.workingDays : []).includes(day.id)
-                                        ? 'bg-blue-600 text-white'
-                                        : 'bg-gray-100 text-gray-500 hover:bg-gray-200'
-                                }`}
-                            >
-                                {day.label}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Financials / Capacity (Re-added) */}
-                <div className="col-span-2 grid grid-cols-3 gap-3 border-t border-gray-100 pt-4">
+            <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-xs font-medium text-gray-500 mb-1">Weekly Capacity (Hrs)</label>
-                        <input 
-                            type="number" 
-                            className="w-full border border-gray-300 rounded p-1.5 text-sm"
-                            value={staffConfigForm.weeklyCapacity}
-                            onChange={e => setStaffConfigForm({...staffConfigForm, weeklyCapacity: Number(e.target.value)})}
-                        />
+                        <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
+                        <input required type="date" className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" value={staffForm.startDate || ''} onChange={e => setStaffForm({ ...staffForm, startDate: e.target.value })} />
                     </div>
-                    <div>
-                        <label className="block text-xs font-medium text-gray-500 mb-1">Target Util. (0-1)</label>
-                        <input 
-                            type="number" 
-                            step="0.1" max="1" min="0"
-                            className="w-full border border-gray-300 rounded p-1.5 text-sm"
-                            value={staffConfigForm.targetUtilization}
-                            onChange={e => setStaffConfigForm({...staffConfigForm, targetUtilization: Number(e.target.value)})}
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-xs font-medium text-gray-500 mb-1">Cost Rate (£/hr)</label>
-                        <input 
-                            type="number" 
-                            className="w-full border border-gray-300 rounded p-1.5 text-sm"
-                            value={staffConfigForm.hourlyRate}
-                            onChange={e => setStaffConfigForm({...staffConfigForm, hourlyRate: Number(e.target.value)})}
-                        />
-                    </div>
+                     {staffForm.archived && (
+                       <div>
+                           <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">End Date</label>
+                           <input required={staffForm.archived} type="date" className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all" value={staffForm.endDate || ''} onChange={e => setStaffForm({ ...staffForm, endDate: e.target.value })} />
+                       </div>
+                     )}
                 </div>
 
                 <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Line Manager</label>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Line Manager</label>
                     <select 
-                        className="w-full border border-gray-300 rounded-lg p-2" 
+                        className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" 
                         value={staffForm.lineManagerId || ''} 
                         onChange={e => setStaffForm({...staffForm, lineManagerId: e.target.value})}
                     >
@@ -1337,21 +1414,110 @@ export const AdminPage: React.FC = () => {
                         }
                     </select>
                 </div>
-                
-                <div className="col-span-2">
-                    <label className="block text-sm font-bold text-gray-700 mb-2">Leave Allowance (Hours)</label>
-                    <div className="space-y-4 max-h-64 overflow-y-auto border border-gray-100 p-3 rounded-lg bg-gray-50/30">
-                        {(Array.isArray(staffForm.allowances) ? staffForm.allowances : [])
-                          .sort((a,b) => b.year - a.year) // Sort newest first for easier editing
-                          .map((allowance, index) => {
-                            const total = (allowance.base || 0) + (allowance.brought || 0) - (allowance.sold || 0) + (allowance.carryOver || 0);
+
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Working Schedule</label>
+                    <div className="flex gap-2">
+                        {WORKING_DAYS.map(day => (
+                            <button
+                                key={day.id}
+                                type="button"
+                                onClick={() => toggleWorkingDay(day.id)}
+                                className={`w-11 h-11 rounded-full text-xs font-black transition-all ${
+                                    (Array.isArray(staffForm.workingDays) ? staffForm.workingDays : []).includes(day.id)
+                                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-100 ring-2 ring-blue-600 ring-offset-2 border-none'
+                                        : 'bg-gray-50 text-gray-400 hover:bg-gray-100 border border-gray-100'
+                                }`}
+                            >
+                                {day.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4 border border-gray-100 rounded-2xl p-4 bg-gray-50/50 shadow-sm">
+                    <div>
+                        <label className="block text-[10px] font-bold text-gray-400 uppercase mb-2">Weekly Hrs</label>
+                        <input 
+                            type="number" 
+                            className="w-full border-none bg-white rounded-lg p-2 font-bold text-gray-700 shadow-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                            value={staffConfigForm.weeklyCapacity}
+                            onChange={e => setStaffConfigForm({...staffConfigForm, weeklyCapacity: Number(e.target.value)})}
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-[10px] font-bold text-gray-400 uppercase mb-2">Target %</label>
+                        <input 
+                            type="number" 
+                            step="0.1" max="1" min="0"
+                            className="w-full border-none bg-white rounded-lg p-2 font-bold text-gray-700 shadow-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                            value={staffConfigForm.targetUtilization}
+                            onChange={e => setStaffConfigForm({...staffConfigForm, targetUtilization: Number(e.target.value)})}
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-[10px] font-bold text-gray-400 uppercase mb-2">Cost Rate (£)</label>
+                        <input 
+                            type="number" 
+                            className="w-full border-none bg-white rounded-lg p-2 font-bold text-gray-700 shadow-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                            value={staffConfigForm.hourlyRate}
+                            onChange={e => setStaffConfigForm({...staffConfigForm, hourlyRate: Number(e.target.value)})}
+                        />
+                    </div>
+                </div>
+
+                <div>
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Page Permissions (Select Multiple)</label>
+                    <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-100 max-h-48 overflow-y-auto">
+                        {permissions.filter(r => !r.archived).map(permission => {
+                            const isSelected = (staffForm.permissionIds || []).includes(permission.id);
                             return (
-                                <div key={index} className="p-3 bg-white border border-gray-200 rounded-lg shadow-sm">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div className="flex items-center gap-2">
-                                            <label className="text-[10px] uppercase text-gray-400 font-bold">Year:</label>
+                                <button
+                                    key={permission.id}
+                                    type="button"
+                                    onClick={() => {
+                                        const current = staffForm.permissionIds || [];
+                                        if (isSelected) {
+                                            setStaffForm({ ...staffForm, permissionIds: current.filter(id => id !== permission.id) });
+                                        } else {
+                                            setStaffForm({ ...staffForm, permissionIds: [...current, permission.id] });
+                                        }
+                                    }}
+                                    className={`flex items-center gap-2 p-2 rounded-lg text-xs font-medium transition-all ${
+                                        isSelected 
+                                            ? 'bg-blue-600 text-white shadow-sm' 
+                                            : 'bg-white text-gray-600 border border-gray-100 hover:border-blue-200'
+                                    }`}
+                                >
+                                    <div className={`w-3 h-3 rounded flex items-center justify-center border ${isSelected ? 'bg-white border-white' : 'bg-gray-50 border-gray-200'}`}>
+                                        {isSelected && <Check className="w-2.5 h-2.5 text-blue-600" />}
+                                    </div>
+                                    {permission.name}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+
+            <div className="lg:col-span-2 pt-6 border-t border-gray-100">
+                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Leave Allowance (Hours)</label>
+                <div className="space-y-3 max-h-[500px] overflow-y-auto px-1">
+                    {(Array.isArray(staffForm.leaveAllowances) ? staffForm.leaveAllowances : [])
+                      .sort((a,b) => a.year - b.year)
+                      .map((allowance, index) => {
+                        const total = (Number(allowance.base || 0) + Number(allowance.brought || 0) - Number(allowance.sold || 0) + Number(allowance.carryOver || 0));
+                        return (
+                            <div key={index} className="p-4 bg-white border border-gray-100 rounded-2xl shadow-sm hover:border-blue-100 transition-all">
+                                <div className="flex flex-col xl:flex-row xl:items-center gap-6">
+                                    <div className="flex items-center gap-3 min-w-[100px]">
+                                        <div className="p-2 bg-blue-50 rounded-lg">
+                                            <Calendar className="w-4 h-4 text-blue-600" />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[8px] uppercase text-gray-400 font-black tracking-tighter">Year</label>
                                             <select 
-                                                className="font-bold text-blue-600 bg-transparent border-none focus:ring-0 cursor-pointer"
+                                                className="font-black text-lg text-gray-900 bg-transparent border-none p-0 focus:ring-0 cursor-pointer"
                                                 value={allowance.year}
                                                 onChange={(e) => handleUpdateAllowance(allowance.year, 'year', Number(e.target.value))}
                                             >
@@ -1360,371 +1526,379 @@ export const AdminPage: React.FC = () => {
                                                 ))}
                                             </select>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-sm font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">Total: {total}h</span>
-                                            <button 
-                                                type="button" 
-                                                onClick={() => {
-                                                    const currentAllowances = Array.isArray(staffForm.allowances) ? staffForm.allowances : [];
-                                                    setStaffForm({ ...staffForm, allowances: currentAllowances.filter(a => a.year !== allowance.year) });
-                                                }}
-                                                className="text-gray-300 hover:text-red-500 transition-colors"
-                                            >
-                                                <UserMinus className="w-4 h-4" />
-                                            </button>
-                                        </div>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-3">
+
+                                    <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
                                         <div>
-                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-0.5">Base</label>
+                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-1">Base</label>
                                             <input 
                                                 type="number"
-                                                className="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                                                className="w-full border border-gray-100 bg-gray-50/50 rounded-xl px-3 py-2 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                                                 value={allowance.base || 0}
                                                 onChange={(e) => handleUpdateAllowance(allowance.year, 'base', Number(e.target.value))}
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-0.5">Brought Forward</label>
+                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-1">Brought Fwd</label>
                                             <input 
                                                 type="number"
-                                                className="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                                                className="w-full border border-gray-100 bg-gray-50/50 rounded-xl px-3 py-2 text-sm font-bold focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                                                 value={allowance.brought || 0}
                                                 onChange={(e) => handleUpdateAllowance(allowance.year, 'brought', Number(e.target.value))}
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-0.5">Sold (-)</label>
+                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-1 text-red-500">Sold (-)</label>
                                             <input 
                                                 type="number"
-                                                className="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                                                className="w-full border border-gray-100 bg-gray-50/50 rounded-xl px-3 py-2 text-sm font-bold text-red-600 focus:bg-white focus:ring-2 focus:ring-red-500 outline-none transition-all"
                                                 value={allowance.sold || 0}
                                                 onChange={(e) => handleUpdateAllowance(allowance.year, 'sold', Number(e.target.value))}
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-0.5">Carry Over (+)</label>
+                                            <label className="block text-[10px] uppercase text-gray-400 font-bold mb-1 text-green-500">Adjustment</label>
                                             <input 
                                                 type="number"
-                                                className="w-full border border-gray-200 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 outline-none"
+                                                className="w-full border border-gray-100 bg-gray-50/50 rounded-xl px-3 py-2 text-sm font-bold text-green-600 focus:bg-white focus:ring-2 focus:ring-green-500 outline-none transition-all"
                                                 value={allowance.carryOver || 0}
                                                 onChange={(e) => handleUpdateAllowance(allowance.year, 'carryOver', Number(e.target.value))}
                                             />
                                         </div>
                                     </div>
+
+                                    <div className="flex items-center justify-between xl:justify-end gap-6 xl:min-w-[160px] border-t xl:border-t-0 xl:border-l border-gray-100 pt-3 xl:pt-0 xl:pl-6">
+                                        <div className="text-right">
+                                            <label className="block text-[8px] uppercase text-gray-400 font-black tracking-tighter">Full Allowance</label>
+                                            <span className="text-xl font-black text-blue-600">{total}h</span>
+                                        </div>
+                                        <button 
+                                            type="button" 
+                                            onClick={() => {
+                                                const currentAllowances = Array.isArray(staffForm.leaveAllowances) ? staffForm.leaveAllowances : [];
+                                                setStaffForm({ ...staffForm, leaveAllowances: currentAllowances.filter(a => a.year !== allowance.year) });
+                                            }}
+                                            className="p-2 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+                                        >
+                                            <UserMinus className="w-5 h-5" />
+                                        </button>
+                                    </div>
                                 </div>
-                            );
-                        })}
-                        <button type="button" onClick={handleAddAllowanceYear} className="w-full py-2 border-2 border-dashed border-gray-200 rounded-lg text-xs text-gray-500 hover:border-blue-300 hover:text-blue-600 transition-all flex items-center justify-center">
-                            <Plus className="w-3 h-3 mr-1" /> Add Allowance Year
-                        </button>
-                    </div>
+                            </div>
+                        );
+                    })}
+                    <button type="button" onClick={handleAddAllowanceYear} className="w-full py-4 border-2 border-dashed border-gray-200 rounded-2xl text-xs font-bold text-gray-400 hover:border-blue-200 hover:text-blue-500 hover:bg-blue-50/30 transition-all flex items-center justify-center group">
+                        <Plus className="w-4 h-4 mr-2 group-hover:scale-110 transition-transform" /> Add Allowance Year
+                    </button>
                 </div>
-
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Permissions</label>
-                    <select 
-                        required
-                        className="w-full border border-gray-300 rounded-lg p-2" 
-                        value={staffForm.permissionId || ''} 
-                        onChange={e => setStaffForm({...staffForm, permissionId: e.target.value})}
-                    >
-                        <option value="" disabled>Select Permissions</option>
-                        {permissions.filter(r => !r.archived).map(permission => (
-                            <option key={permission.id} value={permission.id}>{permission.name}</option>
-                        ))}
-                    </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 mt-6">
-                <button type="button" onClick={() => setIsStaffModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
-                    {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="flex justify-end gap-3 pt-8 border-t border-gray-100">
+            <button type="button" onClick={() => setIsStaffModalOpen(false)} className="px-6 py-3 text-gray-600 font-bold hover:bg-gray-50 rounded-2xl transition-all uppercase tracking-widest text-[10px]">Cancel</button>
+            <button type="submit" disabled={processing} className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 disabled:opacity-50 flex items-center gap-2 uppercase tracking-widest text-[10px]">
+                {processing ? <Activity className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                {processing ? 'Saving...' : 'Save Staff Member'}
+            </button>
+          </div>
+        </form>
+      </Modal>
       
       {/* Modal: Team */}
-      {isTeamModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold mb-4">{editingTeam ? 'Edit Team' : 'Add Team'}</h3>
-            {teamError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
-                {teamError}
-              </div>
-            )}
-            <form onSubmit={handleSaveTeam} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1" id="team-name-label">Team Name</label>
-                <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={teamForm.name || ''} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} />
-              </div>
-
-              {editingTeam && (
-                <div className="space-y-4 border-t border-gray-100 pt-4 mt-4">
-                  <h4 className="text-sm font-bold text-gray-900">Team Members</h4>
-                  <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
-                    {staff.filter(s => s.teamId === editingTeam.id && !s.archived).map(member => (
-                      <div key={member.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg group text-sm">
-                        <span className="text-gray-700">{member.fullName}</span>
-                        <button 
-                          type="button"
-                          onClick={() => handleRemoveFromTeam(member)}
-                          className="p-1 text-gray-400 hover:text-red-600 transition-colors"
-                          title="Remove from team"
-                        >
-                          <UserMinus className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                    {staff.filter(s => s.teamId === editingTeam.id && !s.archived).length === 0 && (
-                      <p className="text-xs text-gray-400 italic py-2">No members assigned to this team.</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Add Member</label>
-                    <select 
-                      className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          handleAddToTeam(e.target.value);
-                          e.target.value = "";
-                        }
-                      }}
-                      value=""
-                    >
-                      <option value="" disabled>Select staff to add...</option>
-                      {staff
-                        .filter(s => !s.archived && s.teamId !== editingTeam.id)
-                        .sort((a,b) => a.fullName.localeCompare(b.fullName))
-                        .map(s => {
-                          const currentTeam = teams.find(t => t.id === s.teamId);
-                          return (
-                            <option key={s.id} value={s.id}>
-                              {s.fullName} {currentTeam ? `(Moves from ${currentTeam.name})` : '(No Team)'}
-                            </option>
-                          );
-                        })
-                      }
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 mt-6 border-t border-gray-100 pt-4">
-                <button type="button" onClick={() => setIsTeamModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium">Close</button>
-                <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm disabled:opacity-50 flex items-center">
-                    {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={isTeamModalOpen}
+        onClose={() => setIsTeamModalOpen(false)}
+        title={editingTeam ? 'Edit Team' : 'Add Team'}
+      >
+        {teamError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
+            {teamError}
           </div>
-        </div>
-      )}
+        )}
+        <form onSubmit={handleSaveTeam} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1" id="team-name-label">Team Name</label>
+            <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={teamForm.name || ''} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} />
+          </div>
 
-      {/* Modal: Role */}
-      {isRoleModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-bold mb-4">{editingRole ? 'Edit Role' : 'Add Role'}</h3>
-            {roleError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
-                {roleError}
+          {editingTeam && (
+            <div className="space-y-4 border-t border-gray-100 pt-4 mt-4">
+              <h4 className="text-sm font-bold text-gray-900">Team Members</h4>
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                {staff.filter(s => s.teamId === editingTeam.id && !s.archived).map(member => (
+                  <div key={member.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg group text-sm">
+                    <span className="text-gray-700">{member.fullName}</span>
+                    <button 
+                      type="button"
+                      onClick={() => handleRemoveFromTeam(member)}
+                      className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                      title="Remove from team"
+                    >
+                      <UserMinus className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+                {staff.filter(s => s.teamId === editingTeam.id && !s.archived).length === 0 && (
+                  <p className="text-xs text-gray-400 italic py-2">No members assigned to this team.</p>
+                )}
               </div>
-            )}
-            <form onSubmit={handleSaveRole} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Role Name</label>
-                <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.roleName} onChange={e => setRoleForm({ ...roleForm, roleName: e.target.value })} placeholder="e.g. Creative Lead" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Band</label>
-                <select className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.band} onChange={e => setRoleForm({ ...roleForm, band: e.target.value as RateBand })}>
-                  {BANDS.map(b => <option key={b} value={b}>{b}</option>)}
+
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Add Member</label>
+                <select 
+                  className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      handleAddToTeam(e.target.value);
+                      e.target.value = "";
+                    }
+                  }}
+                  value=""
+                >
+                  <option value="" disabled>Select staff to add...</option>
+                  {staff
+                    .filter(s => !s.archived && s.teamId !== editingTeam.id)
+                    .sort((a,b) => a.fullName.localeCompare(b.fullName))
+                    .map(s => {
+                      const currentTeam = teams.find(t => t.id === s.teamId);
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.fullName} {currentTeam ? `(Moves from ${currentTeam.name})` : '(No Team)'}
+                        </option>
+                      );
+                    })
+                  }
                 </select>
               </div>
-              <div className="grid grid-cols-1 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Hourly Rate (£)</label>
-                  <input required type="number" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.hourlyRate} onChange={e => setRoleForm({ ...roleForm, hourlyRate: Number(e.target.value) })} />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 mt-6">
-                <button type="button" onClick={() => setIsRoleModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
-                    {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Location */}
-      {isLocationModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-bold mb-4">
-                {editingLocation ? 'Edit' : 'Add'} {locType === 'region' ? 'Region' : 'Office'}
-            </h3>
-            {locError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
-                {locError}
-              </div>
-            )}
-            <form onSubmit={handleSaveLocation} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={locForm.name} onChange={e => setLocForm({ ...locForm, name: e.target.value })} />
-              </div>
-              {locType === 'office' && (
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Region</label>
-                    <select required className="w-full border border-gray-300 rounded-lg p-2" value={locForm.regionId} onChange={e => setLocForm({ ...locForm, regionId: e.target.value })}>
-                        <option value="" disabled>Select Region</option>
-                        {regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                    </select>
-                </div>
-              )}
-              <div className="flex justify-end gap-2 mt-6">
-                <button type="button" onClick={() => setIsLocationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
-                    {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {/* Modal: Sector */}
-      {isSectorModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center gap-3 mb-6">
-               <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
-                  <Tag className="w-5 h-5" />
-               </div>
-               <h3 className="text-xl font-bold text-gray-900">{editingSector ? 'Edit Sector' : 'Add New Sector'}</h3>
             </div>
-            {sectorError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm font-medium mb-4">
-                {sectorError}
-              </div>
-            )}
-            <form onSubmit={handleSaveSector} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Sector Name</label>
-                <input 
-                   required 
-                   type="text" 
-                   autoFocus
-                   className="w-full border border-gray-300 rounded-xl p-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all" 
-                   placeholder="e.g. Technology, Retail, Healthcare"
-                   value={sectorForm.name} 
-                   onChange={e => setSectorForm({ ...sectorForm, name: e.target.value })} 
-                />
-              </div>
-              <div className="flex justify-end gap-3 mt-8">
-                <button type="button" onClick={() => setIsSectorModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
-                <button 
-                   type="submit" 
-                   disabled={processing}
-                   className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
-                >
-                    {processing && <Activity className="w-4 h-4 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save Sector'}
-                </button>
-              </div>
-            </form>
+          )}
+
+          <div className="flex justify-end gap-2 mt-6 border-t border-gray-100 pt-4">
+            <button type="button" onClick={() => setIsTeamModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium">Close</button>
+            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save Changes'}
+            </button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
 
-      {/* Modal: Permission */}
-      {isPermissionModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold mb-4">{editingPermission ? 'Edit Permission Set' : 'Add Permission Set'}</h3>
-            {permissionError && (
-              <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
-                {permissionError}
-              </div>
-            )}
-            <form onSubmit={handleSavePermission} className="space-y-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Set Name</label>
-                <input 
-                  required 
-                  type="text" 
-                  className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" 
-                  value={permissionForm.name || ''} 
-                  onChange={e => setPermissionForm({ ...permissionForm, name: e.target.value })} 
-                  placeholder="e.g. Finance Admin, Project Lead" 
-                />
-              </div>
+      <Modal
+        isOpen={isRoleModalOpen}
+        onClose={() => setIsRoleModalOpen(false)}
+        title={editingRole ? 'Edit Role' : 'Add Role'}
+      >
+        {roleError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
+            {roleError}
+          </div>
+        )}
+        <form onSubmit={handleSaveRole} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Role Name</label>
+            <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.roleName} onChange={e => setRoleForm({ ...roleForm, roleName: e.target.value })} placeholder="e.g. Creative Lead" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Band</label>
+            <select className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.band} onChange={e => setRoleForm({ ...roleForm, band: e.target.value as RateBand })}>
+              {BANDS.map(b => <option key={b} value={b}>{b}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-1 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Hourly Rate (£)</label>
+              <input required type="number" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.hourlyRate} onChange={e => setRoleForm({ ...roleForm, hourlyRate: Number(e.target.value) })} />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-6">
+            <button type="button" onClick={() => setIsRoleModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Configure Permissions</label>
-                <div className="space-y-6">
-                  {['Pages', 'Actions'].map(category => (
-                    <div key={category} className="space-y-3">
-                      <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                        {category === 'Pages' ? <LayoutGrid className="w-3 h-3" /> : <Settings className="w-3 h-3" />}
-                        {category}
-                      </h4>
-                      <div className="grid grid-cols-1 gap-2">
-                        {PERMISSIONS.filter(p => p.category === category).map(perm => {
-                          const isChecked = (permissionForm.permissions || []).includes(perm.id);
-                          return (
-                            <label 
-                              key={perm.id} 
-                              className={`flex items-start gap-3 p-3 rounded-xl transition-all cursor-pointer group border ${isChecked ? 'bg-white border-blue-100 shadow-sm' : 'border-transparent hover:bg-white hover:border-gray-100'}`}
-                            >
-                              <div className="pt-0.5">
-                                <input 
-                                  type="checkbox" 
-                                  className="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
-                                  checked={isChecked}
-                                  onChange={() => togglePermission(perm.id)}
-                                />
-                              </div>
-                              <div className="flex-1">
-                                <div className={`text-sm font-bold transition-colors ${isChecked ? 'text-blue-700' : 'text-gray-900 group-hover:text-blue-600'}`}>{perm.label}</div>
-                                <div className="text-[10px] text-gray-500">{perm.description}</div>
-                              </div>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
+      <Modal
+        isOpen={isLocationModalOpen}
+        onClose={() => setIsLocationModalOpen(false)}
+        title={`${editingLocation ? 'Edit' : 'Add'} ${locType === 'region' ? 'Region' : 'Office'}`}
+      >
+        {locError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
+            {locError}
+          </div>
+        )}
+        <form onSubmit={handleSaveLocation} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
+            <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={locForm.name} onChange={e => setLocForm({ ...locForm, name: e.target.value })} />
+          </div>
+          {locType === 'office' && (
+            <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Region</label>
+                <select required className="w-full border border-gray-300 rounded-lg p-2" value={locForm.regionId} onChange={e => setLocForm({ ...locForm, regionId: e.target.value })}>
+                    <option value="" disabled>Select Region</option>
+                    {regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                </select>
+            </div>
+          )}
+          <div className="flex justify-end gap-2 mt-6">
+            <button type="button" onClick={() => setIsLocationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+      <Modal
+         isOpen={isSectorModalOpen}
+         onClose={() => setIsSectorModalOpen(false)}
+         title={editingSector ? 'Edit Sector' : 'Add New Sector'}
+      >
+        {sectorError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm font-medium mb-4">
+            {sectorError}
+          </div>
+        )}
+        <form onSubmit={handleSaveSector} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Sector Name</label>
+            <input 
+               required 
+               type="text" 
+               autoFocus
+               className="w-full border border-gray-300 rounded-xl p-3 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all" 
+               placeholder="e.g. Technology, Retail, Healthcare"
+               value={sectorForm.name} 
+               onChange={e => setSectorForm({ ...sectorForm, name: e.target.value })} 
+            />
+          </div>
+          <div className="flex justify-end gap-3 mt-8">
+            <button type="button" onClick={() => setIsSectorModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
+            <button 
+               type="submit" 
+               disabled={processing}
+               className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
+            >
+                {processing && <Activity className="w-4 h-4 animate-spin" />}
+                {processing ? 'Saving...' : 'Save Sector'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={isPermissionModalOpen}
+        onClose={() => setIsPermissionModalOpen(false)}
+        title={editingPermission ? 'Edit Permission Set' : 'Add Permission Set'}
+        maxWidth="max-w-lg"
+      >
+        {permissionError && (
+          <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
+            {permissionError}
+          </div>
+        )}
+        <form onSubmit={handleSavePermission} className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Set Name</label>
+            <input 
+              required 
+              type="text" 
+              className="w-full border border-gray-300 rounded-lg p-2 focus:ring-2 focus:ring-blue-500 outline-none" 
+              value={permissionForm.name || ''} 
+              onChange={e => setPermissionForm({ ...permissionForm, name: e.target.value })} 
+              placeholder="e.g. Finance Admin, Project Lead" 
+            />
+          </div>
+
+          <div className="space-y-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-black text-gray-400 uppercase tracking-widest">Select Module to Configure</label>
+              <div className="relative group">
+                <select 
+                  className="w-full bg-white border-2 border-gray-100 rounded-2xl p-4 font-black text-gray-900 appearance-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100 outline-none transition-all cursor-pointer"
+                  value={selectedModuleId}
+                  onChange={(e) => setSelectedModuleId(e.target.value as PermissionId)}
+                >
+                  {SYSTEM_MODULES.map(m => (
+                    <option key={m.id} value={m.id}>{m.label}</option>
                   ))}
+                </select>
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 group-hover:text-blue-600 transition-colors">
+                  <LayoutGrid className="w-5 h-5" />
                 </div>
               </div>
+            </div>
 
-              <div className="flex justify-end gap-3 mt-8">
-                <button type="button" onClick={() => setIsPermissionModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
-                <button 
-                  type="submit" 
-                  disabled={processing} 
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
-                >
-                    {processing && <Activity className="w-4 h-4 animate-spin" />}
-                    {processing ? 'Saving...' : 'Save Set'}
-                </button>
-              </div>
-            </form>
+            <div className="bg-gray-50/50 rounded-3xl border border-gray-100 p-6 space-y-4">
+              {(() => {
+                const module = SYSTEM_MODULES.find(m => m.id === selectedModuleId)!;
+                const moduleAccess = (permissionForm.access || {})[module.id] || { enabled: false, actions: {} };
+                const isEnabled = moduleAccess.enabled;
+                const viewAction = module.id === 'leave' ? 'view_own' : 'view';
+
+                return (
+                  <div className="space-y-6">
+                    <div className="pb-4 border-b border-gray-100">
+                      <h3 className="text-lg font-black text-gray-900">{module.label} Access</h3>
+                      <p className="text-sm text-gray-500 font-medium">Configure individual actions for this section</p>
+                    </div>
+
+                    <div className="space-y-3">
+                      {module.availableActions.map(action => {
+                        const isActionEnabled = moduleAccess.actions[action];
+                        const isViewAction = action === viewAction;
+                        
+                        return (
+                          <div 
+                            key={action}
+                            className={`flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                              isActionEnabled 
+                                ? 'bg-white border-blue-100 shadow-sm' 
+                                : 'bg-transparent border-gray-100 opacity-60'
+                            }`}
+                          >
+                            <div className="flex flex-col">
+                              <span className={`text-sm font-bold ${isActionEnabled ? 'text-gray-900' : 'text-gray-500'}`}>
+                                {ACTION_LABELS[action]}
+                              </span>
+                              {isViewAction && (
+                                <span className="text-[10px] text-blue-600 font-black uppercase tracking-wider">Required for visibility</span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleAction(module.id, action)}
+                              className={`w-12 h-6 rounded-full relative transition-all duration-300 ${isActionEnabled ? 'bg-blue-600 shadow-md shadow-blue-50' : 'bg-gray-200'}`}
+                            >
+                              <div className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-all duration-300 ${isActionEnabled ? 'left-6.5' : 'left-0.5'}`} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="flex justify-end gap-3 mt-8">
+            <button type="button" onClick={() => setIsPermissionModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
+            <button 
+              type="submit" 
+              disabled={processing} 
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
+            >
+                {processing && <Activity className="w-4 h-4 animate-spin" />}
+                {processing ? 'Saving...' : 'Save Set'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

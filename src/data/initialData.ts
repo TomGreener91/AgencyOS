@@ -6,18 +6,45 @@ export const PERMISSIONS: Permission[] = [
   {
     id: 'perm_admin',
     name: 'Administrator',
-    permissions: [
-      'dashboard', 'crm', 'manage_crm', 'engagements', 'manage_engagements', 
-      'projects', 'manage_projects', 'resources', 'manage_resources', 
-      'view_hardware', 'checkout_hardware', 'manage_hardware', 'leave', 'approve_leave', 'admin', 'view_financials'
-    ]
+    access: {
+      dashboard: { enabled: true, actions: { view: true } },
+      my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
+      crm: { enabled: true, actions: { view: true, view_details: true, create_client: true, edit_client: true, archive_client: true, manage_contacts: true } },
+      engagements: { enabled: true, actions: { view: true, create: true, edit: true, delete: true } },
+      projects: { enabled: true, actions: { view: true, create_project: true, edit_project: true, view_financials: true, create_quote: true, approve_quote: true, manage_templates: true } },
+      resources: { enabled: true, actions: { view: true, manage_allocations: true, view_financial_impact: true } },
+      hardware: { enabled: true, actions: { view: true, allocate: true, manage_inventory: true, checkout: true, checkin: true } },
+      leave: { enabled: true, actions: { view_own: true, request_own: true, edit_own: true, view_reports: true, approve_reports: true, view_department: true, view_everyone: true, approve_everyone: true, manage_allowances: true } },
+      admin: { enabled: true, actions: { view: true, manage_teams: true, manage_staff: true, manage_locations: true, manage_roles: true, manage_permissions: true, manage_sectors: true } },
+    }
+  },
+  {
+    id: 'perm_manager',
+    name: 'Team Manager',
+    access: {
+      dashboard: { enabled: true, actions: { view: true } },
+      my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
+      crm: { enabled: true, actions: { view: true, view_details: true } },
+      engagements: { enabled: true, actions: { view: true, create: true, edit: true } },
+      projects: { enabled: true, actions: { view: true, edit_project: true, create_quote: true } },
+      resources: { enabled: true, actions: { view: true, manage_allocations: true } },
+      hardware: { enabled: true, actions: { view: true, allocate: true, checkout: true, checkin: true } },
+      leave: { enabled: true, actions: { view_own: true, request_own: true, edit_own: true, view_reports: true, approve_reports: true, view_department: true } },
+    }
   },
   {
     id: 'perm_user',
     name: 'Standard User',
-    permissions: [
-        'dashboard', 'crm', 'engagements', 'projects', 'resources', 'view_hardware', 'checkout_hardware', 'leave'
-    ]
+    access: {
+      dashboard: { enabled: true, actions: { view: true } },
+      my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
+      crm: { enabled: true, actions: { view: true } },
+      engagements: { enabled: true, actions: { view: true, create: true } },
+      projects: { enabled: true, actions: { view: true } },
+      resources: { enabled: true, actions: { view: true } },
+      hardware: { enabled: true, actions: { view: true, checkout: true, checkin: true } },
+      leave: { enabled: true, actions: { view_own: true, request_own: true, edit_own: true } },
+    }
   }
 ];
 
@@ -56,22 +83,22 @@ export const TEAMS: Team[] = [
 // Each year tracks base, brought forward, sold, and carry over.
 export const STAFF: Staff[] = [
   { 
-    id: 'st_10', fullName: 'Ron Swanson', email: 'ron@agency.com', teamId: 'team_cs', officeId: 'off_man', jobTitle: 'Project Director', workingDays: [1, 2, 3, 4], permissionId: 'perm_admin', 
-    allowances: [{ year: 2025, base: 240, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 240, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
+    id: 'st_10', fullName: 'Ron Swanson', email: 'ron@agency.com', teamId: 'team_cs', officeId: 'off_man', jobTitle: 'Project Director', workingDays: [1, 2, 3, 4], permissionIds: ['perm_admin'], 
+    leaveAllowances: [{ year: 2025, base: 240, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 240, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
   },
   { 
-    id: 'st_9', fullName: 'Leslie Knope', email: 'leslie@agency.com', teamId: 'team_cs', officeId: 'off_lon', jobTitle: 'Account Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_10', permissionId: 'perm_user', 
-    allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
+    id: 'st_9', fullName: 'Leslie Knope', email: 'leslie@agency.com', teamId: 'team_cs', officeId: 'off_lon', jobTitle: 'Account Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_10', permissionIds: ['perm_user'], 
+    leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01'
   },
   
-  { id: 'st_1', fullName: 'Sarah Jenkins', email: 'sarah@agency.com', teamId: 'team_strat', officeId: 'off_lon', jobTitle: 'Strategy Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-03-01' },
-  { id: 'st_2', fullName: 'Mike Ross', email: 'mike@agency.com', teamId: 'team_create', officeId: 'off_man', jobTitle: 'Senior Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-02-15' },
-  { id: 'st_3', fullName: 'Jessica Pearson', email: 'jessica@agency.com', teamId: 'team_create', officeId: 'off_lon', jobTitle: 'Creative Director', workingDays: [1, 2, 3, 4], lineManagerId: 'st_10', permissionId: 'perm_user', allowances: [{ year: 2025, base: 224, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 224, brought: 0, sold: 0, carryOver: 0 }], startDate: '2023-06-01' },
-  { id: 'st_4', fullName: 'Tom Haverford', email: 'tom@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Lead Developer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
-  { id: 'st_5', fullName: 'Ben Wyatt', email: 'ben@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Frontend Dev', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_4', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-05-01' },
-  { id: 'st_6', fullName: 'Andy Dwyer', email: 'andy@agency.com', teamId: 'team_motion', officeId: 'off_lon', jobTitle: 'Motion Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-04-01' },
-  { id: 'st_7', fullName: 'April Ludgate', email: 'april@agency.com', teamId: 'team_social', officeId: 'off_man', jobTitle: 'Social Manager', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
-  { id: 'st_8', fullName: 'Donna Meagle', email: 'donna@agency.com', teamId: 'team_social', officeId: 'off_ny', jobTitle: 'Content Creator', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionId: 'perm_user', allowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
+  { id: 'st_1', fullName: 'Sarah Jenkins', email: 'sarah@agency.com', teamId: 'team_strat', officeId: 'off_lon', jobTitle: 'Strategy Director', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-03-01' },
+  { id: 'st_2', fullName: 'Mike Ross', email: 'mike@agency.com', teamId: 'team_create', officeId: 'off_man', jobTitle: 'Senior Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-02-15' },
+  { id: 'st_3', fullName: 'Jessica Pearson', email: 'jessica@agency.com', teamId: 'team_create', officeId: 'off_lon', jobTitle: 'Creative Director', workingDays: [1, 2, 3, 4], lineManagerId: 'st_10', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 224, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 224, brought: 0, sold: 0, carryOver: 0 }], startDate: '2023-06-01' },
+  { id: 'st_4', fullName: 'Tom Haverford', email: 'tom@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Lead Developer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
+  { id: 'st_5', fullName: 'Ben Wyatt', email: 'ben@agency.com', teamId: 'team_eng', officeId: 'off_ny', jobTitle: 'Frontend Dev', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_4', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-05-01' },
+  { id: 'st_6', fullName: 'Andy Dwyer', email: 'andy@agency.com', teamId: 'team_motion', officeId: 'off_lon', jobTitle: 'Motion Designer', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-04-01' },
+  { id: 'st_7', fullName: 'April Ludgate', email: 'april@agency.com', teamId: 'team_social', officeId: 'off_man', jobTitle: 'Social Manager', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
+  { id: 'st_8', fullName: 'Donna Meagle', email: 'donna@agency.com', teamId: 'team_social', officeId: 'off_ny', jobTitle: 'Content Creator', workingDays: [1, 2, 3, 4, 5], lineManagerId: 'st_9', permissionIds: ['perm_user'], leaveAllowances: [{ year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 }, { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }], startDate: '2024-01-01' },
 ];
 
 // --- HARDWARE ---
@@ -277,13 +304,7 @@ export const QUOTES: Quote[] = [
     sections: [{ id: 's_dev', name: 'Platform Development' }],
     percentageItems: [],
     expenses: [],
-    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-10' },
-    baseLaborCost: 48500,
-    percentageLaborCost: 0,
-    upliftedLaborCost: 97000,
-    totalExpenses: 0,
-    contingencyAmount: 4850,
-    totalAmount: 101850
+    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-10' }
   },
   { 
     id: 'qt_new_2', 
@@ -299,13 +320,7 @@ export const QUOTES: Quote[] = [
     sections: [{ id: 's_exec', name: 'Execution' }],
     percentageItems: [],
     expenses: [],
-    config: { upliftMultiplier: 1.6, contingencyPercent: 5, quoteDate: '2026-04-15' },
-    baseLaborCost: 16800,
-    percentageLaborCost: 0,
-    upliftedLaborCost: 26880,
-    totalExpenses: 0,
-    contingencyAmount: 1344,
-    totalAmount: 28224
+    config: { upliftMultiplier: 1.6, contingencyPercent: 5, quoteDate: '2026-04-15' }
   },
   { 
     id: 'qt_new_3', 
@@ -322,13 +337,7 @@ export const QUOTES: Quote[] = [
     sections: [{ id: 's_creative', name: 'Creative Phase' }],
     percentageItems: [],
     expenses: [],
-    config: { upliftMultiplier: 1.8, contingencyPercent: 5, quoteDate: '2026-04-12' },
-    baseLaborCost: 29600,
-    percentageLaborCost: 0,
-    upliftedLaborCost: 53280,
-    totalExpenses: 0,
-    contingencyAmount: 2664,
-    totalAmount: 55944
+    config: { upliftMultiplier: 1.8, contingencyPercent: 5, quoteDate: '2026-04-12' }
   },
   { 
     id: 'qt_new_4', 
@@ -344,13 +353,7 @@ export const QUOTES: Quote[] = [
     sections: [{ id: 's_build', name: 'Software Build' }],
     percentageItems: [],
     expenses: [],
-    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-20' },
-    baseLaborCost: 48000,
-    percentageLaborCost: 0,
-    upliftedLaborCost: 96000,
-    totalExpenses: 0,
-    contingencyAmount: 4800,
-    totalAmount: 100800
+    config: { upliftMultiplier: 2.0, contingencyPercent: 5, quoteDate: '2026-04-20' }
   }
 ];
 

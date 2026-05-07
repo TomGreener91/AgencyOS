@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office, Quote } from '../types';
+import { Project, Client, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office, Quote, Permission } from '../types';
 import { 
   PoundSterling, Filter, Activity, Layout, List, ArrowRight, ClipboardList, CalendarRange, BarChart2, TrendingUp
 } from 'lucide-react';
@@ -21,9 +21,13 @@ type DashboardTab = 'overview' | 'financials' | 'pipeline' | 'weekly_report' | '
 
 interface DashboardPageProps {
   onNavigateToProject?: (id: string) => void;
+  permissions?: Permission | null;
 }
 
-export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProject }) => {
+export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProject, permissions }) => {
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canViewProductivity = isAdmin || permissions?.access?.resources?.enabled;
+
   const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
@@ -64,10 +68,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
     setOffices(off);
     setQuotes(q || []);
     
-    const staff = await dataService.getStaff();
-    setStaff(staff);
-    const histories = await Promise.all(staff.map(s => dataService.getStaffHistory(s.id)));
-    setStaffHistory(histories.flat());
+    const [staffList, histories, allAllowances] = await Promise.all([
+      dataService.getStaff(),
+      dataService.getStaffHistory('all'),
+      dataService.getStaffAllowances()
+    ]);
+    
+    const staffWithAllowances = staffList.map(s => ({
+      ...s,
+      leaveAllowances: allAllowances.filter((a: any) => a.staffId === s.id)
+    }));
+    
+    setStaff(staffWithAllowances);
+    setStaffHistory(histories);
     
     setLoading(false);
     })();
@@ -198,10 +211,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
              { id: 'overview', label: 'Overview', icon: Layout },
              { id: 'financials', label: 'Financials', icon: PoundSterling },
              { id: 'pipeline', label: 'Pipeline', icon: Filter },
-             { id: 'productivity', label: 'Productivity', icon: Activity },
+             { id: 'productivity', label: 'Productivity', icon: Activity, visible: canViewProductivity },
              { id: 'weekly_report', label: 'Weekly Report', icon: ClipboardList },
              { id: 'yearly_report', label: 'Yearly Report', icon: CalendarRange },
-           ].map(tab => (
+           ].filter(t => t.visible !== false).map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as DashboardTab)}
@@ -225,6 +238,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToProjec
                 staff={staff} leaveRequests={leaveRequests} regions={regions} offices={offices} 
                 staffHistory={staffHistory} startDate={startDate} endDate={endDate}
                 quotes={quotes}
+                showFinancials={true}
+                showResources={canViewProductivity}
             />
          )}
 

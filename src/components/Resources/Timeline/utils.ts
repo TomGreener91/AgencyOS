@@ -1,7 +1,21 @@
 import React from 'react';
-import { Allocation, Project } from '../../../types';
+import { Allocation, Project, StaffHistory } from '../../../types';
 
 export const ROW_HEIGHT = 48;
+
+// Helper to aggregate staff history up to a specific date (handling deltas)
+export const getStaffHistoryForDate = (staffId: string, date: Date, history: StaffHistory[]): StaffHistory | undefined => {
+    const applicable = history
+        .filter(h => h.staffId === staffId && new Date(h.effectiveDate) <= date)
+        .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+    
+    if (applicable.length === 0) return undefined;
+
+    return applicable.reduce((acc, curr) => ({
+        ...acc,
+        ...curr
+    }), {} as StaffHistory);
+};
 
 export const getMonday = (d: Date) => {
   d = new Date(d);

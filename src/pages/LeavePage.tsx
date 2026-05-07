@@ -3,20 +3,30 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { LeaveRequest, Staff, LeaveType, Team, Office, PermissionId } from '../types';
+import { LeaveRequest, Staff, LeaveType, Team, Office, Permission } from '../types';
 import { Calendar as CalendarIcon, Check, X, Plus, Edit2, Archive, PieChart, Clock, Shield, Filter, User, ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react';
 import { PieChart as RePieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
 
 interface LeavePageProps {
   currentUser: Staff;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 const STANDARD_DAY_HOURS = 8;
 
 export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }) => {
-  const canApprove = permissions.includes('approve_leave') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const leaveAccess = permissions?.access?.leave;
+
+  const canApprove = isAdmin || !!leaveAccess?.actions?.approve_everyone || !!leaveAccess?.actions?.approve_reports;
+  const canRequest = !!leaveAccess?.actions?.request_own;
+  const canEditOwn = !!leaveAccess?.actions?.edit_own;
+  const canViewReports = !!leaveAccess?.actions?.view_reports || !!leaveAccess?.actions?.view_everyone;
+  const canViewEveryone = !!leaveAccess?.actions?.view_everyone;
+  const canManageAllowances = isAdmin || !!leaveAccess?.actions?.manage_allowances;
+  const canViewDepartment = !!leaveAccess?.actions?.view_department;
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -53,14 +63,22 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
 
   const fetchData = async () => {
     setLoading(true);
-    const [reqs, st, tm, off] = await Promise.all([
+    const [reqs, st, tm, off, allAllowances] = await Promise.all([
         dataService.getLeaveRequests(), 
         dataService.getStaff(),
         dataService.getTeams(),
-        dataService.getOffices()
+        dataService.getOffices(),
+        dataService.getStaffAllowances()
     ]);
+
+    // Merge leaveAllowances back into staff for UI compatibility
+    const stWithAllowances = st.map(member => ({
+        ...member,
+        leaveAllowances: allAllowances.filter((a: any) => a.staffId === member.id)
+    }));
+
     setRequests([...reqs].sort((a,b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime()));
-    setStaff(st);
+    setStaff(stWithAllowances);
     setTeams(tm);
     setOffices(off);
     setLoading(false);
@@ -135,17 +153,29 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
   }, [requests, currentUser, selectedYear]);
   
   const teamLeaves = useMemo(() => {
-      // If user has approve permission, they can manage organization-wide leave
-      if (canApprove) {
+      // If user has approve_everyone, they see all
+      if (isAdmin || !!leaveAccess?.actions?.approve_everyone || !!leaveAccess?.actions?.view_everyone) {
           return requests;
       }
 
-      // Requests from people managed by current user
-      return requests.filter(r => {
-          const requester = staff.find(s => s.id === r.staffId);
-          return requester?.lineManagerId === currentUser.id;
-      });
-  }, [requests, staff, currentUser]);
+      // If they have view_reports/approve_reports, show people they manage
+      if (!!leaveAccess?.actions?.view_reports || !!leaveAccess?.actions?.approve_reports) {
+          return requests.filter(r => {
+              const requester = staff.find(s => s.id === r.staffId);
+              return requester?.lineManagerId === currentUser.id;
+          });
+      }
+
+      // If they have view_department, show people in same team
+      if (!!leaveAccess?.actions?.view_department) {
+          return requests.filter(r => {
+              const requester = staff.find(s => s.id === r.staffId);
+              return requester?.teamId === currentUser.teamId;
+          });
+      }
+
+      return [];
+  }, [requests, staff, currentUser, leaveAccess, isAdmin]);
 
   const allLeavesFiltered = useMemo(() => {
       let filtered = requests.filter(r => {
@@ -184,7 +214,7 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
 
     return filteredStaff.map(s => {
         // Allowance for selected year
-        const sAllowances = Array.isArray(s.allowances) ? s.allowances : [];
+        const sAllowances = Array.isArray(s.leaveAllowances) ? s.leaveAllowances : [];
         const allowanceObj = sAllowances.find(a => a.year === selectedYear);
         const allowance = allowanceObj ? (
           (allowanceObj.base || 0) + 
@@ -229,7 +259,7 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
   // Stats Calculation (Annual Leave Only, in Hours) for Current User
   const stats = useMemo(() => {
       // Find allowance for selected year
-      const myAllowances = Array.isArray(currentUser.allowances) ? currentUser.allowances : [];
+      const myAllowances = Array.isArray(currentUser.leaveAllowances) ? currentUser.leaveAllowances : [];
       const allowanceObj = myAllowances.find(a => a.year === selectedYear);
       const allowance = allowanceObj ? (
         (allowanceObj.base || 0) + 
@@ -303,9 +333,9 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
         const endYear = reqEnd.getFullYear();
         
         // Simple check for the start year allowance (approximate for simplicity in validation)
-        // A more rigorous check would split the request and check both years' allowances if spanning.
+        // A more rigorous check would split the request and check both years' leaveAllowances if spanning.
         // For now, we warn based on the year of the start date.
-        const myAllowances = Array.isArray(currentUser.allowances) ? currentUser.allowances : [];
+        const myAllowances = Array.isArray(currentUser.leaveAllowances) ? currentUser.leaveAllowances : [];
         const allowanceObj = myAllowances.find(a => a.year === startYear);
         const yearAllowance = allowanceObj ? (
           (allowanceObj.base || 0) + 
@@ -457,13 +487,13 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                   className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'team_approvals' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
               >
                   <Check className="w-4 h-4 mr-2" /> 
-                  {canApprove ? 'Approvals (Admin)' : 'Team Approvals'}
+                  {canApprove ? 'Approvals' : 'Team Access'}
                   {pendingApprovalCount > 0 && (
                       <span className="ml-2 bg-red-100 text-red-600 py-0.5 px-2 rounded-full text-xs">{pendingApprovalCount}</span>
                   )}
               </button>
 
-              {canApprove && (
+              {(canViewEveryone || canManageAllowances) && (
                   <>
                     <button
                         onClick={() => setActiveTab('all_leave')}
@@ -486,9 +516,11 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
       {activeTab === 'my_leave' && (
           <div className="space-y-4">
               <div className="flex justify-end">
-                  <button onClick={() => handleOpenModal()} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center shadow-sm">
-                      <Plus className="w-4 h-4 mr-2" /> Request Leave
-                  </button>
+                  {canRequest && (
+                    <button onClick={() => handleOpenModal()} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center shadow-sm">
+                        <Plus className="w-4 h-4 mr-2" /> Request Leave
+                    </button>
+                  )}
               </div>
               <div className="space-y-3">
                   {myLeaves.map(req => {
@@ -516,10 +548,11 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                           </div>
                           <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                               <Badge variant={req.status === 'Approved' ? 'success' : req.status === 'Rejected' ? 'danger' : 'warning'}>{req.status}</Badge>
-                              {/* Allow modification for Approved as well */}
-                              <button onClick={() => handleOpenModal(req)} className="text-gray-400 hover:text-blue-600">
-                                  <Edit2 className="w-4 h-4" />
-                              </button>
+                              {canEditOwn && (
+                                <button onClick={() => handleOpenModal(req)} className="text-gray-400 hover:text-blue-600">
+                                    <Edit2 className="w-4 h-4" />
+                                </button>
+                              )}
                           </div>
                       </div>
                   )})}
@@ -562,12 +595,16 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                                   
                                   {req.status === 'Pending' ? (
                                       <div className="flex gap-2">
-                                          <button onClick={() => handleStatusUpdate(req, 'Approved')} className="bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
-                                              <Check className="w-4 h-4 mr-1" /> Approve
-                                          </button>
-                                          <button onClick={() => handleStatusUpdate(req, 'Rejected')} className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
-                                              <X className="w-4 h-4 mr-1" /> Reject
-                                          </button>
+                                          {(isAdmin || !!leaveAccess?.actions?.approve_everyone || (!!leaveAccess?.actions?.approve_reports && requester?.lineManagerId === currentUser.id)) && (
+                                              <>
+                                                <button onClick={() => handleStatusUpdate(req, 'Approved')} className="bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
+                                                    <Check className="w-4 h-4 mr-1" /> Approve
+                                                </button>
+                                                <button onClick={() => handleStatusUpdate(req, 'Rejected')} className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
+                                                    <X className="w-4 h-4 mr-1" /> Reject
+                                                </button>
+                                              </>
+                                          )}
                                       </div>
                                   ) : (
                                       <Badge variant={req.status === 'Approved' ? 'success' : 'danger'}>{req.status}</Badge>
@@ -691,70 +728,112 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
           </div>
       )}
 
-      {/* Leave Request Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-xl animate-scale-in">
-                <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-bold">{editingLeave ? 'Edit Request' : 'New Leave Request'}</h3>
-                    <button onClick={() => setIsModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
-                </div>
-                <form onSubmit={handleSave} className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Leave Type</label>
-                        <select className="w-full border border-gray-300 rounded-lg p-2" value={formData.leaveType} onChange={e => setFormData({...formData, leaveType: e.target.value as LeaveType})}>
-                            <option value="Annual">Annual Leave (Deducts from Allowance)</option>
-                            <option value="Sick">Sick Leave</option>
-                            <option value="Compassionate">Compassionate</option>
-                            <option value="Bank Holiday">Bank Holiday</option>
-                            <option value="Unpaid">Unpaid Leave</option>
-                        </select>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                            <input required type="date" className="w-full border border-gray-300 rounded-lg p-2" value={formData.startDate} onChange={e => handleDateChange('startDate', e.target.value)} />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-                            <input required type="date" className="w-full border border-gray-300 rounded-lg p-2" value={formData.endDate} onChange={e => handleDateChange('endDate', e.target.value)} />
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Total Hours</label>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingLeave ? 'Edit Request' : 'New Leave Request'}
+        maxWidth="max-w-md"
+      >
+          <form onSubmit={handleSave} className="space-y-6">
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Leave Category</label>
+                  <select 
+                    className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all" 
+                    value={formData.leaveType} 
+                    onChange={e => setFormData({...formData, leaveType: e.target.value as LeaveType})}
+                  >
+                      <option value="Annual">Annual Leave (Deducts from Allowance)</option>
+                      <option value="Sick">Sick Leave</option>
+                      <option value="Compassionate">Compassionate</option>
+                      <option value="Bank Holiday">Bank Holiday</option>
+                      <option value="Unpaid">Unpaid Leave</option>
+                  </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
+                      <div className="relative">
+                        <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         <input 
-                            type="number" 
-                            step="0.5" 
-                            className="w-full border border-gray-300 rounded-lg p-2 bg-white"
-                            value={formData.totalHours} 
-                            onChange={e => setFormData({...formData, totalHours: parseFloat(e.target.value)})}
+                          required 
+                          type="date" 
+                          className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all" 
+                          value={formData.startDate} 
+                          onChange={e => handleDateChange('startDate', e.target.value)} 
                         />
-                        <p className="text-xs text-gray-500 mt-1">Calculated based on standard 8h days. Adjust manually if you work different hours (e.g. 10h days).</p>
-                    </div>
+                      </div>
+                  </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">End Date</label>
+                      <div className="relative">
+                        <CalendarIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input 
+                          required 
+                          type="date" 
+                          className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all" 
+                          value={formData.endDate} 
+                          onChange={e => handleDateChange('endDate', e.target.value)} 
+                        />
+                      </div>
+                  </div>
+              </div>
+              
+              <div>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Total Hours to Deduct</label>
+                  <div className="relative">
+                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input 
+                        type="number" 
+                        step="0.5" 
+                        className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-black text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                        value={formData.totalHours} 
+                        onChange={e => setFormData({...formData, totalHours: parseFloat(e.target.value)})}
+                    />
+                  </div>
+                  <p className="text-[10px] font-bold text-gray-400 mt-2 uppercase tracking-tight">Auto-calculated using 8h working days. Adjust if needed.</p>
+              </div>
 
-                    {formData.leaveType === 'Annual' && (
-                        <div className="bg-blue-50 text-blue-700 text-sm p-3 rounded-lg">
-                            <span className="font-bold">Hours requested: {formData.totalHours}h</span>. 
-                            Remaining: {stats.remaining}h.
-                        </div>
-                    )}
+              {formData.leaveType === 'Annual' && (
+                  <div className="bg-blue-600 p-4 rounded-2xl shadow-xl shadow-blue-100 flex items-center justify-between">
+                      <div className="text-white">
+                        <div className="text-[10px] font-black uppercase tracking-widest opacity-80">Request Impact</div>
+                        <div className="text-xl font-black">{formData.totalHours}h</div>
+                      </div>
+                      <div className="text-right text-white border-l border-blue-400 pl-4">
+                        <div className="text-[10px] font-black uppercase tracking-widest opacity-80">Remaining</div>
+                        <div className="text-xl font-black">{stats.remaining}h</div>
+                      </div>
+                  </div>
+              )}
 
-                    <div className="flex justify-between items-center pt-4 border-t border-gray-100">
-                        {editingLeave ? (
-                            <button type="button" onClick={() => handleDelete(editingLeave.id)} className="text-red-600 hover:text-red-800 text-sm font-medium flex items-center">
-                                <Archive className="w-4 h-4 mr-1" /> Withdraw
-                            </button>
-                        ) : <div></div>}
-                        <div className="flex gap-2">
-                            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
-                            <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700">Submit Request</button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
-      )}
+              <div className="flex justify-between items-center pt-8 border-t border-gray-100">
+                  {editingLeave ? (
+                      <button 
+                        type="button" 
+                        onClick={() => handleDelete(editingLeave.id)} 
+                        className="text-red-500 hover:text-red-700 text-[10px] font-black uppercase tracking-widest flex items-center transition-colors"
+                      >
+                          <Archive className="w-4 h-4 mr-2" /> Withdraw Request
+                      </button>
+                  ) : <div></div>}
+                  <div className="flex gap-4">
+                      <button 
+                        type="button" 
+                        onClick={() => setIsModalOpen(false)} 
+                        className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                      >
+                        Cancel
+                      </button>
+                      <button 
+                        type="submit" 
+                        className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
+                      >
+                          {editingLeave ? 'Update Request' : 'Submit Request'}
+                      </button>
+                  </div>
+              </div>
+          </form>
+      </Modal>
     </div>
   );
 };

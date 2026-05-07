@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { dataService } from '../services/dataService';
-import { Project, Client, Allocation, Staff, Quote, ProjectStatus, Team, LeaveRequest, StaffHistory, ProjectExpense, ProjectClosureType, QuoteTemplate, PermissionId } from '../types';
+import { Project, Client, Allocation, Staff, Quote, ProjectStatus, Team, LeaveRequest, StaffHistory, ProjectExpense, ProjectClosureType, QuoteTemplate, Permission } from '../types';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { QuoteBuilder } from '../components/Quotes/QuoteBuilder';
@@ -12,12 +12,15 @@ import {
   PieChart, TrendingUp, Wallet, Sparkles, Check, Loader2, Edit2, Save, XCircle, Globe, LayoutTemplate
 } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
+import { Modal } from '../components/Shared/UI/Modal';
+import { calculateQuoteValues } from '../utils/projectUtils';
+import { getWorkingDaysCount, isWorkingDay, getStaffHistoryForDate } from '../utils/dashboardUtils';
 
 interface ProjectDetailPageProps {
   projectId: string;
   onBack: () => void;
   onViewQuote?: (quoteId: string) => void;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 const STAGES: ProjectStatus[] = ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'];
@@ -46,8 +49,12 @@ type OptimizationSuggestion = {
 };
 
 export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId, onBack, onViewQuote, permissions }) => {
-  const canManage = permissions.includes('manage_projects') || permissions.includes('admin');
-  const canViewFinancials = permissions.includes('view_financials') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canModifyProject = isAdmin || permissions?.access?.projects?.actions?.modify;
+  const canEditProject = isAdmin || permissions?.access?.projects?.actions?.edit;
+  const canManageProject = isAdmin || permissions?.access?.projects?.actions?.manage;
+  const canManageResources = isAdmin || permissions?.access?.resources?.actions?.manage;
+  
   const [project, setProject] = useState<Project | null>(null);
   const [client, setClient] = useState<Client | null>(null);
   const [allocations, setAllocations] = useState<Allocation[]>([]);
@@ -278,7 +285,10 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       }
     });
 
-    return Object.values(latestVersions).reduce((sum, q) => sum + q.totalAmount, 0);
+    return Object.values(latestVersions).reduce((sum, q) => {
+        const { totalAmount } = calculateQuoteValues(q);
+        return sum + totalAmount;
+    }, 0);
   }, [quotes]);
 
   const approvedLevy = useMemo(() => {
@@ -291,7 +301,10 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       }
     });
 
-    return Object.values(latestVersions).reduce((sum, q) => sum + (q.externalLevyAmount || 0), 0);
+    return Object.values(latestVersions).reduce((sum, q) => {
+        const { externalLevyAmount } = calculateQuoteValues(q);
+        return sum + externalLevyAmount;
+    }, 0);
   }, [quotes]);
 
   const financials = useMemo(() => {
@@ -309,55 +322,54 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
     now.setHours(0,0,0,0);
 
     projectAllocations.forEach(alloc => {
-        const history = staffHistory
-            .filter(h => h.staffId === alloc.staffId)
-            .sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime());
-        
-        const config = history.find(h => new Date(h.effectiveDate) <= new Date(alloc.startDate)) || history[history.length - 1];
-        const hourlyRate = config ? config.hourlyRate : 0;
-        const sellRate = hourlyRate * uplift;
+        const staffMember = staff.find(s => s.id === alloc.staffId);
+        const workingDays = staffMember?.workingDays || [1, 2, 3, 4, 5];
+        const aStart = new Date(alloc.startDate);
+        const aEnd = new Date(alloc.endDate);
+        const totalAllocWorkingDays = getWorkingDaysCount(aStart, aEnd, workingDays);
 
-        const start = new Date(alloc.startDate);
-        const end = new Date(alloc.endDate);
-        
-        let pastFactor = 0;
-        if (end < now) {
-            pastFactor = 1;
-        } else if (start > now) {
-            pastFactor = 0;
-        } else {
-            const totalDuration = end.getTime() - start.getTime();
-            const pastDuration = now.getTime() - start.getTime();
-            pastFactor = totalDuration > 0 ? pastDuration / totalDuration : 0;
-            pastFactor = Math.max(0, Math.min(1, pastFactor));
-        }
-
-        const totalCost = alloc.hours * sellRate;
-        const pastCost = totalCost * pastFactor;
-        const futureCost = totalCost - pastCost;
-
-        if (alloc.billableType === 'Investment') {
-            investmentUsed += pastCost;
-            investmentPlanned += futureCost;
-        } else {
-            if (alloc.status === 'Provisional') {
-                tentativeLabor += totalCost; 
-            } else {
-                actualLabor += pastCost;
-                committedLabor += futureCost;
-            }
-        }
-
-        if (alloc.billableType === 'Productive') {
-            const staffMember = staff.find(s => s.id === alloc.staffId);
-            const teamId = staffMember?.teamId || 'unknown';
-            const teamName = teams.find(t => t.id === teamId)?.name || 'Unassigned';
+        if (totalAllocWorkingDays > 0) {
+            const dailyAllocHours = alloc.hours / totalAllocWorkingDays;
             
-            if (!departmentBreakdown[teamId]) {
-                departmentBreakdown[teamId] = { name: teamName, hours: 0, cost: 0 };
+            let calcCursor = new Date(aStart);
+            calcCursor.setHours(0,0,0,0);
+            const calcEnd = new Date(aEnd);
+            calcEnd.setHours(23,59,59,999);
+
+            while (calcCursor <= calcEnd) {
+                if (isWorkingDay(calcCursor, workingDays)) {
+                    const config = getStaffHistoryForDate(alloc.staffId, calcCursor, staffHistory);
+                    const hourlyRate = config ? (config.hourlyRate || 0) : 0;
+                    const sellRate = hourlyRate * uplift;
+                    
+                    const dayCost = dailyAllocHours * sellRate;
+                    const isPast = calcCursor < now;
+
+                    if (alloc.billableType === 'Investment') {
+                        if (isPast) investmentUsed += dayCost;
+                        else investmentPlanned += dayCost;
+                    } else {
+                        if (alloc.status === 'Provisional') {
+                            tentativeLabor += dayCost;
+                        } else {
+                            if (isPast) actualLabor += dayCost;
+                            else committedLabor += dayCost;
+                        }
+                    }
+
+                    if (alloc.billableType === 'Productive') {
+                        const teamId = staffMember?.teamId || 'unknown';
+                        const teamName = teams.find(t => t.id === teamId)?.name || 'Unassigned';
+                        
+                        if (!departmentBreakdown[teamId]) {
+                            departmentBreakdown[teamId] = { name: teamName, hours: 0, cost: 0 };
+                        }
+                        departmentBreakdown[teamId].hours += dailyAllocHours;
+                        departmentBreakdown[teamId].cost += dayCost;
+                    }
+                }
+                calcCursor.setDate(calcCursor.getDate() + 1);
             }
-            departmentBreakdown[teamId].hours += alloc.hours;
-            departmentBreakdown[teamId].cost += totalCost;
         }
     });
 
@@ -437,8 +449,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             else if (title.includes('mid')) priorityScore += 20;
             else priorityScore += 10;
 
-            const hist = staffHistory.filter(h => h.staffId === s.id).sort((a,b) => new Date(b.effectiveDate).getTime() - new Date(a.effectiveDate).getTime())[0];
-            const costRate = hist ? hist.hourlyRate : 50; 
+            const config = getStaffHistoryForDate(s.id, new Date(), staffHistory);
+            const costRate = config ? (config.hourlyRate || 50) : 50; 
             const sellRate = costRate * uplift;
 
             return { 
@@ -574,7 +586,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       <div className="mb-6">
           <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Quotes & Estimates</h3>
-              {canManage && (
+              {canModifyProject && (
                 <button 
                   onClick={handleOpenNewQuote}
                   className="text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg flex items-center font-medium hover:bg-blue-700 shadow-sm transition-colors"
@@ -607,7 +619,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                          </div>
                          <div className="flex items-center gap-4 justify-between sm:justify-end">
                             <div className="font-bold text-gray-900 text-right">
-                                £{latestVersion.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                                £{calculateQuoteValues(latestVersion).totalAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                             </div>
                             <div className="flex items-center gap-2">
                                 {/* Preview Client Link */}
@@ -643,7 +655,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                            {groupVersions.slice(1).map(pastQuote => (
                               <div key={pastQuote.id} className="p-2 pl-8 flex justify-between items-center text-sm border-b border-gray-100 last:border-0 hover:bg-gray-100">
                                  <div className="flex items-center gap-2 text-gray-500"><span className="font-mono text-xs bg-white border px-1 rounded">v{pastQuote.version}</span><span>{pastQuote.dateCreated}</span></div>
-                                 <div className="flex items-center gap-4"><span className="text-gray-600">£{pastQuote.totalAmount?.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span><span className={`text-xs px-2 py-0.5 rounded-full ${pastQuote.status === 'Approved' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{pastQuote.status}</span></div>
+                                 <div className="flex items-center gap-4"><span className="text-gray-600">£{calculateQuoteValues(pastQuote).totalAmount.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span><span className={`text-xs px-2 py-0.5 rounded-full ${pastQuote.status === 'Approved' ? 'bg-green-50 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{pastQuote.status}</span></div>
                               </div>
                            ))}
                         </div>
@@ -779,7 +791,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
               <Card 
                 title="Expenses Tracker" 
                 action={
-                    canManage && <button onClick={() => setIsExpenseModalOpen(true)} className="p-1 hover:bg-gray-100 rounded text-blue-600"><Plus className="w-4 h-4" /></button>
+                    canModifyProject && <button onClick={() => setIsExpenseModalOpen(true)} className="p-1 hover:bg-gray-100 rounded text-blue-600"><Plus className="w-4 h-4" /></button>
                 }
               >
                   <div className="overflow-y-auto max-h-56 space-y-2">
@@ -802,7 +814,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                                   </div>
                                   <div className="flex items-center gap-3">
                                       <span className="font-medium text-gray-900">£{exp.amount?.toLocaleString()}</span>
-                                      {canManage && <button onClick={() => handleDeleteExpense(exp.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Archive className="w-3 h-3" /></button>}
+                                      {canModifyProject && <button onClick={() => handleDeleteExpense(exp.id)} className="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"><Archive className="w-3 h-3" /></button>}
                                   </div>
                               </div>
                           ))
@@ -832,7 +844,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     onAllocationUpdate={handleUpdateAllocation}
                     onAllocationAdd={handleAddAllocation}
                     onAllocationDelete={handleDeleteAllocation}
-                    readOnly={!canManage}
+                    readOnly={!canManageResources}
                 />
             </div>
           </div>
@@ -1027,7 +1039,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
     <Card className="flex flex-col justify-center bg-gray-50 border-dashed">
         <div className="flex items-center justify-between text-gray-500 mb-1 text-sm">
            <div className="flex items-center"><PoundSterling className="w-4 h-4 mr-2" /> Estimated Budget</div>
-           {canManage && <button onClick={() => openBudgetModal()} className="text-blue-500 hover:underline"><Pencil className="w-3 h-3" /></button>}
+           {canEditProject && <button onClick={() => openBudgetModal()} className="text-blue-500 hover:underline"><Pencil className="w-3 h-3" /></button>}
         </div>
         <div className="font-semibold text-gray-700">£{estimatedBudget?.toLocaleString()}</div>
     </Card>
@@ -1058,7 +1070,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                    <div className="w-4 h-4 rounded-full shadow-sm border border-black/10 shrink-0" style={{ backgroundColor: project.color }} title="Project Color" />
                )}
                <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{project.name}</h1>
-               {canManage && <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors shrink-0"><Pencil className="w-4 h-4" /></button>}
+               {canEditProject && <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors shrink-0"><Pencil className="w-4 h-4" /></button>}
             </div>
             <p className="text-gray-500 mt-1 flex flex-wrap items-center gap-2 text-sm md:text-base">
                {client?.name} <span className="text-gray-300 hidden md:inline">•</span> {project.description}
@@ -1087,8 +1099,8 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
               return (
                 <button 
                   key={stage}
-                  onClick={() => canManage && handleStageChange(stage)}
-                  className={`flex flex-col items-center group focus:outline-none flex-shrink-0 ${!canManage ? 'cursor-default' : ''}`}
+                  onClick={() => canManageProject && handleStageChange(stage)}
+                  className={`flex flex-col items-center group focus:outline-none flex-shrink-0 ${!canManageProject ? 'cursor-default' : ''}`}
                 >
                   <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 bg-white ${isActive || isPast ? 'border-blue-600 text-blue-600' : 'border-gray-300 text-gray-300'} ${isActive ? 'ring-4 ring-blue-50' : ''}`}>
                     {isPast ? <CheckCircle2 className="w-6 h-6 fill-blue-50" /> : <Circle className="w-6 h-6" />}
@@ -1136,7 +1148,9 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       
       {(showAllSections || project.status === 'Quoting' || project.status === 'With Client') && <QuotingSection />}
       
-      {(showAllSections || project.status === 'Active') && (canViewFinancials ? <ActiveTrackingSection /> : <div className="p-8 bg-gray-50 rounded-lg text-center text-gray-500 italic">Financial tracking restricted.</div>)}
+      {(showAllSections || project.status === 'Active') && (
+        <ActiveTrackingSection />
+      )}
       
       {(showAllSections || project.status === 'Closed') && <ClosedSection />}
 
@@ -1156,288 +1170,277 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
       )}
 
       {/* Template Selection Modal */}
-      {isTemplateModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-2xl p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-scale-in">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">New Quote</h3>
-                      <button onClick={() => setIsTemplateModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
+      <Modal
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+        title="New Quote"
+        maxWidth="max-w-2xl"
+      >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Blank Option */}
+              <button 
+                  onClick={() => handleSelectTemplate(undefined)}
+                  className="flex flex-col items-start p-4 border border-gray-200 rounded-xl hover:border-blue-500 hover:ring-1 hover:ring-blue-500 transition-all bg-gray-50 hover:bg-white text-left group"
+              >
+                  <div className="w-10 h-10 bg-white border border-gray-200 rounded-lg flex items-center justify-center mb-3 group-hover:border-blue-200 group-hover:bg-blue-50">
+                      <FileText className="w-5 h-5 text-gray-400 group-hover:text-blue-600" />
                   </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Blank Option */}
-                      <button 
-                          onClick={() => handleSelectTemplate(undefined)}
-                          className="flex flex-col items-start p-4 border border-gray-200 rounded-xl hover:border-blue-500 hover:ring-1 hover:ring-blue-500 transition-all bg-gray-50 hover:bg-white text-left group"
-                      >
-                          <div className="w-10 h-10 bg-white border border-gray-200 rounded-lg flex items-center justify-center mb-3 group-hover:border-blue-200 group-hover:bg-blue-50">
-                              <FileText className="w-5 h-5 text-gray-400 group-hover:text-blue-600" />
-                          </div>
-                          <div className="font-bold text-gray-900 mb-1">Blank Quote</div>
-                          <p className="text-xs text-gray-500">Start from scratch with a clean slate.</p>
-                      </button>
+                  <div className="font-bold text-gray-900 mb-1">Blank Quote</div>
+                  <p className="text-xs text-gray-500">Start from scratch with a clean slate.</p>
+              </button>
 
-                      {/* Templates */}
-                      {quoteTemplates.map(tpl => (
-                          <button 
-                              key={tpl.id}
-                              onClick={() => handleSelectTemplate(tpl)}
-                              className="flex flex-col items-start p-4 border border-gray-200 rounded-xl hover:border-blue-500 hover:ring-1 hover:ring-blue-500 transition-all bg-white text-left group"
-                          >
-                              <div className="w-10 h-10 bg-indigo-50 border border-indigo-100 rounded-lg flex items-center justify-center mb-3 group-hover:bg-blue-50 group-hover:border-blue-200">
-                                  <LayoutTemplate className="w-5 h-5 text-indigo-600 group-hover:text-blue-600" />
-                              </div>
-                              <div className="font-bold text-gray-900 mb-1">{tpl.name}</div>
-                              <p className="text-xs text-gray-500 line-clamp-2">{tpl.description}</p>
-                          </button>
-                      ))}
-                  </div>
-              </div>
+              {/* Templates */}
+              {quoteTemplates.map(tpl => (
+                  <button 
+                      key={tpl.id}
+                      onClick={() => handleSelectTemplate(tpl)}
+                      className="flex flex-col items-start p-4 border border-gray-200 rounded-xl hover:border-blue-500 hover:ring-1 hover:ring-blue-500 transition-all bg-white text-left group"
+                  >
+                      <div className="w-10 h-10 bg-indigo-50 border border-indigo-100 rounded-lg flex items-center justify-center mb-3 group-hover:bg-blue-50 group-hover:border-blue-200">
+                          <LayoutTemplate className="w-5 h-5 text-indigo-600 group-hover:text-blue-600" />
+                      </div>
+                      <div className="font-bold text-gray-900 mb-1">{tpl.name}</div>
+                      <p className="text-xs text-gray-500 line-clamp-2">{tpl.description}</p>
+                  </button>
+              ))}
           </div>
-      )}
+      </Modal>
 
       {/* Budget Edit Modal (Estimated Only) */}
-      {isBudgetEditModalOpen && (
-         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-xl animate-scale-in">
-               <h3 className="text-lg font-bold mb-4">
-                   Update Estimated Budget
-               </h3>
-               <input type="number" className="w-full border border-gray-300 rounded-lg p-2 mb-4" value={budgetFormValue} onChange={e => setBudgetFormValue(parseFloat(e.target.value))} />
-               <div className="flex justify-end gap-2">
-                  <button onClick={() => setIsBudgetEditModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                  <button onClick={handleSaveBudget} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Budget</button>
-               </div>
-            </div>
-         </div>
-      )}
+      <Modal
+        isOpen={isBudgetEditModalOpen}
+        onClose={() => setIsBudgetEditModalOpen(false)}
+        title="Update Estimated Budget"
+        maxWidth="max-w-sm"
+      >
+        <input type="number" className="w-full border border-gray-300 rounded-lg p-2 mb-4" value={budgetFormValue} onChange={e => setBudgetFormValue(parseFloat(e.target.value))} />
+        <div className="flex justify-end gap-2">
+            <button onClick={() => setIsBudgetEditModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button onClick={handleSaveBudget} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Budget</button>
+        </div>
+      </Modal>
 
       {/* Edit Project Details Modal */}
-      {isEditProjectModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl animate-scale-in">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">Edit Project Details</h3>
-                      <button onClick={() => setIsEditProjectModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
-                  </div>
-                  <form onSubmit={handleSaveProject} className="space-y-4">
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
-                          <input 
-                              required
-                              type="text"
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={editProjectForm.name || ''}
-                              onChange={e => setEditProjectForm({...editProjectForm, name: e.target.value})}
-                          />
-                      </div>
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                          <textarea 
-                              className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
-                              value={editProjectForm.description || ''}
-                              onChange={e => setEditProjectForm({...editProjectForm, description: e.target.value})}
-                          />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                              <input 
-                                  required
-                                  type="date"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={editProjectForm.startDate || ''}
-                                  onChange={e => setEditProjectForm({...editProjectForm, startDate: e.target.value})}
-                              />
-                          </div>
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
-                              <input 
-                                  type="date"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={editProjectForm.dueDate || ''}
-                                  onChange={e => setEditProjectForm({...editProjectForm, dueDate: e.target.value})}
-                              />
-                          </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Uplift Multiplier</label>
-                              <input 
-                                  type="number"
-                                  step="0.1"
-                                  min="1"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={editProjectForm.defaultUpliftMultiplier || 1.6}
-                                  onChange={e => setEditProjectForm({...editProjectForm, defaultUpliftMultiplier: Number(e.target.value)})}
-                              />
-                          </div>
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Display Color</label>
-                              <div className="flex items-center gap-2">
-                                  <input 
-                                      type="color"
-                                      className="w-10 h-10 p-1 border border-gray-300 rounded"
-                                      value={editProjectForm.color || '#3b82f6'}
-                                      onChange={e => setEditProjectForm({...editProjectForm, color: e.target.value})}
-                                  />
-                              </div>
-                          </div>
-                      </div>
-                      <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-start gap-3">
-                          <input 
-                              type="checkbox" 
-                              id="isExternalEdit"
-                              className="mt-1 rounded text-blue-600 focus:ring-blue-500"
-                              checked={editProjectForm.isExternal}
-                              onChange={e => setEditProjectForm({...editProjectForm, isExternal: e.target.checked})}
-                          />
-                          <div>
-                              <label htmlFor="isExternalEdit" className="block text-sm font-medium text-blue-900">External Project</label>
-                              <p className="text-xs text-blue-700 mt-0.5">Applies 8% Levy to quotes.</p>
-                          </div>
-                      </div>
-                      <div className="flex justify-end gap-2 pt-2">
-                          <button type="button" onClick={() => setIsEditProjectModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                          <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Changes</button>
-                      </div>
-                  </form>
+      <Modal
+        isOpen={isEditProjectModalOpen}
+        onClose={() => setIsEditProjectModalOpen(false)}
+        title="Edit Project Details"
+        maxWidth="max-w-lg"
+      >
+          <form onSubmit={handleSaveProject} className="space-y-4">
+              <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
+                  <input 
+                      required
+                      type="text"
+                      className="w-full border border-gray-300 rounded-lg p-2"
+                      value={editProjectForm.name || ''}
+                      onChange={e => setEditProjectForm({...editProjectForm, name: e.target.value})}
+                  />
               </div>
-          </div>
-      )}
+              <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <textarea 
+                      className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
+                      value={editProjectForm.description || ''}
+                      onChange={e => setEditProjectForm({...editProjectForm, description: e.target.value})}
+                  />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                      <input 
+                          required
+                          type="date"
+                          className="w-full border border-gray-300 rounded-lg p-2"
+                          value={editProjectForm.startDate || ''}
+                          onChange={e => setEditProjectForm({...editProjectForm, startDate: e.target.value})}
+                      />
+                  </div>
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                      <input 
+                          type="date"
+                          className="w-full border border-gray-300 rounded-lg p-2"
+                          value={editProjectForm.dueDate || ''}
+                          onChange={e => setEditProjectForm({...editProjectForm, dueDate: e.target.value})}
+                      />
+                  </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Uplift Multiplier</label>
+                      <input 
+                          type="number"
+                          step="0.1"
+                          min="1"
+                          className="w-full border border-gray-300 rounded-lg p-2"
+                          value={editProjectForm.defaultUpliftMultiplier || 1.6}
+                          onChange={e => setEditProjectForm({...editProjectForm, defaultUpliftMultiplier: Number(e.target.value)})}
+                      />
+                  </div>
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Display Color</label>
+                      <div className="flex items-center gap-2">
+                          <input 
+                              type="color"
+                              className="w-10 h-10 p-1 border border-gray-300 rounded"
+                              value={editProjectForm.color || '#3b82f6'}
+                              onChange={e => setEditProjectForm({...editProjectForm, color: e.target.value})}
+                          />
+                      </div>
+                  </div>
+              </div>
+              <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-start gap-3">
+                  <input 
+                      type="checkbox" 
+                      id="isExternalEdit"
+                      className="mt-1 rounded text-blue-600 focus:ring-blue-500"
+                      checked={editProjectForm.isExternal}
+                      onChange={e => setEditProjectForm({...editProjectForm, isExternal: e.target.checked})}
+                  />
+                  <div>
+                      <label htmlFor="isExternalEdit" className="block text-sm font-medium text-blue-900">External Project</label>
+                      <p className="text-xs text-blue-700 mt-0.5">Applies 8% Levy to quotes.</p>
+                  </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setIsEditProjectModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+                  <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Changes</button>
+              </div>
+          </form>
+      </Modal>
 
       {/* Add Expense Modal */}
-      {isExpenseModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-            <div className="bg-white rounded-xl w-full max-w-md p-6 shadow-xl animate-scale-in">
-                <h3 className="text-lg font-bold mb-4">Add Expense</h3>
-                <form onSubmit={handleSaveProjectExpense} className="space-y-4">
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                        <input 
-                            required
-                            type="text"
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={expenseForm.description}
-                            onChange={e => setExpenseForm({...expenseForm, description: e.target.value})}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Amount (£)</label>
-                            <input 
-                                required
-                                type="number"
-                                min="0"
-                                className="w-full border border-gray-300 rounded-lg p-2"
-                                value={expenseForm.amount}
-                                onChange={e => setExpenseForm({...expenseForm, amount: parseFloat(e.target.value)})}
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-                            <input 
-                                required
-                                type="date"
-                                className="w-full border border-gray-300 rounded-lg p-2"
-                                value={expenseForm.date}
-                                onChange={e => setExpenseForm({...expenseForm, date: e.target.value})}
-                            />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                        <select 
-                            className="w-full border border-gray-300 rounded-lg p-2"
-                            value={expenseForm.category}
-                            onChange={e => setExpenseForm({...expenseForm, category: e.target.value as any})}
-                        >
-                            <option value="Software">Software</option>
-                            <option value="Travel">Travel</option>
-                            <option value="Equipment">Equipment</option>
-                            <option value="External">External Service</option>
-                            <option value="Other">Other</option>
-                        </select>
-                    </div>
-                    <div className="flex justify-end gap-2 mt-6">
-                        <button type="button" onClick={() => setIsExpenseModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                        <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Add Expense</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-      )}
+      <Modal
+        isOpen={isExpenseModalOpen}
+        onClose={() => setIsExpenseModalOpen(false)}
+        title="Add Expense"
+        maxWidth="max-w-md"
+      >
+          <form onSubmit={handleSaveProjectExpense} className="space-y-4">
+              <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <input 
+                      required
+                      type="text"
+                      className="w-full border border-gray-300 rounded-lg p-2"
+                      value={expenseForm.description}
+                      onChange={e => setExpenseForm({...expenseForm, description: e.target.value})}
+                  />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Amount (£)</label>
+                      <input 
+                          required
+                          type="number"
+                          min="0"
+                          className="w-full border border-gray-300 rounded-lg p-2"
+                          value={expenseForm.amount}
+                          onChange={e => setExpenseForm({...expenseForm, amount: parseFloat(e.target.value)})}
+                      />
+                  </div>
+                  <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                      <input 
+                          required
+                          type="date"
+                          className="w-full border border-gray-300 rounded-lg p-2"
+                          value={expenseForm.date}
+                          onChange={e => setExpenseForm({...expenseForm, date: e.target.value})}
+                      />
+                  </div>
+              </div>
+              <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                  <select 
+                      className="w-full border border-gray-300 rounded-lg p-2"
+                      value={expenseForm.category}
+                      onChange={e => setExpenseForm({...expenseForm, category: e.target.value as any})}
+                  >
+                      <option value="Software">Software</option>
+                      <option value="Travel">Travel</option>
+                      <option value="Equipment">Equipment</option>
+                      <option value="External">External Service</option>
+                      <option value="Other">Other</option>
+                  </select>
+              </div>
+              <div className="flex justify-end gap-2 mt-6">
+                  <button type="button" onClick={() => setIsExpenseModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+                  <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Add Expense</button>
+              </div>
+          </form>
+      </Modal>
 
       {/* AI Optimization Modal */}
-      {isOptimizationModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-2xl p-6 shadow-xl animate-scale-in max-h-[90vh] overflow-y-auto">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold flex items-center gap-2">
-                          <Sparkles className="w-5 h-5 text-purple-600" />
-                          AI Resource Optimization
-                      </h3>
-                      {!isOptimizing && <button onClick={() => setIsOptimizationModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>}
-                  </div>
+      <Modal
+        isOpen={isOptimizationModalOpen}
+        onClose={() => !isOptimizing && setIsOptimizationModalOpen(false)}
+        title={
+            <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-purple-600" />
+                AI Resource Optimization
+            </div>
+        }
+        maxWidth="max-w-2xl"
+      >
+            {isOptimizing ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                    <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
+                    <p className="text-gray-600 font-medium">Analyzing budget and staff availability...</p>
+                    <p className="text-gray-400 text-sm mt-1">Calculating optimal resource distribution.</p>
+                </div>
+            ) : optimizationSuggestions.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                    <p>Unable to find suitable optimization options within the remaining budget.</p>
+                </div>
+            ) : (
+                <>
+                    <div className="bg-blue-50 p-4 rounded-lg mb-6 text-sm text-blue-800 border border-blue-100">
+                        <p className="font-semibold mb-1">Proposed Strategy:</p>
+                        <p>Based on the remaining <strong>£{budgetVariance?.toLocaleString()}</strong>, the AI suggests allocating additional hours to the following team members to maximize delivery value while staying within budget.</p>
+                    </div>
 
-                  {isOptimizing ? (
-                      <div className="flex flex-col items-center justify-center py-12">
-                          <Loader2 className="w-10 h-10 text-blue-500 animate-spin mb-4" />
-                          <p className="text-gray-600 font-medium">Analyzing budget and staff availability...</p>
-                          <p className="text-gray-400 text-sm mt-1">Calculating optimal resource distribution.</p>
-                      </div>
-                  ) : optimizationSuggestions.length === 0 ? (
-                      <div className="text-center py-8 text-gray-500">
-                          <p>Unable to find suitable optimization options within the remaining budget.</p>
-                      </div>
-                  ) : (
-                      <>
-                          <div className="bg-blue-50 p-4 rounded-lg mb-6 text-sm text-blue-800 border border-blue-100">
-                              <p className="font-semibold mb-1">Proposed Strategy:</p>
-                              <p>Based on the remaining <strong>£{budgetVariance?.toLocaleString()}</strong>, the AI suggests allocating additional hours to the following team members to maximize delivery value while staying within budget.</p>
-                          </div>
+                    <div className="border rounded-lg overflow-hidden mb-6">
+                        <table className="min-w-full text-sm">
+                            <thead className="bg-gray-50 text-gray-500">
+                                <tr>
+                                    <th className="px-4 py-2 text-left">Staff Member</th>
+                                    <th className="px-4 py-2 text-left">Role</th>
+                                    <th className="px-4 py-2 text-right">Hours</th>
+                                    <th className="px-4 py-2 text-right">Value</th>
+                                    <th className="px-4 py-2 text-left pl-6">Reasoning</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {optimizationSuggestions.map((sugg, idx) => (
+                                    <tr key={idx}>
+                                        <td className="px-4 py-2 font-medium text-gray-900">{sugg.staffName}</td>
+                                        <td className="px-4 py-2 text-gray-500">{sugg.role}</td>
+                                        <td className="px-4 py-2 text-right font-medium">{sugg.hours}</td>
+                                        <td className="px-4 py-2 text-right text-gray-600">£{Math.round(sugg.totalValue)?.toLocaleString()}</td>
+                                        <td className="px-4 py-2 pl-6 text-xs text-gray-500">{sugg.reason}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
 
-                          <div className="border rounded-lg overflow-hidden mb-6">
-                              <table className="min-w-full text-sm">
-                                  <thead className="bg-gray-50 text-gray-500">
-                                      <tr>
-                                          <th className="px-4 py-2 text-left">Staff Member</th>
-                                          <th className="px-4 py-2 text-left">Role</th>
-                                          <th className="px-4 py-2 text-right">Hours</th>
-                                          <th className="px-4 py-2 text-right">Value</th>
-                                          <th className="px-4 py-2 text-left pl-6">Reasoning</th>
-                                      </tr>
-                                  </thead>
-                                  <tbody className="divide-y divide-gray-100">
-                                      {optimizationSuggestions.map((sugg, idx) => (
-                                          <tr key={idx}>
-                                              <td className="px-4 py-2 font-medium text-gray-900">{sugg.staffName}</td>
-                                              <td className="px-4 py-2 text-gray-500">{sugg.role}</td>
-                                              <td className="px-4 py-2 text-right font-medium">{sugg.hours}</td>
-                                              <td className="px-4 py-2 text-right text-gray-600">£{Math.round(sugg.totalValue)?.toLocaleString()}</td>
-                                              <td className="px-4 py-2 pl-6 text-xs text-gray-500">{sugg.reason}</td>
-                                          </tr>
-                                      ))}
-                                  </tbody>
-                              </table>
-                          </div>
-
-                          <div className="flex justify-between items-center border-t border-gray-100 pt-4">
-                              <div className="text-sm text-gray-500">
-                                  Total Value Proposed: <span className="font-bold text-gray-900">£{Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0))?.toLocaleString()}</span>
-                              </div>
-                              <div className="flex gap-2">
-                                  <button onClick={() => setIsOptimizationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
-                                  <button onClick={handleApplyOptimization} className="px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 flex items-center">
-                                      <Check className="w-4 h-4 mr-2" /> Apply Allocation
-                                  </button>
-                              </div>
-                          </div>
-                      </>
-                  )}
-              </div>
-          </div>
-      )}
+                    <div className="flex justify-between items-center border-t border-gray-100 pt-4">
+                        <div className="text-sm text-gray-500">
+                            Total Value Proposed: <span className="font-bold text-gray-900">£{Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0))?.toLocaleString()}</span>
+                        </div>
+                        <div className="flex gap-2">
+                            <button onClick={() => setIsOptimizationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
+                            <button onClick={handleApplyOptimization} className="px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 flex items-center">
+                                <Check className="w-4 h-4 mr-2" /> Apply Allocation
+                            </button>
+                        </div>
+                    </div>
+                </>
+            )}
+      </Modal>
 
     </div>
   );

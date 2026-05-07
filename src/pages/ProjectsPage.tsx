@@ -3,17 +3,20 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
-import { Project, Client, ProjectStatus, PermissionId, Quote } from '../types';
+import { Project, Client, ProjectStatus, Permission, Quote } from '../types';
 import { ArrowRight, PoundSterling, Calendar, X, Plus, Globe, Search, Filter } from 'lucide-react';
 import { calculateApprovedProjectBudget } from '../utils/projectUtils';
+import { Modal } from '../components/Shared/UI/Modal';
 
 interface ProjectsPageProps {
   onManageProject: (projectId: string) => void;
-  permissions: PermissionId[];
+  permissions: Permission | null;
 }
 
 export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, permissions }) => {
-  const canManage = permissions.includes('manage_projects') || permissions.includes('admin');
+  const isAdmin = permissions?.id === 'perm_admin';
+  const canEdit = isAdmin || permissions?.access?.projects?.actions?.edit;
+  const canAddProject = canEdit || isAdmin;
   const [projects, setProjects] = useState<Project[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [allQuotes, setAllQuotes] = useState<Quote[]>([]);
@@ -123,7 +126,7 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
             <h2 className="text-2xl font-bold text-gray-900">Projects</h2>
             <p className="text-gray-500">Manage ongoing work and pipeline opportunities.</p>
         </div>
-        {canManage && (
+        {canAddProject && (
           <button 
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
@@ -232,130 +235,145 @@ export const ProjectsPage: React.FC<ProjectsPageProps> = ({ onManageProject, per
         )}
       </div>
 
-      {/* New Project Modal */}
-      {isCreateModalOpen && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 backdrop-blur-sm animate-fade-in">
-              <div className="bg-white rounded-xl w-full max-w-lg p-6 shadow-xl max-h-[90vh] overflow-y-auto animate-scale-in">
-                  <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-bold">New Project</h3>
-                      <button onClick={() => setIsCreateModalOpen(false)}><X className="w-5 h-5 text-gray-400" /></button>
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        title="Create New Project"
+        maxWidth="max-w-2xl"
+      >
+          <form onSubmit={handleCreateProject} className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Project Name</label>
+                      <input 
+                          required
+                          type="text"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all placeholder:text-gray-300"
+                          placeholder="e.g. Website Redesign"
+                          value={createForm.name}
+                          onChange={e => setCreateForm({...createForm, name: e.target.value})}
+                      />
                   </div>
-                  <form onSubmit={handleCreateProject} className="space-y-4">
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
-                          <input 
-                              required
-                              type="text"
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={createForm.name}
-                              onChange={e => setCreateForm({...createForm, name: e.target.value})}
-                          />
+                  <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Client</label>
+                      <select
+                          required
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          value={createForm.clientId}
+                          onChange={e => setCreateForm({...createForm, clientId: e.target.value})}
+                      >
+                          <option value="">Select Client...</option>
+                          {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                  </div>
+                  <div className="md:col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Project Vision / Description</label>
+                      <textarea 
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none placeholder:text-gray-300"
+                          rows={3}
+                          placeholder="What are we delivering?"
+                          value={createForm.description}
+                          onChange={e => setCreateForm({...createForm, description: e.target.value})}
+                      />
+                  </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input 
+                            required
+                            type="date"
+                            className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            value={createForm.startDate}
+                            onChange={e => setCreateForm({...createForm, startDate: e.target.value})}
+                        />
                       </div>
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Client</label>
-                          <select
-                              required
-                              className="w-full border border-gray-300 rounded-lg p-2"
-                              value={createForm.clientId}
-                              onChange={e => setCreateForm({...createForm, clientId: e.target.value})}
-                          >
-                              <option value="">Select Client...</option>
-                              {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                          </select>
+                  </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Due Date (Target)</label>
+                      <div className="relative">
+                        <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input 
+                            type="date"
+                            className="w-full bg-gray-50 border-none rounded-2xl pl-12 pr-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            value={createForm.dueDate}
+                            onChange={e => setCreateForm({...createForm, dueDate: e.target.value})}
+                        />
                       </div>
-                      <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                          <textarea 
-                              className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
-                              value={createForm.description}
-                              onChange={e => setCreateForm({...createForm, description: e.target.value})}
-                          />
+                  </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 text-blue-500">Est. Budget (£)</label>
+                      <div className="relative">
+                        <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-400" />
+                        <input 
+                            type="number"
+                            min="0"
+                            className="w-full bg-blue-50/30 border-none rounded-2xl pl-12 pr-4 py-3 font-black text-blue-600 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                            value={createForm.estimatedBudgetValue}
+                            onChange={e => setCreateForm({...createForm, estimatedBudgetValue: Number(e.target.value)})}
+                        />
                       </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
-                              <input 
-                                  required
-                                  type="date"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={createForm.startDate}
-                                  onChange={e => setCreateForm({...createForm, startDate: e.target.value})}
-                              />
-                          </div>
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
-                              <input 
-                                  type="date"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={createForm.dueDate}
-                                  onChange={e => setCreateForm({...createForm, dueDate: e.target.value})}
-                              />
-                          </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Est. Budget (£)</label>
-                              <input 
-                                  type="number"
-                                  min="0"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={createForm.estimatedBudgetValue}
-                                  onChange={e => setCreateForm({...createForm, estimatedBudgetValue: Number(e.target.value)})}
-                              />
-                          </div>
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Default Uplift (x)</label>
-                              <input 
-                                  type="number"
-                                  step="0.1"
-                                  min="1"
-                                  className="w-full border border-gray-300 rounded-lg p-2"
-                                  value={createForm.defaultUpliftMultiplier}
-                                  onChange={e => setCreateForm({...createForm, defaultUpliftMultiplier: Number(e.target.value)})}
-                              />
-                          </div>
-                      </div>
+                  </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Default Uplift</label>
+                      <input 
+                          type="number"
+                          step="0.1"
+                          min="1"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                          value={createForm.defaultUpliftMultiplier}
+                          onChange={e => setCreateForm({...createForm, defaultUpliftMultiplier: Number(e.target.value)})}
+                      />
+                  </div>
 
-                      <div className="grid grid-cols-2 gap-4">
-                          <div>
-                              <label className="block text-sm font-medium text-gray-700 mb-1">Display Color</label>
-                              <div className="flex items-center gap-2">
-                                  <input 
-                                      type="color" 
-                                      className="w-10 h-10 p-1 border border-gray-300 rounded"
-                                      value={createForm.color}
-                                      onChange={e => setCreateForm({...createForm, color: e.target.value})}
-                                  />
-                                  <span className="text-sm text-gray-500">{createForm.color}</span>
-                              </div>
-                          </div>
-                          <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-start gap-3">
-                              <input 
-                                  type="checkbox" 
-                                  id="isExternal"
-                                  className="mt-1 rounded text-blue-600 focus:ring-blue-500"
-                                  checked={createForm.isExternal}
-                                  onChange={e => setCreateForm({...createForm, isExternal: e.target.checked})}
-                              />
-                              <div>
-                                  <label htmlFor="isExternal" className="block text-sm font-medium text-blue-900">External Project</label>
-                                  <p className="text-xs text-blue-700 mt-0.5">
-                                      Applies an automatic <strong>8% levy</strong> to quotes.
-                                  </p>
-                              </div>
-                          </div>
+                  <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Display Tone / Color</label>
+                      <div className="flex items-center gap-4 bg-gray-50 p-2 rounded-2xl border border-gray-100">
+                          <input 
+                              type="color" 
+                              className="w-12 h-12 p-1 border-none bg-transparent cursor-pointer rounded-xl"
+                              value={createForm.color}
+                              onChange={e => setCreateForm({...createForm, color: e.target.value})}
+                          />
+                          <span className="text-xs font-black text-gray-400 font-mono uppercase tracking-widest">{createForm.color}</span>
                       </div>
-                      
-                      <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
-                          <button type="button" onClick={() => setIsCreateModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
-                          <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50">
-                              {processing ? 'Creating...' : 'Create Project'}
-                          </button>
+                  </div>
+                  <div className="bg-blue-600 p-4 rounded-3xl border border-blue-400 flex items-start gap-4 shadow-xl shadow-blue-100">
+                      <input 
+                          type="checkbox" 
+                          id="isExternal"
+                          className="mt-1 w-5 h-5 rounded-lg border-none text-blue-900 focus:ring-offset-0 focus:ring-0 checked:bg-white"
+                          checked={createForm.isExternal}
+                          onChange={e => setCreateForm({...createForm, isExternal: e.target.checked})}
+                      />
+                      <div>
+                          <label htmlFor="isExternal" className="block text-sm font-black text-white uppercase tracking-widest">External Project</label>
+                          <p className="text-[10px] font-bold text-blue-100 mt-1">
+                              Auto-applies 8% levy to quotes.
+                          </p>
                       </div>
-                  </form>
+                  </div>
               </div>
-          </div>
-      )}
+              
+              <div className="flex justify-end gap-3 pt-8 border-t border-gray-100">
+                  <button 
+                    type="button" 
+                    onClick={() => setIsCreateModalOpen(false)} 
+                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={processing} 
+                    className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px] disabled:opacity-50"
+                  >
+                      {processing ? 'Creating...' : 'Launch Project'}
+                  </button>
+              </div>
+          </form>
+      </Modal>
+
     </div>
   );
 };
