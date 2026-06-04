@@ -203,7 +203,7 @@ export const QuoteBuilder: React.FC<QuoteBuilderProps> = ({ projectId, onClose, 
     }
     
     if (items.some(i => i.sectionId === id)) {
-        if (!window.confirm("This section contains items. Deleting it will remove those items. Continue?")) return;
+        // Continue directly since it's inside quotes UI
     }
 
     setSections(sections.filter(s => s.id !== id));

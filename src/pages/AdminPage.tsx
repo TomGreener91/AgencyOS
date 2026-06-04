@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { dataService } from '../services/dataService';
 import { Staff, Team, StaffHistory, StaffRole, RateBand, Region, Office, LeaveAllowance, Permission, PermissionId, SystemPermission, PermissionAction, PageAccess } from '../types';
 import { Card } from '../components/Shared/UI/Card';
@@ -7,6 +8,8 @@ import { Badge } from '../components/Shared/UI/Badge';
 import { Plus, Edit2, User, Users, PoundSterling, Activity, Calendar, Tag, Archive, MapPin, Globe, Minus, Database, Settings, ShieldCheck, AlertTriangle, Eye, EyeOff, ArchiveRestore, RefreshCcw, UserMinus, X, LayoutGrid, Check } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { Modal } from '../components/Shared/UI/Modal';
+import { SearchableSelect } from '../components/Shared/UI/SearchableSelect';
+import { PageHeader } from '../components/Shared/UI/PageHeader';
 import { StaffFinancialConfig } from '../services/types';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { getAdminAuth } from '../lib/firebase';
@@ -147,6 +150,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
   const canManageAdmin = isAdmin || userPermissions?.access?.admin?.actions?.manage;
 
   const [activeTab, setActiveTab] = useState<Tab>('teams');
+  
+  const handleTabChange = (tab: Tab) => {
+    setActiveTab(tab);
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [teams, setTeams] = useState<Team[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [history, setHistory] = useState<StaffHistory[]>([]);
@@ -918,43 +927,46 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
   if (loading) return <LoadingScreen message="Loading admin dashboard..." />;
 
   return (
-    <div className="space-y-6">
-      {/* ... (Header and Tabs code same as before) ... */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Administration</h2>
-          <p className="text-gray-500">Manage teams, staff, locations, and rates.</p>
-        </div>
-        <div className="flex items-center gap-3 px-4 py-2 bg-blue-50 border border-blue-100 rounded-xl shadow-sm">
-           <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Show Archived</span>
-           <button 
-             onClick={() => setShowArchived(!showArchived)}
-             className={`w-12 h-6 rounded-full transition-all duration-300 relative ${showArchived ? 'bg-blue-600 shadow-inner' : 'bg-gray-300'}`}
-             title={showArchived ? 'Hide Archived Items' : 'Show Archived Items'}
-           >
-              <div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 ${showArchived ? 'translate-x-6' : ''}`} />
-           </button>
-        </div>
-      </div>
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <PageHeader 
+            title="Administration"
+            description="Manage teams, staff, locations, and rates."
+            actions={
+              <div className="flex items-center gap-3 px-4 py-2 bg-blue-50 border border-blue-100 rounded-xl shadow-sm">
+                <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Show Archived</span>
+                <button 
+                  onClick={() => setShowArchived(!showArchived)}
+                  className={`w-12 h-6 rounded-full transition-all duration-300 relative ${showArchived ? 'bg-blue-600 shadow-inner' : 'bg-gray-300'}`}
+                  title={showArchived ? 'Hide Archived Items' : 'Show Archived Items'}
+                >
+                   <div className={`absolute top-1 left-1 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 ${showArchived ? 'translate-x-6' : ''}`} />
+                </button>
+              </div>
+            }
+          />
 
-      <div className="border-b border-gray-200 overflow-x-auto overflow-y-hidden no-scrollbar">
-        <nav className="-mb-px flex space-x-8">
-          {['teams', 'staff', 'locations', 'roles', 'sectors', 'permissions'].map(tab => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab as Tab)}
-                className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center capitalize ${
-                  activeTab === tab
-                    ? 'border-blue-500 text-blue-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                {tab}
-              </button>
-          ))}
-        </nav>
-      </div>
-
+          <div className="border-b border-gray-200 overflow-x-auto overflow-y-hidden no-scrollbar">
+            <nav className="-mb-px flex space-x-8">
+              {['teams', 'staff', 'locations', 'roles', 'sectors', 'permissions'].map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => handleTabChange(tab as Tab)}
+                    className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center capitalize ${
+                      activeTab === tab
+                        ? 'border-blue-500 text-blue-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    {tab}
+                  </button>
+              ))}
+            </nav>
+          </div>
+        </div>
+      }
+    >
       {/* Teams Content (Hidden for brevity, same as before) */}
       {activeTab === 'teams' && (
         <div className="space-y-4">
@@ -1315,13 +1327,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
         onClose={() => setIsStaffModalOpen(false)}
         title={editingStaff ? 'Edit Staff Member' : 'Add Staff Member'}
         maxWidth="max-w-6xl"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+            <button type="button" onClick={() => setIsStaffModalOpen(false)} className="px-6 py-3 text-gray-600 font-bold hover:bg-gray-50 rounded-2xl transition-all uppercase tracking-widest text-[10px]">Cancel</button>
+            <button form="staff-form" type="submit" disabled={processing} className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 disabled:opacity-50 flex items-center gap-2 uppercase tracking-widest text-[10px]">
+                {processing ? <Activity className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+                {processing ? 'Saving...' : 'Save Staff Member'}
+            </button>
+          </div>
+        }
       >
         {staffError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
             {staffError}
           </div>
         )}
-        <form onSubmit={handleSaveStaff} className="space-y-8">
+        <form id="staff-form" onSubmit={handleSaveStaff} className="space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-12 gap-y-6">
             <div className="space-y-6">
                 <div>
@@ -1356,33 +1377,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                 </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-4 text-left">
                     <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Job Role</label>
-                        <select required className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.jobTitle || ''} onChange={e => setStaffForm({ ...staffForm, jobTitle: e.target.value })}>
-                            <option value="">Select Role...</option>
-                            {availableRoles.map(role => <option key={role} value={role}>{role}</option>)}
-                        </select>
+                        <SearchableSelect
+                            options={availableRoles.map(role => ({ id: role, label: role }))}
+                            selectedIds={staffForm.jobTitle ? [staffForm.jobTitle] : []}
+                            onChange={ids => setStaffForm({ ...staffForm, jobTitle: ids[0] || '' })}
+                            placeholder="Select Role..."
+                            multi={false}
+                        />
                     </div>
                     <div>
                         <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Team</label>
-                        <select className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.teamId || ''} onChange={e => setStaffForm({ ...staffForm, teamId: e.target.value })}>
-                            <option value="" disabled>Select Team</option>
-                            {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                        </select>
+                        <SearchableSelect
+                            options={teams.filter(t => !t.archived).map(t => ({ id: t.id, label: t.name }))}
+                            selectedIds={staffForm.teamId ? [staffForm.teamId] : []}
+                            onChange={ids => setStaffForm({ ...staffForm, teamId: ids[0] || '' })}
+                            placeholder="Select Team..."
+                            multi={false}
+                        />
                     </div>
                 </div>
                 
                 <div>
                     <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Office Location</label>
-                    <select className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" value={staffForm.officeId || ''} onChange={e => setStaffForm({...staffForm, officeId: e.target.value})}>
-                        <option value="" disabled>Select Office</option>
-                        {regions.map(region => (
-                            <optgroup key={region.id} label={region.name}>
-                                {offices.filter(o => o.regionId === region.id).map(office => <option key={office.id} value={office.id}>{office.name}</option>)}
-                            </optgroup>
-                        ))}
-                    </select>
+                    <SearchableSelect
+                        options={regions.flatMap(region => 
+                            offices
+                                .filter(o => o.regionId === region.id && !o.archived)
+                                .map(office => ({ id: office.id, label: `${region.name} - ${office.name}` }))
+                        )}
+                        selectedIds={staffForm.officeId ? [staffForm.officeId] : []}
+                        onChange={ids => setStaffForm({...staffForm, officeId: ids[0] || ''})}
+                        placeholder="Select Office..."
+                        multi={false}
+                    />
                 </div>
             </div>
 
@@ -1400,19 +1430,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                      )}
                 </div>
 
-                <div>
+                <div className="text-left">
                     <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Line Manager</label>
-                    <select 
-                        className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white" 
-                        value={staffForm.lineManagerId || ''} 
-                        onChange={e => setStaffForm({...staffForm, lineManagerId: e.target.value})}
-                    >
-                        <option value="">None / Director</option>
-                        {staff
+                    <SearchableSelect
+                        options={staff
                             .filter(s => s.id !== editingStaff?.id && !s.archived)
-                            .map(s => <option key={s.id} value={s.id}>{s.fullName}</option>)
+                            .map(s => ({ id: s.id, label: s.fullName }))
                         }
-                    </select>
+                        selectedIds={staffForm.lineManagerId ? [staffForm.lineManagerId] : []}
+                        onChange={ids => setStaffForm({...staffForm, lineManagerId: ids[0] || ''})}
+                        placeholder="None / Director"
+                        multi={false}
+                    />
                 </div>
 
                 <div>
@@ -1466,37 +1495,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                     </div>
                 </div>
 
-                <div>
-                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Page Permissions (Select Multiple)</label>
-                    <div className="grid grid-cols-2 gap-2 bg-gray-50 p-4 rounded-xl border border-gray-100 max-h-48 overflow-y-auto">
-                        {permissions.filter(r => !r.archived).map(permission => {
-                            const isSelected = (staffForm.permissionIds || []).includes(permission.id);
-                            return (
-                                <button
-                                    key={permission.id}
-                                    type="button"
-                                    onClick={() => {
-                                        const current = staffForm.permissionIds || [];
-                                        if (isSelected) {
-                                            setStaffForm({ ...staffForm, permissionIds: current.filter(id => id !== permission.id) });
-                                        } else {
-                                            setStaffForm({ ...staffForm, permissionIds: [...current, permission.id] });
-                                        }
-                                    }}
-                                    className={`flex items-center gap-2 p-2 rounded-lg text-xs font-medium transition-all ${
-                                        isSelected 
-                                            ? 'bg-blue-600 text-white shadow-sm' 
-                                            : 'bg-white text-gray-600 border border-gray-100 hover:border-blue-200'
-                                    }`}
-                                >
-                                    <div className={`w-3 h-3 rounded flex items-center justify-center border ${isSelected ? 'bg-white border-white' : 'bg-gray-50 border-gray-200'}`}>
-                                        {isSelected && <Check className="w-2.5 h-2.5 text-blue-600" />}
-                                    </div>
-                                    {permission.name}
-                                </button>
-                            );
-                        })}
-                    </div>
+                <div className="text-left">
+                    <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Page Permissions</label>
+                    <SearchableSelect
+                        multi
+                        options={permissions
+                            .filter(r => !r.archived)
+                            .map(p => ({ id: p.id, label: p.name }))
+                        }
+                        selectedIds={staffForm.permissionIds || []}
+                        onChange={ids => setStaffForm({ ...staffForm, permissionIds: ids })}
+                        placeholder="Select Permissions..."
+                    />
                 </div>
             </div>
 
@@ -1515,16 +1525,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                                             <Calendar className="w-4 h-4 text-blue-600" />
                                         </div>
                                         <div>
-                                            <label className="block text-[8px] uppercase text-gray-400 font-black tracking-tighter">Year</label>
-                                            <select 
-                                                className="font-black text-lg text-gray-900 bg-transparent border-none p-0 focus:ring-0 cursor-pointer"
-                                                value={allowance.year}
-                                                onChange={(e) => handleUpdateAllowance(allowance.year, 'year', Number(e.target.value))}
-                                            >
-                                                {Array.from({ length: 21 }, (_, i) => 2020 + i).map(year => (
-                                                    <option key={year} value={year}>{year}</option>
-                                                ))}
-                                            </select>
+                                            <label className="block text-[8px] uppercase text-gray-400 font-black tracking-tighter mb-1">Year</label>
+                                            <SearchableSelect
+                                                options={Array.from({ length: 21 }, (_, i) => 2020 + i).map(year => ({ id: year.toString(), label: year.toString() }))}
+                                                selectedIds={[allowance.year.toString()]}
+                                                onChange={(ids) => handleUpdateAllowance(allowance.year, 'year', Number(ids[0]))}
+                                                placeholder="Year"
+                                                multi={false}
+                                            />
                                         </div>
                                     </div>
 
@@ -1593,14 +1601,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                 </div>
             </div>
           </div>
-
-          <div className="flex justify-end gap-3 pt-8 border-t border-gray-100">
-            <button type="button" onClick={() => setIsStaffModalOpen(false)} className="px-6 py-3 text-gray-600 font-bold hover:bg-gray-50 rounded-2xl transition-all uppercase tracking-widest text-[10px]">Cancel</button>
-            <button type="submit" disabled={processing} className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 disabled:opacity-50 flex items-center gap-2 uppercase tracking-widest text-[10px]">
-                {processing ? <Activity className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                {processing ? 'Saving...' : 'Save Staff Member'}
-            </button>
-          </div>
         </form>
       </Modal>
       
@@ -1609,13 +1609,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
         isOpen={isTeamModalOpen}
         onClose={() => setIsTeamModalOpen(false)}
         title={editingTeam ? 'Edit Team' : 'Add Team'}
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button type="button" onClick={() => setIsTeamModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium">Close</button>
+            <button form="team-form" type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        }
       >
         {teamError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
             {teamError}
           </div>
         )}
-        <form onSubmit={handleSaveTeam} className="space-y-4">
+        <form id="team-form" onSubmit={handleSaveTeam} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1" id="team-name-label">Team Name</label>
             <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={teamForm.name || ''} onChange={e => setTeamForm({ ...teamForm, name: e.target.value })} />
@@ -1643,43 +1652,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-4">
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">Add Member</label>
-                <select 
-                  className="w-full border border-gray-300 rounded-lg p-2 text-sm focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none"
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      handleAddToTeam(e.target.value);
-                      e.target.value = "";
+                <SearchableSelect
+                    options={staff
+                        .filter(s => !s.archived && s.teamId !== editingTeam.id)
+                        .sort((a,b) => a.fullName.localeCompare(b.fullName))
+                        .map(s => {
+                            const currentTeam = teams.find(t => t.id === s.teamId);
+                            return {
+                                id: s.id,
+                                label: s.fullName,
+                                subLabel: currentTeam ? `Moves from ${currentTeam.name}` : 'No Team'
+                            };
+                        })
                     }
-                  }}
-                  value=""
-                >
-                  <option value="" disabled>Select staff to add...</option>
-                  {staff
-                    .filter(s => !s.archived && s.teamId !== editingTeam.id)
-                    .sort((a,b) => a.fullName.localeCompare(b.fullName))
-                    .map(s => {
-                      const currentTeam = teams.find(t => t.id === s.teamId);
-                      return (
-                        <option key={s.id} value={s.id}>
-                          {s.fullName} {currentTeam ? `(Moves from ${currentTeam.name})` : '(No Team)'}
-                        </option>
-                      );
-                    })
-                  }
-                </select>
+                    selectedIds={[]}
+                    onChange={(ids) => {
+                        if (ids[0]) {
+                            handleAddToTeam(ids[0]);
+                        }
+                    }}
+                    placeholder="Select staff to add..."
+                    multi={false}
+                />
               </div>
             </div>
           )}
-
-          <div className="flex justify-end gap-2 mt-6 border-t border-gray-100 pt-4">
-            <button type="button" onClick={() => setIsTeamModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg text-sm font-medium">Close</button>
-            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium shadow-sm disabled:opacity-50 flex items-center">
-                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                {processing ? 'Saving...' : 'Save Changes'}
-            </button>
-          </div>
         </form>
       </Modal>
 
@@ -1687,35 +1686,41 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
         isOpen={isRoleModalOpen}
         onClose={() => setIsRoleModalOpen(false)}
         title={editingRole ? 'Edit Role' : 'Add Role'}
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button type="button" onClick={() => setIsRoleModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button form="role-form" type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        }
       >
         {roleError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
             {roleError}
           </div>
         )}
-        <form onSubmit={handleSaveRole} className="space-y-4">
+        <form id="role-form" onSubmit={handleSaveRole} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Role Name</label>
             <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.roleName} onChange={e => setRoleForm({ ...roleForm, roleName: e.target.value })} placeholder="e.g. Creative Lead" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Band</label>
-            <select className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.band} onChange={e => setRoleForm({ ...roleForm, band: e.target.value as RateBand })}>
-              {BANDS.map(b => <option key={b} value={b}>{b}</option>)}
-            </select>
+            <SearchableSelect
+              options={BANDS.map(b => ({ id: b, label: b }))}
+              selectedIds={[roleForm.band]}
+              onChange={ids => setRoleForm({ ...roleForm, band: ids[0] as RateBand })}
+              placeholder="Select Band..."
+              multi={false}
+            />
           </div>
           <div className="grid grid-cols-1 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Hourly Rate (£)</label>
               <input required type="number" className="w-full border border-gray-300 rounded-lg p-2" value={roleForm.hourlyRate} onChange={e => setRoleForm({ ...roleForm, hourlyRate: Number(e.target.value) })} />
             </div>
-          </div>
-          <div className="flex justify-end gap-2 mt-6">
-            <button type="button" onClick={() => setIsRoleModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
-                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                {processing ? 'Saving...' : 'Save'}
-            </button>
           </div>
         </form>
       </Modal>
@@ -1724,13 +1729,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
         isOpen={isLocationModalOpen}
         onClose={() => setIsLocationModalOpen(false)}
         title={`${editingLocation ? 'Edit' : 'Add'} ${locType === 'region' ? 'Region' : 'Office'}`}
+        footer={
+          <div className="flex justify-end gap-2 w-full">
+            <button type="button" onClick={() => setIsLocationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
+            <button form="location-form" type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
+                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
+                {processing ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        }
       >
         {locError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
             {locError}
           </div>
         )}
-        <form onSubmit={handleSaveLocation} className="space-y-4">
+        <form id="location-form" onSubmit={handleSaveLocation} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
             <input required type="text" className="w-full border border-gray-300 rounded-lg p-2" value={locForm.name} onChange={e => setLocForm({ ...locForm, name: e.target.value })} />
@@ -1738,32 +1752,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
           {locType === 'office' && (
             <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Region</label>
-                <select required className="w-full border border-gray-300 rounded-lg p-2" value={locForm.regionId} onChange={e => setLocForm({ ...locForm, regionId: e.target.value })}>
-                    <option value="" disabled>Select Region</option>
-                    {regions.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
+                <SearchableSelect
+                    options={regions.map(r => ({ id: r.id, label: r.name }))}
+                    selectedIds={locForm.regionId ? [locForm.regionId] : []}
+                    onChange={ids => setLocForm({ ...locForm, regionId: ids[0] })}
+                    placeholder="Select Region..."
+                    multi={false}
+                />
             </div>
           )}
-          <div className="flex justify-end gap-2 mt-6">
-            <button type="button" onClick={() => setIsLocationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-            <button type="submit" disabled={processing} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center">
-                {processing && <Activity className="w-4 h-4 mr-2 animate-spin" />}
-                {processing ? 'Saving...' : 'Save'}
-            </button>
-          </div>
         </form>
       </Modal>
       <Modal
          isOpen={isSectorModalOpen}
          onClose={() => setIsSectorModalOpen(false)}
          title={editingSector ? 'Edit Sector' : 'Add New Sector'}
+         footer={
+           <div className="flex justify-end gap-3 w-full">
+             <button type="button" onClick={() => setIsSectorModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
+             <button 
+                form="sector-form"
+                type="submit" 
+                disabled={processing}
+                className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
+             >
+                 {processing && <Activity className="w-4 h-4 animate-spin" />}
+                 {processing ? 'Saving...' : 'Save Sector'}
+             </button>
+           </div>
+         }
       >
         {sectorError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-xl text-sm font-medium mb-4">
             {sectorError}
           </div>
         )}
-        <form onSubmit={handleSaveSector} className="space-y-4">
+        <form id="sector-form" onSubmit={handleSaveSector} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Sector Name</label>
             <input 
@@ -1776,17 +1800,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
                onChange={e => setSectorForm({ ...sectorForm, name: e.target.value })} 
             />
           </div>
-          <div className="flex justify-end gap-3 mt-8">
-            <button type="button" onClick={() => setIsSectorModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
-            <button 
-               type="submit" 
-               disabled={processing}
-               className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
-            >
-                {processing && <Activity className="w-4 h-4 animate-spin" />}
-                {processing ? 'Saving...' : 'Save Sector'}
-            </button>
-          </div>
         </form>
       </Modal>
 
@@ -1795,13 +1808,27 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
         onClose={() => setIsPermissionModalOpen(false)}
         title={editingPermission ? 'Edit Permission Set' : 'Add Permission Set'}
         maxWidth="max-w-lg"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+            <button type="button" onClick={() => setIsPermissionModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
+            <button 
+              form="permission-form"
+              type="submit" 
+              disabled={processing} 
+              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
+            >
+                {processing && <Activity className="w-4 h-4 animate-spin" />}
+                {processing ? 'Saving...' : 'Save Set'}
+            </button>
+          </div>
+        }
       >
         {permissionError && (
           <div className="p-3 bg-red-50 text-red-600 rounded-lg text-sm mb-4">
             {permissionError}
           </div>
         )}
-        <form onSubmit={handleSavePermission} className="space-y-6">
+        <form id="permission-form" onSubmit={handleSavePermission} className="space-y-6">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Set Name</label>
             <input 
@@ -1885,20 +1912,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ userPermissions }) => {
               })()}
             </div>
           </div>
-
-          <div className="flex justify-end gap-3 mt-8">
-            <button type="button" onClick={() => setIsPermissionModalOpen(false)} className="px-6 py-2.5 text-gray-600 hover:bg-gray-100 rounded-xl font-bold transition-all">Cancel</button>
-            <button 
-              type="submit" 
-              disabled={processing} 
-              className="px-6 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 shadow-lg shadow-blue-500/20 disabled:opacity-50 flex items-center gap-2 transition-all"
-            >
-                {processing && <Activity className="w-4 h-4 animate-spin" />}
-                {processing ? 'Saving...' : 'Save Set'}
-            </button>
-          </div>
         </form>
       </Modal>
-    </div>
+    </PageLayout>
   );
 };

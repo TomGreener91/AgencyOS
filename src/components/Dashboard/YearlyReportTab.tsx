@@ -4,7 +4,7 @@ import { Card } from '../Shared/UI/Card';
 import { PerformanceTable } from './PerformanceTable';
 import { Project, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../../types';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, BarChart, Bar, Cell, Legend } from 'recharts';
 import { getWorkingDaysCount, getStaffLeaveHours, getWeekNumber, isWorkingDay, getStaffNetCapacity, getStaffHistoryForDate } from '../../utils/dashboardUtils';
 
 interface YearlyReportTabProps {
@@ -16,10 +16,10 @@ interface YearlyReportTabProps {
   leaveRequests: LeaveRequest[];
   regions: Region[];
   offices: Office[];
+  selectedReportYear: number;
 }
 
-export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, projects, staff, staffHistory, teams, leaveRequests, regions, offices }) => {
-  const [selectedReportYear, setSelectedReportYear] = useState(new Date().getFullYear());
+export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, projects, staff, staffHistory, teams, leaveRequests, regions, offices, selectedReportYear }) => {
 
   const yearlyReportStats = useMemo(() => {
     const yearStart = new Date(selectedReportYear, 0, 1);
@@ -37,8 +37,8 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
         staffStats.set(s.id, { id: s.id, name: s.fullName, teamId: s.teamId, capacity: 0, billable: 0, revenue: 0, cost: 0 });
     });
 
-    const teamStats = new Map<string, { id: string, name: string, capacity: number, billable: number, revenue: number, cost: number }>();
-    teams.forEach(t => teamStats.set(t.id, { id: t.id, name: t.name, capacity: 0, billable: 0, revenue: 0, cost: 0 }));
+    const teamStats = new Map<string, { id: string, name: string, capacity: number, billable: number, confirmedHours: number, provisionalHours: number, revenue: number, cost: number }>();
+    teams.forEach(t => teamStats.set(t.id, { id: t.id, name: t.name, capacity: 0, billable: 0, confirmedHours: 0, provisionalHours: 0, revenue: 0, cost: 0 }));
 
     const officeStatsMap = new Map<string, {id: string, name: string, region: string, regionId: string, revenue: number, capacity: number, billable: number}>();
     offices.forEach(o => {
@@ -126,7 +126,12 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
                     if (tm) {
                         tm.cost += periodCost;
                         tm.revenue += periodRevenue;
-                        if (alloc.billableType === 'Productive') tm.billable += hours;
+                        if (alloc.status === 'Confirmed') tm.confirmedHours += hours;
+                        else tm.provisionalHours += hours;
+                        
+                        if (alloc.billableType === 'Productive') {
+                            tm.billable += hours;
+                        }
                     }
                     const off = officeStatsMap.get(staffMember.officeId);
                     if (off) {
@@ -172,6 +177,9 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
     const totalRevenue = Array.from(teamStats.values()).reduce((sum, t) => sum + t.revenue, 0);
     const totalCost = Array.from(teamStats.values()).reduce((sum, t) => sum + t.cost, 0);
 
+    const totalBillable = Array.from(teamStats.values()).reduce((sum, t) => sum + t.billable, 0);
+    const totalCapacity = Array.from(teamStats.values()).reduce((sum, t) => sum + t.capacity, 0);
+
     return {
         chartData,
         teamStats: Array.from(teamStats.values()),
@@ -182,33 +190,49 @@ export const YearlyReportTab: React.FC<YearlyReportTabProps> = ({ allocations, p
         leave,
         totalRevenue,
         totalCost,
-        margin: totalRevenue - totalCost
+        margin: totalRevenue - totalCost,
+        totalBillable,
+        totalCapacity,
+        globalUtilization: totalCapacity > 0 ? (totalBillable / totalCapacity) * 100 : 0
     };
   }, [selectedReportYear, allocations, projects, staff, staffHistory, teams, leaveRequests, offices, regions]);
 
   return (
     <div className="space-y-6">
-        <div className="flex justify-center mb-6">
-            <div className="flex items-center bg-white shadow-sm border border-gray-200 rounded-lg p-1">
-                <button onClick={() => setSelectedReportYear(y => y - 1)} className="p-2 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"><ChevronLeft className="w-5 h-5" /></button>
-                <div className="px-8 text-center min-w-[150px]">
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wide">Reporting Year</div>
-                    <div className="text-2xl font-bold text-gray-900">{selectedReportYear}</div>
-                </div>
-                <button onClick={() => setSelectedReportYear(y => y + 1)} className="p-2 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"><ChevronRight className="w-5 h-5" /></button>
-            </div>
-        </div>
-
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card className="p-4 flex flex-col justify-center border-l-4 border-l-blue-600">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Total Revenue</div>
                 <div className="text-2xl font-bold text-gray-900">£{yearlyReportStats.totalRevenue?.toLocaleString(undefined, { maximumFractionDigits: 0 }) || '0'}</div>
             </Card>
-            <Card className="p-4 flex flex-col justify-center border-l-4 border-l-green-600">
-                <div className="text-xs text-gray-500 font-bold uppercase mb-1">Net Margin</div>
-                <div className="text-2xl font-bold text-green-700">£{yearlyReportStats.margin?.toLocaleString(undefined, { maximumFractionDigits: 0 }) || '0'}</div>
+            <Card className="p-4 flex flex-col justify-center border-l-4 border-l-purple-600">
+                <div className="text-xs text-gray-500 font-bold uppercase mb-1">Utilization</div>
+                <div className="text-2xl font-bold text-purple-700">{yearlyReportStats.globalUtilization.toFixed(1)}%</div>
+                <div className="text-xs text-gray-400 mt-1">{yearlyReportStats.totalBillable.toFixed(0)} / {yearlyReportStats.totalCapacity.toFixed(0)} Hours</div>
             </Card>
         </div>
+
+        <Card title="Team Utilization Overview" className="mb-6">
+            <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart 
+                        data={yearlyReportStats.teamStats.map(t => ({
+                            name: t.name,
+                            confirmedUtilization: t.capacity > 0 ? Math.round((t.confirmedHours / t.capacity) * 100) : 0,
+                            tentativeUtilization: t.capacity > 0 ? Math.round((t.provisionalHours / t.capacity) * 100) : 0
+                        }))} 
+                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                    >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="name" tick={{fontSize: 12}} />
+                        <YAxis unit="%" tick={{fontSize: 12}} domain={[0, 100]} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="confirmedUtilization" stackId="a" fill="#10b981" name="Confirmed" />
+                        <Bar dataKey="tentativeUtilization" stackId="a" fill="#f59e0b" name="Tentative" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+        </Card>
 
         <Card title="Revenue to Date" description={`Cumulative revenue recognition for ${selectedReportYear}`}>
             <div className="h-80 w-full mt-4">

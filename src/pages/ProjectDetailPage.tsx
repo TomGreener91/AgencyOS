@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { dataService } from '../services/dataService';
 import { Project, Client, Allocation, Staff, Quote, ProjectStatus, Team, LeaveRequest, StaffHistory, ProjectExpense, ProjectClosureType, QuoteTemplate, Permission } from '../types';
 import { Card } from '../components/Shared/UI/Card';
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { Modal } from '../components/Shared/UI/Modal';
+import { SearchableSelect } from '../components/Shared/UI/SearchableSelect';
 import { calculateQuoteValues } from '../utils/projectUtils';
 import { getWorkingDaysCount, isWorkingDay, getStaffHistoryForDate } from '../utils/dashboardUtils';
 
@@ -68,6 +70,7 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   const [quoteTemplates, setQuoteTemplates] = useState<QuoteTemplate[]>([]);
   
   const [loading, setLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [showAllSections, setShowAllSections] = useState(false);
   
   // Modals
@@ -250,27 +253,52 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
 
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!project) return;
-    const updated = { ...project, ...editProjectForm } as Project;
-    await dataService.updateProject(updated);
-    setProject(updated);
-    setIsEditProjectModalOpen(false);
+    if (!project || isProcessing) return;
+    setIsProcessing(true);
+    try {
+      const updated = { ...project, ...editProjectForm } as Project;
+      await dataService.updateProject(updated);
+      setProject(updated);
+      setIsEditProjectModalOpen(false);
+    } catch (error) {
+       console.error("Failed to update project", error);
+    } finally {
+       setIsProcessing(false);
+    }
   };
 
   // --- Resource Timeline Handlers ---
   const handleUpdateAllocation = async (updated: Allocation) => {
-    await dataService.updateAllocation(updated);
-    setAllocations(prev => prev.map(a => a.id === updated.id ? updated : a));
+    if (isProcessing) return;
+    setIsProcessing(true);
+    try {
+      await dataService.updateAllocation(updated);
+      setAllocations(prev => prev.map(a => a.id === updated.id ? updated : a));
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleAddAllocation = async (newAlloc: Allocation) => {
-    await dataService.addAllocation(newAlloc);
-    setAllocations(prev => [...prev, newAlloc]);
+    if (isProcessing) return;
+    setIsProcessing(true);
+    try {
+      await dataService.addAllocation(newAlloc);
+      setAllocations(prev => [...prev, newAlloc]);
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleDeleteAllocation = async (id: string) => {
-    await dataService.deleteAllocation(id);
-    setAllocations(prev => prev.filter(a => a.id !== id));
+    if (isProcessing) return;
+    setIsProcessing(true);
+    try {
+      await dataService.deleteAllocation(id);
+      setAllocations(prev => prev.filter(a => a.id !== id));
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   // --- Calculations ---
@@ -889,28 +917,29 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-medium text-gray-500 mb-1">Outcome</label>
-                            <select 
-                                className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                                value={editClosureType}
-                                onChange={(e) => setEditClosureType(e.target.value as ProjectClosureType)}
-                            >
-                                <option value="Won">Won / Completed</option>
-                                <option value="Lost">Lost</option>
-                                <option value="Cancelled">Cancelled</option>
-                            </select>
+                            <SearchableSelect
+                                options={[
+                                    { id: 'Won', label: 'Won / Completed' },
+                                    { id: 'Lost', label: 'Lost' },
+                                    { id: 'Cancelled', label: 'Cancelled' }
+                                ]}
+                                selectedIds={[editClosureType]}
+                                onChange={(ids) => setEditClosureType(ids[0] as ProjectClosureType)}
+                                placeholder="Outcome"
+                                multi={false}
+                            />
                         </div>
                         
                         {(editClosureType === 'Lost' || editClosureType === 'Cancelled') && (
                             <div>
                                 <label className="block text-xs font-medium text-gray-500 mb-1">Reason Category</label>
-                                <select 
-                                    className="w-full border border-gray-300 rounded-lg p-2 text-sm"
-                                    value={reasonCategory}
-                                    onChange={(e) => setReasonCategory(e.target.value)}
-                                >
-                                    <option value="">Select Reason...</option>
-                                    {LOST_REASONS.map(r => <option key={r} value={r}>{r}</option>)}
-                                </select>
+                                <SearchableSelect
+                                    options={LOST_REASONS.map(r => ({ id: r, label: r }))}
+                                    selectedIds={reasonCategory ? [reasonCategory] : []}
+                                    onChange={(ids) => setReasonCategory(ids[0] || '')}
+                                    placeholder="Select Reason..."
+                                    multi={false}
+                                />
                             </div>
                         )}
                     </div>
@@ -1055,63 +1084,69 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
   );
 
   return (
-    <div className="space-y-6 pb-20 md:pb-0">
-      {/* Header */}
-      <div>
-        <button onClick={onBack} className="flex items-center text-sm text-gray-500 hover:text-gray-900 mb-4 transition-colors">
-          <ArrowLeft className="w-4 h-4 mr-1" /> Back to Projects
-        </button>
-        
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-          <div className="w-full md:w-auto">
-            <div className="flex flex-wrap items-center gap-3">
-               {/* Color Dot */}
-               {project.color && (
-                   <div className="w-4 h-4 rounded-full shadow-sm border border-black/10 shrink-0" style={{ backgroundColor: project.color }} title="Project Color" />
-               )}
-               <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{project.name}</h1>
-               {canEditProject && <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors shrink-0"><Pencil className="w-4 h-4" /></button>}
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          {/* Header */}
+          <div>
+            <button onClick={onBack} className="flex items-center text-sm text-gray-500 hover:text-gray-900 mb-4 transition-colors">
+              <ArrowLeft className="w-4 h-4 mr-1" /> Back to Projects
+            </button>
+            
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="w-full md:w-auto">
+                <div className="flex flex-wrap items-center gap-3">
+                   {/* Color Dot */}
+                   {project.color && (
+                       <div className="w-4 h-4 rounded-full shadow-sm border border-black/10 shrink-0" style={{ backgroundColor: project.color }} title="Project Color" />
+                   )}
+                   <h1 className="text-2xl md:text-3xl font-bold text-gray-900">{project.name}</h1>
+                   {canEditProject && <button onClick={handleOpenEditProject} className="text-gray-400 hover:text-blue-600 transition-colors shrink-0"><Pencil className="w-4 h-4" /></button>}
+                </div>
+                <p className="text-gray-500 mt-1 flex flex-wrap items-center gap-2 text-sm md:text-base">
+                   {client?.name} <span className="text-gray-300 hidden md:inline">•</span> {project.description}
+                </p>
+                {project.isExternal && (
+                   <div className="mt-2 inline-flex items-center text-xs text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded">
+                       <Globe className="w-3 h-3 mr-1 shrink-0" /> External Project (8% Levy Applied)
+                   </div>
+                )}
+              </div>
+              <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm shrink-0">
+                <div className={`w-2 h-2 rounded-full shrink-0 ${project.status === 'Active' ? 'bg-green-500' : project.status === 'Closed' ? 'bg-gray-500' : 'bg-blue-500'}`} />
+                <span className="font-medium text-sm text-gray-700">{project.status}</span>
+              </div>
             </div>
-            <p className="text-gray-500 mt-1 flex flex-wrap items-center gap-2 text-sm md:text-base">
-               {client?.name} <span className="text-gray-300 hidden md:inline">•</span> {project.description}
-            </p>
-            {project.isExternal && (
-               <div className="mt-2 inline-flex items-center text-xs text-blue-700 bg-blue-50 border border-blue-100 px-2 py-1 rounded">
-                   <Globe className="w-3 h-3 mr-1 shrink-0" /> External Project (8% Levy Applied)
-               </div>
-            )}
           </div>
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-gray-200 shadow-sm shrink-0">
-            <div className={`w-2 h-2 rounded-full shrink-0 ${project.status === 'Active' ? 'bg-green-500' : project.status === 'Closed' ? 'bg-gray-500' : 'bg-blue-500'}`} />
-            <span className="font-medium text-sm text-gray-700">{project.status}</span>
-          </div>
+          
+          {/* Workflow Stepper */}
+          <Card className="overflow-hidden">
+            <div className="relative overflow-x-auto overflow-y-hidden no-scrollbar pb-4 md:pb-0">
+              <div className="absolute top-[26px] left-0 w-full h-1 bg-gray-100 -translate-y-1/2 z-0 hidden md:block"></div>
+              <div className="relative z-10 flex md:justify-between px-2 md:px-12 min-w-[320px] gap-6 md:gap-0">
+                {STAGES.map((stage, index) => {
+                  const isActive = project && stage === project.status;
+                  const isPast = (project && project.status) ? STAGES.indexOf(project.status) > index : false;
+                  return (
+                    <button 
+                      key={stage}
+                      onClick={() => canManageProject && handleStageChange(stage)}
+                      className={`flex flex-col items-center group focus:outline-none flex-shrink-0 ${!canManageProject ? 'cursor-default' : ''}`}
+                    >
+                      <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 bg-white ${isActive || isPast ? 'border-blue-600 text-blue-600' : 'border-gray-300 text-gray-300'} ${isActive ? 'ring-4 ring-blue-50' : ''}`}>
+                        {isPast ? <CheckCircle2 className="w-6 h-6 fill-blue-50" /> : <Circle className="w-6 h-6" />}
+                      </div>
+                      <span className={`mt-2 text-xs font-semibold ${isActive || isPast ? 'text-blue-600' : 'text-gray-400'}`}>{stage}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </Card>
         </div>
-      </div>
-
-      {/* Workflow Stepper */}
-      <Card className="overflow-hidden">
-        <div className="relative overflow-x-auto overflow-y-hidden no-scrollbar pb-4 md:pb-0">
-          <div className="absolute top-[26px] left-0 w-full h-1 bg-gray-100 -translate-y-1/2 z-0 hidden md:block"></div>
-          <div className="relative z-10 flex md:justify-between px-2 md:px-12 min-w-[320px] gap-6 md:gap-0">
-            {STAGES.map((stage, index) => {
-              const isActive = project && stage === project.status;
-              const isPast = (project && project.status) ? STAGES.indexOf(project.status) > index : false;
-              return (
-                <button 
-                  key={stage}
-                  onClick={() => canManageProject && handleStageChange(stage)}
-                  className={`flex flex-col items-center group focus:outline-none flex-shrink-0 ${!canManageProject ? 'cursor-default' : ''}`}
-                >
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-200 bg-white ${isActive || isPast ? 'border-blue-600 text-blue-600' : 'border-gray-300 text-gray-300'} ${isActive ? 'ring-4 ring-blue-50' : ''}`}>
-                    {isPast ? <CheckCircle2 className="w-6 h-6 fill-blue-50" /> : <Circle className="w-6 h-6" />}
-                  </div>
-                  <span className={`mt-2 text-xs font-semibold ${isActive || isPast ? 'text-blue-600' : 'text-gray-400'}`}>{stage}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </Card>
+      }
+    >
+      {/* Details Cards */}
 
       {/* Stats Row - Conditionals */}
       {project.status !== 'Closed' && (
@@ -1175,6 +1210,17 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         onClose={() => setIsTemplateModalOpen(false)}
         title="New Quote"
         maxWidth="max-w-2xl"
+        footer={
+          <div className="flex justify-end w-full">
+            <button 
+                type="button"
+                onClick={() => setIsTemplateModalOpen(false)} 
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+                Cancel
+            </button>
+          </div>
+        }
       >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Blank Option */}
@@ -1212,11 +1258,34 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         onClose={() => setIsBudgetEditModalOpen(false)}
         title="Update Estimated Budget"
         maxWidth="max-w-sm"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+              <button 
+                type="button"
+                onClick={() => setIsBudgetEditModalOpen(false)} 
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleSaveBudget} 
+                className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
+              >
+                Save Budget
+              </button>
+          </div>
+        }
       >
-        <input type="number" className="w-full border border-gray-300 rounded-lg p-2 mb-4" value={budgetFormValue} onChange={e => setBudgetFormValue(parseFloat(e.target.value))} />
-        <div className="flex justify-end gap-2">
-            <button onClick={() => setIsBudgetEditModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-            <button onClick={handleSaveBudget} className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Budget</button>
+        <div className="space-y-6">
+          <div>
+            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Budget Value (£)</label>
+            <input 
+              type="number" 
+              className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-black text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none transition-all" 
+              value={budgetFormValue} 
+              onChange={e => setBudgetFormValue(parseFloat(e.target.value))} 
+            />
+          </div>
         </div>
       </Modal>
 
@@ -1226,87 +1295,103 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         onClose={() => setIsEditProjectModalOpen(false)}
         title="Edit Project Details"
         maxWidth="max-w-lg"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+              <button 
+                type="button" 
+                onClick={() => setIsEditProjectModalOpen(false)} 
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+              <button 
+                form="edit-project-form" 
+                type="submit" 
+                disabled={isProcessing}
+                className={`px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold uppercase tracking-widest text-[10px] shadow-xl shadow-blue-100 transition-all ${isProcessing ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}
+              >
+                {isProcessing ? 'Saving...' : 'Save Changes'}
+              </button>
+          </div>
+        }
       >
-          <form onSubmit={handleSaveProject} className="space-y-4">
+          <form id="edit-project-form" onSubmit={handleSaveProject} className="space-y-6">
               <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Project Name</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Project Name</label>
                   <input 
                       required
                       type="text"
-                      className="w-full border border-gray-300 rounded-lg p-2"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                       value={editProjectForm.name || ''}
                       onChange={e => setEditProjectForm({...editProjectForm, name: e.target.value})}
                   />
               </div>
               <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Description</label>
                   <textarea 
-                      className="w-full border border-gray-300 rounded-lg p-2 h-20 resize-none"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all h-20 resize-none"
                       value={editProjectForm.description || ''}
                       onChange={e => setEditProjectForm({...editProjectForm, description: e.target.value})}
                   />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-6">
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Start Date</label>
                       <input 
                           required
                           type="date"
-                          className="w-full border border-gray-300 rounded-lg p-2"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                           value={editProjectForm.startDate || ''}
                           onChange={e => setEditProjectForm({...editProjectForm, startDate: e.target.value})}
                       />
                   </div>
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Due Date</label>
                       <input 
                           type="date"
-                          className="w-full border border-gray-300 rounded-lg p-2"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                           value={editProjectForm.dueDate || ''}
                           onChange={e => setEditProjectForm({...editProjectForm, dueDate: e.target.value})}
                       />
                   </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-6">
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Uplift Multiplier</label>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Uplift Multiplier</label>
                       <input 
                           type="number"
                           step="0.1"
                           min="1"
-                          className="w-full border border-gray-300 rounded-lg p-2"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                           value={editProjectForm.defaultUpliftMultiplier || 1.6}
                           onChange={e => setEditProjectForm({...editProjectForm, defaultUpliftMultiplier: Number(e.target.value)})}
                       />
                   </div>
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Display Color</label>
-                      <div className="flex items-center gap-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Display Color</label>
+                      <div className="flex items-center gap-4 bg-gray-50 p-2 rounded-2xl border border-gray-100">
                           <input 
                               type="color"
-                              className="w-10 h-10 p-1 border border-gray-300 rounded"
+                              className="w-12 h-12 p-1 border-none bg-transparent cursor-pointer rounded-xl"
                               value={editProjectForm.color || '#3b82f6'}
                               onChange={e => setEditProjectForm({...editProjectForm, color: e.target.value})}
                           />
+                          <span className="text-xs font-black text-gray-400 font-mono uppercase tracking-widest">{editProjectForm.color}</span>
                       </div>
                   </div>
               </div>
-              <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 flex items-start gap-3">
+              <div className="bg-blue-600 p-4 rounded-3xl border border-blue-400 flex items-start gap-4 shadow-xl shadow-blue-100">
                   <input 
                       type="checkbox" 
                       id="isExternalEdit"
-                      className="mt-1 rounded text-blue-600 focus:ring-blue-500"
+                      className="mt-1 w-5 h-5 rounded-lg border-none text-blue-900 focus:ring-offset-0 focus:ring-0 checked:bg-white"
                       checked={editProjectForm.isExternal}
                       onChange={e => setEditProjectForm({...editProjectForm, isExternal: e.target.checked})}
                   />
                   <div>
-                      <label htmlFor="isExternalEdit" className="block text-sm font-medium text-blue-900">External Project</label>
-                      <p className="text-xs text-blue-700 mt-0.5">Applies 8% Levy to quotes.</p>
+                      <label htmlFor="isExternalEdit" className="block text-sm font-black text-white uppercase tracking-widest">External Project</label>
+                      <p className="text-[10px] font-bold text-blue-100 mt-1">Applies 8% Levy to quotes.</p>
                   </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setIsEditProjectModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                  <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Save Changes</button>
               </div>
           </form>
       </Modal>
@@ -1317,58 +1402,74 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
         onClose={() => setIsExpenseModalOpen(false)}
         title="Add Expense"
         maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+              <button 
+                type="button" 
+                onClick={() => setIsExpenseModalOpen(false)} 
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+              <button 
+                form="add-expense-form" 
+                type="submit" 
+                className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
+              >
+                Add Expense
+              </button>
+          </div>
+        }
       >
-          <form onSubmit={handleSaveProjectExpense} className="space-y-4">
+          <form id="add-expense-form" onSubmit={handleSaveProjectExpense} className="space-y-6">
               <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Description</label>
                   <input 
                       required
                       type="text"
-                      className="w-full border border-gray-300 rounded-lg p-2"
+                      className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                       value={expenseForm.description}
                       onChange={e => setExpenseForm({...expenseForm, description: e.target.value})}
                   />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-6">
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Amount (£)</label>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Amount (£)</label>
                       <input 
                           required
                           type="number"
                           min="0"
-                          className="w-full border border-gray-300 rounded-lg p-2"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-black text-gray-900 focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                           value={expenseForm.amount}
                           onChange={e => setExpenseForm({...expenseForm, amount: parseFloat(e.target.value)})}
                       />
                   </div>
                   <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Date</label>
                       <input 
                           required
                           type="date"
-                          className="w-full border border-gray-300 rounded-lg p-2"
+                          className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                           value={expenseForm.date}
                           onChange={e => setExpenseForm({...expenseForm, date: e.target.value})}
                       />
                   </div>
               </div>
               <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                  <select 
-                      className="w-full border border-gray-300 rounded-lg p-2"
-                      value={expenseForm.category}
-                      onChange={e => setExpenseForm({...expenseForm, category: e.target.value as any})}
-                  >
-                      <option value="Software">Software</option>
-                      <option value="Travel">Travel</option>
-                      <option value="Equipment">Equipment</option>
-                      <option value="External">External Service</option>
-                      <option value="Other">Other</option>
-                  </select>
-              </div>
-              <div className="flex justify-end gap-2 mt-6">
-                  <button type="button" onClick={() => setIsExpenseModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">Cancel</button>
-                  <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Add Expense</button>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Category</label>
+                  <SearchableSelect
+                      options={[
+                          { id: 'Software', label: 'Software' },
+                          { id: 'Travel', label: 'Travel' },
+                          { id: 'Equipment', label: 'Equipment' },
+                          { id: 'External', label: 'External Service' },
+                          { id: 'Other', label: 'Other' }
+                      ]}
+                      selectedIds={expenseForm.category ? [expenseForm.category] : []}
+                      onChange={ids => setExpenseForm({...expenseForm, category: ids[0] as any})}
+                      placeholder="Select Category..."
+                      multi={false}
+                  />
               </div>
           </form>
       </Modal>
@@ -1384,6 +1485,29 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
             </div>
         }
         maxWidth="max-w-2xl"
+        footer={
+          !isOptimizing && optimizationSuggestions.length > 0 && (
+            <div className="flex justify-between items-center w-full">
+              <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  Proposed: <span className="text-gray-900">£{Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0))?.toLocaleString()}</span>
+              </div>
+              <div className="flex gap-4">
+                  <button 
+                    onClick={() => setIsOptimizationModalOpen(false)} 
+                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    onClick={handleApplyOptimization} 
+                    className="px-8 py-3 bg-purple-600 text-white rounded-2xl font-bold hover:bg-purple-700 shadow-xl shadow-purple-100 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px]"
+                  >
+                      <Check className="w-4 h-4" /> Apply Allocation
+                  </button>
+              </div>
+            </div>
+          )
+        }
       >
             {isOptimizing ? (
                 <div className="flex flex-col items-center justify-center py-12">
@@ -1426,22 +1550,10 @@ export const ProjectDetailPage: React.FC<ProjectDetailPageProps> = ({ projectId,
                             </tbody>
                         </table>
                     </div>
-
-                    <div className="flex justify-between items-center border-t border-gray-100 pt-4">
-                        <div className="text-sm text-gray-500">
-                            Total Value Proposed: <span className="font-bold text-gray-900">£{Math.round(optimizationSuggestions.reduce((a,b) => a + b.totalValue, 0))?.toLocaleString()}</span>
-                        </div>
-                        <div className="flex gap-2">
-                            <button onClick={() => setIsOptimizationModalOpen(false)} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Cancel</button>
-                            <button onClick={handleApplyOptimization} className="px-4 py-2 bg-purple-600 text-white rounded-lg font-medium hover:bg-purple-700 flex items-center">
-                                <Check className="w-4 h-4 mr-2" /> Apply Allocation
-                            </button>
-                        </div>
-                    </div>
                 </>
             )}
       </Modal>
 
-    </div>
+    </PageLayout>
   );
 };

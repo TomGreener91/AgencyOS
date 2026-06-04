@@ -4,6 +4,7 @@ import { Card } from '../Shared/UI/Card';
 import { PerformanceTable } from './PerformanceTable';
 import { Project, Allocation, Team, Staff, StaffHistory, LeaveRequest, Region, Office } from '../../types';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
+import { ResponsiveContainer, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, Bar, Cell, Legend } from 'recharts';
 import { getMonday, addDays, getWeekNumber, getWorkingDaysCount, formatDateKey, getStaffNetCapacity, getStaffHistoryForDate, isWorkingDay } from '../../utils/dashboardUtils';
 
 interface WeeklyReportTabProps {
@@ -15,10 +16,10 @@ interface WeeklyReportTabProps {
   leaveRequests: LeaveRequest[];
   regions: Region[];
   offices: Office[];
+  selectedReportWeek: Date;
 }
 
-export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, projects, staff, staffHistory, teams, leaveRequests, regions, offices }) => {
-  const [selectedReportWeek, setSelectedReportWeek] = useState(getMonday(new Date()));
+export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, projects, staff, staffHistory, teams, leaveRequests, regions, offices, selectedReportWeek }) => {
 
   const weeklyReportStats = useMemo(() => {
     const reportStart = new Date(selectedReportWeek);
@@ -32,11 +33,11 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
     let totalBillableHours = 0;
     let totalCapacityHours = 0;
 
-    const teamStats: Record<string, { id: string, name: string, revenue: number, cost: number, billableHours: number, nonBillableHours: number, capacity: number }> = {};
+    const teamStats: Record<string, { id: string, name: string, revenue: number, cost: number, billableHours: number, confirmedHours: number, provisionalHours: number, nonBillableHours: number, capacity: number }> = {};
     const officeStats: Record<string, { id: string, name: string, region: string, regionId: string, revenue: number, capacity: number, billableHours: number }> = {};
     
     teams.forEach(t => {
-       teamStats[t.id] = { id: t.id, name: t.name, revenue: 0, cost: 0, billableHours: 0, nonBillableHours: 0, capacity: 0 };
+       teamStats[t.id] = { id: t.id, name: t.name, revenue: 0, cost: 0, billableHours: 0, confirmedHours: 0, provisionalHours: 0, nonBillableHours: 0, capacity: 0 };
     });
 
     offices.forEach(o => {
@@ -106,8 +107,15 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
                 if (teamStats[teamId]) {
                     teamStats[teamId].cost += periodCost;
                     teamStats[teamId].revenue += periodRevenue;
-                    if (alloc.billableType === 'Productive') teamStats[teamId].billableHours += hoursInWeek;
-                    else teamStats[teamId].nonBillableHours += hoursInWeek;
+                    if (alloc.status === 'Confirmed') teamStats[teamId].confirmedHours += hoursInWeek;
+                    else teamStats[teamId].provisionalHours += hoursInWeek;
+                    
+                    if (alloc.billableType === 'Productive') {
+                        teamStats[teamId].billableHours += hoursInWeek;
+                    }
+                    else {
+                        teamStats[teamId].nonBillableHours += hoursInWeek;
+                    }
                 }
 
                 if (officeStats[officeId]) {
@@ -180,35 +188,41 @@ export const WeeklyReportTab: React.FC<WeeklyReportTabProps> = ({ allocations, p
 
   return (
     <div className="space-y-6">
-        <div className="flex justify-center mb-6">
-            <div className="flex items-center bg-white shadow-sm border border-gray-200 rounded-lg p-1">
-                <button onClick={() => setSelectedReportWeek(addDays(selectedReportWeek, -7))} className="p-2 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"><ChevronLeft className="w-5 h-5" /></button>
-                <div className="px-6 text-center">
-                    <div className="text-xs text-gray-500 font-medium uppercase tracking-wide">Report Week</div>
-                    <div className="text-lg font-bold text-gray-900">{weeklyReportStats.weekLabel}</div>
-                    <div className="text-xs text-gray-400">{weeklyReportStats.dateRange}</div>
-                </div>
-                <button onClick={() => setSelectedReportWeek(addDays(selectedReportWeek, 7))} className="p-2 hover:bg-gray-100 rounded-lg text-gray-600 transition-colors"><ChevronRight className="w-5 h-5" /></button>
-            </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card className="p-4 border-l-4 border-l-blue-600">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card className="p-4 border-l-4 border-l-blue-600 flex flex-col justify-center">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Total Revenue</div>
                 <div className="text-2xl font-bold text-gray-900">£{weeklyReportStats.totalRevenue?.toLocaleString() || '0'}</div>
                 <div className="text-xs text-gray-400 mt-1">Billable Output</div>
             </Card>
-            <Card className="p-4 border-l-4 border-l-green-600">
-                <div className="text-xs text-gray-500 font-bold uppercase mb-1">Profit / Margin</div>
-                <div className="text-2xl font-bold text-green-700">£{weeklyReportStats.margin?.toLocaleString() || '0'}</div>
-                <div className="text-xs text-gray-400 mt-1">Multiplier: {weeklyReportStats.effectiveMultiplier.toFixed(2)}x</div>
-            </Card>
-            <Card className="p-4 border-l-4 border-l-purple-600">
+            <Card className="p-4 border-l-4 border-l-purple-600 flex flex-col justify-center">
                 <div className="text-xs text-gray-500 font-bold uppercase mb-1">Utilization</div>
                 <div className="text-2xl font-bold text-purple-700">{weeklyReportStats.globalUtilization.toFixed(1)}%</div>
                 <div className="text-xs text-gray-400 mt-1">{weeklyReportStats.totalBillableHours.toFixed(0)} / {weeklyReportStats.totalCapacityHours.toFixed(0)} Hours</div>
             </Card>
         </div>
+
+        <Card title="Team Utilization Overview" className="mb-6">
+            <div className="h-64 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart 
+                        data={weeklyReportStats.teamStats.map(t => ({
+                            name: t.name,
+                            confirmedUtilization: t.capacity > 0 ? Math.round((t.confirmedHours / t.capacity) * 100) : 0,
+                            tentativeUtilization: t.capacity > 0 ? Math.round((t.provisionalHours / t.capacity) * 100) : 0
+                        }))} 
+                        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                    >
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="name" tick={{fontSize: 12}} />
+                        <YAxis unit="%" tick={{fontSize: 12}} domain={[0, 100]} />
+                        <Tooltip />
+                        <Legend />
+                        <Bar dataKey="confirmedUtilization" stackId="a" fill="#10b981" name="Confirmed" />
+                        <Bar dataKey="tentativeUtilization" stackId="a" fill="#f59e0b" name="Tentative" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+        </Card>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <Card title="Leave & Absence" className="xl:col-span-1">

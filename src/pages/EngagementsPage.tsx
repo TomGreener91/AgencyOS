@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
@@ -7,6 +8,7 @@ import { Engagement, Client, Staff, EngagementType, Permission } from '../types'
 import { MessageSquare, Calendar, User, Search, CheckCircle, Plus, X, Users, Phone } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { Modal } from '../components/Shared/UI/Modal';
+import { SearchableSelect } from '../components/Shared/UI/SearchableSelect';
 
 interface EngagementsPageProps {
   permissions: Permission | null;
@@ -128,33 +130,37 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
   if (loading) return <LoadingScreen message="Loading engagements..." />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">All Engagements</h2>
-          <p className="text-gray-500">History of all client interactions.</p>
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">All Engagements</h2>
+              <p className="text-gray-500">History of all client interactions.</p>
+            </div>
+            {canAddEngagement && (
+              <button 
+                  onClick={() => setIsModalOpen(true)}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
+              >
+                  <Plus className="w-4 h-4 mr-2" /> Log Engagement
+              </button>
+            )}
+          </div>
+
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <input 
+              type="text" 
+              placeholder="Search subject, client, or type..." 
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
         </div>
-        {canAddEngagement && (
-          <button 
-              onClick={() => setIsModalOpen(true)}
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 shadow-sm flex items-center justify-center w-full sm:w-auto"
-          >
-              <Plus className="w-4 h-4 mr-2" /> Log Engagement
-          </button>
-        )}
-      </div>
-
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-        <input 
-          type="text" 
-          placeholder="Search subject, client, or type..." 
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      </div>
-
+      }
+    >
       <Card>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-left">
@@ -227,20 +233,37 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         title="Log New Engagement"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+            <button 
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+              Cancel
+            </button>
+            <button 
+              form="log-engagement-form"
+              type="submit" 
+              disabled={processing}
+              className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px] disabled:opacity-50"
+            >
+              {processing ? 'Logging...' : 'Log Engagement'}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleAddEngagement} className="space-y-6">
+        <form id="log-engagement-form" onSubmit={handleAddEngagement} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Client</label>
-              <select
-                  required
-                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  value={formData.clientId}
-                  onChange={e => setFormData({...formData, clientId: e.target.value})}
-              >
-                  <option value="">Select Client...</option>
-                  {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <SearchableSelect
+                label="Client"
+                placeholder="Select Client..."
+                options={clients.map(c => ({ id: c.id, label: c.name, subLabel: c.type }))}
+                selectedIds={formData.clientId ? [formData.clientId] : []}
+                multi={false}
+                onChange={(ids) => setFormData({...formData, clientId: ids[0] || ''})}
+              />
             </div>
             <div>
               <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Date</label>
@@ -298,19 +321,14 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Internal Attendees</label>
-            <div className="flex flex-wrap gap-2 p-4 bg-gray-50 rounded-2xl border border-gray-100">
-                {activeStaff.map(s => (
-                    <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => toggleInternalAttendee(s.id)}
-                        className={`px-4 py-2 text-[10px] font-black uppercase tracking-tighter rounded-xl transition-all ${formData.internalAttendeeIds.includes(s.id) ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white text-gray-400 hover:text-gray-600 hober:bg-gray-100 shadow-sm'}`}
-                    >
-                        {s.fullName}
-                    </button>
-                ))}
-            </div>
+            <SearchableSelect
+              label="Internal Attendees"
+              placeholder="Search team members..."
+              options={activeStaff.map(s => ({ id: s.id, label: s.fullName, subLabel: s.jobTitle }))}
+              selectedIds={formData.internalAttendeeIds}
+              multi={true}
+              onChange={(ids) => setFormData({...formData, internalAttendeeIds: ids})}
+            />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Notes & Summary</label>
@@ -336,25 +354,9 @@ export const EngagementsPage: React.FC<EngagementsPageProps> = ({ permissions })
               />
             </div>
           </div>
-          <div className="flex justify-end gap-3 pt-6 border-t border-gray-100">
-            <button 
-              type="button"
-              onClick={() => setIsModalOpen(false)}
-              className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-            >
-              Cancel
-            </button>
-            <button 
-              type="submit" 
-              disabled={processing}
-              className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all flex items-center gap-2 uppercase tracking-widest text-[10px] disabled:opacity-50"
-            >
-              {processing ? 'Logging...' : 'Log Engagement'}
-            </button>
-          </div>
         </form>
       </Modal>
 
-    </div>
+    </PageLayout>
   );
 };

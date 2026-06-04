@@ -1,13 +1,16 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { Card } from '../components/Shared/UI/Card';
+import { StatCard } from '../components/Shared/UI/StatCard';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
 import { LeaveRequest, Staff, LeaveType, Team, Office, Permission } from '../types';
-import { Calendar as CalendarIcon, Check, X, Plus, Edit2, Archive, PieChart, Clock, Shield, Filter, User, ChevronLeft, ChevronRight, BarChart3 } from 'lucide-react';
+import { Calendar as CalendarIcon, Check, X, Plus, Edit2, Archive, PieChart, Clock, Shield, Filter, User, ChevronLeft, ChevronRight, BarChart3, Loader2 } from 'lucide-react';
 import { PieChart as RePieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { Modal } from '../components/Shared/UI/Modal';
+import { PageHeader } from '../components/Shared/UI/PageHeader';
 
 interface LeavePageProps {
   currentUser: Staff;
@@ -34,10 +37,17 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
   const [loading, setLoading] = useState(true);
   
   const [activeTab, setActiveTab] = useState<'my_leave' | 'team_approvals' | 'all_leave' | 'balances'>('my_leave');
+  
+  const handleTabChange = (tab: 'my_leave' | 'team_approvals' | 'all_leave' | 'balances') => {
+    setActiveTab(tab);
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
+  };
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   
   // Modals
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [editingLeave, setEditingLeave] = useState<LeaveRequest | null>(null);
 
   // Filters (Admin)
@@ -324,69 +334,94 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessing) return;
+    setIsProcessing(true);
     
-    // Check limit if Annual
-    if (formData.leaveType === 'Annual') {
-        const reqStart = new Date(formData.startDate);
-        const reqEnd = new Date(formData.endDate);
-        const startYear = reqStart.getFullYear();
-        const endYear = reqEnd.getFullYear();
-        
-        // Simple check for the start year allowance (approximate for simplicity in validation)
-        // A more rigorous check would split the request and check both years' leaveAllowances if spanning.
-        // For now, we warn based on the year of the start date.
-        const myAllowances = Array.isArray(currentUser.leaveAllowances) ? currentUser.leaveAllowances : [];
-        const allowanceObj = myAllowances.find(a => a.year === startYear);
-        const yearAllowance = allowanceObj ? (
-          (allowanceObj.base || 0) + 
-          (allowanceObj.brought || 0) - 
-          (allowanceObj.sold || 0) + 
-          (allowanceObj.carryOver || 0)
-        ) : 0;
-        
-        const existingUsage = requests
-            .filter(r => r.staffId === currentUser.id && r.leaveType === 'Annual' && r.id !== editingLeave?.id && r.status !== 'Rejected')
-            .reduce((sum, r) => sum + calculateLeaveHoursForYear(r, startYear), 0);
+    try {
+        // Check limit if Annual
+        if (formData.leaveType === 'Annual') {
+            const reqStart = new Date(formData.startDate);
+            const reqEnd = new Date(formData.endDate);
+            const startYear = reqStart.getFullYear();
+            const endYear = reqEnd.getFullYear();
+            
+            // Simple check for the start year allowance (approximate for simplicity in validation)
+            // A more rigorous check would split the request and check both years' leaveAllowances if spanning.
+            // For now, we warn based on the year of the start date.
+            const myAllowances = Array.isArray(currentUser.leaveAllowances) ? currentUser.leaveAllowances : [];
+            const allowanceObj = myAllowances.find(a => a.year === startYear);
+            const yearAllowance = allowanceObj ? (
+              (allowanceObj.base || 0) + 
+              (allowanceObj.brought || 0) - 
+              (allowanceObj.sold || 0) + 
+              (allowanceObj.carryOver || 0)
+            ) : 0;
+            
+            const existingUsage = requests
+                .filter(r => r.staffId === currentUser.id && r.leaveType === 'Annual' && r.id !== editingLeave?.id && r.status !== 'Rejected')
+                .reduce((sum, r) => sum + calculateLeaveHoursForYear(r, startYear), 0);
 
-        const newRequestHoursInStartYear = calculateLeaveHoursForYear({
-            ...formData, 
-            id: 'temp', 
-            staffId: currentUser.id, 
-            status: 'Pending'
-        } as LeaveRequest, startYear);
+            const newRequestHoursInStartYear = calculateLeaveHoursForYear({
+                ...formData, 
+                id: 'temp', 
+                staffId: currentUser.id, 
+                status: 'Pending'
+            } as LeaveRequest, startYear);
 
-        if (existingUsage + newRequestHoursInStartYear > yearAllowance) {
-            if (!confirm(`Warning: This request (${newRequestHoursInStartYear} hrs in ${startYear}) exceeds your remaining allowance for ${startYear}. Continue?`)) return;
+            if (existingUsage + newRequestHoursInStartYear > yearAllowance) {
+                // Ignore the confirm, just show a warning in console
+                console.warn(`Warning: This request (${newRequestHoursInStartYear} hrs in ${startYear}) exceeds your remaining allowance for ${startYear}.`);
+            }
         }
-    }
 
-    if (editingLeave) {
-        const updated: LeaveRequest = { ...editingLeave, ...formData };
-        await dataService.updateLeaveRequest(updated);
-    } else {
-        const newLeave: LeaveRequest = {
-            id: `lv_${Date.now()}`,
-            staffId: currentUser.id,
-            status: 'Pending', 
-            ...formData
-        };
-        await dataService.addLeaveRequest(newLeave);
+        if (editingLeave) {
+            const updated: LeaveRequest = { ...editingLeave, ...formData };
+            await dataService.updateLeaveRequest(updated);
+        } else {
+            const newLeave: LeaveRequest = {
+                id: `lv_${Date.now()}`,
+                staffId: currentUser.id,
+                status: 'Pending', 
+                ...formData
+            };
+            await dataService.addLeaveRequest(newLeave);
+        }
+        await fetchData();
+        setIsModalOpen(false);
+    } catch (error) {
+        console.error("Failed to save", error);
+        alert("Failed to save leave request. Please try again.");
+    } finally {
+        setIsProcessing(false);
     }
-    await fetchData();
-    setIsModalOpen(false);
   };
 
   const handleStatusUpdate = async (req: LeaveRequest, newStatus: 'Approved' | 'Rejected') => {
-      const updated = { ...req, status: newStatus };
-      await dataService.updateLeaveRequest(updated);
-      fetchData();
+      if (isProcessing) return;
+      setIsProcessing(true);
+      try {
+          const updated = { ...req, status: newStatus };
+          await dataService.updateLeaveRequest(updated);
+          await fetchData();
+      } catch (error) {
+          console.error("Failed to update status", error);
+          alert("Failed to update leave status. Please try again.");
+      } finally {
+          setIsProcessing(false);
+      }
   };
 
   const handleDelete = async (id: string) => {
-      if (confirm("Are you sure you want to withdraw/cancel this leave request?")) {
+      if (isProcessing) return;
+      setIsProcessing(true);
+      try {
           await dataService.deleteLeaveRequest(id);
-          fetchData();
+          await fetchData();
           setIsModalOpen(false);
+      } catch (error) {
+          console.error("Failed to delete", error);
+      } finally {
+          setIsProcessing(false);
       }
   };
 
@@ -395,55 +430,56 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
   if (loading) return <LoadingScreen message="Loading leave data..." />;
 
   return (
-    <div className="space-y-6 pb-20">
-      
-      {/* Header & Dashboard */}
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <PageHeader 
+            title="Leave Dashboard"
+            description="Manage your holidays and team absence."
+            actions={
+              <div className="flex items-center bg-white border border-gray-200 rounded-lg p-2 shadow-sm w-full sm:w-auto">
+                <CalendarIcon className="w-4 h-4 text-gray-400 mr-2 shrink-0" />
+                <select 
+                  className="bg-transparent border-none text-sm font-bold text-gray-800 focus:ring-0 cursor-pointer py-0 pr-8"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(parseInt(e.target.value))}
+                >
+                  {[...Array(5)].map((_, i) => {
+                    const year = new Date().getFullYear() - 2 + i;
+                    return <option key={year} value={year}>{year}</option>
+                  })}
+                </select>
+              </div>
+            }
+          />
+        </div>
+      }
+    >
+      {/* Header & Dashboard Stats */}
       <div className="flex flex-col md:flex-row justify-between items-start gap-6">
           <div className="flex-1 w-full">
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-                  <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Leave Dashboard</h2>
-                    <p className="text-gray-500">Manage your holidays and team absence.</p>
-                  </div>
-                  
-                  {/* Year Selector */}
-                  <div className="flex items-center bg-white border border-gray-200 rounded-lg p-2 shadow-sm w-full sm:w-auto">
-                      <CalendarIcon className="w-4 h-4 text-gray-400 mr-2 shrink-0" />
-                      <select 
-                        className="bg-transparent border-none text-sm font-bold text-gray-800 focus:ring-0 cursor-pointer py-0 pr-8"
-                        value={selectedYear}
-                        onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-                      >
-                        {[...Array(5)].map((_, i) => {
-                          const year = new Date().getFullYear() - 2 + i;
-                          return <option key={year} value={year}>{year}</option>
-                        })}
-                      </select>
-                  </div>
-              </div>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <Card className="flex items-center p-4 border-l-4 border-l-blue-500">
-                      <div className="bg-blue-50 p-3 rounded-full mr-4"><PieChart className="w-6 h-6 text-blue-600" /></div>
-                      <div>
-                          <div className="text-2xl font-bold text-gray-900">{stats.remaining}h</div>
-                          <div className="text-xs text-gray-500 font-medium uppercase">Hours Remaining</div>
-                      </div>
-                  </Card>
-                  <Card className="flex items-center p-4 border-l-4 border-l-green-500">
-                      <div className="bg-green-50 p-3 rounded-full mr-4"><CalendarIcon className="w-6 h-6 text-green-600" /></div>
-                      <div>
-                          <div className="text-2xl font-bold text-gray-900">{stats.takenHours}h</div>
-                          <div className="text-xs text-gray-500 font-medium uppercase">Hours Approved</div>
-                      </div>
-                  </Card>
-                  <Card className="flex items-center p-4 border-l-4 border-l-amber-500">
-                      <div className="bg-amber-50 p-3 rounded-full mr-4"><Clock className="w-6 h-6 text-amber-600" /></div>
-                      <div>
-                          <div className="text-2xl font-bold text-gray-900">{stats.pendingHours}h</div>
-                          <div className="text-xs text-gray-500 font-medium uppercase">Hours Pending</div>
-                      </div>
-                  </Card>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                  <StatCard
+                      color="blue"
+                      variant="horizontal"
+                      icon={PieChart}
+                      title="Hours Remaining"
+                      value={`${stats.remaining}h`}
+                  />
+                  <StatCard
+                      color="green"
+                      variant="horizontal"
+                      icon={CalendarIcon}
+                      title="Hours Approved"
+                      value={`${stats.takenHours}h`}
+                  />
+                  <StatCard
+                      color="amber"
+                      variant="horizontal"
+                      icon={Clock}
+                      title="Hours Pending"
+                      value={`${stats.pendingHours}h`}
+                  />
               </div>
           </div>
 
@@ -476,14 +512,14 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
       <div className="border-b border-gray-200">
           <nav className="-mb-px flex space-x-8 overflow-x-auto">
               <button
-                  onClick={() => setActiveTab('my_leave')}
+                  onClick={() => handleTabChange('my_leave')}
                   className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'my_leave' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
               >
                   <User className="w-4 h-4 mr-2" /> My Leave
               </button>
               
                <button
-                  onClick={() => setActiveTab('team_approvals')}
+                  onClick={() => handleTabChange('team_approvals')}
                   className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'team_approvals' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
               >
                   <Check className="w-4 h-4 mr-2" /> 
@@ -496,13 +532,13 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
               {(canViewEveryone || canManageAllowances) && (
                   <>
                     <button
-                        onClick={() => setActiveTab('all_leave')}
+                        onClick={() => handleTabChange('all_leave')}
                         className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'all_leave' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
                     >
                         <Shield className="w-4 h-4 mr-2" /> All Requests
                     </button>
                     <button
-                        onClick={() => setActiveTab('balances')}
+                        onClick={() => handleTabChange('balances')}
                         className={`whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center ${activeTab === 'balances' ? 'border-blue-500 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'}`}
                     >
                         <BarChart3 className="w-4 h-4 mr-2" /> Balances
@@ -597,10 +633,10 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                                       <div className="flex gap-2">
                                           {(isAdmin || !!leaveAccess?.actions?.approve_everyone || (!!leaveAccess?.actions?.approve_reports && requester?.lineManagerId === currentUser.id)) && (
                                               <>
-                                                <button onClick={() => handleStatusUpdate(req, 'Approved')} className="bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
+                                                <button onClick={() => handleStatusUpdate(req, 'Approved')} disabled={isProcessing} className={`bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                                     <Check className="w-4 h-4 mr-1" /> Approve
                                                 </button>
-                                                <button onClick={() => handleStatusUpdate(req, 'Rejected')} className="bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center">
+                                                <button onClick={() => handleStatusUpdate(req, 'Rejected')} disabled={isProcessing} className={`bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-medium flex items-center ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                                     <X className="w-4 h-4 mr-1" /> Reject
                                                 </button>
                                               </>
@@ -726,15 +762,45 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                 </div>
               )}
           </div>
-      )}
-
-      <Modal
+      )}      <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingLeave ? 'Edit Request' : 'New Leave Request'}
+        title={editingLeave ? 'Edit Leave Request' : 'New Leave Request'}
         maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-between items-center w-full">
+              {editingLeave ? (
+                  <button 
+                    type="button" 
+                    onClick={() => handleDelete(editingLeave.id)} 
+                    disabled={isProcessing}
+                    className={`text-red-500 hover:text-red-700 text-[10px] font-black uppercase tracking-widest flex items-center transition-colors px-2 ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  >
+                      {isProcessing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Archive className="w-4 h-4 mr-2" />} Withdraw
+                  </button>
+              ) : <div></div>}
+              <div className="flex gap-4">
+                  <button 
+                    type="button" 
+                    onClick={() => setIsModalOpen(false)} 
+                    disabled={isProcessing}
+                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    form="leave-request-form"
+                    type="submit" 
+                    disabled={isProcessing}
+                    className={`px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold uppercase tracking-widest text-[10px] shadow-xl shadow-blue-100 transition-all ${isProcessing ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}
+                  >
+                      {isProcessing ? 'Saving...' : (editingLeave ? 'Update Request' : 'Submit Request')}
+                  </button>
+              </div>
+          </div>
+        }
       >
-          <form onSubmit={handleSave} className="space-y-6">
+          <form id="leave-request-form" onSubmit={handleSave} className="space-y-6">
               <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Leave Category</label>
                   <select 
@@ -805,35 +871,8 @@ export const LeavePage: React.FC<LeavePageProps> = ({ currentUser, permissions }
                       </div>
                   </div>
               )}
-
-              <div className="flex justify-between items-center pt-8 border-t border-gray-100">
-                  {editingLeave ? (
-                      <button 
-                        type="button" 
-                        onClick={() => handleDelete(editingLeave.id)} 
-                        className="text-red-500 hover:text-red-700 text-[10px] font-black uppercase tracking-widest flex items-center transition-colors"
-                      >
-                          <Archive className="w-4 h-4 mr-2" /> Withdraw Request
-                      </button>
-                  ) : <div></div>}
-                  <div className="flex gap-4">
-                      <button 
-                        type="button" 
-                        onClick={() => setIsModalOpen(false)} 
-                        className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                      >
-                        Cancel
-                      </button>
-                      <button 
-                        type="submit" 
-                        className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
-                      >
-                          {editingLeave ? 'Update Request' : 'Submit Request'}
-                      </button>
-                  </div>
-              </div>
           </form>
       </Modal>
-    </div>
+    </PageLayout>
   );
 };

@@ -1,9 +1,11 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { dataService } from '../services/dataService';
 import { Staff, Allocation, Project, LeaveRequest, HardwareItem, Team, Office, Region, Timesheet, StaffHistory, LeaveAllowance } from '../types';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
+import { StatCard } from '../components/Shared/UI/StatCard';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { ResourceTimeline } from '../components/Resources/ResourceTimeline';
 import { getWorkingDaysCount } from '../utils/dashboardUtils';
@@ -15,6 +17,7 @@ import {
   CheckCircle2, 
   AlertCircle, 
   User,
+  Users,
   MapPin,
   Mail,
   ChevronRight,
@@ -156,10 +159,11 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
     const userAllocations = allocations.filter(a => 
       a.projectId === projectId && 
       a.staffId === currentUser.id &&
-      a.status === 'Confirmed'
+      (a.status === 'Confirmed' || a.status === 'Provisional')
     );
 
-    let total = 0;
+    let confirmed = 0;
+    let provisional = 0;
     userAllocations.forEach(a => {
       const aStart = new Date(a.startDate);
       const aEnd = new Date(a.endDate);
@@ -172,17 +176,26 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
         const totalDays = getWorkingDaysCount(aStart, aEnd, currentUser.workingDays);
         const overlapDays = getWorkingDaysCount(oStart, oEnd, currentUser.workingDays);
         if (totalDays > 0) {
-          total += (a.hours / totalDays) * overlapDays;
+          const hours = (a.hours / totalDays) * overlapDays;
+          if (a.status === 'Provisional') {
+            provisional += hours;
+          } else {
+            confirmed += hours;
+          }
         }
       }
     });
-    return Math.round(total);
+    return { 
+      confirmed: Math.round(confirmed),
+      provisional: Math.round(provisional),
+      total: Math.round(confirmed + provisional) 
+    };
   };
 
   const thisWeekProjects = useMemo(() => {
     const activeIds = Array.from(new Set(
       allocations
-        .filter(a => a.staffId === currentUser.id && a.status === 'Confirmed' && a.startDate <= thisWeekRange.endStr && a.endDate >= thisWeekRange.startStr)
+        .filter(a => a.staffId === currentUser.id && (a.status === 'Confirmed' || a.status === 'Provisional') && a.startDate <= thisWeekRange.endStr && a.endDate >= thisWeekRange.startStr)
         .map(a => a.projectId)
     ));
     return projects.filter(p => activeIds.includes(p.id));
@@ -191,7 +204,7 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
   const nextWeekProjects = useMemo(() => {
     const activeIds = Array.from(new Set(
       allocations
-        .filter(a => a.staffId === currentUser.id && a.status === 'Confirmed' && a.startDate <= nextWeekRange.endStr && a.endDate >= nextWeekRange.startStr)
+        .filter(a => a.staffId === currentUser.id && (a.status === 'Confirmed' || a.status === 'Provisional') && a.startDate <= nextWeekRange.endStr && a.endDate >= nextWeekRange.startStr)
         .map(a => a.projectId)
     ));
     return projects.filter(p => activeIds.includes(p.id));
@@ -246,22 +259,12 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
   if (loading) return <LoadingScreen message="Loading your data..." />;
 
   return (
-    <div className="space-y-6 animate-fade-in pb-20">
-      {/* Profile Header - Enhanced for "Title in Blue" request */}
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-xl shadow-gray-200/50 overflow-hidden relative">
-        <div className="h-44 sm:h-48 bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 relative overflow-hidden">
-          {/* Decorative patterns */}
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-from)_0%,_transparent_100%)] opacity-20"></div>
-          <div className="absolute top-0 right-0 p-12 opacity-10">
-            <User className="w-64 h-64 text-white -rotate-12 translate-x-32 -translate-y-32" />
-          </div>
-        </div>
-
-        <div className="px-6 sm:px-10 pb-8 relative">
-          <div className="relative flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-8 -mt-16 sm:-mt-20">
-            {/* Clickable Avatar */}
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row gap-6 items-start bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
             <div 
-              className="w-32 h-32 sm:w-40 sm:h-40 shrink-0 bg-white rounded-[2rem] p-1.5 shadow-2xl relative group cursor-pointer overflow-hidden z-20"
+              className="w-24 h-24 shrink-0 bg-white rounded-full p-1 shadow-sm relative group cursor-pointer overflow-hidden border border-gray-200"
               onClick={handleAvatarClick}
             >
               <input 
@@ -273,153 +276,79 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
               />
               
               {currentUser.avatarUrl ? (
-                <img src={currentUser.avatarUrl} alt={currentUser.fullName} className="w-full h-full rounded-[1.6rem] object-cover" />
+                <img src={currentUser.avatarUrl} alt={currentUser.fullName} className="w-full h-full rounded-full object-cover" />
               ) : (
-                <div className="w-full h-full rounded-[1.6rem] bg-gray-50 flex items-center justify-center text-gray-300 border border-gray-100">
-                  <User className="w-16 h-16" />
+                <div className="w-full h-full rounded-full bg-blue-50 flex items-center justify-center text-blue-600 border border-blue-100">
+                  <User className="w-8 h-8" />
                 </div>
               )}
 
               {/* Upload Overlay */}
-              <div className="absolute inset-1.5 bg-black/50 rounded-[1.6rem] opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center text-white backdrop-blur-[2px] z-10">
-                <Upload className="w-6 h-6 mb-1" />
-                <span className="text-[10px] font-black uppercase tracking-widest">Update Photo</span>
+              <div className="absolute inset-1 bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-all flex flex-col items-center justify-center text-white z-10">
+                <Upload className="w-4 h-4 mb-0.5" />
+                <span className="text-[10px] uppercase font-bold">Edit</span>
               </div>
 
               {/* Loading State */}
               {updatingAvatar && (
-                <div className="absolute inset-1.5 bg-white/80 rounded-[1.6rem] flex items-center justify-center z-20">
-                  <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                <div className="absolute inset-1 bg-white/80 rounded-full flex items-center justify-center z-20">
+                  <Loader2 className="w-5 h-5 text-blue-600 animate-spin" />
                 </div>
               )}
             </div>
 
-            {/* Text container - Desktop */}
-            <div className="hidden sm:flex flex-col h-40 justify-center w-full">
-              {/* Name (Top half, above line) */}
-              <div className="h-1/2 flex items-end pb-3">
-                 <h1 className="text-4xl lg:text-5xl font-black text-white tracking-tight leading-none drop-shadow-md">
-                   {currentUser.fullName}
-                 </h1>
-              </div>
-              
-              {/* Role/Team (Bottom half, below line) */}
-              <div className="h-1/2 flex items-start pt-4">
-                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                   <span className="text-lg font-black text-blue-600 bg-blue-50 px-4 py-1.5 rounded-xl border border-blue-100 shadow-sm">
-                     {currentUser.jobTitle}
-                   </span>
-                   <span className="text-sm font-bold text-gray-400 uppercase tracking-widest mt-0.5">
-                     {userTeam?.name || 'Agencier'} Team
-                   </span>
-                 </div>
-              </div>
-            </div>
-
-            {/* Text container - Mobile */}
-            <div className="sm:hidden flex flex-col items-center text-center w-full pt-1">
-              <h1 className="text-3xl font-black text-gray-900 tracking-tight leading-tight mb-3">
+            <div className="flex-1">
+              <h1 className="text-3xl font-bold text-gray-900 tracking-tight">
                 {currentUser.fullName}
               </h1>
-              <div className="flex flex-col items-center gap-2">
-                <span className="text-sm font-black text-blue-600 bg-blue-50 px-3 py-1 rounded-lg border border-blue-100">
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <Badge variant="blue" className="px-2.5 py-0.5 font-bold">
                   {currentUser.jobTitle}
+                </Badge>
+                <span className="text-sm text-gray-500 flex items-center gap-1">
+                  <Users className="w-4 h-4" />
+                  {userTeam?.name || 'Staff'} Team
                 </span>
-                <span className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                  {userTeam?.name || 'Agencier'} Team
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
-            <div className="flex items-center gap-3 p-4 bg-gray-50/50 border border-gray-100/50 rounded-2xl hover:bg-gray-50 transition-colors">
-              <div className="p-2 bg-white rounded-lg shadow-sm text-emerald-600">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Office</p>
-                <p className="text-sm font-bold text-gray-900">
+                <span className="text-sm text-gray-500 flex items-center gap-1">
+                  <MapPin className="w-4 h-4" />
                   {userOffice ? `${userOffice.name}${userRegion ? `, ${userRegion.name}` : ''}` : 'Remote / HQ'}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 bg-gray-50/50 border border-gray-100/50 rounded-xl">
-              <div className="p-2 bg-white rounded-lg shadow-sm text-amber-600">
-                <Calendar className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Joined</p>
-                <p className="text-sm font-bold text-gray-900">{new Date(currentUser.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 p-3 bg-gray-50/50 border border-gray-100/50 rounded-xl">
-              <div className="p-2 bg-white rounded-lg shadow-sm text-blue-600">
-                <PieChart className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">ID</p>
-                <p className="text-sm font-bold text-gray-900 font-mono tracking-tighter">{currentUser.id}</p>
+                </span>
+                <span className="text-sm text-gray-500 flex items-center gap-1">
+                  <Mail className="w-4 h-4" />
+                  {currentUser.email}
+                </span>
               </div>
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Stats Quick View - cleaner cards */}
+      }
+    >
+      {/* Stats Quick View */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">Leave Balance</p>
-            <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <p className="text-2xl font-black text-gray-900">{stats.remainingLeave}</p>
-            <p className="text-xs font-bold text-gray-400">hours</p>
-          </div>
-          <p className="text-[10px] text-gray-500 mt-1 font-medium italic">Remaining for 2026</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">Assets</p>
-            <div className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
-              <Monitor className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <p className="text-2xl font-black text-gray-900">{stats.hardwareCount}</p>
-            <p className="text-xs font-bold text-gray-400">items</p>
-          </div>
-          <p className="text-[10px] text-gray-500 mt-1 font-medium italic">Assigned hardware</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">Allocations</p>
-            <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-1">
-            <p className="text-2xl font-black text-gray-900">{thisWeekProjects.length}</p>
-            <p className="text-xs font-bold text-gray-400">projects</p>
-          </div>
-          <p className="text-[10px] text-gray-500 mt-1 font-medium italic">Active this week</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest leading-none">Status</p>
-            <div className="p-1.5 bg-purple-50 text-purple-600 rounded-lg">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-lg font-black text-gray-900">Active</p>
-          <p className="text-[10px] text-gray-500 mt-1 font-medium italic">Staff portal account</p>
-        </div>
+        <StatCard
+          color="blue"
+          icon={Clock}
+          title="Weekly productive work"
+          value={`${thisWeekProjects.reduce((sum, p) => sum + getWeeklyHours(p.id, thisWeekRange.startStr, thisWeekRange.endStr).total, 0)}h`}
+          subtitle="This week"
+        />
+        <StatCard
+          color="amber"
+          icon={Monitor}
+          title="Allocated Assets"
+          value={stats.hardwareCount}
+          subtitle="Assigned hardware"
+        />
+        <StatCard
+          color="gray"
+          title="-"
+          value="-"
+        />
+        <StatCard
+          color="gray"
+          title="-"
+          value="-"
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -436,8 +365,8 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
               <div className="space-y-3">
                 {thisWeekProjects.length > 0 ? (
                   thisWeekProjects.map(project => {
-                    const weeklyHours = getWeeklyHours(project.id, thisWeekRange.startStr, thisWeekRange.endStr);
-                    if (weeklyHours === 0) return null;
+                    const hours = getWeeklyHours(project.id, thisWeekRange.startStr, thisWeekRange.endStr);
+                    if (hours.total === 0) return null;
                     return (
                       <Card 
                         key={project.id} 
@@ -451,9 +380,18 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
                             </div>
                             <div>
                               <h3 className="text-sm font-bold text-gray-900 group-hover:text-blue-600 transition-colors uppercase tracking-tight">{project.name}</h3>
-                              <p className="text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded inline-block mt-0.5">
-                                {weeklyHours}h
-                              </p>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                {hours.confirmed > 0 && (
+                                  <p className="text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded inline-block">
+                                    {hours.confirmed}h
+                                  </p>
+                                )}
+                                {hours.provisional > 0 && (
+                                  <p className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded inline-block border border-amber-200/50">
+                                    {hours.provisional}h Prov
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-600 transition-all translate-x-0 group-hover:translate-x-1" />
@@ -477,8 +415,8 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
               <div className="space-y-3">
                 {nextWeekProjects.length > 0 ? (
                   nextWeekProjects.map(project => {
-                    const weeklyHours = getWeeklyHours(project.id, nextWeekRange.startStr, nextWeekRange.endStr);
-                    if (weeklyHours === 0) return null;
+                    const hours = getWeeklyHours(project.id, nextWeekRange.startStr, nextWeekRange.endStr);
+                    if (hours.total === 0) return null;
                     return (
                       <Card 
                         key={project.id} 
@@ -492,9 +430,18 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
                             </div>
                             <div>
                               <h3 className="text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition-colors uppercase tracking-tight">{project.name}</h3>
-                              <p className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded inline-block mt-0.5">
-                                {weeklyHours}h
-                              </p>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                {hours.confirmed > 0 && (
+                                  <p className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded inline-block">
+                                    {hours.confirmed}h
+                                  </p>
+                                )}
+                                {hours.provisional > 0 && (
+                                  <p className="text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded inline-block border border-amber-200/50">
+                                    {hours.provisional}h Prov
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-indigo-600 transition-all translate-x-0 group-hover:translate-x-1" />
@@ -619,6 +566,6 @@ export const MyDataPage: React.FC<MyDataPageProps> = ({ currentUser, onNavigateT
           )}
         </div>
       </div>
-    </div>
+    </PageLayout>
   );
 };

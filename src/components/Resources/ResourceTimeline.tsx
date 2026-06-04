@@ -4,7 +4,7 @@ import {
 } from '../../types';
 import { 
   ChevronLeft, ChevronRight, X, Trash2, BarChart3, 
-  LayoutGrid, Plus
+  LayoutGrid, Plus, Loader2
 } from 'lucide-react';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, useSensor, useSensors, pointerWithin } from '@dnd-kit/core';
 
@@ -16,6 +16,7 @@ import { AllocationBlock } from './Timeline/AllocationBlock';
 import { LeaveBlock } from './Timeline/LeaveBlock';
 import { GridCell } from './Timeline/GridCell';
 import { Modal } from '../Shared/UI/Modal';
+import { SearchableSelect } from '../Shared/UI/SearchableSelect';
 
 type ViewMode = 'bookings' | 'capacity';
 type Granularity = 'day' | 'week' | 'month';
@@ -251,29 +252,32 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
 
   const handleDragEnd = async (event: DragEndEvent) => {
     const { active, over, delta } = event;
-    setActiveDragId(null);
     
-    if (over && active.id !== over.id) {
-      const draggedAllocId = active.id as string;
-      const [targetStaffId] = (over.id as string).split('|');
-      const originalAlloc = allocations.find(a => a.id === draggedAllocId);
-      if (!originalAlloc) return;
+    try {
+      if (over && active.id !== over.id) {
+        const draggedAllocId = active.id as string;
+        const [targetStaffId] = (over.id as string).split('|');
+        const originalAlloc = allocations.find(a => a.id === draggedAllocId);
+        if (!originalAlloc) return;
 
-      // Use the snapped delta directly for horizontal movement
-      const daysMoved = Math.round(delta.x / pxPerDay);
-      
-      const oldStart = new Date(originalAlloc.startDate + 'T00:00:00');
-      const newStart = addDays(oldStart, daysMoved);
-      
-      const oldEnd = new Date(originalAlloc.endDate + 'T00:00:00');
-      const newEnd = addDays(oldEnd, daysMoved);
+        // Use the snapped delta directly for horizontal movement
+        const daysMoved = Math.round(delta.x / pxPerDay);
+        
+        const oldStart = new Date(originalAlloc.startDate + 'T00:00:00');
+        const newStart = addDays(oldStart, daysMoved);
+        
+        const oldEnd = new Date(originalAlloc.endDate + 'T00:00:00');
+        const newEnd = addDays(oldEnd, daysMoved);
 
-      await onAllocationUpdate({ 
-          ...originalAlloc, 
-          staffId: targetStaffId, 
-          startDate: formatDateKey(newStart),
-          endDate: formatDateKey(newEnd)
-      });
+        await onAllocationUpdate({ 
+            ...originalAlloc, 
+            staffId: targetStaffId, 
+            startDate: formatDateKey(newStart),
+            endDate: formatDateKey(newEnd)
+        });
+      }
+    } finally {
+      setActiveDragId(null);
     }
   };
 
@@ -437,16 +441,16 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
   const handleDeleteAllocationClick = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!editingAllocation) return;
+    if (!editingAllocation || processing) return;
     
-    if (window.confirm('Are you sure you want to delete this booking?')) {
-      try {
-        await onAllocationDelete(editingAllocation.id);
-        setEditingAllocation(null);
-      } catch (error) {
-        console.error("Failed to delete allocation", error);
-        alert("Failed to delete allocation");
-      }
+    setProcessing(true);
+    try {
+      await onAllocationDelete(editingAllocation.id);
+      setEditingAllocation(null);
+    } catch (error) {
+      console.error("Failed to delete allocation", error);
+    } finally {
+      setProcessing(false);
     }
   };
 
@@ -778,7 +782,7 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                   periodStart={new Date(activeAllocation.startDate + 'T00:00:00')} 
                   timelineEnd={timelineEnd}
                   onClick={() => {}}
-                  onResizeEnd={() => {}}
+                  onResizeEnd={async () => {}}
                   isOverlay
                 />
             ) : null}
@@ -791,20 +795,55 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
         onClose={() => setEditingAllocation(null)}
         title="Edit Booking"
         maxWidth="max-w-md"
+        footer={
+          <div className="flex gap-4 w-full items-center">
+            <button 
+                onClick={handleDeleteAllocationClick}
+                disabled={processing}
+                className={`p-3 text-red-500 hover:bg-red-50 rounded-2xl transition-all ${processing ? 'opacity-50 cursor-not-allowed' : ''}`}
+                title="Delete Booking"
+            >
+                {processing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
+            </button>
+            <div className="flex-1" />
+            <button 
+                onClick={() => setEditingAllocation(null)}
+                disabled={processing}
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+                Cancel
+            </button>
+            <button 
+                onClick={async () => {
+                    if (editingAllocation) {
+                        setProcessing(true);
+                        try {
+                            await onAllocationUpdate(editingAllocation);
+                            setEditingAllocation(null);
+                        } finally {
+                            setProcessing(false);
+                        }
+                    }
+                }}
+                disabled={processing}
+                className={`px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold uppercase tracking-widest text-[10px] shadow-xl shadow-blue-100 transition-all ${processing ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700'}`}
+            >
+                {processing ? 'Saving...' : 'Save Changes'}
+            </button>
+          </div>
+        }
       >
         {editingAllocation && (
           <div className="space-y-6">
              <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Staff Member</label>
-                <select 
-                    className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                    value={editingAllocation.staffId}
-                    onChange={e => setEditingAllocation({...editingAllocation, staffId: e.target.value})}
-                >
-                    {staff.filter(s => !s.archived || s.id === editingAllocation.staffId).map(s => (
-                        <option key={s.id} value={s.id}>{s.fullName}</option>
-                    ))}
-                </select>
+                <SearchableSelect
+                  label="Staff Member"
+                  placeholder="Select staff member..."
+                  options={staff.filter(s => !s.archived || s.id === editingAllocation.staffId).map(s => ({ id: s.id, label: s.fullName, subLabel: s.jobTitle }))}
+                  selectedIds={[editingAllocation.staffId]}
+                  multi={false}
+                  onChange={(ids) => setEditingAllocation({...editingAllocation, staffId: ids[0] || ''})}
+                />
              </div>
 
              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -872,29 +911,6 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                     placeholder="Add any notes about this booking..."
                 />
              </div>
-
-             <div className="flex gap-4 pt-8 border-t border-gray-100">
-                <button 
-                    onClick={handleDeleteAllocationClick}
-                    className="p-3 text-red-500 hover:bg-red-50 rounded-2xl transition-all"
-                    title="Delete Booking"
-                >
-                    <Trash2 className="w-5 h-5" />
-                </button>
-                <div className="flex-1" />
-                <button 
-                    onClick={() => setEditingAllocation(null)}
-                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                >
-                    Cancel
-                </button>
-                <button 
-                    onClick={() => { if (editingAllocation) onAllocationUpdate(editingAllocation); setEditingAllocation(null); }}
-                    className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px]"
-                >
-                    Save Changes
-                </button>
-             </div>
           </div>
         )}
       </Modal>
@@ -904,36 +920,48 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
         onClose={() => setIsAddModalOpen(false)}
         title="New Booking"
         maxWidth="max-w-md"
+        footer={
+          <div className="flex gap-4 w-full">
+            <div className="flex-1" />
+            <button 
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+                Cancel
+            </button>
+            <button 
+                form="new-booking-form"
+                type="submit"
+                disabled={processing}
+                className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
+            >
+                {processing ? 'Creating...' : 'Create Booking'}
+            </button>
+          </div>
+        }
       >
-        <form onSubmit={handleSaveNewAllocation} className="space-y-6">
+        <form id="new-booking-form" onSubmit={handleSaveNewAllocation} className="space-y-6">
            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Project</label>
-              <select 
-                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  value={allocForm.projectId}
-                  onChange={e => setAllocForm({...allocForm, projectId: e.target.value})}
-                  required
-              >
-                  <option value="">Select a project...</option>
-                  {projects.filter(p => p.status === 'Active').map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-              </select>
+              <SearchableSelect
+                label="Project"
+                placeholder="Select a project..."
+                options={projects.filter(p => p.status === 'Active').map(p => ({ id: p.id, label: p.name }))}
+                selectedIds={allocForm.projectId ? [allocForm.projectId] : []}
+                multi={false}
+                onChange={(ids) => setAllocForm({...allocForm, projectId: ids[0] || ''})}
+              />
            </div>
 
            <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Staff Member</label>
-              <select 
-                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  value={allocForm.staffId}
-                  onChange={e => setAllocForm({...allocForm, staffId: e.target.value})}
-                  required
-              >
-                  <option value="">Select staff...</option>
-                  {activeStaff.map(s => (
-                      <option key={s.id} value={s.id}>{s.fullName}</option>
-                  ))}
-              </select>
+              <SearchableSelect
+                label="Staff Member"
+                placeholder="Select staff..."
+                options={activeStaff.map(s => ({ id: s.id, label: s.fullName, subLabel: s.jobTitle }))}
+                selectedIds={allocForm.staffId ? [allocForm.staffId] : []}
+                multi={false}
+                onChange={(ids) => setAllocForm({...allocForm, staffId: ids[0] || ''})}
+              />
            </div>
 
            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -993,24 +1021,6 @@ export const ResourceTimeline: React.FC<ResourceTimelineProps> = ({
                   <option value="Productive">Productive (Billable)</option>
                   <option value="Investment">Investment (Non-Billable)</option>
               </select>
-           </div>
-
-           <div className="flex gap-4 pt-8 border-t border-gray-100">
-              <div className="flex-1" />
-              <button 
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-              >
-                  Cancel
-              </button>
-              <button 
-                  type="submit"
-                  disabled={processing}
-                  className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
-              >
-                  {processing ? 'Creating...' : 'Create Booking'}
-              </button>
            </div>
         </form>
       </Modal>

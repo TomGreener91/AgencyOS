@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { Card } from '../components/Shared/UI/Card';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
@@ -7,6 +8,7 @@ import { Client, ClientType, Sector, Engagement, Project, Permission } from '../
 import { Plus, Search, Building2, Mail, User, X } from 'lucide-react';
 import { LoadingScreen } from '../components/Shared/UI/LoadingScreen';
 import { Modal } from '../components/Shared/UI/Modal';
+import { SearchableSelect } from '../components/Shared/UI/SearchableSelect';
 
 interface CRMPageProps {
   onClientClick?: (clientId: string) => void;
@@ -97,37 +99,41 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
   if (loading) return <LoadingScreen message="Loading client directory..." />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Client Directory</h2>
-          <p className="text-gray-500">Manage your clients, prospects, and professional network</p>
-        </div>
-        
-        <div className="flex gap-2 w-full sm:w-auto">
-          {canAddClient && (
-            <button 
-              onClick={() => setIsModalOpen(true)}
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center whitespace-nowrap w-full sm:w-auto"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Entity
-            </button>
-          )}
-        </div>
-      </div>
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Client Directory</h2>
+              <p className="text-gray-500">Manage your clients, prospects, and professional network</p>
+            </div>
+            
+            <div className="flex gap-2 w-full sm:w-auto">
+              {canAddClient && (
+                <button 
+                  onClick={() => setIsModalOpen(true)}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center whitespace-nowrap w-full sm:w-auto"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Entity
+                </button>
+              )}
+            </div>
+          </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-        <input 
-          type="text" 
-          placeholder="Search clients..." 
-          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      </div>
-
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <input 
+              type="text" 
+              placeholder="Search clients..." 
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </div>
+      }
+    >
       {filteredClients.length === 0 ? (
         <div className="text-center py-12 bg-gray-50 rounded-lg border border-dashed border-gray-200">
            <p className="text-gray-500">No clients found.</p>
@@ -175,8 +181,27 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
         onClose={() => setIsModalOpen(false)}
         title="Add CRM Entity"
         maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-3">
+            <button 
+              type="button" 
+              onClick={() => setIsModalOpen(false)}
+              className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+            >
+              Cancel
+            </button>
+            <button 
+              form="add-client-form"
+              type="submit" 
+              disabled={processing}
+              className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
+            >
+              {processing ? 'Creating...' : 'Add to Network'}
+            </button>
+          </div>
+        }
       >
-            <form onSubmit={handleAddClient} className="space-y-6">
+            <form id="add-client-form" onSubmit={handleAddClient} className="space-y-6">
               <div>
                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Entity Type</label>
                  <div className="flex gap-4">
@@ -221,13 +246,13 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Industry Sector</label>
-                <select 
-                  className="w-full bg-gray-50 border-none rounded-2xl px-4 py-3 font-medium focus:ring-2 focus:ring-blue-500 outline-none transition-all"
-                  value={newClientSector}
-                  onChange={e => setNewClientSector(e.target.value)}
-                >
-                  {sectors.filter(s => !s.archived).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
+                <SearchableSelect
+                  options={sectors.filter(s => !s.archived).map(s => ({ id: s.id, label: s.name }))}
+                  selectedIds={newClientSector ? [newClientSector] : []}
+                  onChange={ids => setNewClientSector(ids[0] || '')}
+                  placeholder="Select Sector..."
+                  multi={false}
+                />
               </div>
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Primary Contact Email</label>
@@ -243,24 +268,8 @@ export const CRMPage: React.FC<CRMPageProps> = ({ onClientClick, permissions }) 
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-3 pt-8 border-t border-gray-100">
-                <button 
-                  type="button" 
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  disabled={processing}
-                  className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
-                >
-                  {processing ? 'Creating...' : 'Add to Network'}
-                </button>
-              </div>
             </form>
       </Modal>
-    </div>
+    </PageLayout>
   );
 };

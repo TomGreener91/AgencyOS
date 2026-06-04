@@ -143,21 +143,29 @@ const App: React.FC = () => {
     if (page !== 'client-detail') setSelectedClientId(null);
     if (page !== 'quote-review') setSelectedQuoteId(null);
     setIsSidebarOpen(false); 
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleManageProject = (projectId: string) => {
     setSelectedProjectId(projectId);
     setCurrentPage('project-detail');
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleManageClient = (clientId: string) => {
     setSelectedClientId(clientId);
     setCurrentPage('client-detail');
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const handleReviewQuote = (quoteId: string) => {
     setSelectedQuoteId(quoteId);
     setCurrentPage('quote-review');
+    const main = document.querySelector('main');
+    if (main) main.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const userRole = React.useMemo(() => {
@@ -252,7 +260,7 @@ const App: React.FC = () => {
       case 'dashboard': return hasAccess('dashboard') ? <DashboardPage onNavigateToProject={handleManageProject} permissions={userRole} /> : renderAccessDenied();
       case 'crm': return hasAccess('crm') ? <CRMPage onClientClick={handleManageClient} permissions={userRole} /> : renderAccessDenied();
       case 'engagements': return hasAccess('engagements') ? <EngagementsPage permissions={userRole} /> : renderAccessDenied();
-      case 'projects': return hasAccess('projects') ? <ProjectsPage onNavigateToProject={handleManageProject} permissions={userRole} /> : renderAccessDenied();
+      case 'projects': return hasAccess('projects') ? <ProjectsPage onManageProject={handleManageProject} permissions={userRole} /> : renderAccessDenied();
       
       case 'project-detail': 
         return selectedProjectId 

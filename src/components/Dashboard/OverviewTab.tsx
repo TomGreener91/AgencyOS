@@ -1,12 +1,14 @@
 
 import React, { useMemo } from 'react';
 import { Card } from '../Shared/UI/Card';
+import { StatCard } from '../Shared/UI/StatCard';
 import { Badge } from '../Shared/UI/Badge';
 import { Project, Client, Allocation, Team, Staff, LeaveRequest, Region, Office, StaffHistory, Quote } from '../../types';
 import { CheckCircle, Activity, FileQuestion, Trophy, Users, MapPin, TrendingUp } from 'lucide-react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend, BarChart, CartesianGrid, XAxis, YAxis, Bar } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { getWorkingDaysCount, getStaffNetCapacity } from '../../utils/dashboardUtils';
 import { calculateApprovedProjectBudget } from '../../utils/projectUtils';
+import { useState } from 'react';
 
 interface OverviewTabProps {
   projects: Project[];
@@ -31,6 +33,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   showResources = true
 }) => {
   
+  const [revenueDistributionMode, setRevenueDistributionMode] = useState<'value' | 'projects'>('value');
+
   // --- Filtering & Stats Logic ---
   const { stats, filteredProjects } = useMemo(() => {
     const start = new Date(startDate);
@@ -139,18 +143,27 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     return { utilization, regionCounts, teamCounts, totalHeadcount: currentHeadcount };
   }, [staff, teams, regions, offices, allocations, startDate, endDate, leaveRequests, staffHistory]);
 
-  const revenueByClient = clients.map(c => ({
-    name: c.name,
-    value: filteredProjects
-        .filter(p => p.clientId === c.id)
-        .reduce((acc, p) => {
-            if (p.status === 'Closed' && p.closureType !== 'Won') return acc;
-            const isSecure = p.status === 'Active' || p.status === 'Closed';
-            const projectQuotes = quotes.filter(q => q.projectId === p.id);
-            const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
-            return acc + (isSecure ? approvedBudget : (p.estimatedBudgetValue || 0));
-        }, 0)
-  })).filter(d => d.value > 0);
+  const revenueByClient = useMemo(() => {
+    return clients.map(c => {
+      const clientProjects = filteredProjects.filter(p => p.clientId === c.id);
+      
+      const value = clientProjects.reduce((acc, p) => {
+          if (p.status === 'Closed' && p.closureType !== 'Won') return acc;
+          const isSecure = p.status === 'Active' || p.status === 'Closed';
+          const projectQuotes = quotes.filter(q => q.projectId === p.id);
+          const approvedBudget = calculateApprovedProjectBudget(projectQuotes);
+          return acc + (isSecure ? approvedBudget : (p.estimatedBudgetValue || 0));
+      }, 0);
+
+      const projectCount = clientProjects.filter(p => !(p.status === 'Closed' && p.closureType !== 'Won')).length;
+
+      return {
+        name: c.name,
+        value,
+        projectCount
+      };
+    }).filter(d => revenueDistributionMode === 'value' ? d.value > 0 : d.projectCount > 0);
+  }, [clients, filteredProjects, quotes, revenueDistributionMode]);
 
   const COLORS = ['#0ea5e9', '#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981'];
 
@@ -158,49 +171,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     <>
       {showFinancials && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="flex items-center p-4 border-l-4 border-l-green-500">
-            <div className="p-3 bg-green-50 rounded-full mr-4">
-              <CheckCircle className="w-6 h-6 text-green-600" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Revenue Delivered</p>
-              <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueDelivered?.toLocaleString()}</h4>
-              <span className="text-xs text-gray-400">Closed Won</span>
-            </div>
-          </Card>
-          
-          <Card className="flex items-center p-4 border-l-4 border-l-blue-500">
-            <div className="p-3 bg-blue-50 rounded-full mr-4">
-              <Activity className="w-6 h-6 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Revenue Active</p>
-              <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueActive?.toLocaleString()}</h4>
-              <span className="text-xs text-gray-400">In Progress</span>
-            </div>
-          </Card>
-  
-          <Card className="flex items-center p-4 border-l-4 border-l-amber-500">
-            <div className="p-3 bg-amber-50 rounded-full mr-4">
-              <FileQuestion className="w-6 h-6 text-amber-600" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Revenue Quoted</p>
-              <h4 className="text-2xl font-bold text-gray-900">£{stats.revenueQuoted?.toLocaleString()}</h4>
-              <span className="text-xs text-gray-400">Pipeline Est.</span>
-            </div>
-          </Card>
-  
-          <Card className="flex items-center p-4 border-l-4 border-l-purple-500">
-            <div className="p-3 bg-purple-50 rounded-full mr-4">
-              <Trophy className="w-6 h-6 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Win / Loss Ratio</p>
-              <h4 className="text-2xl font-bold text-gray-900">{winRatio}%</h4>
-              <span className="text-xs text-gray-400">{stats.wonCount} Won / {stats.lostCount} Lost</span>
-            </div>
-          </Card>
+          <StatCard
+             color="green"
+
+             icon={CheckCircle}
+             title="Revenue Delivered"
+             value={`£${stats.revenueDelivered?.toLocaleString()}`}
+             subtitle="Closed Won"
+          />
+          <StatCard
+             color="blue"
+
+             icon={Activity}
+             title="Revenue Active"
+             value={`£${stats.revenueActive?.toLocaleString()}`}
+             subtitle="In Progress"
+          />
+          <StatCard
+             color="amber"
+
+             icon={FileQuestion}
+             title="Revenue Quoted"
+             value={`£${stats.revenueQuoted?.toLocaleString()}`}
+             subtitle="Pipeline Est."
+          />
+          <StatCard
+             color="purple"
+
+             icon={Trophy}
+             title="Win / Loss Ratio"
+             value={`${winRatio}%`}
+             subtitle={`${stats.wonCount} Won / ${stats.lostCount} Lost`}
+          />
         </div>
       )}
 
@@ -276,20 +278,42 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
       {showFinancials && (
         <Card title="Revenue Distribution" className="lg:col-span-2">
+            <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 p-1 rounded-lg inline-flex">
+                    <button 
+                        onClick={() => setRevenueDistributionMode('value')}
+                        className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${revenueDistributionMode === 'value' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        By Value
+                    </button>
+                    <button 
+                        onClick={() => setRevenueDistributionMode('projects')}
+                        className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${revenueDistributionMode === 'projects' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                    >
+                        By Projects
+                    </button>
+                </div>
+            </div>
           {revenueByClient.length > 0 ? (
           <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={revenueByClient} layout="vertical" margin={{ left: 20 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} />
-                  <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="name" width={100} tick={{fontSize: 12}} />
-                  <Tooltip formatter={(value) => `£${Number(value)?.toLocaleString()}`} />
-                  <Bar dataKey="value" fill="#0ea5e9" radius={[0, 4, 4, 0]} barSize={20}>
+              <PieChart>
+                  <Pie
+                    data={revenueByClient}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={2}
+                    dataKey={revenueDistributionMode === 'value' ? 'value' : 'projectCount'}
+                  >
                   {revenueByClient.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
-                  </Bar>
-              </BarChart>
+                  </Pie>
+                  <Tooltip formatter={(value) => revenueDistributionMode === 'value' ? `£${Number(value)?.toLocaleString()}` : `${value} Projects`} />
+                  <Legend />
+              </PieChart>
               </ResponsiveContainer>
           </div>
           ) : (

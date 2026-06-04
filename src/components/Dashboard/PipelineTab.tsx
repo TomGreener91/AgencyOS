@@ -54,6 +54,7 @@ export const PipelineTab: React.FC<PipelineTabProps> = ({ projects, clients, quo
                 <tr 
                     key={p.id} 
                     className="hover:bg-gray-50 cursor-pointer transition-colors"
+                    onClick={() => onNavigateToProject && onNavigateToProject(p.id)}
                 >
                     <td className="px-4 py-3 font-medium text-gray-900">{p.name}</td>
                     <td className="px-4 py-3">

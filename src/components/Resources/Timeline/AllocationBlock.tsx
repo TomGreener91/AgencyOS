@@ -15,7 +15,7 @@ interface AllocationBlockProps {
   periodStart: Date;
   timelineEnd: Date;
   onClick: (alloc: Allocation) => void;
-  onResizeEnd: (allocId: string, startDiff: number, endDiff: number) => void;
+  onResizeEnd: (allocId: string, startDiff: number, endDiff: number) => Promise<void>;
   isOverlay?: boolean;
   readOnly?: boolean;
 }
@@ -76,11 +76,14 @@ export const AllocationBlock: React.FC<AllocationBlockProps> = ({
     
     const handleMouseMove = (moveEvent: MouseEvent) => {
       const delta = moveEvent.clientX - resizeStartX.current;
+      const daysMoved = Math.round(delta / pxPerDay);
+      const snappedDelta = daysMoved * pxPerDay;
+      
       if (type === 'end') {
-        setTempWidth(Math.max(pxPerDay, initialWidth.current + delta));
+        setTempWidth(Math.max(pxPerDay, initialWidth.current + snappedDelta));
       } else {
-        const newLeft = initialLeft.current + delta;
-        const newWidth = initialWidth.current - delta;
+        const newLeft = initialLeft.current + snappedDelta;
+        const newWidth = initialWidth.current - snappedDelta;
         if (newWidth >= pxPerDay) {
           setTempLeft(newLeft);
           setTempWidth(newWidth);
@@ -88,17 +91,21 @@ export const AllocationBlock: React.FC<AllocationBlockProps> = ({
       }
     };
 
-    const handleMouseUp = (upEvent: MouseEvent) => {
+    const handleMouseUp = async (upEvent: MouseEvent) => {
       const delta = upEvent.clientX - resizeStartX.current;
       const daysDiff = Math.round(delta / pxPerDay);
+
+      if (daysDiff !== 0) {
+        try {
+          await onResizeEnd(allocation.id, type === 'start' ? daysDiff : 0, type === 'end' ? daysDiff : 0);
+        } catch (error) {
+          console.error("Failed to update allocation on resize", error);
+        }
+      }
 
       setResizing(null);
       setTempWidth(null);
       setTempLeft(null);
-
-      if (daysDiff !== 0) {
-        onResizeEnd(allocation.id, type === 'start' ? daysDiff : 0, type === 'end' ? daysDiff : 0);
-      }
       
       // Small delay to prevent the click event from firing
       setTimeout(() => {

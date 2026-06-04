@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageLayout } from '../components/Shared/Layout/PageLayout';
 import { Card } from '../components/Shared/UI/Card';
+import { StatCard } from '../components/Shared/UI/StatCard';
 import { Badge } from '../components/Shared/UI/Badge';
 import { dataService } from '../services/dataService';
 import { HardwareItem, Office, Staff, HardwareType, HardwareCondition, Permission } from '../types';
@@ -135,13 +137,12 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
             const existingArchived = hardware.find(h => h.archived && h.serialNumber !== 'N/A' && h.serialNumber?.toLowerCase() === formData.serialNumber?.toLowerCase());
             
             if (existingArchived) {
-                if (window.confirm(`An archived hardware item with serial "${existingArchived.serialNumber}" already exists. Restore it?`)) {
-                    await dataService.updateHardware({ ...existingArchived, ...commonData, archived: false });
-                    const latest = await dataService.getHardware();
-                    setHardware(latest);
-                    setIsModalOpen(false);
-                    return;
-                }
+                // Auto restore
+                await dataService.updateHardware({ ...existingArchived, ...commonData, archived: false });
+                const latest = await dataService.getHardware();
+                setHardware(latest);
+                setIsModalOpen(false);
+                return;
             }
 
             const newItem: HardwareItem = {
@@ -209,7 +210,6 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
       if (processing) return;
       const item = hardware.find(h => h.id === id);
       const isArchiving = !item?.archived;
-      if (!window.confirm(`Are you sure you want to ${isArchiving ? 'archive' : 'restore'} this hardware item?`)) return;
       
       setProcessing(true);
       try {
@@ -262,97 +262,98 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
   if (loading) return <LoadingScreen message="Loading inventory..." />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">Hardware Inventory</h2>
-          <p className="text-gray-500">Track and manage office equipment.</p>
-        </div>
-        <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-lg shrink-0">
-               <span className="text-xs font-medium text-gray-600">Show Archived</span>
-               <button 
-                 onClick={() => setShowArchived(!showArchived)}
-                 className={`w-10 h-5 rounded-full transition-colors relative ${showArchived ? 'bg-blue-600' : 'bg-gray-300'}`}
-               >
-                  <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${showArchived ? 'translate-x-5' : ''}`} />
-               </button>
+    <PageLayout
+      header={
+        <div className="space-y-4">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Hardware Inventory</h2>
+              <p className="text-gray-500">Track and manage office equipment.</p>
             </div>
-            {canAdd && (
-                <button 
-                    type="button"
-                    onClick={handleOpenAdd}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center shadow-sm"
+            <div className="flex flex-col md:flex-row gap-3 w-full md:w-auto">
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-100 rounded-lg shrink-0">
+                   <span className="text-xs font-medium text-gray-600">Show Archived</span>
+                   <button 
+                     onClick={() => setShowArchived(!showArchived)}
+                     className={`w-10 h-5 rounded-full transition-colors relative ${showArchived ? 'bg-blue-600' : 'bg-gray-300'}`}
+                   >
+                      <div className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full transition-transform ${showArchived ? 'translate-x-5' : ''}`} />
+                   </button>
+                </div>
+                {canAdd && (
+                    <button 
+                        type="button"
+                        onClick={handleOpenAdd}
+                        className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center justify-center shadow-sm"
+                    >
+                        <Plus className="w-4 h-4 mr-2" /> Add Hardware
+                    </button>
+                )}
+            </div>
+          </div>
+          
+          {/* Filter Bar */}
+          <div className="flex flex-col sm:flex-row gap-4 bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
+             <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <input 
+                    type="text" 
+                    placeholder="Search name or serial..." 
+                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+             </div>
+             <div className="flex items-center border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 min-w-[150px]">
+                <Filter className="w-4 h-4 text-gray-500 mr-2" />
+                <select 
+                    className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer w-full"
+                    value={filterOffice}
+                    onChange={e => setFilterOffice(e.target.value)}
                 >
-                    <Plus className="w-4 h-4 mr-2" /> Add Hardware
-                </button>
-            )}
+                    <option value="All">All Offices</option>
+                    {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+             </div>
+             <div className="flex items-center border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 min-w-[150px]">
+                <Filter className="w-4 h-4 text-gray-500 mr-2" />
+                <select 
+                    className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer w-full"
+                    value={filterType}
+                    onChange={e => setFilterType(e.target.value)}
+                >
+                    <option value="All">All Types</option>
+                    <option value="Laptop">Laptop</option>
+                    <option value="Monitor">Monitor</option>
+                    <option value="Phone">Phone</option>
+                    <option value="Tablet">Tablet</option>
+                    <option value="Accessory">Accessory</option>
+                </select>
+             </div>
+          </div>
         </div>
-      </div>
-
+      }
+    >
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="flex items-center p-4 border-l-4 border-l-blue-500">
-              <div className="bg-blue-50 p-3 rounded-full mr-4"><Monitor className="w-6 h-6 text-blue-600" /></div>
-              <div>
-                  <div className="text-2xl font-bold text-gray-900">{stats.total}</div>
-                  <div className="text-xs text-gray-500 font-medium uppercase">Total Assets</div>
-              </div>
-          </Card>
-          <Card className="flex items-center p-4 border-l-4 border-l-green-500">
-              <div className="bg-green-50 p-3 rounded-full mr-4"><Check className="w-6 h-6 text-green-600" /></div>
-              <div>
-                  <div className="text-2xl font-bold text-gray-900">{stats.available}</div>
-                  <div className="text-xs text-gray-500 font-medium uppercase">Available</div>
-              </div>
-          </Card>
-          <Card className="flex items-center p-4 border-l-4 border-l-amber-500">
-              <div className="bg-amber-50 p-3 rounded-full mr-4"><LogOut className="w-6 h-6 text-amber-600" /></div>
-              <div>
-                  <div className="text-2xl font-bold text-gray-900">{stats.checkedOut}</div>
-                  <div className="text-xs text-gray-500 font-medium uppercase">Checked Out</div>
-              </div>
-          </Card>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="flex flex-col sm:flex-row gap-4 bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
-         <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
-            <input 
-                type="text" 
-                placeholder="Search name or serial..." 
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-            />
-         </div>
-         <div className="flex items-center border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 min-w-[150px]">
-            <Filter className="w-4 h-4 text-gray-500 mr-2" />
-            <select 
-                className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer w-full"
-                value={filterOffice}
-                onChange={e => setFilterOffice(e.target.value)}
-            >
-                <option value="All">All Offices</option>
-                {offices.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-         </div>
-         <div className="flex items-center border border-gray-300 rounded-lg px-3 py-2 bg-gray-50 min-w-[150px]">
-            <Filter className="w-4 h-4 text-gray-500 mr-2" />
-            <select 
-                className="bg-transparent border-none text-sm font-medium text-gray-700 focus:ring-0 cursor-pointer w-full"
-                value={filterType}
-                onChange={e => setFilterType(e.target.value)}
-            >
-                <option value="All">All Types</option>
-                <option value="Laptop">Laptop</option>
-                <option value="Monitor">Monitor</option>
-                <option value="Phone">Phone</option>
-                <option value="Tablet">Tablet</option>
-                <option value="Accessory">Accessory</option>
-            </select>
-         </div>
+          <StatCard
+             icon={Monitor}
+             color="blue"
+             title="Total Assets"
+             value={stats.total}
+          />
+          <StatCard
+             icon={Check}
+             color="green"
+             title="Available"
+             value={stats.available}
+          />
+          <StatCard
+             icon={LogOut}
+             color="amber"
+             title="Checked Out"
+             value={stats.checkedOut}
+          />
       </div>
 
       {/* Hardware List */}
@@ -479,8 +480,27 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
         onClose={() => setIsModalOpen(false)}
         title={editingItem ? 'Edit Hardware' : 'Add Hardware'}
         maxWidth="max-w-md"
+        footer={
+          <div className="flex justify-end gap-3 w-full">
+              <button 
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+              <button 
+                form="hardware-form"
+                disabled={processing} 
+                type="submit" 
+                className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
+              >
+                  {processing ? 'Saving...' : (editingItem ? 'Save Changes' : 'Register Hardware')}
+              </button>
+          </div>
+        }
       >
-          <form onSubmit={handleSave} className="space-y-6">
+          <form id="hardware-form" onSubmit={handleSave} className="space-y-6">
               <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Item Name</label>
                   <input 
@@ -569,22 +589,6 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
                       onChange={e => setFormData({...formData, purchaseDate: e.target.value})}
                   />
               </div>
-              <div className="flex justify-end gap-3 pt-6 border-t border-gray-100">
-                  <button 
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="px-6 py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    disabled={processing} 
-                    type="submit" 
-                    className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-bold hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] disabled:opacity-50"
-                  >
-                      {processing ? 'Saving...' : (editingItem ? 'Save Changes' : 'Register Hardware')}
-                  </button>
-              </div>
           </form>
       </Modal>
 
@@ -594,31 +598,33 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
         onClose={() => setIsCheckOutModalOpen(false)}
         title="Check Out Asset"
         maxWidth="max-w-sm"
+        footer={
+          <div className="flex flex-col gap-3 w-full">
+              <button 
+                form="checkout-hardware-form"
+                type="submit" 
+                className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center transition-all active:scale-[0.98]"
+              >
+                  <LogOut className="w-4 h-4 mr-2" /> Confirm Assignment
+              </button>
+              <button 
+                type="button"
+                onClick={() => setIsCheckOutModalOpen(false)} 
+                className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+          </div>
+        }
       >
           {selectedItem && (
-            <form onSubmit={handleConfirmCheckOut} className="space-y-6">
+            <form id="checkout-hardware-form" onSubmit={handleConfirmCheckOut} className="space-y-6">
                 <div className="p-4 bg-blue-50/50 rounded-2xl text-sm text-blue-900 border border-blue-100 font-medium">
                     You are checking out <strong className="font-black underline">{selectedItem.name}</strong>.
                 </div>
                 
                 <div className="text-xs font-bold text-gray-400 uppercase tracking-widest leading-relaxed">
                     This asset will be registered to your professional profile: <strong className="text-gray-900">{currentUser.fullName}</strong>.
-                </div>
-
-                <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
-                    <button 
-                      type="submit" 
-                      className="w-full py-4 bg-blue-600 text-white rounded-2xl font-black hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center"
-                    >
-                        <LogOut className="w-4 h-4 mr-2" /> Confirm Assignment
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={() => setIsCheckOutModalOpen(false)} 
-                      className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                    >
-                      Cancel
-                    </button>
                 </div>
             </form>
           )}
@@ -630,9 +636,27 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
         onClose={() => setIsCheckInModalOpen(false)}
         title="Return Hardware"
         maxWidth="max-w-sm"
+        footer={
+          <div className="flex flex-col gap-3 w-full">
+              <button 
+                form="checkin-hardware-form"
+                type="submit" 
+                className="w-full py-4 bg-green-600 text-white rounded-2xl font-black hover:bg-green-700 shadow-xl shadow-green-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center"
+              >
+                  <Check className="w-4 h-4 mr-2" /> Complete Return
+              </button>
+              <button 
+                type="button"
+                onClick={() => setIsCheckInModalOpen(false)}
+                className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
+              >
+                Cancel
+              </button>
+          </div>
+        }
       >
           {selectedItem && (
-            <form onSubmit={handleCheckIn} className="space-y-6">
+            <form id="checkin-hardware-form" onSubmit={handleCheckIn} className="space-y-6">
                 <div className="p-4 bg-green-50/50 rounded-2xl text-sm text-green-900 border border-green-100 font-medium">
                     Returning <strong className="font-black underline">{selectedItem.name}</strong> to office inventory.
                 </div>
@@ -649,26 +673,10 @@ export const HardwarePage: React.FC<HardwarePageProps> = ({ currentUser, permiss
                     </select>
                     <p className="text-[10px] text-gray-400 mt-2 font-bold uppercase tracking-tight">Select office where asset was left</p>
                 </div>
-
-                <div className="flex flex-col gap-3 pt-6 border-t border-gray-100">
-                    <button 
-                      type="submit" 
-                      className="w-full py-4 bg-green-600 text-white rounded-2xl font-black hover:bg-green-700 shadow-xl shadow-green-100 transition-all uppercase tracking-widest text-[10px] flex items-center justify-center"
-                    >
-                        <Check className="w-4 h-4 mr-2" /> Complete Return
-                    </button>
-                    <button 
-                      type="button"
-                      onClick={() => setIsCheckInModalOpen(false)}
-                      className="w-full py-3 text-gray-400 font-bold hover:text-gray-600 transition-colors uppercase tracking-widest text-[10px]"
-                    >
-                      Cancel
-                    </button>
-                </div>
             </form>
           )}
       </Modal>
 
-    </div>
+    </PageLayout>
   );
 };
