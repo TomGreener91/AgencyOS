@@ -1,0 +1,151 @@
+import type { RouteRecordRaw } from 'vue-router';
+import { createRouter, createWebHistory } from 'vue-router';
+import { useAuthStore } from '@/stores/auth.store';
+import type { PermissionId } from '@/types';
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean;
+    standalone?: boolean;
+    permission?: PermissionId;
+    navKey?: string;
+    title?: string;
+  }
+}
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    redirect: { name: 'my-data' },
+  },
+  {
+    path: '/login',
+    name: 'login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { public: true, standalone: true, title: 'Sign In' },
+  },
+  {
+    path: '/access-denied',
+    name: 'access-denied',
+    component: () => import('@/views/AccessDeniedView.vue'),
+    meta: { standalone: false, title: 'Access Denied' },
+  },
+  {
+    path: '/my-data',
+    name: 'my-data',
+    component: () => import('@/views/MyDataView.vue'),
+    meta: { permission: 'my_data', title: 'My Data' },
+  },
+  {
+    path: '/dashboard',
+    name: 'dashboard',
+    component: () => import('@/views/DashboardView.vue'),
+    meta: { permission: 'dashboard', title: 'Dashboard' },
+  },
+  {
+    path: '/crm',
+    name: 'crm',
+    component: () => import('@/views/CrmView.vue'),
+    meta: { permission: 'crm', title: 'CRM' },
+  },
+  {
+    path: '/crm/:clientId',
+    name: 'client-detail',
+    component: () => import('@/views/ClientDetailView.vue'),
+    meta: { permission: 'crm', navKey: 'crm', title: 'Client Details' },
+  },
+  {
+    path: '/engagements',
+    name: 'engagements',
+    component: () => import('@/views/EngagementsView.vue'),
+    meta: { permission: 'engagements', title: 'Engagements' },
+  },
+  {
+    path: '/projects',
+    name: 'projects',
+    component: () => import('@/views/ProjectsView.vue'),
+    meta: { permission: 'projects', title: 'Projects' },
+  },
+  {
+    path: '/projects/:projectId',
+    name: 'project-detail',
+    component: () => import('@/views/ProjectDetailView.vue'),
+    meta: { permission: 'projects', navKey: 'projects', title: 'Project Details' },
+  },
+  {
+    path: '/quotes/:quoteId/review',
+    name: 'quote-review',
+    component: () => import('@/views/ClientQuoteReviewView.vue'),
+    meta: { permission: 'projects', standalone: true, title: 'Quote Review' },
+  },
+  {
+    path: '/resources',
+    name: 'resources',
+    component: () => import('@/views/ResourceView.vue'),
+    meta: { permission: 'resources', title: 'Resourcing' },
+  },
+  {
+    path: '/hardware',
+    name: 'hardware',
+    component: () => import('@/views/HardwareView.vue'),
+    meta: { permission: 'hardware', title: 'Hardware' },
+  },
+  {
+    path: '/leave',
+    name: 'leave',
+    component: () => import('@/views/LeaveView.vue'),
+    meta: { permission: 'leave', title: 'Leave' },
+  },
+  {
+    path: '/admin',
+    name: 'admin',
+    component: () => import('@/views/AdminView.vue'),
+    meta: { permission: 'admin', title: 'Admin' },
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: { name: 'my-data' },
+  },
+];
+
+export const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes,
+  scrollBehavior(_to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    return { top: 0 };
+  },
+});
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore();
+  await authStore.waitForAuthReady();
+
+  if (!to.meta.public && !authStore.currentUser) {
+    return {
+      name: 'login',
+      query:
+        to.fullPath && to.fullPath !== '/my-data' && to.fullPath !== '/'
+          ? { redirect: to.fullPath }
+          : undefined,
+    };
+  }
+
+  if (to.name === 'login' && authStore.currentUser) {
+    const redirectTarget =
+      typeof to.query.redirect === 'string' &&
+      to.query.redirect.startsWith('/') &&
+      !to.query.redirect.startsWith('//')
+        ? to.query.redirect
+        : null;
+    return redirectTarget ?? { name: 'my-data' };
+  }
+
+  if (to.meta.permission && !authStore.hasAccess(to.meta.permission)) {
+    return { name: 'access-denied' };
+  }
+
+  return true;
+});
+
+export default router;

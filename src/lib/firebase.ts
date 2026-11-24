@@ -1,17 +1,15 @@
-
 import { initializeApp, getApp, getApps } from 'firebase/app';
-import { 
-  getAuth, 
-  GoogleAuthProvider, 
-  signInWithPopup, 
-  onAuthStateChanged, 
-  User, 
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  EmailAuthProvider,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  type Auth,
+  type UserCredential,
 } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -21,28 +19,32 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
 
-// Secondary app instance for Admin actions (creating users without logging out)
-export const getAdminAuth = () => {
+/**
+ * Returns a secondary Firebase Auth instance so admins can provision accounts without signing out.
+ */
+export const getAdminAuth = (): Auth => {
   const adminAppName = 'firebase-admin-app';
-  const adminApp = getApps().find(a => a.name === adminAppName) || initializeApp(firebaseConfig, adminAppName);
+  const adminApp =
+    getApps().find((existing) => existing.name === adminAppName) ??
+    initializeApp(firebaseConfig, adminAppName);
   return getAuth(adminApp);
 };
 
-export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
-export const loginWithEmail = (email: string, pass: string) => signInWithEmailAndPassword(auth, email, pass);
-export { createUserWithEmailAndPassword, sendPasswordResetEmail };
-export const logOut = () => auth.signOut();
+/**
+ * Initiates interactive Google OAuth sign-in via popup.
+ */
+export const signInWithGoogle = (): Promise<UserCredential> =>
+  signInWithPopup(auth, googleProvider);
 
-// Connection Test as requested in system instructions
-async function testConnection() {
-  try {
-    // We use a dummy doc to test. Note: This might fail if rules are strictly denying 'test' collection,
-    // but the system instruction says call getFromServer to test the connection.
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if(error instanceof Error && error.message.includes('the client is offline')) {
-      console.error("Please check your Firebase configuration.");
-    }
-  }
-}
-testConnection();
+/**
+ * Signs in a staff member with email and password credentials.
+ */
+export const loginWithEmail = (email: string, password: string): Promise<UserCredential> =>
+  signInWithEmailAndPassword(auth, email, password);
+
+/**
+ * Signs out the active Firebase user session.
+ */
+export const logOut = (): Promise<void> => auth.signOut();
+
+export { createUserWithEmailAndPassword, sendPasswordResetEmail };
