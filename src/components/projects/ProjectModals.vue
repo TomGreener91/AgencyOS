@@ -111,6 +111,13 @@
         <input :id="editNameId" v-model="editForm.name" type="text" required class="input-base" />
       </label>
 
+      <OrgUnitPicker
+        :model-value="editForm.clientId || undefined"
+        label="Organisation"
+        required
+        @update:model-value="(id) => (editForm.clientId = id ?? '')"
+      />
+
       <label :for="editDescId" class="block">
         <span class="label-base">Description</span>
         <textarea :id="editDescId" v-model="editForm.description" rows="3" class="input-base" />
@@ -374,6 +381,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import type {
     EditProjectPayload,
@@ -438,6 +446,7 @@
 
   const editForm = ref<EditProjectPayload>({
     name: '',
+    clientId: '',
     description: '',
     startDate: props.defaultToday,
     dueDate: '',
@@ -471,6 +480,7 @@
       editProjectError.value = null;
       editForm.value = {
         name: props.project.name,
+        clientId: props.project.clientId,
         description: props.project.description,
         startDate: props.project.startDate,
         dueDate: props.project.dueDate ?? '',

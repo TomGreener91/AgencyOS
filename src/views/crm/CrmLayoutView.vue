@@ -1,7 +1,11 @@
 <template>
   <AppPageLayout>
     <template #header>
-      <AppPageHeader title="CRM" description="Relationships, organisations and opportunities." />
+      <AppPageHeader title="CRM" description="Relationships, organisations and opportunities.">
+        <template #actions>
+          <CrmGlobalSearch />
+        </template>
+      </AppPageHeader>
 
       <nav aria-label="CRM sections" class="mt-4 flex flex-wrap gap-1 border-b border-slate-200">
         <RouterLink
@@ -29,6 +33,7 @@
 <script setup lang="ts">
   import { computed } from 'vue';
   import { RouterLink, RouterView, useRoute } from 'vue-router';
+  import CrmGlobalSearch from '@/components/crm/CrmGlobalSearch.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import { CRM_NAV } from '@/constants/crmNav';

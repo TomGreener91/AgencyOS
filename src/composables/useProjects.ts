@@ -4,21 +4,8 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Client, Project, ProjectStatus, Quote } from '@/types';
 import { parseLocalDate } from '@/utils/date';
-import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { calculateApprovedProjectBudget } from '@/utils/project';
-
-export interface NewProjectPayload {
-  name: string;
-  clientId: string;
-  description: string;
-  startDate: string;
-  dueDate: string;
-  estimatedBudgetValue: number;
-  defaultUpliftMultiplier: number;
-  color: string;
-  isExternal: boolean;
-}
 
 const STATUS_PRIORITY: Record<ProjectStatus, number> = {
   Active: 1,
@@ -39,7 +26,6 @@ export const useProjects = () => {
   const clients = ref<Client[]>([]);
   const quotes = ref<Quote[]>([]);
   const loading = ref(true);
-  const processing = ref(false);
   const searchTerm = ref('');
   const statusFilter = ref<'All' | ProjectStatus>('All');
 
@@ -115,60 +101,10 @@ export const useProjects = () => {
   });
 
   /**
-   * Validates and creates a new project in the Lead stage.
+   * Adds a project created elsewhere (e.g. the create modal) to the top of the list.
    */
-  const createProject = async (
-    payload: NewProjectPayload,
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!canCreateProject.value) {
-      return { ok: false, error: 'You do not have permission to create projects.' };
-    }
-    if (processing.value) {
-      return { ok: false, error: 'Another operation is in progress.' };
-    }
-    if (!payload.name.trim()) {
-      return { ok: false, error: 'Project name is required.' };
-    }
-    if (!payload.clientId) {
-      return { ok: false, error: 'Please select a client.' };
-    }
-    if (!payload.startDate) {
-      return { ok: false, error: 'Start date is required.' };
-    }
-
-    processing.value = true;
-    try {
-      const budget = Number.isFinite(payload.estimatedBudgetValue)
-        ? Math.max(0, payload.estimatedBudgetValue)
-        : 0;
-      const uplift =
-        Number.isFinite(payload.defaultUpliftMultiplier) && payload.defaultUpliftMultiplier >= 1
-          ? payload.defaultUpliftMultiplier
-          : 1.6;
-
-      const created: Project = {
-        id: createEntityId('prj'),
-        clientId: payload.clientId,
-        name: payload.name.trim(),
-        description: payload.description.trim(),
-        status: 'Lead',
-        startDate: payload.startDate,
-        dueDate: payload.dueDate || '',
-        estimatedBudgetValue: budget,
-        defaultUpliftMultiplier: uplift,
-        color: payload.color || '#3b82f6',
-        isExternal: payload.isExternal,
-      };
-      await dataService.addProject(created);
-      projects.value = [created, ...projects.value];
-      toastStore.success(`Launched project "${created.name}".`);
-      return { ok: true };
-    } catch (err: unknown) {
-      logger.error('Failed to create project:', err);
-      return { ok: false, error: 'Unable to create project. Please try again.' };
-    } finally {
-      processing.value = false;
-    }
+  const addProject = (project: Project): void => {
+    projects.value = [project, ...projects.value];
   };
 
   const clearFilters = (): void => {
@@ -181,12 +117,11 @@ export const useProjects = () => {
     clientLookup,
     filteredProjects,
     loading,
-    processing,
     searchTerm,
     statusFilter,
     canCreateProject,
     getProjectBudget,
-    createProject,
+    addProject,
     clearFilters,
   };
 };

@@ -29,6 +29,7 @@ import { calculateApprovedProjectBudget, calculateQuoteValues } from '@/utils/pr
 
 export interface EditProjectPayload {
   name: string;
+  clientId: string;
   description: string;
   startDate: string;
   dueDate: string;
@@ -376,11 +377,13 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     if (!payload.name.trim() || !payload.startDate) {
       return { ok: false, error: 'Project name and start date are required.' };
     }
+    if (!payload.clientId) return { ok: false, error: 'Please select an organisation.' };
 
     processing.value = true;
     try {
       const updated: Project = {
         ...project.value,
+        clientId: payload.clientId,
         name: payload.name.trim(),
         description: payload.description.trim(),
         startDate: payload.startDate,
@@ -393,6 +396,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         isExternal: payload.isExternal,
       };
       await dataService.updateProject(updated);
+      if (updated.clientId !== project.value.clientId) {
+        client.value = (await dataService.getClientById(updated.clientId)) ?? null;
+      }
       project.value = updated;
       toastStore.success('Project details updated.');
       return { ok: true };
