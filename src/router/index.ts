@@ -77,7 +77,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/crm/touchpoints',
     name: 'crm-touchpoints',
-    component: () => import('@/views/EngagementsView.vue'),
+    component: () => import('@/views/crm/TouchpointsView.vue'),
     meta: { permission: 'engagements', navKey: 'crm', title: 'Touchpoints' },
   },
   {

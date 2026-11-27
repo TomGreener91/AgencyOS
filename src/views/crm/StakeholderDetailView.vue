@@ -121,6 +121,24 @@
           :latest="stakeholder.latestScore"
           :editable="canEdit"
         />
+        <AppCard title="Touchpoint History">
+          <template v-if="canLog" #action>
+            <button
+              type="button"
+              class="btn-secondary px-3 py-1.5 text-xs"
+              @click="
+                touchpointLog.open({
+                  stakeholderIds: [stakeholder.id],
+                  clientId: stakeholder.clientId,
+                })
+              "
+            >
+              <MessageSquarePlus class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log Touchpoint</span>
+            </button>
+          </template>
+          <TouchpointTimeline :engagements="personTouchpoints" show-unit :editable="canLog" />
+        </AppCard>
         <AppCard
           title="Playbook"
           description="How to approach this person and what we want from the relationship."
@@ -168,6 +186,7 @@
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
   import RoleHistoryList from '@/components/crm/people/RoleHistoryList.vue';
   import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
+  import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
@@ -215,6 +234,11 @@
       .join('')
       .slice(0, 2)
       .toUpperCase(),
+  );
+  const personTouchpoints = computed(() =>
+    crmStore.engagements
+      .filter((e) => e.stakeholderIds?.includes(props.stakeholderId))
+      .sort((a, b) => b.date.localeCompare(a.date)),
   );
   const stageOptions = computed(() =>
     configLists.items('journeyStages', { keepId: stakeholder.value?.journeyStageId }),

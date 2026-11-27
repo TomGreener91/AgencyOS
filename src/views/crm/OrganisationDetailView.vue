@@ -126,6 +126,24 @@
           @create="projectOpen = true"
         />
 
+        <AppCard title="Touchpoint History">
+          <template v-if="canLog" #action>
+            <button
+              type="button"
+              class="btn-secondary px-3 py-1.5 text-xs"
+              @click="touchpointLog.open({ clientId: unit.id })"
+            >
+              <MessageSquarePlus class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Log Touchpoint</span>
+            </button>
+          </template>
+          <TouchpointTimeline
+            :engagements="unitTouchpoints"
+            :show-unit="includeDescendants && children.length > 0"
+            :editable="canLog"
+          />
+        </AppCard>
+
         <AppCard :title="`People (${scopedPeople.length})`" no-padding class="overflow-hidden">
           <template v-if="canEdit" #action>
             <button
@@ -252,6 +270,7 @@
   import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
+  import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppTagAlerts from '@/components/shared/tags/AppTagAlerts.vue';
@@ -270,6 +289,7 @@
   import type { Client } from '@/types';
   import type { CrmPeriod } from '@/utils/date';
   import { formatDate } from '@/utils/format';
+  import { filterTouchpoints } from '@/utils/touchpointFilters';
 
   const props = defineProps<{ clientId: string }>();
 
@@ -322,6 +342,13 @@
         }
       : { to: { name: 'crm-organisations' }, label: 'Back to Organisations' };
   });
+  const unitTouchpoints = computed(() =>
+    filterTouchpoints(
+      crmStore.engagements,
+      { scope: props.clientId, subUnits: includeDescendants.value },
+      { index: crmStore.orgIndex },
+    ),
+  );
   const scopedPeople = computed(() =>
     crmStore.stakeholders
       .filter((s) => !s.archived && scopeIds.value.has(s.clientId))

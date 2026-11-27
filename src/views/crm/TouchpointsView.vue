@@ -1,0 +1,295 @@
+<template>
+  <AppPageLayout>
+    <template #header>
+      <AppPageHeader
+        title="CRM"
+        description="Every logged touchpoint across people and organisations."
+      >
+        <template #actions>
+          <button
+            v-if="canLog"
+            type="button"
+            class="btn-primary group"
+            @click="touchpointLog.open()"
+          >
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Log Touchpoint</span>
+          </button>
+        </template>
+      </AppPageHeader>
+      <CrmTabs />
+
+      <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div class="flex flex-col gap-2 md:flex-row md:items-center">
+          <label :for="`${id}-q`" class="relative block flex-1">
+            <span class="sr-only">Search touchpoints</span>
+            <Search
+              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
+            <input
+              :id="`${id}-q`"
+              type="text"
+              placeholder="Search subject or notes..."
+              class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+              :value="filters.q ?? ''"
+              @input="setFilter('q', ($event.target as HTMLInputElement).value || undefined)"
+            />
+          </label>
+          <button
+            type="button"
+            class="btn-secondary group"
+            :aria-expanded="panelOpen"
+            :aria-controls="`${id}-panel`"
+            @click="panelOpen = !panelOpen"
+          >
+            <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+            <span>Filters</span>
+            <span
+              v-if="chips.length"
+              class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+              >{{ chips.length }}</span
+            >
+          </button>
+        </div>
+        <div
+          v-if="panelOpen"
+          :id="`${id}-panel`"
+          class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-3"
+        >
+          <div class="space-y-1">
+            <OrgUnitPicker
+              :model-value="filters.scope"
+              label="Within organisation"
+              placeholder="Any organisation"
+              @update:model-value="(v) => setFilter('scope', v)"
+            />
+            <label
+              v-if="filters.scope"
+              :for="`${id}-sub`"
+              class="flex items-center gap-2 text-xs text-slate-600"
+            >
+              <input
+                :id="`${id}-sub`"
+                type="checkbox"
+                class="h-3.5 w-3.5 rounded border-slate-300"
+                :checked="filters.subUnits !== false"
+                @change="setFilter('subUnits', ($event.target as HTMLInputElement).checked)"
+              />
+              Include sub-units
+            </label>
+          </div>
+          <AppSearchableSelect
+            label="Type"
+            :options="options.touchpointTypes"
+            :model-value="filters.typeIds ?? []"
+            placeholder="Any type"
+            @update:model-value="(v) => setFilter('typeIds', v)"
+          />
+          <AppSearchableSelect
+            label="Our team"
+            :options="options.staff"
+            :model-value="filters.staffIds ?? []"
+            placeholder="Anyone"
+            @update:model-value="(v) => setFilter('staffIds', v)"
+          />
+          <AppSearchableSelect
+            label="With"
+            :options="peopleOptions"
+            :model-value="filters.stakeholderIds ?? []"
+            placeholder="Anyone"
+            @update:model-value="(v) => setFilter('stakeholderIds', v)"
+          />
+          <label :for="`${id}-from`" class="block">
+            <span class="label-base">From</span>
+            <input
+              :id="`${id}-from`"
+              type="date"
+              class="input-base"
+              :value="filters.from ?? ''"
+              @change="setFilter('from', ($event.target as HTMLInputElement).value || undefined)"
+            />
+          </label>
+          <label :for="`${id}-to`" class="block">
+            <span class="label-base">To</span>
+            <input
+              :id="`${id}-to`"
+              type="date"
+              class="input-base"
+              :value="filters.to ?? ''"
+              @change="setFilter('to', ($event.target as HTMLInputElement).value || undefined)"
+            />
+          </label>
+          <label :for="`${id}-open`" class="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              :id="`${id}-open`"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300"
+              :checked="Boolean(filters.openNextStep)"
+              @change="
+                setFilter('openNextStep', ($event.target as HTMLInputElement).checked || undefined)
+              "
+            />
+            Only with an open next step
+          </label>
+        </div>
+      </div>
+    </template>
+
+    <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading touchpoints..." />
+    <template v-else>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm font-medium text-slate-600">
+          {{ results.length }} touchpoint{{ results.length === 1 ? '' : 's' }}
+        </p>
+        <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
+      </div>
+      <AppCard no-padding class="overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-start text-sm">
+            <thead
+              class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase"
+            >
+              <tr>
+                <th scope="col" class="w-32 px-6 py-4 text-start">Date</th>
+                <th scope="col" class="w-48 px-6 py-4 text-start">Organisation</th>
+                <th scope="col" class="w-32 px-6 py-4 text-start">Type</th>
+                <th scope="col" class="px-6 py-4 text-start">Subject / Notes</th>
+                <th scope="col" class="w-48 px-6 py-4 text-start">With</th>
+                <th scope="col" class="w-40 px-6 py-4 text-start">Internal Team</th>
+                <th v-if="canLog" scope="col" class="w-20 px-6 py-4 text-end">
+                  <span class="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="results.length === 0">
+                <td colspan="7" class="p-8 text-center text-sm text-slate-600">
+                  No touchpoints found.
+                </td>
+              </tr>
+              <tr v-for="eng in results" :key="eng.id" class="group hover:bg-slate-50">
+                <td class="px-6 py-4 align-top whitespace-nowrap text-slate-700">
+                  <div class="flex items-center gap-1.5">
+                    <Calendar class="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <span>{{ formatDate(eng.date) }}</span>
+                  </div>
+                </td>
+                <td class="px-6 py-4 align-top font-bold text-slate-900">
+                  <RouterLink
+                    v-if="eng.clientId"
+                    :to="{ name: 'client-detail', params: { clientId: eng.clientId } }"
+                    class="crumb-link"
+                    :title="pathOf(eng.clientId, orgIndex)"
+                  >
+                    {{ orgIndex.byId.get(eng.clientId)?.name ?? 'Unknown' }}
+                  </RouterLink>
+                </td>
+                <td class="px-6 py-4 align-top">
+                  <AppBadge variant="neutral">{{ typeName(eng.typeId) }}</AppBadge>
+                </td>
+                <td class="px-6 py-4 align-top">
+                  <p class="font-bold text-slate-900">{{ eng.subject }}</p>
+                  <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
+                  <NextStepItem
+                    v-if="eng.nextStep"
+                    class="mt-2"
+                    :step="eng.nextStep"
+                    :target="{ kind: 'touchpoint', id: eng.id }"
+                    :can-complete="canLog"
+                  />
+                </td>
+                <td class="px-6 py-4 align-top text-xs text-slate-700">
+                  <template v-for="(person, i) in eng.stakeholderIds ?? []" :key="person">
+                    <RouterLink
+                      :to="{ name: 'crm-person', params: { stakeholderId: person } }"
+                      class="crumb-link font-medium"
+                      >{{ stakeholderLookup.get(person)?.fullName ?? 'Unknown' }}</RouterLink><span
+                      v-if="
+                        i < (eng.stakeholderIds?.length ?? 0) - 1 ||
+                        eng.externalAttendeeNames.length
+                      "
+                      >,
+                    </span>
+                  </template>
+                  <span>{{ eng.externalAttendeeNames.join(', ') }}</span>
+                </td>
+                <td class="px-6 py-4 align-top">
+                  <div class="flex -space-x-2 overflow-hidden">
+                    <span
+                      v-for="member in eng.internalAttendeeIds"
+                      :key="member"
+                      :title="staffName(member)"
+                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-xs font-bold text-slate-700"
+                    >
+                      {{ (staffName(member) ?? '?').slice(0, 1).toUpperCase() }}
+                    </span>
+                  </div>
+                </td>
+                <td v-if="canLog" class="px-6 py-4 text-end align-top">
+                  <button
+                    type="button"
+                    class="btn-ghost p-1.5"
+                    :aria-label="`Edit ${eng.subject}`"
+                    @click="touchpointLog.openEdit(eng.id)"
+                  >
+                    <Edit2 class="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </AppCard>
+    </template>
+  </AppPageLayout>
+</template>
+
+<script setup lang="ts">
+  import { Calendar, Edit2, MessageSquarePlus, Search, SlidersHorizontal } from 'lucide-vue-next';
+  import { storeToRefs } from 'pinia';
+  import { computed, ref, useId } from 'vue';
+  import { RouterLink } from 'vue-router';
+  import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
+  import CrmTabs from '@/components/crm/CrmTabs.vue';
+  import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
+  import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
+  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { useTouchpointList } from '@/composables/useTouchpointList';
+  import { useAuthStore } from '@/stores/auth.store';
+  import { useConfigListsStore } from '@/stores/configLists.store';
+  import { useCrmStore } from '@/stores/crm.store';
+  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
+  import { formatDate } from '@/utils/format';
+  import { pathOf } from '@/utils/orgTree';
+
+  const id = useId();
+  const crmStore = useCrmStore();
+  const { orgIndex, stakeholderLookup, stakeholders } = storeToRefs(crmStore);
+  const configLists = useConfigListsStore();
+  const touchpointLog = useTouchpointLogStore();
+  const authStore = useAuthStore();
+  const options = useCrmFilterOptions('touchpoint');
+  const { staffName } = useStakeholderLabels();
+  const { filters, setFilter, clearAll, results, chips, removeChip } = useTouchpointList();
+  const panelOpen = ref(false);
+
+  const canLog = computed(
+    () =>
+      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+  );
+  const typeName = (typeId?: string): string =>
+    (typeId && configLists.lookup('touchpointTypes').get(typeId)?.name) || 'Touchpoint';
+  const peopleOptions = computed(() =>
+    stakeholders.value
+      .filter((s) => !s.archived)
+      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) })),
+  );
+</script>
