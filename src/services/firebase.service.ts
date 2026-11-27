@@ -15,6 +15,7 @@ import {
   type DocumentReference,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
+import { CONFIG_LIST_KEYS } from '@/config/configLists';
 import { db, storage } from '@/lib/firebase';
 import type {
   IDataProvider,
@@ -25,6 +26,8 @@ import type {
 import type {
   Allocation,
   Client,
+  ConfigItem,
+  ConfigListKey,
   Engagement,
   HardwareItem,
   LeaveAllowance,
@@ -38,6 +41,8 @@ import type {
   QuoteTemplate,
   Region,
   Sector,
+  SettingsDocKey,
+  SettingsDocs,
   Staff,
   StaffHistory,
   StaffRole,
@@ -136,7 +141,16 @@ export class FirebaseDataProvider implements IDataProvider {
       'leave',
       'rate_card',
     ];
-    const configSubCollections = ['sectors', 'regions', 'offices', 'teams', 'permissions', 'roles'];
+    const configSubCollections = [
+      'sectors',
+      'regions',
+      'offices',
+      'teams',
+      'permissions',
+      'roles',
+      ...CONFIG_LIST_KEYS,
+      'settings',
+    ];
     const deepCollections = [
       'quotes',
       'versions',
@@ -1234,6 +1248,81 @@ export class FirebaseDataProvider implements IDataProvider {
     );
   }
 
+  // --- Config lists & settings ---
+
+  /**
+   * Lists every item (including archived) of an admin-managed config list.
+   */
+  async getConfigList(key: ConfigListKey): Promise<ConfigItem[]> {
+    return this.handleCommand(
+      getDocs(collection(db, 'configurations', 'master', key)).then((s) =>
+        s.docs.map((d) => d.data() as ConfigItem),
+      ),
+      'list',
+      `configurations/master/${key}`,
+    );
+  }
+
+  /**
+   * Creates or overwrites a config list item.
+   */
+  async saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem> {
+    await this.handleCommand(
+      setDoc(doc(db, 'configurations', 'master', key, item.id), this.sanitizeRecord(item)),
+      'save',
+      `configurations/master/${key}/${item.id}`,
+    );
+    return item;
+  }
+
+  /**
+   * Archives or restores a config list item without deleting it.
+   */
+  async archiveConfigItem(key: ConfigListKey, id: string, archived: boolean): Promise<void> {
+    await this.handleCommand(
+      updateDoc(doc(db, 'configurations', 'master', key, id), { archived }),
+      'update',
+      `configurations/master/${key}/${id}`,
+    );
+  }
+
+  /**
+   * Persists a new item order for a config list in one batch.
+   */
+  async reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void> {
+    const ops: BatchOp[] = orderedIds.map((id, index) => ({
+      type: 'set',
+      ref: doc(db, 'configurations', 'master', key, id),
+      data: { order: index + 1 },
+      merge: true,
+    }));
+    await this.handleCommand(this.commitChunkedOps(ops), 'reorder', `configurations/master/${key}`);
+  }
+
+  /**
+   * Reads a workspace settings document, if it exists.
+   */
+  async getSettingsDoc<K extends SettingsDocKey>(key: K): Promise<SettingsDocs[K] | undefined> {
+    return this.handleCommand(
+      getDoc(doc(db, 'configurations', 'master', 'settings', key)).then((d) =>
+        d.exists() ? (d.data() as SettingsDocs[K]) : undefined,
+      ),
+      'get',
+      `configurations/master/settings/${key}`,
+    );
+  }
+
+  /**
+   * Overwrites a workspace settings document.
+   */
+  async saveSettingsDoc<K extends SettingsDocKey>(key: K, value: SettingsDocs[K]): Promise<void> {
+    await this.handleCommand(
+      setDoc(doc(db, 'configurations', 'master', 'settings', key), this.sanitizeRecord(value)),
+      'save',
+      `configurations/master/settings/${key}`,
+    );
+  }
+
   // --- Roles ---
 
   /**
@@ -1453,6 +1542,25 @@ export class FirebaseDataProvider implements IDataProvider {
           data: this.sanitizeRecord(item),
         });
       }
+    }
+
+    for (const [key, items] of Object.entries(data.CONFIG_LISTS ?? {})) {
+      for (const item of items ?? []) {
+        ops.push({
+          type: 'set',
+          ref: doc(db, 'configurations', 'master', key, item.id),
+          data: this.sanitizeRecord(item),
+        });
+      }
+    }
+
+    for (const [key, value] of Object.entries(data.SETTINGS ?? {})) {
+      if (!value) continue;
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'configurations', 'master', 'settings', key),
+        data: this.sanitizeRecord(value),
+      });
     }
 
     if (data.QUOTES) {

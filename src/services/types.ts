@@ -1,6 +1,10 @@
 import type {
   Allocation,
   Client,
+  ConfigItem,
+  ConfigListKey,
+  SettingsDocKey,
+  SettingsDocs,
   Engagement,
   HardwareItem,
   LeaveAllowance,
@@ -51,6 +55,8 @@ export interface SeedDataset {
   PROJECT_EXPENSES?: ProjectExpense[];
   STAFF_HISTORY?: StaffHistory[];
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
+  CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
+  SETTINGS?: Partial<SettingsDocs>;
 }
 
 export interface IDataProvider {
@@ -142,6 +148,14 @@ export interface IDataProvider {
   updateQuote(quote: Quote): Promise<Quote>;
   approveQuoteAndActivateProject(quote: Quote, project: Project): Promise<void>;
   getQuoteTemplates(): Promise<QuoteTemplate[]>;
+
+  // Config lists & settings
+  getConfigList(key: ConfigListKey): Promise<ConfigItem[]>;
+  saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem>;
+  archiveConfigItem(key: ConfigListKey, id: string, archived: boolean): Promise<void>;
+  reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void>;
+  getSettingsDoc<K extends SettingsDocKey>(key: K): Promise<SettingsDocs[K] | undefined>;
+  saveSettingsDoc<K extends SettingsDocKey>(key: K, value: SettingsDocs[K]): Promise<void>;
 
   // Roles
   getRoles(date: string): Promise<StaffRole[]>;
