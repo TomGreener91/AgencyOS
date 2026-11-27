@@ -96,7 +96,7 @@
     next: { stakeholderId: string; type: StakeholderConnectionType; note?: string }[],
   ) => {
     const self = stakeholderLookup.value.get(props.stakeholderId);
-    if (self) await crmStore.saveStakeholder({ ...self, connections: next });
+    if (self) await crmStore.saveStakeholder({ ...self, connections: next }, ['connections']);
   };
 
   const add = async (): Promise<void> => {

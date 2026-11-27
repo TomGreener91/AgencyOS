@@ -56,20 +56,30 @@ export const deleteTouchpoint = async (id: string, ctx: CrmContext): Promise<Crm
 };
 
 /**
- * Saves a person, stamping audit fields and role history.
+ * Saves a person, stamping audit fields and role history; edits write only profile fields (or just `fields`).
  */
 export const saveStakeholderRecord = async (
   next: Stakeholder,
   ctx: CrmContext,
+  fields?: readonly (keyof Stakeholder)[],
 ): Promise<Stakeholder> => {
   const now = ctx.now().toISOString();
   const prev = ctx.stakeholders.get(next.id);
-  const planned = planStakeholderSave(
-    prev,
-    prev ? next : { ...next, createdAt: now, createdBy: ctx.currentStaffId },
-    now,
+  if (!prev) {
+    const created = planStakeholderSave(
+      undefined,
+      { ...next, createdAt: now, createdBy: ctx.currentStaffId },
+      now,
+    );
+    await dataService.saveStakeholder(created);
+    return created;
+  }
+  const planned = planStakeholderSave(prev, next, now);
+  const roleHistoryChanged = planned.roleHistory !== next.roleHistory;
+  await dataService.updateStakeholder(
+    planned,
+    fields && [...fields, 'updatedAt', ...(roleHistoryChanged ? (['roleHistory'] as const) : [])],
   );
-  await dataService.saveStakeholder(planned);
   return planned;
 };
 

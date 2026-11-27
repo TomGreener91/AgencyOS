@@ -17,6 +17,14 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { CONFIG_LIST_KEYS } from '@/config/configLists';
 import { db, storage } from '@/lib/firebase';
+import {
+  clientUpdate,
+  DELETE_FIELD,
+  scoreWrites,
+  stakeholderActivityUpdate,
+  stakeholderProfileUpdate,
+  type UpdatePayload,
+} from '@/services/crmWriteOps';
 import type {
   IDataProvider,
   SeedDataset,
@@ -62,7 +70,14 @@ import { logger } from '@/utils/logger';
 const BATCH_WRITE_LIMIT = 450;
 
 type BatchOp =
-  | { type: 'set'; ref: DocumentReference; data: Record<string, unknown>; merge?: boolean }
+  | {
+      type: 'set';
+      ref: DocumentReference;
+      data: Record<string, unknown>;
+      merge?: boolean;
+      mergeFields?: string[];
+    }
+  | { type: 'update'; ref: DocumentReference; data: Record<string, unknown> }
   | { type: 'delete'; ref: DocumentReference };
 
 /**
@@ -106,6 +121,14 @@ export class FirebaseDataProvider implements IDataProvider {
     return (this.sanitizeValue(obj) as Record<string, unknown>) ?? {};
   }
 
+  private toFirestoreUpdate<T>(payload: UpdatePayload<T>): Record<string, unknown> {
+    const result: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(payload)) {
+      result[key] = value === DELETE_FIELD ? deleteField() : this.sanitizeValue(value);
+    }
+    return result;
+  }
+
   private async commitChunkedOps(ops: BatchOp[]): Promise<void> {
     for (let i = 0; i < ops.length; i += BATCH_WRITE_LIMIT) {
       const chunk = ops.slice(i, i + BATCH_WRITE_LIMIT);
@@ -113,6 +136,10 @@ export class FirebaseDataProvider implements IDataProvider {
       for (const op of chunk) {
         if (op.type === 'delete') {
           batch.delete(op.ref);
+        } else if (op.type === 'update') {
+          batch.update(op.ref, op.data);
+        } else if (op.mergeFields) {
+          batch.set(op.ref, op.data, { mergeFields: op.mergeFields });
         } else if (op.merge) {
           batch.set(op.ref, op.data, { merge: true });
         } else {
@@ -256,9 +283,8 @@ export class FirebaseDataProvider implements IDataProvider {
    * Updates an existing CRM client document.
    */
   async updateClient(client: Client): Promise<Client> {
-    const sanitized = this.sanitizeRecord(client);
     await this.handleCommand(
-      updateDoc(doc(db, 'clients', client.id), sanitized),
+      updateDoc(doc(db, 'clients', client.id), this.toFirestoreUpdate(clientUpdate(client))),
       'update',
       `clients/${client.id}`,
     );
@@ -320,12 +346,30 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Creates or overwrites a stakeholder record.
+   * Creates a stakeholder record.
    */
   async saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder> {
     await this.handleCommand(
       setDoc(doc(db, 'stakeholders', stakeholder.id), this.sanitizeRecord(stakeholder)),
       'save',
+      `stakeholders/${stakeholder.id}`,
+    );
+    return stakeholder;
+  }
+
+  /**
+   * Updates a person's profile fields (or only the given ones) without touching scores, activity or stage.
+   */
+  async updateStakeholder(
+    stakeholder: Stakeholder,
+    fields?: readonly (keyof Stakeholder)[],
+  ): Promise<Stakeholder> {
+    await this.handleCommand(
+      updateDoc(
+        doc(db, 'stakeholders', stakeholder.id),
+        this.toFirestoreUpdate(stakeholderProfileUpdate(stakeholder, fields)),
+      ),
+      'update',
       `stakeholders/${stakeholder.id}`,
     );
     return stakeholder;
@@ -380,13 +424,20 @@ export class FirebaseDataProvider implements IDataProvider {
    * Appends a score snapshot and stores it as the subject's latest score in one batch.
    */
   async addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void> {
-    const coll = this.scoreCollection(subject);
-    const data = this.sanitizeRecord(snapshot);
-    const ops: BatchOp[] = [
-      { type: 'set', ref: doc(db, coll, subjectId, 'scores', snapshot.id), data },
-      { type: 'set', ref: doc(db, coll, subjectId), data: { latestScore: data }, merge: true },
-    ];
-    await this.handleCommand(this.commitChunkedOps(ops), 'score', `${coll}/${subjectId}`);
+    const ops = scoreWrites(subject, subjectId, snapshot).map<BatchOp>((write) => {
+      const [coll, id, ...rest] = write.path;
+      return {
+        type: 'set',
+        ref: doc(db, coll, id, ...rest),
+        data: this.sanitizeRecord(write.data),
+        ...(write.mergeFields ? { mergeFields: write.mergeFields } : {}),
+      };
+    });
+    await this.handleCommand(
+      this.commitChunkedOps(ops),
+      'score',
+      `${this.scoreCollection(subject)}/${subjectId}`,
+    );
   }
 
   /**
@@ -417,9 +468,9 @@ export class FirebaseDataProvider implements IDataProvider {
         ref: doc(db, 'engagements', id),
       })),
       ...set.stakeholders.map<BatchOp>((s) => ({
-        type: 'set',
+        type: 'update',
         ref: doc(db, 'stakeholders', s.id),
-        data: this.sanitizeRecord(s),
+        data: this.toFirestoreUpdate(stakeholderActivityUpdate(s)),
       })),
       ...set.stageHistory.map<BatchOp>((entry) => ({
         type: 'set',

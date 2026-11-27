@@ -84,6 +84,10 @@ export interface IDataProvider {
   // CRM relationships
   getStakeholders(): Promise<Stakeholder[]>;
   saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder>;
+  updateStakeholder(
+    stakeholder: Stakeholder,
+    fields?: readonly (keyof Stakeholder)[],
+  ): Promise<Stakeholder>;
   getOpportunities(): Promise<Opportunity[]>;
   saveOpportunity(opportunity: Opportunity): Promise<Opportunity>;
   getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]>;

@@ -24,6 +24,8 @@ import { buildOrgIndex } from '@/utils/orgTree';
 
 export type CrmActionResult = { ok: boolean; error?: string; id?: string };
 
+const STALE_AFTER_MS = 60_000;
+
 const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
   if (items.length === 0) return list;
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -46,6 +48,8 @@ export const useCrmStore = defineStore('crm', () => {
   const isLoaded = ref(false);
   const isLoading = ref(false);
   let loadPromise: Promise<void> | null = null;
+  let loadedAt = 0;
+  let stale = false;
 
   const orgIndex = computed(() => buildOrgIndex(clients.value));
   const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
@@ -108,6 +112,8 @@ export const useCrmStore = defineStore('crm', () => {
       projects.value = p;
       quotes.value = q;
       isLoaded.value = true;
+      loadedAt = Date.now();
+      stale = false;
     } catch (err: unknown) {
       fail('Unable to load CRM data.', err);
     } finally {
@@ -116,10 +122,17 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Loads CRM data once; concurrent callers share the same request.
+   * Marks CRM data as out of date (e.g. after a project or quote changed elsewhere) so the next CRM page reloads it.
+   */
+  const invalidate = (): void => {
+    stale = true;
+  };
+
+  /**
+   * Loads CRM data, reloading it in the background when it is older than a minute or invalidated; concurrent callers share one request.
    */
   const ensureLoaded = async (): Promise<void> => {
-    if (isLoaded.value) return;
+    if (isLoaded.value && !stale && Date.now() - loadedAt < STALE_AFTER_MS) return;
     loadPromise ??= refresh().finally(() => {
       loadPromise = null;
     });
@@ -146,13 +159,16 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates a person, recording role history.
+   * Creates or updates a person, recording role history; pass `fields` to write only those fields.
    */
-  const saveStakeholder = async (next: Stakeholder): Promise<CrmActionResult> => {
+  const saveStakeholder = async (
+    next: Stakeholder,
+    fields?: readonly (keyof Stakeholder)[],
+  ): Promise<CrmActionResult> => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      const saved = await crmService.saveStakeholderRecord(next, ctx);
+      const saved = await crmService.saveStakeholderRecord(next, ctx, fields);
       stakeholders.value = upsert(stakeholders.value, [saved]);
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
@@ -283,6 +299,7 @@ export const useCrmStore = defineStore('crm', () => {
     opportunityLookup,
     engagementLookup,
     ensureLoaded,
+    invalidate,
     refresh,
     saveClient,
     saveStakeholder,

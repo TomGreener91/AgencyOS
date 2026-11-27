@@ -40,7 +40,10 @@ export const useStakeholderDetail = (id: Ref<string>) => {
 
   const patch = async (changes: Partial<Stakeholder>): Promise<void> => {
     if (!stakeholder.value) return;
-    await crmStore.saveStakeholder({ ...stakeholder.value, ...changes });
+    await crmStore.saveStakeholder(
+      { ...stakeholder.value, ...changes },
+      Object.keys(changes) as (keyof Stakeholder)[],
+    );
   };
 
   /** Saves the playbook answers. */
