@@ -124,6 +124,10 @@
     @apply bg-danger focus-visible:ring-danger inline-flex items-center justify-center gap-2 rounded-xl border border-transparent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 motion-safe:active:scale-[0.98];
   }
 
+  .tag-chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap;
+  }
+
   .motion-icon-pop {
     @apply transition-transform duration-150 ease-out motion-safe:group-hover:scale-115 motion-safe:group-focus-visible:scale-115;
   }
