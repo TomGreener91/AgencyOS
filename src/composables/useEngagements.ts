@@ -60,7 +60,7 @@ export const useEngagements = () => {
       return (
         eng.subject.toLowerCase().includes(q) ||
         clientName.toLowerCase().includes(q) ||
-        eng.type.toLowerCase().includes(q)
+        (eng.type ?? '').toLowerCase().includes(q)
       );
     });
   });

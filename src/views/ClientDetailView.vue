@@ -213,7 +213,7 @@
               <div v-for="eng in paginatedEngagements" :key="eng.id" class="relative space-y-2">
                 <div
                   class="absolute -start-[33px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow-sm"
-                  :class="getEngagementIconClass(eng.type)"
+                  :class="getEngagementIconClass(eng.type ?? 'Other')"
                   aria-hidden="true"
                 >
                   <Users v-if="eng.type === 'Meeting'" class="h-3 w-3" />

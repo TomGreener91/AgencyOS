@@ -1,4 +1,13 @@
+import type {
+  NextStep,
+  OrganisationRelationship,
+  ResourceLink,
+  ScoreSnapshot,
+  StageChange,
+} from './crm';
+
 export * from './config';
+export * from './crm';
 
 export type Sector = {
   id: string;
@@ -21,15 +30,27 @@ export type ClientContact = {
 export type Client = {
   id: string;
   name: string;
-  type: ClientType; // New field
+  /** @deprecated replaced by unitTypeId; removed in Task 26 */
+  type?: ClientType;
   sectorId: string;
   contactEmail: string; // Acts as main generic email or personal email
   phone?: string;
   website?: string;
   headquarters?: string;
-  contacts: ClientContact[]; // New field for key contacts
+  /** @deprecated people live in stakeholders; removed in Task 26 */
+  contacts?: ClientContact[];
   status: 'Active' | 'Prospect';
   ownerIds: string[]; // List of Staff IDs who manage this account
+  parentId?: string;
+  unitTypeId?: string;
+  relationship?: OrganisationRelationship;
+  marketId?: string;
+  regionId?: string;
+  tagIds?: string[];
+  latestScore?: ScoreSnapshot;
+  archived?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type EngagementType = 'Meeting' | 'Call' | 'Email' | 'Workshop' | 'Other';
@@ -38,12 +59,24 @@ export type Engagement = {
   id: string;
   clientId: string;
   date: string; // ISO Date
-  type: EngagementType;
+  /** @deprecated replaced by typeId; removed in Task 26 */
+  type?: EngagementType;
   subject: string;
   notes: string;
   internalAttendeeIds: string[];
   externalAttendeeNames: string[];
+  /** @deprecated replaced by nextStep; removed in Task 26 */
   actionItems?: string;
+  typeId?: string;
+  stakeholderIds?: string[];
+  opportunityIds?: string[];
+  nextStep?: NextStep;
+  stageChanges?: StageChange[];
+  links?: ResourceLink[];
+  alertAcknowledged?: boolean;
+  createdAt?: string;
+  createdBy?: string;
+  updatedAt?: string;
 };
 
 // New Location Types
