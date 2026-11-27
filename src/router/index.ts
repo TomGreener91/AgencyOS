@@ -56,7 +56,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'organisations',
         name: 'crm-organisations',
-        component: () => import('@/views/CrmView.vue'),
+        component: () => import('@/views/crm/OrganisationsView.vue'),
         meta: { permission: 'crm', title: 'Organisations' },
       },
       {

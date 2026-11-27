@@ -110,3 +110,29 @@ export const getWorkingDaysCount = (start: Date, end: Date, workingDays?: number
   }
   return count;
 };
+
+export type CrmPeriod = 'week' | 'month' | 'quarter' | 'year';
+
+/**
+ * Returns the calendar week (Monday start), month, quarter or year containing `now`, end-inclusive.
+ */
+export const periodRange = (period: CrmPeriod, now: Date): { start: Date; end: Date } => {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  switch (period) {
+    case 'week': {
+      const start = getMonday(now);
+      const end = addDays(start, 6);
+      end.setHours(23, 59, 59, 999);
+      return { start, end };
+    }
+    case 'month':
+      return { start: new Date(y, m, 1), end: new Date(y, m + 1, 0, 23, 59, 59, 999) };
+    case 'quarter': {
+      const first = m - (m % 3);
+      return { start: new Date(y, first, 1), end: new Date(y, first + 3, 0, 23, 59, 59, 999) };
+    }
+    case 'year':
+      return { start: new Date(y, 0, 1), end: new Date(y, 11, 31, 23, 59, 59, 999) };
+  }
+};
