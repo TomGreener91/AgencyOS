@@ -120,10 +120,14 @@
   };
 
   const provisionAuthUsers = async (): Promise<void> => {
+    const pass = import.meta.env.VITE_DEBUG_ACCOUNT_PASSWORD;
+    if (!import.meta.env.DEV || !pass) {
+      status.value = 'Set VITE_DEBUG_ACCOUNT_PASSWORD in .env to provision debug accounts.';
+      return;
+    }
     provisioning.value = true;
     status.value = 'Provisioning...';
     const adminAuth = getAdminAuth();
-    const pass = 'AgencyOS2026!';
 
     let successCount = 0;
     let errorCount = 0;

@@ -66,7 +66,7 @@
           <span>Email &amp; Password</span>
         </button>
 
-        <div class="border-t border-slate-100 pt-6">
+        <div v-if="showDebugAccounts" class="border-t border-slate-100 pt-6">
           <div class="mb-4 flex items-center justify-center gap-2">
             <div class="h-px flex-1 bg-slate-200" aria-hidden="true" />
             <span class="text-xs font-black tracking-widest text-slate-600 uppercase">
@@ -223,6 +223,9 @@
 
   type LoginMode = 'options' | 'email' | 'forgot';
 
+  const debugAccountPassword = import.meta.env.VITE_DEBUG_ACCOUNT_PASSWORD;
+  const showDebugAccounts = import.meta.env.DEV && Boolean(debugAccountPassword);
+
   const DEBUG_ACCOUNTS = [
     {
       email: 'ron@agency.com',
@@ -330,7 +333,11 @@
     loading.value = true;
     error.value = null;
     authStore.clearAuthError();
-    const pass = 'AgencyOS2026!';
+    if (!showDebugAccounts || !debugAccountPassword) {
+      loading.value = false;
+      return;
+    }
+    const pass = debugAccountPassword;
 
     try {
       await loginWithEmail(debugEmail, pass);
