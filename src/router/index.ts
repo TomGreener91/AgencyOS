@@ -51,7 +51,13 @@ const routes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'crm',
-        redirect: { name: 'crm-organisations' },
+        redirect: { name: 'crm-people' },
+      },
+      {
+        path: 'people',
+        name: 'crm-people',
+        component: () => import('@/views/crm/StakeholdersView.vue'),
+        meta: { permission: 'crm', title: 'People' },
       },
       {
         path: 'organisations',

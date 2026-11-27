@@ -35,11 +35,24 @@ export const useUrlFilters = <T>(schema: FilterSchema<T>, defaults: Partial<T> =
   };
 
   /**
+   * Applies several filter changes in one navigation; undefined values clear their key.
+   */
+  const setFilters = (patch: { [K in keyof T]?: T[K] | undefined }): void => {
+    const next = { ...filters.value };
+    for (const key of Object.keys(patch) as Array<keyof T>) {
+      const value = patch[key];
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+    }
+    write(next);
+  };
+
+  /**
    * Resets every filter to its default.
    */
   const clearAll = (): void => write({ ...defaults });
 
   const activeCount = computed(() => countActiveFilters(filters.value, schema, defaults));
 
-  return { filters, setFilter, clearAll, activeCount };
+  return { filters, setFilter, setFilters, clearAll, activeCount };
 };

@@ -84,6 +84,19 @@
     </section>
 
     <AppTabs v-model="activeTab" :tabs="tabs" label="Organisation sections">
+      <template #people>
+        <div class="mb-3 flex justify-end">
+          <button v-if="canEdit" type="button" class="btn-secondary" @click="personOpen = true">
+            <UserPlus class="h-4 w-4" aria-hidden="true" />
+            <span>Add person</span>
+          </button>
+        </div>
+        <StakeholderTable
+          :stakeholders="scopedPeople"
+          :show-unit="includeDescendants"
+          empty-text="No people recorded here yet."
+        />
+      </template>
       <template #subunits>
         <p v-if="children.length === 0" class="muted">No sub-units.</p>
         <ul v-else class="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
@@ -148,6 +161,11 @@
       :parent-id="unitFormParent"
       @close="unitFormOpen = false"
     />
+    <StakeholderFormModal
+      :is-open="personOpen"
+      :preset-client-id="unit.id"
+      @close="personOpen = false"
+    />
     <ProjectCreateModal
       :is-open="projectOpen"
       :preset-client-id="unit.id"
@@ -157,7 +175,7 @@
 </template>
 
 <script setup lang="ts">
-  import { Briefcase, Edit2, Plus } from 'lucide-vue-next';
+  import { Briefcase, Edit2, Plus, UserPlus } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
@@ -166,6 +184,8 @@
   import OrgAccountMap from '@/components/crm/organisations/OrgAccountMap.vue';
   import OrgRollupCards from '@/components/crm/organisations/OrgRollupCards.vue';
   import OrgUnitFormModal from '@/components/crm/organisations/OrgUnitFormModal.vue';
+  import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
+  import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
@@ -196,6 +216,7 @@
     period,
     rollup,
     alertTagIds,
+    scopeIds,
     canEdit,
     projects,
     saveLinks,
@@ -204,8 +225,9 @@
     useOrganisationHeader(clientId);
   const { canCreateProject } = useProjectCreate();
 
-  const activeTab = ref('subunits');
+  const activeTab = ref('people');
   const tabs = computed(() => [
+    { id: 'people', label: `People (${scopedPeople.value.length})` },
     { id: 'subunits', label: `Sub-units (${children.value.length})` },
     { id: 'projects', label: `Projects (${projects.value.length})` },
     { id: 'links', label: 'Links' },
@@ -215,6 +237,12 @@
   const unitFormTarget = ref<Client | null>(null);
   const unitFormParent = ref<string | undefined>(undefined);
   const projectOpen = ref(false);
+  const personOpen = ref(false);
+  const scopedPeople = computed(() =>
+    crmStore.stakeholders
+      .filter((s) => !s.archived && scopeIds.value.has(s.clientId))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+  );
 
   const openUnitForm = (target: Client | null, parentId?: string): void => {
     unitFormTarget.value = target;

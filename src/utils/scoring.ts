@@ -184,3 +184,12 @@ export const validateScoringModel = (model: ScoringModel): string[] => {
   }
   return errors;
 };
+
+/**
+ * Returns the tier id a snapshot reached on a composite dimension (or its first tier), else 'unscored'.
+ */
+export const tierKeyFor = (snapshot: ScoreSnapshot | undefined, dimensionId?: string): string => {
+  const tiers = snapshot?.tierIds ?? {};
+  const value = dimensionId ? tiers[dimensionId] : Object.values(tiers)[0];
+  return value ?? 'unscored';
+};

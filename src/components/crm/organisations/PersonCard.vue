@@ -17,9 +17,7 @@
       <span v-if="stage" class="tag-chip bg-slate-100 text-slate-700">{{ stage.name }}</span>
       <span v-if="ownerName" class="text-slate-500">· {{ ownerName }}</span>
     </div>
-    <p class="mt-1.5 text-xs text-slate-500">
-      Last touched {{ formatRelativeDays(person.lastTouchpointAt, now).toLowerCase() }}
-    </p>
+    <RecencyIndicator class="mt-1.5" :stakeholder="person" />
   </component>
 </template>
 
@@ -27,13 +25,13 @@
   import { storeToRefs } from 'pinia';
   import { computed } from 'vue';
   import { RouterLink, useRouter } from 'vue-router';
+  import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useSettingsStore } from '@/stores/settings.store';
   import { useStaffStore } from '@/stores/staff.store';
   import type { Stakeholder } from '@/types';
-  import { formatRelativeDays } from '@/utils/format';
 
   const props = defineProps<{ person: Stakeholder }>();
 
@@ -41,7 +39,6 @@
   const configLists = useConfigListsStore();
   const { scoringModel } = storeToRefs(useSettingsStore());
   const { staffList } = storeToRefs(useStaffStore());
-  const now = new Date();
 
   const linkable = computed(() => router.hasRoute('crm-person'));
   const stage = computed(() =>

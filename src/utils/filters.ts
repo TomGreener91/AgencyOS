@@ -70,3 +70,6 @@ export const countActiveFilters = <T>(
   schema: FilterSchema<T>,
   defaults: Partial<T> = {},
 ): number => Object.keys(serializeFilters(filters, schema, defaults)).length;
+
+/** A removable chip describing one active filter value. */
+export type FilterChip = { id: string; key: string; value?: string; label: string };

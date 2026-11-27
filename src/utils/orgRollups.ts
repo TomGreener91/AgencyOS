@@ -4,6 +4,7 @@ import { parseLocalDate } from '@/utils/date';
 import { isInfluenced, stageCategory } from '@/utils/opportunities';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { calculateApprovedProjectBudget } from '@/utils/project';
+import { tierKeyFor } from '@/utils/scoring';
 
 export type RollupData = {
   index: OrgIndex;
@@ -35,12 +36,6 @@ export type OrgRollup = {
 
 const bump = (record: Record<string, number>, key: string): void => {
   record[key] = (record[key] ?? 0) + 1;
-};
-
-const tierKey = (person: Stakeholder, dimensionId?: string): string => {
-  const tiers = person.latestScore?.tierIds ?? {};
-  const value = dimensionId ? tiers[dimensionId] : Object.values(tiers)[0];
-  return value ?? 'unscored';
 };
 
 const inPeriod = (date: string, period?: { start: Date; end: Date }): boolean => {
@@ -84,7 +79,7 @@ export const computeOrgRollup = (
   const peopleByTier: Record<string, number> = {};
   for (const person of people) {
     bump(peopleByStage, person.journeyStageId ?? 'none');
-    bump(peopleByTier, tierKey(person, data.tierDimensionId));
+    bump(peopleByTier, tierKeyFor(person.latestScore, data.tierDimensionId));
   }
 
   let coverage: OrgRollup['coverage'] = null;
