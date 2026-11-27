@@ -1,147 +1,138 @@
 <template>
-  <AppLoader v-if="!crmStore.isLoaded" label="Loading person" />
+  <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading person..." />
 
-  <AppCard v-else-if="!stakeholder">
-    <p class="muted">This person could not be found.</p>
-    <RouterLink :to="{ name: 'crm-people' }" class="btn-secondary mt-3">Back to people</RouterLink>
-  </AppCard>
+  <AppPageLayout v-else-if="!stakeholder">
+    <div class="card-surface p-8 text-center">
+      <p class="mb-4 text-sm font-medium text-slate-600">Person not found.</p>
+      <RouterLink :to="{ name: 'crm-people' }" class="btn-secondary inline-flex">
+        <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+        <span>Back to People</span>
+      </RouterLink>
+    </div>
+  </AppPageLayout>
 
-  <div v-else class="space-y-6">
-    <CrmBreadcrumbs :client-id="stakeholder.clientId" :current="stakeholder.fullName" />
+  <AppPageLayout v-else>
+    <template #header>
+      <div class="mb-4">
+        <RouterLink
+          :to="{ name: 'crm-people' }"
+          class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900"
+        >
+          <ArrowLeft class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+          <span>Back to People</span>
+        </RouterLink>
+      </div>
 
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="space-y-2">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2>{{ stakeholder.fullName }}</h2>
-          <button
-            v-if="canEdit"
-            type="button"
-            class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
-            :aria-pressed="stakeholder.isMainContact"
-            :aria-label="
-              stakeholder.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
-            "
-            @click="toggleMainContact"
+      <div
+        class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center"
+      >
+        <div class="flex items-start gap-4">
+          <div
+            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-xl font-bold text-purple-700"
+            aria-hidden="true"
           >
-            <Star
-              class="motion-icon-wiggle h-5 w-5"
-              :class="
-                stakeholder.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
-              "
-              aria-hidden="true"
-            />
+            {{ initials }}
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1>{{ stakeholder.fullName }}</h1>
+              <button
+                v-if="canEdit"
+                type="button"
+                class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
+                :aria-pressed="stakeholder.isMainContact"
+                :aria-label="
+                  stakeholder.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
+                "
+                :title="stakeholder.isMainContact ? 'Main contact' : 'Mark as main contact'"
+                @click="toggleMainContact"
+              >
+                <Star
+                  class="motion-icon-wiggle h-5 w-5"
+                  :class="
+                    stakeholder.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                  "
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2.5">
+              <span class="text-sm font-medium text-slate-600">{{
+                [stakeholder.jobTitle, unitPath].filter(Boolean).join(' • ')
+              }}</span>
+              <AppBadge v-if="stageLabel" variant="info">{{ stageLabel }}</AppBadge>
+              <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
+              <span
+                v-if="stakeholder.lastTouchpointAt"
+                class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
+              >
+                <Clock class="h-3 w-3" aria-hidden="true" />
+                <span>Last touched: {{ formatDate(stakeholder.lastTouchpointAt) }}</span>
+              </span>
+              <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <label :for="stageId" class="flex items-center gap-2">
+            <span class="text-sm font-medium text-slate-600">Stage</span>
+            <select
+              :id="stageId"
+              class="input-base w-auto bg-slate-50 py-2 font-medium"
+              :value="stakeholder.journeyStageId ?? ''"
+              :disabled="!canEdit"
+              @change="onStageChange(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="" disabled>Not set</option>
+              <option v-for="stage in stageOptions" :key="stage.id" :value="stage.id">
+                {{ stage.name }}
+              </option>
+            </select>
+          </label>
+          <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
+            <Edit2 class="h-4 w-4" aria-hidden="true" />
+            <span>Edit Details</span>
           </button>
-          <AppBadge v-if="stakeholder.isMainContact" variant="warning">Main contact</AppBadge>
-          <AppTagIcons :tag-ids="stakeholder.tagIds" size="md" />
-          <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
-        </div>
-        <p class="muted">
-          {{ [stakeholder.jobTitle, unitPath].filter(Boolean).join(' · ') }}
-          <span v-if="ownerName"> · Owner: {{ ownerName }}</span>
-        </p>
-        <p class="flex flex-wrap gap-3 text-sm">
-          <a
-            v-if="stakeholder.email"
-            :href="`mailto:${stakeholder.email}`"
-            class="crumb-link text-blue-700"
-            >{{ stakeholder.email }}</a
-          >
-          <a
-            v-if="stakeholder.phone"
-            :href="`tel:${stakeholder.phone}`"
-            class="crumb-link text-blue-700"
-            >{{ stakeholder.phone }}</a
-          >
-          <a
-            v-if="stakeholder.profileUrl"
-            :href="stakeholder.profileUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="crumb-link text-blue-700"
-            >Profile</a
-          >
-        </p>
-        <div v-if="tags.length" class="flex flex-wrap gap-1.5">
-          <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
         </div>
       </div>
-      <div class="flex flex-wrap items-end gap-2">
-        <label :for="stageId" class="block">
-          <span class="label-base">Journey stage</span>
-          <select
-            :id="stageId"
-            class="input-base"
-            :value="stakeholder.journeyStageId ?? ''"
-            :disabled="!canEdit"
-            @change="onStageChange(($event.target as HTMLSelectElement).value)"
-          >
-            <option value="" disabled>Not set</option>
-            <option v-for="stage in stageOptions" :key="stage.id" :value="stage.id">
-              {{ stage.name }}
-            </option>
-          </select>
-        </label>
-        <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
-          <Edit2 class="h-4 w-4" aria-hidden="true" />
-          <span>Edit</span>
-        </button>
-      </div>
-    </header>
+    </template>
 
-    <AppTagAlerts :tag-ids="alertTagIds" />
-
-    <div class="grid gap-6 lg:grid-cols-[1fr_22rem]">
-      <AppTabs v-model="activeTab" :tabs="tabs" label="Person sections">
-        <template #playbook>
-          <PlaybookEditor
-            :model-value="stakeholder.playbook"
-            :editable="canEdit"
-            @update:model-value="savePlaybook"
-          />
-        </template>
-        <template #connections>
-          <ConnectionsEditor :stakeholder-id="stakeholder.id" :editable="canEdit" />
-        </template>
-        <template #links>
-          <ResourceLinksEditor
-            :model-value="stakeholder.links"
-            :editable="canEdit"
-            @update:model-value="saveLinks"
-          />
-        </template>
-        <template #roles>
-          <RoleHistoryList :role-history="stakeholder.roleHistory" />
-        </template>
-      </AppTabs>
-
-      <div class="space-y-4">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      <div class="space-y-6 xl:col-span-2">
+        <AppTagAlerts :tag-ids="alertTagIds" />
         <ScoresPanel
           subject="stakeholder"
           :subject-id="stakeholder.id"
           :latest="stakeholder.latestScore"
           :editable="canEdit"
         />
-        <AppCard title="Contact">
-          <dl class="space-y-2 text-sm">
-            <div class="flex justify-between gap-2">
-              <dt class="text-slate-600">Last touched</dt>
-              <dd><RecencyIndicator :stakeholder="stakeholder" /></dd>
-            </div>
-            <div class="flex justify-between gap-2">
-              <dt class="text-slate-600">Frequency</dt>
-              <dd class="font-medium text-slate-800">
-                {{
-                  stakeholder.cadence ? CADENCE_LABELS[stakeholder.cadence] : 'Workspace default'
-                }}
-              </dd>
-            </div>
-            <div v-if="stakeholder.nextStepDueAt" class="flex justify-between gap-2">
-              <dt class="text-slate-600">Next step due</dt>
-              <dd class="font-medium text-slate-800">
-                {{ formatDate(stakeholder.nextStepDueAt) }}
-              </dd>
-            </div>
-          </dl>
+        <AppCard
+          title="Playbook"
+          description="How to approach this person and what we want from the relationship."
+        >
+          <PlaybookEditor
+            :model-value="stakeholder.playbook"
+            :editable="canEdit"
+            @update:model-value="savePlaybook"
+          />
+        </AppCard>
+      </div>
+
+      <div class="space-y-6">
+        <PersonDetailsCard :person="stakeholder" />
+        <AppCard title="Connections">
+          <ConnectionsEditor :stakeholder-id="stakeholder.id" :editable="canEdit" />
+        </AppCard>
+        <AppCard title="Role History">
+          <RoleHistoryList :role-history="stakeholder.roleHistory" />
+        </AppCard>
+        <AppCard title="Links">
+          <ResourceLinksEditor
+            :model-value="stakeholder.links"
+            :editable="canEdit"
+            @update:model-value="saveLinks"
+          />
         </AppCard>
       </div>
     </div>
@@ -151,34 +142,30 @@
       :stakeholder="stakeholder"
       @close="editOpen = false"
     />
-  </div>
+  </AppPageLayout>
 </template>
 
 <script setup lang="ts">
-  import { Edit2, Star } from 'lucide-vue-next';
+  import { ArrowLeft, Clock, Edit2, Star } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
-  import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
+  import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
-  import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import RoleHistoryList from '@/components/crm/people/RoleHistoryList.vue';
   import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
+  import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppTagAlerts from '@/components/shared/tags/AppTagAlerts.vue';
   import AppTagChip from '@/components/shared/tags/AppTagChip.vue';
-  import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import AppLoader from '@/components/shared/ui/AppLoader.vue';
-  import AppTabs from '@/components/shared/ui/AppTabs.vue';
+  import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import { useStakeholderDetail } from '@/composables/useStakeholderDetail';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { ConfigItem } from '@/types';
-  import { CADENCE_LABELS } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
 
   const props = defineProps<{ stakeholderId: string }>();
@@ -187,7 +174,6 @@
   const configLists = useConfigListsStore();
   const stageId = useId();
   const editOpen = ref(false);
-  const activeTab = ref('playbook');
 
   const {
     stakeholder,
@@ -199,11 +185,22 @@
     toggleMainContact,
     setStage,
   } = useStakeholderDetail(toRef(props, 'stakeholderId'));
-  const { staffName } = useStakeholderLabels();
 
-  const ownerName = computed(() => staffName(stakeholder.value?.ownerId));
+  const initials = computed(() =>
+    (stakeholder.value?.fullName ?? '')
+      .split(/\s+/)
+      .map((part) => part[0] ?? '')
+      .join('')
+      .slice(0, 2)
+      .toUpperCase(),
+  );
   const stageOptions = computed(() =>
     configLists.items('journeyStages', { keepId: stakeholder.value?.journeyStageId }),
+  );
+  const stageLabel = computed(() =>
+    stakeholder.value?.journeyStageId
+      ? configLists.lookup('journeyStages').get(stakeholder.value.journeyStageId)?.name
+      : undefined,
   );
   const tags = computed<ConfigItem[]>(() => {
     const lookup = configLists.lookup('tags');
@@ -211,12 +208,6 @@
       .map((tagId) => lookup.get(tagId))
       .filter((t): t is ConfigItem => Boolean(t && !t.archived));
   });
-  const tabs = computed(() => [
-    { id: 'playbook', label: 'Playbook' },
-    { id: 'connections', label: 'Connections' },
-    { id: 'links', label: 'Links' },
-    { id: 'roles', label: 'Role history' },
-  ]);
 
   const onStageChange = (value: string): void => {
     if (value) void setStage(value);

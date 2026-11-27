@@ -17,6 +17,9 @@ export type OrgUnitDraft = {
   regionId?: string;
   status: Client['status'];
   contactEmail: string;
+  phone: string;
+  website: string;
+  headquarters: string;
   ownerIds: string[];
   tagIds: string[];
 };
@@ -43,6 +46,9 @@ export const useOrgUnitForm = () => {
       sectorId: '',
       status: 'Active',
       contactEmail: '',
+      phone: '',
+      website: '',
+      headquarters: '',
       ownerIds: [],
       tagIds: [],
     };
@@ -65,6 +71,9 @@ export const useOrgUnitForm = () => {
           regionId: unit.regionId,
           status: unit.status,
           contactEmail: unit.contactEmail ?? '',
+          phone: unit.phone ?? '',
+          website: unit.website ?? '',
+          headquarters: unit.headquarters ?? '',
           ownerIds: [...unit.ownerIds],
           tagIds: [...(unit.tagIds ?? [])],
         }
@@ -117,6 +126,9 @@ export const useOrgUnitForm = () => {
       regionId: d.regionId,
       status: d.status,
       contactEmail: d.contactEmail.trim(),
+      phone: d.phone.trim() || undefined,
+      website: d.website.trim() || undefined,
+      headquarters: d.headquarters.trim() || undefined,
       ownerIds: d.ownerIds,
       tagIds: d.tagIds,
     };

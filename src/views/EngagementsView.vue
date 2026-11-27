@@ -3,7 +3,10 @@
 
   <AppPageLayout v-else>
     <template #header>
-      <AppPageHeader title="All Engagements" description="History of all client interactions.">
+      <AppPageHeader
+        title="CRM"
+        description="Every logged touchpoint across people and organisations."
+      >
         <template #actions>
           <button v-if="canAddEngagement" type="button" class="btn-primary" @click="openModal">
             <Plus class="h-4 w-4" aria-hidden="true" />
@@ -11,8 +14,9 @@
           </button>
         </template>
       </AppPageHeader>
+      <CrmTabs />
 
-      <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <label :for="searchInputId" class="relative block">
           <span class="sr-only">Search engagements by subject, client, or type</span>
           <Search
@@ -229,6 +233,7 @@
 </template>
 
 <script setup lang="ts">
+  import CrmTabs from '@/components/crm/CrmTabs.vue';
   import { Calendar, CheckCircle, Plus, Search, User } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';

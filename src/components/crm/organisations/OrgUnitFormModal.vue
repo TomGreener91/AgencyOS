@@ -93,6 +93,27 @@
         />
       </label>
 
+      <label :for="`${formId}-phone`" class="block">
+        <span class="label-base">Phone</span>
+        <input :id="`${formId}-phone`" v-model="draft.phone" type="tel" class="input-base" />
+      </label>
+
+      <label :for="`${formId}-web`" class="block">
+        <span class="label-base">Website</span>
+        <input
+          :id="`${formId}-web`"
+          v-model="draft.website"
+          type="text"
+          class="input-base"
+          placeholder="example.org"
+        />
+      </label>
+
+      <label :for="`${formId}-hq`" class="block md:col-span-2">
+        <span class="label-base">Headquarters / address</span>
+        <input :id="`${formId}-hq`" v-model="draft.headquarters" type="text" class="input-base" />
+      </label>
+
       <div class="md:col-span-2">
         <AppSearchableSelect
           v-model="draft.ownerIds"
