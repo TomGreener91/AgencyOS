@@ -30,6 +30,17 @@
       </button>
     </div>
 
+    <div v-if="canLogTouchpoint" class="px-3 pt-6">
+      <button
+        type="button"
+        class="group focus-visible:ring-primary flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-800 focus-visible:ring-2 focus-visible:outline-none"
+        @click="openTouchpointLog"
+      >
+        <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+        <span>Log Touchpoint</span>
+      </button>
+    </div>
+
     <nav aria-label="Primary navigation" class="flex-1 space-y-1 overflow-y-auto px-3 py-6">
       <RouterLink
         v-for="item in menuItems"
@@ -82,6 +93,7 @@
     Calendar,
     LayoutDashboard,
     LogOut,
+    MessageSquarePlus,
     Monitor,
     PieChart,
     Plane,
@@ -95,6 +107,7 @@
   import { RouterLink, useRoute, useRouter } from 'vue-router';
   import { useAuthStore } from '@/stores/auth.store';
   import { useToastStore } from '@/stores/toast.store';
+  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { PermissionId } from '@/types';
   import { logger } from '@/utils/logger';
 
@@ -120,6 +133,16 @@
   const toastStore = useToastStore();
   const { currentUser } = storeToRefs(authStore);
   const signingOut = ref(false);
+
+  const touchpointLog = useTouchpointLogStore();
+  const canLogTouchpoint = computed(
+    () =>
+      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+  );
+  const openTouchpointLog = (): void => {
+    touchpointLog.open();
+    handleNavigate();
+  };
 
   const ALL_MENU_ITEMS: SidebarMenuItem[] = [
     { routeName: 'my-data', label: 'My Data', icon: User, pageId: 'my_data' },

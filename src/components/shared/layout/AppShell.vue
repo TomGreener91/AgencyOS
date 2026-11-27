@@ -29,6 +29,8 @@
 
     <DevOverlay v-if="isDev && isDevAdmin" />
 
+    <TouchpointLogModal />
+
     <main
       ref="mainRef"
       class="h-[calc(100vh-64px)] flex-1 overflow-y-auto p-4 transition-all duration-300 md:ms-64 md:h-screen md:p-8"
@@ -47,6 +49,7 @@
   import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import DevOverlay from '@/components/admin/DevOverlay.vue';
+  import TouchpointLogModal from '@/components/crm/touchpoints/TouchpointLogModal.vue';
   import AppSidebar from '@/components/shared/layout/AppSidebar.vue';
   import { IS_SCROLLED_KEY } from '@/components/shared/layout/layoutKeys';
   import { useAuthStore } from '@/stores/auth.store';

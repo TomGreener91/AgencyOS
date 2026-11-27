@@ -95,6 +95,15 @@
             <span>Edit Details</span>
           </button>
           <button
+            v-if="canLog"
+            type="button"
+            class="btn-secondary group"
+            @click="touchpointLog.open({ clientId: unit.id })"
+          >
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Log Touchpoint</span>
+          </button>
+          <button
             v-if="canCreateProject"
             type="button"
             class="btn-primary"
@@ -220,7 +229,15 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Clock, Edit2, Filter, Plus, UserPlus } from 'lucide-vue-next';
+  import {
+    ArrowLeft,
+    Clock,
+    Edit2,
+    Filter,
+    MessageSquarePlus,
+    Plus,
+    UserPlus,
+  } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
@@ -246,7 +263,9 @@
   import { useOrganisationHeader } from '@/composables/useOrganisationHeader';
   import { useProjectCreate } from '@/composables/useProjectCreate';
   import { getIcon } from '@/constants/icons';
+  import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { useSettingsStore } from '@/stores/settings.store';
   import type { Client } from '@/types';
   import type { CrmPeriod } from '@/utils/date';
@@ -262,6 +281,12 @@
   };
 
   const crmStore = useCrmStore();
+  const touchpointLog = useTouchpointLogStore();
+  const authStore = useAuthStore();
+  const canLog = computed(
+    () =>
+      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+  );
   const { crm } = storeToRefs(useSettingsStore());
   const periodId = useId();
   const subUnitsId = useId();

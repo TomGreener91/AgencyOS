@@ -94,6 +94,20 @@
             <Edit2 class="h-4 w-4" aria-hidden="true" />
             <span>Edit Details</span>
           </button>
+          <button
+            v-if="canLog"
+            type="button"
+            class="btn-primary group"
+            @click="
+              touchpointLog.open({
+                stakeholderIds: [stakeholder.id],
+                clientId: stakeholder.clientId,
+              })
+            "
+          >
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Log Touchpoint</span>
+          </button>
         </div>
       </div>
     </template>
@@ -146,7 +160,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Clock, Edit2, Star } from 'lucide-vue-next';
+  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
@@ -164,7 +178,9 @@
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import { useStakeholderDetail } from '@/composables/useStakeholderDetail';
   import { useConfigListsStore } from '@/stores/configLists.store';
+  import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ConfigItem } from '@/types';
   import { formatDate } from '@/utils/format';
 
@@ -174,6 +190,12 @@
   const configLists = useConfigListsStore();
   const stageId = useId();
   const editOpen = ref(false);
+  const touchpointLog = useTouchpointLogStore();
+  const authStore = useAuthStore();
+  const canLog = computed(
+    () =>
+      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+  );
 
   const {
     stakeholder,
