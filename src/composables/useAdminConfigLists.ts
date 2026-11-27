@@ -2,7 +2,12 @@ import { computed, ref, type MaybeRefOrGetter, toValue } from 'vue';
 import { CONFIG_LIST_KEYS, CONFIG_LISTS } from '@/config/configLists';
 import { useConfigListEditor } from '@/composables/useConfigListEditor';
 import { useConfigListsStore } from '@/stores/configLists.store';
-import type { ConfigItem, ConfigListDefinition, ConfigListKey } from '@/types/config';
+import type {
+  ConfigAttrValue,
+  ConfigItem,
+  ConfigListDefinition,
+  ConfigListKey,
+} from '@/types/config';
 import { readAttr } from '@/utils/configItems';
 
 type RowGroup = { id: string; label: string; items: ConfigItem[] };
@@ -52,7 +57,7 @@ export const useAdminConfigLists = (showArchived: MaybeRefOrGetter<boolean>) => 
     const category = def.categories?.find((c) => c.value === row.category);
     if (category) details.push(category.label);
     for (const attr of def.attrs) {
-      const value = readAttr<unknown>(row, def, attr.key);
+      const value = readAttr<ConfigAttrValue | undefined>(row, def, attr.key);
       if (attr.type === 'boolean' && value === true) details.push(attr.label);
       if (attr.type === 'select' && typeof value === 'string' && value !== attr.default) {
         details.push(
