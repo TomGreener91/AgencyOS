@@ -12,6 +12,8 @@
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "health-check": "node scripts/health-check.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "lint": "npm run lint:eslint && npm run lint:styles && npm run lint:prettier && npm run lint:types",
     "lint:fix": "npm run lint:eslint:fix && npm run lint:styles:fix && npm run lint:prettier:fix",
     "lint:eslint": "eslint .",
@@ -81,6 +83,7 @@
     "vite": "^8.0.13",
     "vite-plugin-checker": "^0.13.0",
     "vite-plugin-vue-devtools": "^8.1.2",
+    "vitest": "^5.1.2",
     "vue-eslint-parser": "^10.4.0",
     "vue-tsc": "^3.3.0"
   }

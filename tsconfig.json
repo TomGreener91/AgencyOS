@@ -5,6 +5,7 @@
     "src/**/*",
     "src/**/*.vue",
     "vite.config.ts",
+    "vitest.config.ts",
     "firebase-applet-config.json"
   ],
   "compilerOptions": {
