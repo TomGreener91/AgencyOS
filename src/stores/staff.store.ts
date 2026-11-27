@@ -28,8 +28,16 @@ export const useStaffStore = defineStore('staff', () => {
     try {
       const [staff, allowances, history] = await Promise.all([
         dataService.getStaff(),
-        dataService.getStaffAllowances(),
-        includeHistory ? dataService.getStaffHistory('all') : Promise.resolve<StaffHistory[]>([]),
+        dataService.getStaffAllowances().catch((allowanceErr: unknown) => {
+          logger.warn('Failed to load staff leave allowances:', allowanceErr);
+          return [] as StaffLeaveAllowanceRecord[];
+        }),
+        includeHistory
+          ? dataService.getStaffHistory('all').catch((historyErr: unknown) => {
+              logger.warn('Failed to load staff history:', historyErr);
+              return [] as StaffHistory[];
+            })
+          : Promise.resolve<StaffHistory[]>([]),
       ]);
 
       leaveAllowances.value = allowances;

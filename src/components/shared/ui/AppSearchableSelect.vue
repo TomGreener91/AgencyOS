@@ -145,13 +145,7 @@
 <script setup lang="ts">
   import { Check, ChevronDown, Search, X } from 'lucide-vue-next';
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-
-  export interface SelectOption {
-    id: string;
-    label: string;
-    description?: string;
-    subLabel?: string;
-  }
+  import type { SelectOption } from '@/types';
 
   const props = withDefaults(
     defineProps<{

@@ -1,4 +1,3 @@
-
 export type Sector = {
   id: string;
   name: string;
@@ -23,6 +22,9 @@ export type Client = {
   type: ClientType; // New field
   sectorId: string;
   contactEmail: string; // Acts as main generic email or personal email
+  phone?: string;
+  website?: string;
+  headquarters?: string;
   contacts: ClientContact[]; // New field for key contacts
   status: 'Active' | 'Prospect';
   ownerIds: string[]; // List of Staff IDs who manage this account
@@ -64,11 +66,11 @@ export type Team = {
 
 export type PermissionAction = string;
 
-export type PermissionId = 
-  | 'dashboard' 
+export type PermissionId =
+  | 'dashboard'
   | 'crm'
   | 'engagements'
-  | 'projects' 
+  | 'projects'
   | 'resources'
   | 'hardware'
   | 'leave'
@@ -121,7 +123,8 @@ export type Staff = {
   startDate: string; // ISO Date: Employment start
   endDate?: string; // ISO Date: Employment end (if archived/left)
   archived?: boolean; // New Field to handle soft deletion
-  leaveStats?: { // New Field: Summary of leave for current year
+  leaveStats?: {
+    // New Field: Summary of leave for current year
     taken: number;
     pending: number;
     remaining: number;
@@ -196,7 +199,7 @@ export type Allocation = {
   staffId: string;
   hours: number; // Total hours for the entire block
   startDate: string; // ISO Date string YYYY-MM-DD
-  endDate: string;   // ISO Date string YYYY-MM-DD
+  endDate: string; // ISO Date string YYYY-MM-DD
   status: AllocationStatus;
   billableType: BillableType;
   notes?: string; // New Field: Optional task description
@@ -208,12 +211,12 @@ export type RateBand = 'Junior' | 'Mid' | 'Senior' | 'Director';
 
 export type StaffRole = {
   id: string;
-  roleName: string; 
+  roleName: string;
   band: RateBand;
   hourlyRate: number;
   dailyRate?: number;
   effectiveDate: string;
-  archived?: boolean; 
+  archived?: boolean;
 };
 
 export type QuoteSection = {
@@ -223,12 +226,12 @@ export type QuoteSection = {
 
 export type QuoteLineItem = {
   id: string;
-  roleId: string; 
+  roleId: string;
   roleName: string;
   band: RateBand;
   staffId?: string; // New: Optional person selection
   hours: number;
-  rate: number; 
+  rate: number;
   total: number;
   sectionId?: string;
 };
@@ -249,7 +252,7 @@ export type QuoteExpense = {
   amount: number;
 };
 
-export type UpliftMultiplier = 1.6 | 1.8 | 2.0 | 2.2 | number;
+export type UpliftMultiplier = number;
 
 export type QuoteConfig = {
   upliftMultiplier: UpliftMultiplier;
@@ -266,13 +269,13 @@ export type Quote = {
   description: string;
   status: 'Draft' | 'Sent' | 'Approved' | 'Rejected';
   dateCreated: string;
-  
+
   sections?: QuoteSection[];
   items: QuoteLineItem[];
   percentageItems: QuotePercentageItem[];
   expenses: QuoteExpense[];
   config: QuoteConfig;
-  
+
   externalLevyPercent?: number; // Store the percentage if applicable
 };
 
@@ -307,3 +310,10 @@ export type Timesheet = {
   date: string;
   hoursLogged: number;
 };
+
+export interface SelectOption {
+  id: string;
+  label: string;
+  description?: string;
+  subLabel?: string;
+}
