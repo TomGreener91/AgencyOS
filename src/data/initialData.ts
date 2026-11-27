@@ -10,7 +10,6 @@ import type {
   Quote,
   StaffRole,
   StaffHistory,
-  Engagement,
   ProjectExpense,
   QuoteTemplate,
   Region,
@@ -18,6 +17,7 @@ import type {
   HardwareItem,
   Permission,
 } from '../types';
+import { CRM_ORGANISATIONS } from './crmSeed';
 
 // --- PERMISSIONS ---
 export const PERMISSIONS: Permission[] = [
@@ -501,69 +501,75 @@ export const STAFF_HISTORY: StaffHistory[] = STAFF.map((s) => ({
 }));
 
 // --- CLIENTS ---
+const EXTERNAL_CLIENT = {
+  relationship: 'external' as const,
+  unitTypeId: 'ut_company',
+  createdAt: '2026-01-05T09:00:00.000Z',
+  updatedAt: '2026-01-05T09:00:00.000Z',
+};
+
 export const CLIENTS: Client[] = [
   {
+    ...EXTERNAL_CLIENT,
     id: 'cl_tech',
     name: 'TechCorp Industries',
-    type: 'Company',
     sectorId: 'sec_tech',
-    contactEmail: 'contact@techcorp.com',
+    contactEmail: 'contact@techcorp.example',
     status: 'Active',
     ownerIds: ['st_9', 'st_1'],
-    contacts: [
-      { id: 'cc_1', name: 'Elon M.', role: 'CEO', email: 'e@techcorp.com', isPrimary: true },
-    ],
+    marketId: 'mkt_na',
+    regionId: 'reg_usa',
+    tagIds: [],
   },
   {
+    ...EXTERNAL_CLIENT,
     id: 'cl_retail',
     name: 'RetailGiant Ltd',
-    type: 'Company',
     sectorId: 'sec_retail',
-    contactEmail: 'marketing@retailgiant.com',
+    contactEmail: 'marketing@retailgiant.example',
     status: 'Active',
     ownerIds: ['st_9', 'st_10'],
-    contacts: [
-      { id: 'cc_2', name: 'Jeff B.', role: 'CMO', email: 'j@retail.com', isPrimary: true },
-    ],
+    marketId: 'mkt_uk',
+    regionId: 'reg_uk',
+    tagIds: [],
   },
   {
+    ...EXTERNAL_CLIENT,
     id: 'cl_fin',
     name: 'FinancePlus Bank',
-    type: 'Company',
     sectorId: 'sec_fin',
-    contactEmail: 'procurement@finplus.com',
+    contactEmail: 'procurement@finplus.example',
     status: 'Active',
     ownerIds: ['st_10'],
-    contacts: [],
+    marketId: 'mkt_uk',
+    regionId: 'reg_uk',
+    tagIds: [],
   },
   {
+    ...EXTERNAL_CLIENT,
     id: 'cl_health',
     name: 'MediCare Systems',
-    type: 'Company',
     sectorId: 'sec_health',
-    contactEmail: 'info@medicare.org',
+    contactEmail: 'info@medicare.example',
     status: 'Active',
     ownerIds: ['st_1'],
-    contacts: [
-      {
-        id: 'cc_3',
-        name: 'Dr. Gregory',
-        role: 'Head of IT',
-        email: 'greg@medicare.org',
-        isPrimary: true,
-      },
-    ],
+    marketId: 'mkt_ie',
+    regionId: 'reg_uk',
+    tagIds: ['tag_watch'],
   },
   {
+    ...EXTERNAL_CLIENT,
     id: 'cl_auto',
     name: 'Velocity Motors',
-    type: 'Company',
     sectorId: 'sec_tech',
-    contactEmail: 'sales@velocity.com',
+    contactEmail: 'sales@velocity.example',
     status: 'Prospect',
     ownerIds: ['st_9'],
-    contacts: [],
+    marketId: 'mkt_na',
+    regionId: 'reg_usa',
+    tagIds: ['tag_enhanced'],
   },
+  ...CRM_ORGANISATIONS,
 ];
 
 // --- PROJECTS ---
@@ -637,7 +643,7 @@ export const PROJECTS: Project[] = [
   },
   {
     id: 'prj_new_4',
-    clientId: 'cl_fin',
+    clientId: 'cl_acme_uk_wfin',
     name: 'Compliance Dashboard',
     description: 'Internal tracking for new regulations.',
     status: 'Active',
@@ -810,40 +816,16 @@ export const ALLOCATIONS: Allocation[] = [
   },
 ];
 
-// --- ENGAGEMENTS ---
-export const ENGAGEMENTS: Engagement[] = [
-  {
-    id: 'eng_1',
-    clientId: 'cl_tech',
-    date: '2026-04-14',
-    type: 'Meeting',
-    subject: 'LLM Strategy',
-    notes: 'Defined the core wrappers for the AI sprint.',
-    internalAttendeeIds: ['st_4', 'st_9'],
-    externalAttendeeNames: ['Elon M.'],
-    actionItems: 'Setup repo',
-  },
-  {
-    id: 'eng_new_1',
-    clientId: 'cl_health',
-    date: '2026-04-28',
-    type: 'Call',
-    subject: 'Accessibility Check',
-    notes: 'Dr. Gregory reviewed the initial wireframes.',
-    internalAttendeeIds: ['st_3', 'st_1'],
-    externalAttendeeNames: ['Dr. Gregory'],
-  },
-  {
-    id: 'eng_new_2',
-    clientId: 'cl_auto',
-    date: '2026-05-02',
-    type: 'Meeting',
-    subject: 'Intro Meeting',
-    notes: 'Prospecting for the EV launch campaign.',
-    internalAttendeeIds: ['st_9'],
-    externalAttendeeNames: ['Sarah Green (CMO)'],
-  },
-];
+// --- CRM (organisation tree, people, touchpoints, opportunities, config) ---
+export {
+  CONFIG_LISTS,
+  ENGAGEMENTS,
+  OPPORTUNITIES,
+  SCORES,
+  SETTINGS,
+  STAGE_HISTORY,
+  STAKEHOLDERS,
+} from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [
