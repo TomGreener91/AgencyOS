@@ -100,6 +100,8 @@
 
     <AdminSettingsTab v-else-if="activeTab === 'settings'" :can-manage="canManageConfig" />
 
+    <AdminScoringTab v-else-if="activeTab === 'scoring'" :can-manage="canManageConfig" />
+
     <AdminPermissionsTab
       v-else
       :show-archived="showArchived"
@@ -113,6 +115,7 @@
   import {
     Briefcase,
     DollarSign,
+    Gauge,
     Layers,
     List,
     MapPin,
@@ -121,6 +124,7 @@
     Users,
   } from 'lucide-vue-next';
   import { useId, type Component } from 'vue';
+  import AdminScoringTab from '@/components/admin/config/AdminScoringTab.vue';
   import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
   import AdminSettingsTab from '@/components/admin/config/AdminSettingsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
@@ -142,6 +146,7 @@
     { id: 'sectors', label: 'Sectors', icon: Briefcase },
     { id: 'permissions', label: 'Permissions', icon: Shield },
     { id: 'lists', label: 'Lists', icon: List },
+    { id: 'scoring', label: 'Scoring', icon: Gauge },
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
