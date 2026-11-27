@@ -60,6 +60,13 @@ const routes: RouteRecordRaw[] = [
         meta: { permission: 'crm', title: 'People' },
       },
       {
+        path: 'people/:stakeholderId',
+        name: 'crm-person',
+        component: () => import('@/views/crm/StakeholderDetailView.vue'),
+        props: true,
+        meta: { permission: 'crm', crmTab: 'crm-people', title: 'Person' },
+      },
+      {
         path: 'organisations',
         name: 'crm-organisations',
         component: () => import('@/views/crm/OrganisationsView.vue'),
