@@ -8,6 +8,7 @@ import type {
 
 export * from './config';
 export * from './crm';
+export * from './scoring';
 
 export type Sector = {
   id: string;

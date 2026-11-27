@@ -1,5 +1,6 @@
 import type { UiColor } from '@/components/shared/ui/uiColors';
 import type { IconKey } from '@/constants/icons';
+import type { ScoringModel } from '@/types/scoring';
 
 export type ConfigListKey =
   | 'organisationUnitTypes'
@@ -65,6 +66,7 @@ export type CrmSettings = {
 
 export type SettingsDocs = {
   crm: CrmSettings;
+  scoringModel: ScoringModel;
 };
 
 export type SettingsDocKey = keyof SettingsDocs;
