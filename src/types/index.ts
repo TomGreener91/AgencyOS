@@ -1,3 +1,5 @@
+export * from './config';
+
 export type Sector = {
   id: string;
   name: string;
