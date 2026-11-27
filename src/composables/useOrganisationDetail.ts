@@ -1,0 +1,95 @@
+import { storeToRefs } from 'pinia';
+import { computed, ref, type Ref } from 'vue';
+import { useCrmRollupData } from '@/composables/useCrmRollupData';
+import { useAuthStore } from '@/stores/auth.store';
+import { useCrmStore } from '@/stores/crm.store';
+import type { Project, ResourceLink } from '@/types';
+import { periodRange, type CrmPeriod } from '@/utils/date';
+import { computeOrgRollup } from '@/utils/orgRollups';
+import {
+  ancestorsOf,
+  descendantIdsOf,
+  resolveInherited,
+  resolveRelationship,
+} from '@/utils/orgTree';
+import { calculateApprovedProjectBudget } from '@/utils/project';
+
+/**
+ * Drives the organisation page: the unit, its ancestors and children, roll-ups, projects and alerts.
+ */
+export const useOrganisationDetail = (clientId: Ref<string>) => {
+  const crmStore = useCrmStore();
+  const authStore = useAuthStore();
+  const { orgIndex, projects, quotes } = storeToRefs(crmStore);
+  const rollupData = useCrmRollupData();
+
+  const includeDescendants = ref(true);
+  const period = ref<CrmPeriod>('quarter');
+
+  const unit = computed(() => orgIndex.value.byId.get(clientId.value));
+  const ancestors = computed(() => ancestorsOf(clientId.value, orgIndex.value));
+  const children = computed(() =>
+    (orgIndex.value.children.get(clientId.value) ?? []).filter((c) => !c.archived),
+  );
+  const relationship = computed(() => resolveRelationship(clientId.value, orgIndex.value));
+  const scopeIds = computed(() =>
+    includeDescendants.value
+      ? descendantIdsOf(clientId.value, orgIndex.value)
+      : new Set([clientId.value]),
+  );
+
+  const canEdit = computed(
+    () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
+  );
+
+  const rollup = computed(() =>
+    unit.value
+      ? computeOrgRollup(clientId.value, rollupData.value, {
+          includeDescendants: includeDescendants.value,
+          period: periodRange(period.value, new Date()),
+          now: new Date(),
+        })
+      : null,
+  );
+
+  const alertTagIds = computed(() =>
+    [...ancestors.value, ...(unit.value ? [unit.value] : [])].flatMap((u) => u.tagIds ?? []),
+  );
+
+  const inherited = (field: 'sectorId' | 'marketId' | 'regionId') =>
+    resolveInherited(clientId.value, field, orgIndex.value);
+
+  const scopedProjects = computed<Array<Project & { revenue: number; unitName: string }>>(() =>
+    projects.value
+      .filter((p) => scopeIds.value.has(p.clientId))
+      .map((p) => ({
+        ...p,
+        revenue: calculateApprovedProjectBudget(quotes.value.filter((q) => q.projectId === p.id)),
+        unitName: orgIndex.value.byId.get(p.clientId)?.name ?? '',
+      })),
+  );
+
+  /**
+   * Saves the unit's links list.
+   */
+  const saveLinks = async (links: ResourceLink[]): Promise<void> => {
+    if (!unit.value) return;
+    await crmStore.saveClient({ ...unit.value, links });
+  };
+
+  return {
+    unit,
+    ancestors,
+    children,
+    relationship,
+    includeDescendants,
+    period,
+    rollup,
+    alertTagIds,
+    scopeIds,
+    canEdit,
+    inherited,
+    projects: scopedProjects,
+    saveLinks,
+  };
+};

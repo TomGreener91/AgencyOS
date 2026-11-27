@@ -128,6 +128,10 @@
     @apply focus-visible:ring-primary relative z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold transition-[transform,background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-safe:hover:scale-110;
   }
 
+  .crumb-link {
+    @apply focus-visible:ring-primary rounded hover:text-blue-700 hover:underline focus-visible:ring-2 focus-visible:outline-none;
+  }
+
   .tag-chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap;
   }

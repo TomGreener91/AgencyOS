@@ -48,6 +48,7 @@ export type Client = {
   marketId?: string;
   regionId?: string;
   tagIds?: string[];
+  links?: ResourceLink[];
   latestScore?: ScoreSnapshot;
   archived?: boolean;
   createdAt?: string;
