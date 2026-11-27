@@ -17,6 +17,7 @@
 - 1-line JSDoc on every exported function, composable, store action.
 - Tailwind logical properties only (`ms-`, `pe-`, `text-start`, `border-s`); repeated utility chains become `@layer components` classes in `src/assets/main.css`; motion guarded with `motion-safe:`.
 - Icons: lucide-vue-next via `src/constants/icons.ts`; colours only from `UiColor` (`src/components/shared/ui/uiColors.ts`).
+- Interactive icons, chips, cards, tree nodes and score dots get subtle hover/focus micro-interactions using the shared `@layer components` motion classes from Task 7 (`.motion-icon-pop`, `.motion-icon-wiggle`, `.motion-lift`, `.motion-chevron`), all `motion-safe:`-guarded and ≤ 200 ms (user request, 2026-11-27).
 - **No company-specific names or numbers in code.** Seed data uses fictional, generic names only (no real organisations or people).
 - New code formats money/dates only through `src/utils/format.ts` (GBP, en-GB).
 - All persistence through `IDataProvider` (`src/services/types.ts`) → `FirebaseDataProvider` using `handleCommand` / `sanitizeRecord` / `commitChunkedOps`.
@@ -258,7 +259,7 @@ Behaviour: duplicate guard per list (for `tags`, per parent group) via `findDupl
 **Files:**
 
 - Create: `src/components/shared/tags/AppTagChip.vue`, `AppTagIcons.vue`, `AppTagAlerts.vue`, `AppTagPicker.vue`, `src/composables/useTagContext.ts`
-- Modify: `src/assets/main.css` (`.tag-chip` component class)
+- Modify: `src/assets/main.css` (`.tag-chip` component class; shared motion classes: `.motion-icon-pop` — icon scales to 1.15 on parent `group-hover`/`group-focus-visible`; `.motion-icon-wiggle` — short ±8° rotate keyframe on `group-hover`; `.motion-lift` — `-translate-y-0.5` + shadow on hover; `.motion-chevron` — rotate 90° when `[aria-expanded=true]`; every rule inside `motion-safe:` / `@media (prefers-reduced-motion: no-preference)`, duration ≤ 200 ms)
 
 **Interfaces:**
 
