@@ -10,6 +10,7 @@ declare module 'vue-router' {
     permission?: PermissionId;
     navKey?: string;
     title?: string;
+    crmTab?: string;
   }
 }
 
@@ -44,21 +45,41 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/crm',
-    name: 'crm',
-    component: () => import('@/views/CrmView.vue'),
-    meta: { permission: 'crm', title: 'CRM' },
+    component: () => import('@/views/crm/CrmLayoutView.vue'),
+    meta: { navKey: 'crm' },
+    children: [
+      {
+        path: '',
+        name: 'crm',
+        redirect: { name: 'crm-organisations' },
+      },
+      {
+        path: 'organisations',
+        name: 'crm-organisations',
+        component: () => import('@/views/CrmView.vue'),
+        meta: { permission: 'crm', title: 'Organisations' },
+      },
+      {
+        path: 'organisations/:clientId',
+        name: 'client-detail',
+        component: () => import('@/views/ClientDetailView.vue'),
+        meta: { permission: 'crm', crmTab: 'crm-organisations', title: 'Organisation' },
+      },
+      {
+        path: 'touchpoints',
+        name: 'crm-touchpoints',
+        component: () => import('@/views/EngagementsView.vue'),
+        meta: { permission: 'engagements', title: 'Touchpoints' },
+      },
+    ],
   },
   {
-    path: '/crm/:clientId',
-    name: 'client-detail',
-    component: () => import('@/views/ClientDetailView.vue'),
-    meta: { permission: 'crm', navKey: 'crm', title: 'Client Details' },
+    path: '/crm/:clientId(cl[^/]*)',
+    redirect: (to) => ({ name: 'client-detail', params: { clientId: to.params.clientId } }),
   },
   {
     path: '/engagements',
-    name: 'engagements',
-    component: () => import('@/views/EngagementsView.vue'),
-    meta: { permission: 'engagements', title: 'Engagements' },
+    redirect: { name: 'crm-touchpoints' },
   },
   {
     path: '/projects',
