@@ -1,4 +1,13 @@
 import { DEFAULT_CRM_SETTINGS } from '../config/defaults';
+import {
+  EXTRA_ENGAGEMENTS,
+  EXTRA_OPPORTUNITIES,
+  EXTRA_ORGANISATIONS,
+  EXTRA_SCORE_INPUTS,
+  EXTRA_STAGE_HISTORY,
+  EXTRA_STAKEHOLDERS,
+  ORGANISATION_DETAILS,
+} from './crmSampleExtra';
 import type {
   Client,
   ConfigItem,
@@ -323,7 +332,7 @@ const unit = (id: string, name: string, extra: Partial<Client>): Client => ({
   ...extra,
 });
 
-export const ORGANISATIONS: Client[] = [
+const CORE_ORGANISATIONS: Client[] = [
   // Internal group
   unit('cl_acme', 'Acme Group', {
     relationship: 'internal',
@@ -382,6 +391,11 @@ export const ORGANISATIONS: Client[] = [
   }),
 ];
 
+export const ORGANISATIONS: Client[] = [
+  ...CORE_ORGANISATIONS.map((c) => ({ ...c, ...(ORGANISATION_DETAILS[c.id] ?? {}) })),
+  ...EXTRA_ORGANISATIONS,
+];
+
 // --- PEOPLE (denormalised activity is derived from touchpoints below) ---
 
 const person = (
@@ -407,7 +421,7 @@ const person = (
   ...extra,
 });
 
-const BASE_STAKEHOLDERS: Stakeholder[] = [
+const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_cc_1', 'Alex Morgan', 'cl_tech', {
     jobTitle: 'Chief Executive',
     email: 'alex.morgan@techcorp.example',
@@ -534,6 +548,8 @@ const BASE_STAKEHOLDERS: Stakeholder[] = [
   }),
 ];
 
+const BASE_STAKEHOLDERS: Stakeholder[] = [...CORE_STAKEHOLDERS, ...EXTRA_STAKEHOLDERS];
+
 // --- TOUCHPOINTS ---
 
 const touchpoint = (
@@ -561,7 +577,7 @@ const touchpoint = (
   ...extra,
 });
 
-export const ENGAGEMENTS: Engagement[] = [
+const CORE_ENGAGEMENTS: Engagement[] = [
   touchpoint('eng_1', '2026-04-14', 'tpt_meeting', 'cl_tech', 'AI strategy session', {
     notes: 'Defined the core approach for the AI sprint.',
     internalAttendeeIds: ['st_4', 'st_9'],
@@ -673,6 +689,8 @@ export const ENGAGEMENTS: Engagement[] = [
   }),
 ];
 
+export const ENGAGEMENTS: Engagement[] = [...CORE_ENGAGEMENTS, ...EXTRA_ENGAGEMENTS];
+
 // --- STAGE HISTORY ---
 
 const manualStage = (
@@ -702,7 +720,7 @@ const fromTouchpoints: StageHistoryEntry[] = ENGAGEMENTS.flatMap((e) =>
 );
 
 export const STAGE_HISTORY: StageHistoryEntry[] = [
-  ...BASE_STAKEHOLDERS.filter((s) => s.journeyStageId).map((s) =>
+  ...CORE_STAKEHOLDERS.filter((s) => s.journeyStageId).map((s) =>
     manualStage(s.id, '2026-01-05', 'js_identified'),
   ),
   manualStage('pp_cc_1', '2026-03-01', 'js_met', 'js_identified'),
@@ -715,6 +733,7 @@ export const STAGE_HISTORY: StageHistoryEntry[] = [
   manualStage('pp_acme_2', '2026-11-18', 'js_engaged', 'js_identified'),
   manualStage('pp_acme_3', '2026-07-01', 'js_contacted', 'js_identified'),
   manualStage('pp_acme_4', '2026-08-20', 'js_met', 'js_identified'),
+  ...EXTRA_STAGE_HISTORY,
   ...fromTouchpoints,
 ];
 
@@ -830,16 +849,18 @@ const scoreInputs: Array<{
   },
 ];
 
-export const SCORES: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[] =
-  scoreInputs.map(({ subject, subjectId, date, input }, index) => ({
-    subject,
-    subjectId,
-    snapshot: buildScoreSnapshot(SCORING_MODEL, subject, input, {
-      id: `scr_seed_${index + 1}`,
-      scoredAt: at(date),
-      scoredBy: 'st_9',
-    }),
-  }));
+export const SCORES: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[] = [
+  ...scoreInputs,
+  ...EXTRA_SCORE_INPUTS,
+].map(({ subject, subjectId, date, input }, index) => ({
+  subject,
+  subjectId,
+  snapshot: buildScoreSnapshot(SCORING_MODEL, subject, input, {
+    id: `scr_seed_${index + 1}`,
+    scoredAt: at(date),
+    scoredBy: 'st_9',
+  }),
+}));
 
 const latestScoreFor = (subject: ScoreSubject, subjectId: string): ScoreSnapshot | undefined =>
   SCORES.filter((s) => s.subject === subject && s.subjectId === subjectId)
@@ -876,7 +897,7 @@ const opportunity = (id: string, name: string, extra: Partial<Opportunity>): Opp
   ...extra,
 });
 
-export const OPPORTUNITIES: Opportunity[] = [
+const CORE_OPPORTUNITIES: Opportunity[] = [
   opportunity('opp_riv_resilience', 'Catchment resilience programme', {
     clientId: 'cl_riverside_flood',
     stageId: 'os_active',
@@ -950,3 +971,5 @@ export const OPPORTUNITIES: Opportunity[] = [
     createdAt: at('2026-08-21'),
   }),
 ];
+
+export const OPPORTUNITIES: Opportunity[] = [...CORE_OPPORTUNITIES, ...EXTRA_OPPORTUNITIES];
