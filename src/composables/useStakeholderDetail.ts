@@ -56,6 +56,8 @@ export const useStakeholderDetail = (id: Ref<string>) => {
   /** Flips the main-contact flag. */
   const toggleMainContact = (): Promise<void> =>
     patch({ isMainContact: !stakeholder.value?.isMainContact });
+  /** Archives or restores the person; their touchpoints and history are kept. */
+  const toggleArchived = (): Promise<void> => patch({ archived: !stakeholder.value?.archived });
   /** Moves the person to another journey stage, recording stage history. */
   const setStage = async (stageId: string): Promise<void> => {
     if (stakeholder.value) await crmStore.changeStage(stakeholder.value.id, stageId);
@@ -72,6 +74,7 @@ export const useStakeholderDetail = (id: Ref<string>) => {
     saveConnections,
     saveLinks,
     toggleMainContact,
+    toggleArchived,
     setStage,
   };
 };

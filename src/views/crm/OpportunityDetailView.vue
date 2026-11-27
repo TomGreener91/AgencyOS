@@ -51,6 +51,7 @@
               <AppBadge variant="neutral"
                 >{{ opportunity.strategicValue }} strategic value</AppBadge
               >
+              <AppBadge v-if="opportunity.archived" variant="neutral">Archived</AppBadge>
               <span v-if="influenced" class="tag-chip bg-emerald-50 text-emerald-700"
                 >Influenced</span
               >
@@ -63,6 +64,14 @@
             <Edit2 class="h-4 w-4" aria-hidden="true" />
             <span>Edit Details</span>
           </button>
+          <CrmArchiveButton
+            v-if="canEdit"
+            :archived="Boolean(opportunity.archived)"
+            :name="opportunity.name"
+            noun="opportunity"
+            archive-note="It is hidden from lists, insights and reminders; people, touchpoints and projects keep their link."
+            @toggle="toggleArchived"
+          />
           <button
             v-if="canLog"
             type="button"
@@ -130,7 +139,12 @@
           title="Touchpoint History"
           description="Touchpoints about this opportunity or with its people."
         >
-          <TouchpointTimeline :engagements="touchpoints" show-unit :editable="canLog" />
+          <TouchpointTimeline
+            :key="opportunity.id"
+            :engagements="touchpoints"
+            show-unit
+            :editable="canLog"
+          />
         </AppCard>
 
         <OrgProjectsCard :projects="linkedProjects" :can-create="false" />
@@ -199,6 +213,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, onMounted, ref, toRef } from 'vue';
   import { RouterLink } from 'vue-router';
+  import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
   import OrgProjectsCard from '@/components/crm/organisations/OrgProjectsCard.vue';
   import PersonCard from '@/components/crm/organisations/PersonCard.vue';
@@ -248,6 +263,7 @@
     canEdit,
     canCreateProject,
     linkProject,
+    toggleArchived,
   } = useOpportunityDetail(toRef(props, 'opportunityId'));
 
   const canLog = computed(

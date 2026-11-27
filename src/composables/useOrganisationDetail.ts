@@ -77,6 +77,13 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     await crmStore.saveClient({ ...unit.value, links });
   };
 
+  /**
+   * Archives or restores the unit; people, projects and history keep their link.
+   */
+  const toggleArchived = async (): Promise<void> => {
+    if (unit.value) await crmStore.saveClient({ ...unit.value, archived: !unit.value.archived });
+  };
+
   return {
     unit,
     ancestors,
@@ -91,5 +98,6 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     inherited,
     projects: scopedProjects,
     saveLinks,
+    toggleArchived,
   };
 };

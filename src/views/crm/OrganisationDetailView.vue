@@ -94,6 +94,14 @@
             <Edit2 class="h-4 w-4" aria-hidden="true" />
             <span>Edit Details</span>
           </button>
+          <CrmArchiveButton
+            v-if="canEdit"
+            :archived="Boolean(unit.archived)"
+            :name="unit.name"
+            noun="unit"
+            archive-note="It and its sub-units are hidden from pickers; people, projects and history keep their link."
+            @toggle="toggleArchived"
+          />
           <button
             v-if="canLog"
             type="button"
@@ -159,6 +167,7 @@
             </button>
           </template>
           <TouchpointTimeline
+            :key="unit.id"
             :engagements="unitTouchpoints"
             :show-unit="includeDescendants && children.length > 0"
             :editable="canLog"
@@ -201,6 +210,7 @@
         />
         <ScoresPanel
           v-if="hasOrgScoring"
+          :key="unit.id"
           subject="organisation"
           :subject-id="unit.id"
           :latest="unit.latestScore"
@@ -288,6 +298,7 @@
   import { RouterLink } from 'vue-router';
   import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
   import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
+  import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
   import MainContactsStrip from '@/components/crm/organisations/MainContactsStrip.vue';
   import OrgAccountMap from '@/components/crm/organisations/OrgAccountMap.vue';
@@ -353,6 +364,7 @@
     canEdit,
     projects,
     saveLinks,
+    toggleArchived,
   } = useOrganisationDetail(clientId);
   const { unitType, tags, contextParts, hasOrgScoring, countsFor } =
     useOrganisationHeader(clientId);

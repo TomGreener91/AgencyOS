@@ -81,6 +81,14 @@ export const useOpportunityDetail = (id: Ref<string>) => {
     await crmStore.saveOpportunity({ ...o, projectIds: [...o.projectIds, projectId] });
   };
 
+  /**
+   * Archives or restores the opportunity; linked people, touchpoints and projects are kept.
+   */
+  const toggleArchived = async (): Promise<void> => {
+    const o = opportunity.value;
+    if (o) await crmStore.saveOpportunity({ ...o, archived: !o.archived });
+  };
+
   return {
     opportunity,
     stakeholders,
@@ -93,5 +101,6 @@ export const useOpportunityDetail = (id: Ref<string>) => {
     canEdit,
     canCreateProject,
     linkProject,
+    toggleArchived,
   };
 };

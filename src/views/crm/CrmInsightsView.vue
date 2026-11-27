@@ -8,7 +8,7 @@
       <CrmTabs />
 
       <div
-        class="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-[auto_2fr_1fr_1fr] md:items-end"
+        class="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:grid-cols-2 md:items-end xl:grid-cols-4"
       >
         <label :for="`${id}-period`" class="block">
           <span class="label-base">Period</span>
@@ -59,6 +59,35 @@
           :model-value="filters.marketIds ?? []"
           placeholder="Any"
           @update:model-value="(v) => setFilter('marketIds', v)"
+        />
+        <label :for="`${id}-relationship`" class="block">
+          <span class="label-base">Relationship</span>
+          <select
+            :id="`${id}-relationship`"
+            class="input-base"
+            :value="filters.relationship ?? ''"
+            @change="
+              setFilter('relationship', ($event.target as HTMLSelectElement).value || undefined)
+            "
+          >
+            <option value="">Internal and external</option>
+            <option value="external">External only</option>
+            <option value="internal">Internal only</option>
+          </select>
+        </label>
+        <AppSearchableSelect
+          label="Sector"
+          :options="options.sectors"
+          :model-value="filters.sectorIds ?? []"
+          placeholder="Any"
+          @update:model-value="(v) => setFilter('sectorIds', v)"
+        />
+        <AppSearchableSelect
+          label="Archetype"
+          :options="options.archetypes"
+          :model-value="filters.archetypeIds ?? []"
+          placeholder="Any"
+          @update:model-value="(v) => setFilter('archetypeIds', v)"
         />
       </div>
     </template>

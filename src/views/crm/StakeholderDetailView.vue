@@ -94,6 +94,14 @@
             <Edit2 class="h-4 w-4" aria-hidden="true" />
             <span>Edit Details</span>
           </button>
+          <CrmArchiveButton
+            v-if="canEdit"
+            :archived="Boolean(stakeholder.archived)"
+            :name="stakeholder.fullName"
+            noun="person"
+            archive-note="They are hidden from lists, pickers and reminders; their touchpoints and history are kept."
+            @toggle="toggleArchived"
+          />
           <button
             v-if="canLog"
             type="button"
@@ -116,6 +124,7 @@
       <div class="space-y-6 xl:col-span-2">
         <AppTagAlerts :tag-ids="alertTagIds" />
         <ScoresPanel
+          :key="stakeholder.id"
           subject="stakeholder"
           :subject-id="stakeholder.id"
           :latest="stakeholder.latestScore"
@@ -137,7 +146,12 @@
               <span>Log Touchpoint</span>
             </button>
           </template>
-          <TouchpointTimeline :engagements="personTouchpoints" show-unit :editable="canLog" />
+          <TouchpointTimeline
+            :key="stakeholder.id"
+            :engagements="personTouchpoints"
+            show-unit
+            :editable="canLog"
+          />
         </AppCard>
         <AppCard
           :title="`Opportunities (${personOpportunities.length})`"
@@ -204,6 +218,7 @@
   import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star, Target } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
+  import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
   import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
@@ -255,6 +270,7 @@
     savePlaybook,
     saveLinks,
     toggleMainContact,
+    toggleArchived,
     setStage,
   } = useStakeholderDetail(toRef(props, 'stakeholderId'));
 

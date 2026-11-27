@@ -3,7 +3,9 @@ import { computed, onMounted } from 'vue';
 import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
+import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
+import { useSettingsStore } from '@/stores/settings.store';
 import type { FilterChip } from '@/utils/filters';
 import { formatCurrency } from '@/utils/format';
 import {
@@ -24,6 +26,8 @@ export const useOpportunityList = () => {
   const configLists = useConfigListsStore();
   const { opportunities, orgIndex, stakeholderLookup, engagements } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
+  const { sectors, regions } = storeToRefs(useConfigStore());
+  const { scoringModel } = storeToRefs(useSettingsStore());
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     OPPORTUNITY_FILTER_SCHEMA,
     OPPORTUNITY_FILTER_DEFAULTS,
@@ -73,6 +77,26 @@ export const useOpportunityList = () => {
         key: 'leadIds',
         value: id,
         label: `Lead: ${staffName(id) ?? id}`,
+      });
+    }
+    const named: [keyof OpportunityFilters, string, (id: string) => string | undefined][] = [
+      ['sectorIds', 'Sector', (id) => sectors.value.find((s) => s.id === id)?.name],
+      ['marketIds', 'Market', (id) => configLists.lookup('markets').get(id)?.name],
+      ['regionIds', 'Region', (id) => regions.value.find((r) => r.id === id)?.name],
+      ['tagIds', 'Tag', (id) => configLists.lookup('tags').get(id)?.name],
+    ];
+    for (const [key, prefix, nameOf] of named) {
+      for (const id of (f[key] as string[] | undefined) ?? []) {
+        out.push({ id: `${key}:${id}`, key, value: id, label: `${prefix}: ${nameOf(id) ?? id}` });
+      }
+    }
+    if (f.minValueScore) {
+      const score = Number(f.minValueScore);
+      const label = scoringModel.value?.opportunityValueScale.labels[score];
+      out.push({
+        id: 'minValueScore',
+        key: 'minValueScore',
+        label: `Value score ≥ ${f.minValueScore}${label ? ` (${label})` : ''}`,
       });
     }
     if (f.minEstimated)

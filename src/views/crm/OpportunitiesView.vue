@@ -103,6 +103,53 @@
               placeholder="Anyone"
               @update:model-value="(v) => setFilter('leadIds', v)"
             />
+            <AppSearchableSelect
+              label="Sector"
+              :options="options.sectors"
+              :model-value="filters.sectorIds ?? []"
+              placeholder="Any sector"
+              @update:model-value="(v) => setFilter('sectorIds', v)"
+            />
+            <AppSearchableSelect
+              label="Market"
+              :options="options.markets"
+              :model-value="filters.marketIds ?? []"
+              placeholder="Any market"
+              @update:model-value="(v) => setFilter('marketIds', v)"
+            />
+            <AppSearchableSelect
+              label="Region"
+              :options="options.regions"
+              :model-value="filters.regionIds ?? []"
+              placeholder="Any region"
+              @update:model-value="(v) => setFilter('regionIds', v)"
+            />
+            <AppSearchableSelect
+              label="Tags"
+              :options="options.tags"
+              :model-value="filters.tagIds ?? []"
+              placeholder="Any tag"
+              @update:model-value="(v) => setFilter('tagIds', v)"
+            />
+            <label :for="`${id}-score`" class="block">
+              <span class="label-base">Minimum value score</span>
+              <select
+                :id="`${id}-score`"
+                class="input-base"
+                :value="filters.minValueScore ?? ''"
+                @change="
+                  setFilter(
+                    'minValueScore',
+                    ($event.target as HTMLSelectElement).value || undefined,
+                  )
+                "
+              >
+                <option value="">Any</option>
+                <option v-for="level in valueScoreLevels" :key="level.value" :value="level.value">
+                  {{ level.label }}
+                </option>
+              </select>
+            </label>
             <div class="grid grid-cols-2 gap-2">
               <label :for="`${id}-min`" class="block">
                 <span class="label-base">Min £</span>
@@ -184,6 +231,7 @@
 
 <script setup lang="ts">
   import { Search, SlidersHorizontal, Target } from 'lucide-vue-next';
+  import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
@@ -199,6 +247,7 @@
   import { useOpportunityList } from '@/composables/useOpportunityList';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useSettingsStore } from '@/stores/settings.store';
 
   const CATEGORY_OPTIONS = [
     { id: 'open', label: 'Open' },
@@ -223,6 +272,17 @@
   const { filters, setFilter, clearAll, results, chips, removeChip } = useOpportunityList();
   const panelOpen = ref(false);
   const formOpen = ref(false);
+  const { scoringModel } = storeToRefs(useSettingsStore());
+
+  const valueScoreLevels = computed(() => {
+    const scale = scoringModel.value?.opportunityValueScale;
+    if (!scale) return [];
+    return Array.from({ length: scale.max - scale.min + 1 }, (_, i) => {
+      const value = String(scale.min + i);
+      const name = scale.labels[scale.min + i];
+      return { value, label: name ? `${value} – ${name}` : value };
+    });
+  });
 
   const canEdit = computed(
     () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
