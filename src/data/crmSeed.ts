@@ -277,9 +277,9 @@ export const SCORING_MODEL: ScoringModel = {
       ],
       factorScale: { min: 1, max: 5, labels: { 1: 'Low', 3: 'Medium', 5: 'High' } },
       tiers: [
-        { id: 'tier_1', name: 'Tier 1', minTotal: 16, color: 'purple' },
-        { id: 'tier_2', name: 'Tier 2', minTotal: 11, color: 'blue' },
-        { id: 'tier_3', name: 'Tier 3', minTotal: 4, color: 'gray' },
+        { id: 'tier_1', name: 'Tier 1', minTotal: 16, color: 'indigo' },
+        { id: 'tier_2', name: 'Tier 2', minTotal: 11, color: 'amber' },
+        { id: 'tier_3', name: 'Tier 3', minTotal: 4, color: 'cyan' },
       ],
       color: 'purple',
     },

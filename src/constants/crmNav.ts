@@ -10,6 +10,7 @@ export type CrmNavItem = {
 
 /** CRM sub-navigation tabs, in display order. */
 export const CRM_NAV: CrmNavItem[] = [
+  { routeName: 'crm-insights', label: 'Insights', icon: 'trending-up', permission: 'crm' },
   { routeName: 'crm-people', label: 'People', icon: 'users', permission: 'crm' },
   { routeName: 'crm-organisations', label: 'Organisations', icon: 'building-2', permission: 'crm' },
   {

@@ -18,3 +18,16 @@ export const UI_COLOR_MAP: Record<UiColor, UiColorStyles> = {
   cyan: { borderStart: 'border-s-cyan-500', bg: 'bg-cyan-50', text: 'text-cyan-700' },
   emerald: { borderStart: 'border-s-emerald-500', bg: 'bg-emerald-50', text: 'text-emerald-700' },
 };
+
+/** Solid (500-step) fills for chart marks such as map dots; text never uses these. */
+export const UI_COLOR_HEX: Record<UiColor, string> = {
+  blue: '#3b82f6',
+  green: '#22c55e',
+  red: '#ef4444',
+  amber: '#f59e0b',
+  purple: '#a855f7',
+  gray: '#64748b',
+  indigo: '#6366f1',
+  cyan: '#06b6d4',
+  emerald: '#10b981',
+};
