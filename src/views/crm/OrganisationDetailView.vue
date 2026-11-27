@@ -126,6 +126,27 @@
           @create="projectOpen = true"
         />
 
+        <AppCard
+          :title="`Opportunities (${unitOpportunities.length})`"
+          no-padding
+          class="overflow-hidden"
+        >
+          <template v-if="canEdit" #action>
+            <button
+              type="button"
+              class="btn-secondary px-3 py-1.5 text-xs"
+              @click="opportunityOpen = true"
+            >
+              <Target class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Opportunity</span>
+            </button>
+          </template>
+          <OpportunityTable
+            :opportunities="unitOpportunities"
+            :show-unit="includeDescendants && children.length > 0"
+          />
+        </AppCard>
+
         <AppCard title="Touchpoint History">
           <template v-if="canLog" #action>
             <button
@@ -238,6 +259,11 @@
       :preset-client-id="unit.id"
       @close="personOpen = false"
     />
+    <OpportunityFormModal
+      :is-open="opportunityOpen"
+      :preset-client-id="unit.id"
+      @close="opportunityOpen = false"
+    />
     <ProjectCreateModal
       :is-open="projectOpen"
       :preset-client-id="unit.id"
@@ -254,11 +280,14 @@
     Filter,
     MessageSquarePlus,
     Plus,
+    Target,
     UserPlus,
   } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
+  import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
+  import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
   import MainContactsStrip from '@/components/crm/organisations/MainContactsStrip.vue';
   import OrgAccountMap from '@/components/crm/organisations/OrgAccountMap.vue';
@@ -363,6 +392,12 @@
   const unitFormParent = ref<string | undefined>(undefined);
   const projectOpen = ref(false);
   const personOpen = ref(false);
+  const opportunityOpen = ref(false);
+  const unitOpportunities = computed(() =>
+    crmStore.opportunities
+      .filter((o) => !o.archived && o.clientId && scopeIds.value.has(o.clientId))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+  );
 
   const openUnitForm = (target: Client | null, parentId?: string): void => {
     unitFormTarget.value = target;

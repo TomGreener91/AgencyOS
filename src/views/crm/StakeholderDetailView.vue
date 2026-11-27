@@ -140,6 +140,23 @@
           <TouchpointTimeline :engagements="personTouchpoints" show-unit :editable="canLog" />
         </AppCard>
         <AppCard
+          :title="`Opportunities (${personOpportunities.length})`"
+          no-padding
+          class="overflow-hidden"
+        >
+          <template v-if="canEdit" #action>
+            <button
+              type="button"
+              class="btn-secondary px-3 py-1.5 text-xs"
+              @click="opportunityOpen = true"
+            >
+              <Target class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New Opportunity</span>
+            </button>
+          </template>
+          <OpportunityTable :opportunities="personOpportunities" />
+        </AppCard>
+        <AppCard
           title="Playbook"
           description="How to approach this person and what we want from the relationship."
         >
@@ -169,6 +186,12 @@
       </div>
     </div>
 
+    <OpportunityFormModal
+      :is-open="opportunityOpen"
+      :preset-client-id="stakeholder.clientId"
+      :preset-stakeholder-ids="[stakeholder.id]"
+      @close="opportunityOpen = false"
+    />
     <StakeholderFormModal
       :is-open="editOpen"
       :stakeholder="stakeholder"
@@ -178,9 +201,11 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star } from 'lucide-vue-next';
+  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star, Target } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
+  import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
+  import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
   import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
@@ -209,6 +234,12 @@
   const configLists = useConfigListsStore();
   const stageId = useId();
   const editOpen = ref(false);
+  const opportunityOpen = ref(false);
+  const personOpportunities = computed(() =>
+    crmStore.opportunities.filter(
+      (o) => !o.archived && o.stakeholderIds.includes(props.stakeholderId),
+    ),
+  );
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
   const canLog = computed(

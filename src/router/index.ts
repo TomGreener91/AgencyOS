@@ -75,6 +75,19 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'crm', navKey: 'crm', crmTab: 'crm-organisations', title: 'Organisation' },
   },
   {
+    path: '/crm/opportunities',
+    name: 'crm-opportunities',
+    component: () => import('@/views/crm/OpportunitiesView.vue'),
+    meta: { permission: 'crm', navKey: 'crm', title: 'Opportunities' },
+  },
+  {
+    path: '/crm/opportunities/:opportunityId',
+    name: 'crm-opportunity',
+    component: () => import('@/views/crm/OpportunityDetailView.vue'),
+    props: true,
+    meta: { permission: 'crm', navKey: 'crm', crmTab: 'crm-opportunities', title: 'Opportunity' },
+  },
+  {
     path: '/crm/touchpoints',
     name: 'crm-touchpoints',
     component: () => import('@/views/crm/TouchpointsView.vue'),
