@@ -10,6 +10,7 @@ import type {
   LeaveAllowance,
   LeaveRequest,
   Office,
+  Opportunity,
   Permission,
   Project,
   ProjectExpense,
@@ -17,13 +18,18 @@ import type {
   Quote,
   QuoteTemplate,
   Region,
+  ScoreSnapshot,
+  ScoreSubject,
   Sector,
   Staff,
+  StageHistoryEntry,
+  Stakeholder,
   StaffHistory,
   StaffRole,
   Team,
   Timesheet,
 } from '@/types';
+import type { CrmWriteSet } from '@/utils/crmWrites';
 
 export type StaffFinancialConfig = {
   hourlyRate: number;
@@ -57,6 +63,10 @@ export interface SeedDataset {
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
   SETTINGS?: Partial<SettingsDocs>;
+  STAKEHOLDERS?: Stakeholder[];
+  OPPORTUNITIES?: Opportunity[];
+  STAGE_HISTORY?: StageHistoryEntry[];
+  SCORES?: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[];
 }
 
 export interface IDataProvider {
@@ -70,6 +80,16 @@ export interface IDataProvider {
   getEngagementsByClient(clientId: string): Promise<Engagement[]>;
   getAllEngagements(): Promise<Engagement[]>;
   addEngagement(engagement: Engagement): Promise<Engagement>;
+
+  // CRM relationships
+  getStakeholders(): Promise<Stakeholder[]>;
+  saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder>;
+  getOpportunities(): Promise<Opportunity[]>;
+  saveOpportunity(opportunity: Opportunity): Promise<Opportunity>;
+  getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]>;
+  addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void>;
+  getAllStageHistory(): Promise<StageHistoryEntry[]>;
+  commitCrmWriteSet(set: CrmWriteSet): Promise<void>;
 
   // Projects
   getProjects(): Promise<Project[]>;

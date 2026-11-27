@@ -33,6 +33,7 @@ import type {
   LeaveAllowance,
   LeaveRequest,
   Office,
+  Opportunity,
   Permission,
   Project,
   ProjectExpense,
@@ -40,16 +41,21 @@ import type {
   Quote,
   QuoteTemplate,
   Region,
+  ScoreSnapshot,
+  ScoreSubject,
   Sector,
   SettingsDocKey,
   SettingsDocs,
   Staff,
   StaffHistory,
   StaffRole,
+  StageHistoryEntry,
+  Stakeholder,
   Team,
   Timesheet,
 } from '@/types';
 import { getStaffHistoryForDate } from '@/utils/capacity';
+import type { CrmWriteSet } from '@/utils/crmWrites';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
 
@@ -124,6 +130,8 @@ export class FirebaseDataProvider implements IDataProvider {
     const rootCollections = [
       'clients',
       'engagements',
+      'stakeholders',
+      'opportunities',
       'staff',
       'projects',
       'allocations',
@@ -159,6 +167,8 @@ export class FirebaseDataProvider implements IDataProvider {
       'leaveAllowances',
       'leave',
       'allowances',
+      'scores',
+      'stageHistory',
     ];
 
     const deleteRefs = async (refs: DocumentReference[], label: string): Promise<void> => {
@@ -292,6 +302,133 @@ export class FirebaseDataProvider implements IDataProvider {
       `engagements/${engagement.id}`,
     );
     return engagement;
+  }
+
+  // --- CRM relationships ---
+
+  /**
+   * Lists every stakeholder record.
+   */
+  async getStakeholders(): Promise<Stakeholder[]> {
+    return this.handleCommand(
+      getDocs(collection(db, 'stakeholders')).then((s) =>
+        s.docs.map((d) => d.data() as Stakeholder),
+      ),
+      'list',
+      'stakeholders',
+    );
+  }
+
+  /**
+   * Creates or overwrites a stakeholder record.
+   */
+  async saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder> {
+    await this.handleCommand(
+      setDoc(doc(db, 'stakeholders', stakeholder.id), this.sanitizeRecord(stakeholder)),
+      'save',
+      `stakeholders/${stakeholder.id}`,
+    );
+    return stakeholder;
+  }
+
+  /**
+   * Lists every opportunity record.
+   */
+  async getOpportunities(): Promise<Opportunity[]> {
+    return this.handleCommand(
+      getDocs(collection(db, 'opportunities')).then((s) =>
+        s.docs.map((d) => d.data() as Opportunity),
+      ),
+      'list',
+      'opportunities',
+    );
+  }
+
+  /**
+   * Creates or overwrites an opportunity record.
+   */
+  async saveOpportunity(opportunity: Opportunity): Promise<Opportunity> {
+    await this.handleCommand(
+      setDoc(doc(db, 'opportunities', opportunity.id), this.sanitizeRecord(opportunity)),
+      'save',
+      `opportunities/${opportunity.id}`,
+    );
+    return opportunity;
+  }
+
+  private scoreCollection(subject: ScoreSubject): string {
+    return subject === 'stakeholder' ? 'stakeholders' : 'clients';
+  }
+
+  /**
+   * Lists the score history of a person or organisation, newest first.
+   */
+  async getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]> {
+    const coll = this.scoreCollection(subject);
+    return this.handleCommand(
+      getDocs(collection(db, coll, subjectId, 'scores')).then((s) =>
+        s.docs
+          .map((d) => d.data() as ScoreSnapshot)
+          .sort((a, b) => b.scoredAt.localeCompare(a.scoredAt)),
+      ),
+      'list',
+      `${coll}/${subjectId}/scores`,
+    );
+  }
+
+  /**
+   * Appends a score snapshot and stores it as the subject's latest score in one batch.
+   */
+  async addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void> {
+    const coll = this.scoreCollection(subject);
+    const data = this.sanitizeRecord(snapshot);
+    const ops: BatchOp[] = [
+      { type: 'set', ref: doc(db, coll, subjectId, 'scores', snapshot.id), data },
+      { type: 'set', ref: doc(db, coll, subjectId), data: { latestScore: data }, merge: true },
+    ];
+    await this.handleCommand(this.commitChunkedOps(ops), 'score', `${coll}/${subjectId}`);
+  }
+
+  /**
+   * Lists journey stage history across every stakeholder.
+   */
+  async getAllStageHistory(): Promise<StageHistoryEntry[]> {
+    return this.handleCommand(
+      getDocs(collectionGroup(db, 'stageHistory')).then((s) =>
+        s.docs.map((d) => d.data() as StageHistoryEntry),
+      ),
+      'list',
+      'stageHistory',
+    );
+  }
+
+  /**
+   * Writes a planned CRM change (touchpoints, deletions, people, stage history) in one batch.
+   */
+  async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
+    const ops: BatchOp[] = [
+      ...set.engagements.map<BatchOp>((e) => ({
+        type: 'set',
+        ref: doc(db, 'engagements', e.id),
+        data: this.sanitizeRecord(e),
+      })),
+      ...set.deleteEngagementIds.map<BatchOp>((id) => ({
+        type: 'delete',
+        ref: doc(db, 'engagements', id),
+      })),
+      ...set.stakeholders.map<BatchOp>((s) => ({
+        type: 'set',
+        ref: doc(db, 'stakeholders', s.id),
+        data: this.sanitizeRecord(s),
+      })),
+      ...set.stageHistory.map<BatchOp>((entry) => ({
+        type: 'set',
+        ref: doc(db, 'stakeholders', entry.stakeholderId, 'stageHistory', entry.id),
+        data: this.sanitizeRecord(entry),
+      })),
+    ];
+    if (ops.length === 0) return;
+    await this.handleCommand(this.commitChunkedOps(ops), 'commit', 'crm');
   }
 
   // --- Projects ---
@@ -1482,6 +1619,25 @@ export class FirebaseDataProvider implements IDataProvider {
 
     addSimpleCollection('clients', data.CLIENTS);
     addSimpleCollection('engagements', data.ENGAGEMENTS);
+    addSimpleCollection('stakeholders', data.STAKEHOLDERS);
+    addSimpleCollection('opportunities', data.OPPORTUNITIES);
+
+    for (const entry of data.STAGE_HISTORY ?? []) {
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'stakeholders', entry.stakeholderId, 'stageHistory', entry.id),
+        data: this.sanitizeRecord(entry),
+      });
+    }
+
+    for (const score of data.SCORES ?? []) {
+      const coll = this.scoreCollection(score.subject);
+      ops.push({
+        type: 'set',
+        ref: doc(db, coll, score.subjectId, 'scores', score.snapshot.id),
+        data: this.sanitizeRecord(score.snapshot),
+      });
+    }
     addSimpleCollection('projects', data.PROJECTS);
     addSimpleCollection('allocations', data.ALLOCATIONS);
     addSimpleCollection('quoteTemplates', data.QUOTE_TEMPLATES);
