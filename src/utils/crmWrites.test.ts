@@ -144,6 +144,30 @@ describe('planTouchpointSave', () => {
     });
     expect(again.stageHistory).toHaveLength(0);
   });
+
+  it('drops stage changes for people no longer on the touchpoint', () => {
+    const stakeholders = new Map([
+      ['p1', person('p1', { journeyStageId: 'contacted' })],
+      ['p2', person('p2', { journeyStageId: 'contacted' })],
+    ]);
+    const set = planTouchpointSave({
+      next: {
+        ...t('2026-11-26', ['p1'], undefined, 'tp3'),
+        stageChanges: [
+          { stakeholderId: 'p1', fromStageId: 'contacted', toStageId: 'met' },
+          { stakeholderId: 'p2', fromStageId: 'contacted', toStageId: 'met' },
+        ],
+      },
+      engagements: [],
+      stakeholders,
+      changedBy: 'st_1',
+      now,
+      newId,
+    });
+    expect(set.stageHistory.map((h) => h.stakeholderId)).toEqual(['p1']);
+    expect(set.engagements[0].stageChanges?.map((c) => c.stakeholderId)).toEqual(['p1']);
+    expect(set.stakeholders.map((s) => s.id)).toEqual(['p1']);
+  });
 });
 
 describe('planTouchpointDelete', () => {

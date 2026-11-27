@@ -89,7 +89,14 @@ export const planTouchpointSave = (input: {
   now: string;
   newId: () => string;
 }): CrmWriteSet => {
-  const { prev, next, stakeholders, changedBy, now, newId } = input;
+  const { prev, stakeholders, changedBy, now, newId } = input;
+  const attendees = new Set(input.next.stakeholderIds ?? []);
+  const next: Engagement = input.next.stageChanges
+    ? {
+        ...input.next,
+        stageChanges: input.next.stageChanges.filter((c) => attendees.has(c.stakeholderId)),
+      }
+    : input.next;
   const saved: Engagement = prev
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
