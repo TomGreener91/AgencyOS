@@ -57,6 +57,14 @@
       >
         <component :is="item.icon" class="me-3 h-5 w-5 shrink-0" aria-hidden="true" />
         <span>{{ item.label }}</span>
+        <span
+          v-if="item.pageId === 'crm' && reminderCount"
+          class="ms-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-bold text-white"
+          :title="`${reminderCount} CRM item${reminderCount === 1 ? '' : 's'} need your attention`"
+        >
+          {{ reminderCount }}
+          <span class="sr-only">CRM items need your attention</span>
+        </span>
       </RouterLink>
     </nav>
 
@@ -105,6 +113,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
   import { RouterLink, useRoute, useRouter } from 'vue-router';
+  import { useCrmReminders } from '@/composables/useCrmReminders';
   import { useAuthStore } from '@/stores/auth.store';
   import { useToastStore } from '@/stores/toast.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
@@ -135,6 +144,7 @@
   const signingOut = ref(false);
 
   const touchpointLog = useTouchpointLogStore();
+  const { count: reminderCount } = useCrmReminders();
   const canLogTouchpoint = computed(
     () =>
       authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),

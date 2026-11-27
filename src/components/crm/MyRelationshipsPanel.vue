@@ -1,0 +1,79 @@
+<template>
+  <AppCard
+    title="My Relationships"
+    :description="
+      items.length
+        ? `${items.length} thing${items.length === 1 ? '' : 's'} need your attention.`
+        : undefined
+    "
+  >
+    <p v-if="items.length === 0" class="flex items-center gap-2 text-sm text-slate-600">
+      <PartyPopper class="motion-icon-wiggle h-4 w-4 text-emerald-600" aria-hidden="true" />
+      You're all caught up.
+    </p>
+    <ul v-else class="divide-y divide-slate-100">
+      <li v-for="item in visible" :key="keyOf(item)" class="group flex items-start gap-3 py-2.5">
+        <component
+          :is="item.kind === 'next_step' ? AlarmClock : UserRoundX"
+          class="mt-0.5 h-4 w-4 shrink-0"
+          :class="item.kind === 'next_step' ? 'text-red-600' : 'text-amber-600'"
+          aria-hidden="true"
+        />
+        <div v-if="item.kind === 'next_step'" class="min-w-0 text-sm">
+          <component
+            :is="item.source === 'opportunity' ? RouterLink : 'span'"
+            v-bind="
+              item.source === 'opportunity'
+                ? { to: { name: 'crm-opportunity', params: { opportunityId: item.id } } }
+                : {}
+            "
+            class="font-semibold text-slate-900"
+            :class="item.source === 'opportunity' ? 'crumb-link' : ''"
+          >
+            {{ item.text }}
+          </component>
+          <p class="text-xs text-red-700">Overdue since {{ formatDate(item.dueDate) }}</p>
+        </div>
+        <div v-else class="min-w-0 text-sm">
+          <RouterLink
+            :to="{ name: 'crm-person', params: { stakeholderId: item.stakeholderId } }"
+            class="crumb-link font-semibold text-slate-900"
+          >
+            {{ stakeholderLookup.get(item.stakeholderId)?.fullName ?? 'Unknown' }}
+          </RouterLink>
+          <p class="text-xs text-amber-700">
+            {{
+              item.lastTouchpointAt
+                ? `Last touched ${formatDate(item.lastTouchpointAt)}`
+                : 'Never contacted'
+            }}
+          </p>
+        </div>
+      </li>
+    </ul>
+    <p v-if="items.length > limit" class="mt-2 text-xs text-slate-500">
+      + {{ items.length - limit }} more
+    </p>
+  </AppCard>
+</template>
+
+<script setup lang="ts">
+  import { AlarmClock, PartyPopper, UserRoundX } from 'lucide-vue-next';
+  import { storeToRefs } from 'pinia';
+  import { computed } from 'vue';
+  import { RouterLink } from 'vue-router';
+  import AppCard from '@/components/shared/ui/AppCard.vue';
+  import { useCrmReminders } from '@/composables/useCrmReminders';
+  import { useCrmStore } from '@/stores/crm.store';
+  import { formatDate } from '@/utils/format';
+  import type { ReminderItem } from '@/utils/reminders';
+
+  const props = withDefaults(defineProps<{ limit?: number }>(), { limit: 8 });
+
+  const { items } = useCrmReminders();
+  const { stakeholderLookup } = storeToRefs(useCrmStore());
+
+  const visible = computed(() => items.value.slice(0, props.limit));
+  const keyOf = (item: ReminderItem): string =>
+    item.kind === 'next_step' ? `${item.source}-${item.id}` : `inactive-${item.stakeholderId}`;
+</script>

@@ -101,6 +101,8 @@
       </div>
     </template>
 
+    <MyRelationshipsPanel v-if="hasCrmAccess" :limit="4" />
+
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <AppStatCard
         color="blue"
@@ -403,6 +405,7 @@
 </template>
 
 <script setup lang="ts">
+  import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
   import {
     AlertCircle,
     Calendar,
@@ -431,6 +434,7 @@
 
   const router = useRouter();
   const authStore = useAuthStore();
+  const hasCrmAccess = computed(() => authStore.hasAccess('crm', 'view'));
 
   const {
     currentUser,
