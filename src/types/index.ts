@@ -16,30 +16,14 @@ export type Sector = {
   archived?: boolean;
 };
 
-export type ClientType = 'Company' | 'Person';
-
-export type ClientContact = {
-  id: string;
-  name: string;
-  role: string;
-  email: string;
-  phone?: string;
-  isPrimary: boolean;
-  archived?: boolean;
-};
-
 export type Client = {
   id: string;
   name: string;
-  /** @deprecated replaced by unitTypeId; removed in Task 26 */
-  type?: ClientType;
   sectorId: string;
   contactEmail: string; // Acts as main generic email or personal email
   phone?: string;
   website?: string;
   headquarters?: string;
-  /** @deprecated people live in stakeholders; removed in Task 26 */
-  contacts?: ClientContact[];
   status: 'Active' | 'Prospect';
   ownerIds: string[]; // List of Staff IDs who manage this account
   parentId?: string;
@@ -47,7 +31,7 @@ export type Client = {
   relationship?: OrganisationRelationship;
   marketId?: string;
   regionId?: string;
-  tagIds?: string[];
+  tagIds: string[];
   links?: ResourceLink[];
   latestScore?: ScoreSnapshot;
   archived?: boolean;
@@ -55,20 +39,14 @@ export type Client = {
   updatedAt?: string;
 };
 
-export type EngagementType = 'Meeting' | 'Call' | 'Email' | 'Workshop' | 'Other';
-
 export type Engagement = {
   id: string;
   clientId: string;
   date: string; // ISO Date
-  /** @deprecated replaced by typeId; removed in Task 26 */
-  type?: EngagementType;
   subject: string;
   notes: string;
   internalAttendeeIds: string[];
   externalAttendeeNames: string[];
-  /** @deprecated replaced by nextStep; removed in Task 26 */
-  actionItems?: string;
   typeId?: string;
   stakeholderIds?: string[];
   opportunityIds?: string[];
