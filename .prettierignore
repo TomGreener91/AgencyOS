@@ -7,3 +7,6 @@ node_modules
 .templateScripts/workflows/ci-cd.yml
 # Prettier would respace {{TOKEN}} to Vue's {{ TOKEN }}, which setup.cjs would no longer substitute.
 .templateScripts/templates/*/src/*.vue
+
+# Local agent execution ledgers (git-ignored scratch)
+.superpowers

@@ -69,6 +69,7 @@ export const SYSTEM_MODULES: SystemPermission[] = [
       'manage_roles',
       'manage_permissions',
       'manage_sectors',
+      'manage_config',
     ],
   },
 ];
@@ -111,4 +112,5 @@ export const ACTION_LABELS: Record<string, string> = {
   manage_roles: 'Manage Job Titles & Rates',
   manage_permissions: 'Manage Permission Sets',
   manage_sectors: 'Manage Sectors',
+  manage_config: 'Manage Lists, Scoring & Settings',
 };

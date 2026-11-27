@@ -92,6 +92,7 @@ export const PERMISSIONS: Permission[] = [
           manage_roles: true,
           manage_permissions: true,
           manage_sectors: true,
+          manage_config: true,
         },
       },
     },

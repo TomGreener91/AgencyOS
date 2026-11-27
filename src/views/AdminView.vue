@@ -92,6 +92,14 @@
       :on-refresh="refreshData"
     />
 
+    <AdminListsTab
+      v-else-if="activeTab === 'lists'"
+      :show-archived="showArchived"
+      :can-manage="canManageConfig"
+    />
+
+    <AdminSettingsTab v-else-if="activeTab === 'settings'" :can-manage="canManageConfig" />
+
     <AdminPermissionsTab
       v-else
       :show-archived="showArchived"
@@ -102,8 +110,19 @@
 </template>
 
 <script setup lang="ts">
-  import { Briefcase, DollarSign, Layers, MapPin, Shield, Users } from 'lucide-vue-next';
+  import {
+    Briefcase,
+    DollarSign,
+    Layers,
+    List,
+    MapPin,
+    Settings,
+    Shield,
+    Users,
+  } from 'lucide-vue-next';
   import { useId, type Component } from 'vue';
+  import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
+  import AdminSettingsTab from '@/components/admin/config/AdminSettingsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
   import AdminPermissionsTab from '@/components/admin/AdminPermissionsTab.vue';
   import AdminRolesTab from '@/components/admin/AdminRolesTab.vue';
@@ -122,6 +141,8 @@
     { id: 'roles', label: 'Roles', icon: DollarSign },
     { id: 'sectors', label: 'Sectors', icon: Briefcase },
     { id: 'permissions', label: 'Permissions', icon: Shield },
+    { id: 'lists', label: 'Lists', icon: List },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   const showArchivedLabelId = useId();
@@ -136,6 +157,7 @@
     canManageRoles,
     canManageSectors,
     canManagePermissions,
+    canManageConfig,
     refreshData,
     getLatestConfig,
   } = useAdminData();

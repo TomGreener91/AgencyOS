@@ -1,0 +1,73 @@
+import { computed, ref, type MaybeRefOrGetter, toValue } from 'vue';
+import { CONFIG_LIST_KEYS, CONFIG_LISTS } from '@/config/configLists';
+import { useConfigListEditor } from '@/composables/useConfigListEditor';
+import { useConfigListsStore } from '@/stores/configLists.store';
+import type { ConfigItem, ConfigListDefinition, ConfigListKey } from '@/types/config';
+import { readAttr } from '@/utils/configItems';
+
+type RowGroup = { id: string; label: string; items: ConfigItem[] };
+
+/**
+ * Adds list selection, parent grouping and summary badges on top of the generic config list editor.
+ */
+export const useAdminConfigLists = (showArchived: MaybeRefOrGetter<boolean>) => {
+  const store = useConfigListsStore();
+  const selectedKey = ref<ConfigListKey>(CONFIG_LIST_KEYS[0]);
+  const editor = useConfigListEditor(selectedKey);
+
+  const visibleRows = computed(() =>
+    editor.rows.value.filter((row) => toValue(showArchived) || !row.archived),
+  );
+
+  const parentOptions = computed<ConfigItem[]>(() => {
+    const parent = editor.definition.value.parent;
+    return parent ? store.items(parent.list, { includeArchived: true }) : [];
+  });
+
+  const groups = computed<RowGroup[]>(() => {
+    if (!editor.definition.value.parent) {
+      return [{ id: 'all', label: '', items: visibleRows.value }];
+    }
+    const grouped = parentOptions.value
+      .map((parent) => ({
+        id: parent.id,
+        label: parent.archived ? `${parent.name} (archived)` : parent.name,
+        items: visibleRows.value.filter((row) => row.parentId === parent.id),
+      }))
+      .filter((group) => group.items.length > 0 || !group.label.endsWith('(archived)'));
+    const orphans = visibleRows.value.filter(
+      (row) => !parentOptions.value.some((p) => p.id === row.parentId),
+    );
+    return orphans.length
+      ? [...grouped, { id: 'none', label: 'Ungrouped', items: orphans }]
+      : grouped;
+  });
+
+  const listsInArea = (area: ConfigListDefinition['area']): ConfigListDefinition[] =>
+    CONFIG_LIST_KEYS.map((key) => CONFIG_LISTS[key]).filter((def) => def.area === area);
+
+  const detailsFor = (row: ConfigItem): string[] => {
+    const def = editor.definition.value;
+    const details: string[] = [];
+    const category = def.categories?.find((c) => c.value === row.category);
+    if (category) details.push(category.label);
+    for (const attr of def.attrs) {
+      const value = readAttr<unknown>(row, def, attr.key);
+      if (attr.type === 'boolean' && value === true) details.push(attr.label);
+      if (attr.type === 'select' && typeof value === 'string' && value !== attr.default) {
+        details.push(
+          `${attr.label}: ${attr.options?.find((o) => o.value === value)?.label ?? value}`,
+        );
+      }
+      if (attr.type === 'multiselect' && Array.isArray(value)) {
+        const labels = value.map(
+          (v) => attr.options?.find((o) => o.value === v)?.label ?? String(v),
+        );
+        details.push(`${attr.label}: ${labels.join(', ') || 'none'}`);
+      }
+    }
+    return details;
+  };
+
+  return { selectedKey, ...editor, groups, parentOptions, listsInArea, detailsFor };
+};

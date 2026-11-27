@@ -9,7 +9,8 @@ import { getStaffHistoryForDate } from '@/utils/capacity';
 import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
 
-export type AdminTabId = 'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions';
+export type AdminTabId =
+  'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions' | 'lists' | 'settings';
 
 /**
  * Coordinates batched admin dataset loading, granular admin RBAC flags, and financial config lookup.
@@ -32,6 +33,7 @@ export const useAdminData = () => {
   const canManageRoles = computed(() => authStore.hasAccess('admin', 'manage_roles'));
   const canManageSectors = computed(() => authStore.hasAccess('admin', 'manage_sectors'));
   const canManagePermissions = computed(() => authStore.hasAccess('admin', 'manage_permissions'));
+  const canManageConfig = computed(() => authStore.hasAccess('admin', 'manage_config'));
 
   /**
    * Loads all agency configuration collections and staff records + history in parallel without N+1 queries.
@@ -75,6 +77,7 @@ export const useAdminData = () => {
     canManageRoles,
     canManageSectors,
     canManagePermissions,
+    canManageConfig,
     refreshData,
     getLatestConfig,
   };
