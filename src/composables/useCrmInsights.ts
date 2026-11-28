@@ -7,6 +7,7 @@ import { useCrmStore } from '@/stores/crm.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { OrganisationRelationship } from '@/types';
 import { isOverdue } from '@/utils/cadence';
+import { organisationCover, peopleCover } from '@/utils/cover';
 import { periodRange, type CrmPeriod } from '@/utils/date';
 import type { FilterSchema } from '@/utils/filters';
 import {
@@ -21,6 +22,7 @@ import {
   type InsightsData,
 } from '@/utils/insights';
 import { isInfluenced } from '@/utils/opportunities';
+import { countsByUnit } from '@/utils/orgRollups';
 
 type InsightsFilters = {
   period: string;
@@ -143,10 +145,22 @@ export const useCrmInsights = () => {
     ].sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
   );
 
-  const coverPeople = computed(() =>
-    data.value.stakeholders
-      .filter((s) => !s.archived && s.ownerId)
-      .sort((a, b) => (a.lastTouchpointAt ?? '').localeCompare(b.lastTouchpointAt ?? '')),
+  const coverPeople = computed(() => peopleCover(data.value.stakeholders, crm.value, now));
+  const coverOrganisations = computed(() =>
+    organisationCover(
+      rollupData.value.index,
+      countsByUnit(rollupData.value),
+      {
+        scope: filters.value.scope,
+        subUnits: filters.value.subUnits !== false,
+        relationship: filters.value.relationship as OrganisationRelationship | undefined,
+        ownerIds: filters.value.ownerIds,
+        marketIds: filters.value.marketIds,
+        sectorIds: filters.value.sectorIds,
+      },
+      crm.value,
+      now,
+    ),
   );
 
   const influencedOpportunities = computed(() =>
@@ -168,6 +182,7 @@ export const useCrmInsights = () => {
     topOrgs,
     overdue,
     coverPeople,
+    coverOrganisations,
     influencedOpportunities,
   };
 };

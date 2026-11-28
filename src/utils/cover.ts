@@ -1,0 +1,67 @@
+import type { Client, CrmSettings, Stakeholder } from '@/types';
+import { isInactive } from '@/utils/cadence';
+import { diffCalendarDays, parseLocalDate } from '@/utils/date';
+import type { InsightsScope } from '@/utils/insights';
+import {
+  descendantIdsOf,
+  resolveInherited,
+  resolveRelationship,
+  type OrgIndex,
+} from '@/utils/orgTree';
+
+export type OrganisationCoverRow = { unit: Client; lastTouchedAt?: string; overdue: boolean };
+
+type CoverOptions = { overdueOnly?: boolean };
+
+const byOldestTouch = (a?: string, b?: string): number => (a ?? '').localeCompare(b ?? '');
+
+const anyOf = (wanted: string[] | undefined, value: string | undefined): boolean =>
+  !wanted?.length || (value !== undefined && wanted.includes(value));
+
+/**
+ * Lists every owned, active person for relationship cover, never-touched and longest since contact first.
+ */
+export const peopleCover = (
+  stakeholders: Stakeholder[],
+  settings: CrmSettings,
+  now: Date,
+  options: CoverOptions = {},
+): Stakeholder[] =>
+  stakeholders
+    .filter((s) => !s.archived && s.ownerId)
+    .filter((s) => !options.overdueOnly || isInactive(s, settings, now))
+    .sort((a, b) => byOldestTouch(a.lastTouchpointAt, b.lastTouchpointAt));
+
+/**
+ * Lists every owned, active organisation unit for relationship cover, with sub-unit activity rolled up.
+ */
+export const organisationCover = (
+  index: OrgIndex,
+  lastTouched: Map<string, { lastTouchedAt?: string }>,
+  scope: Partial<InsightsScope>,
+  settings: CrmSettings,
+  now: Date,
+  options: CoverOptions = {},
+): OrganisationCoverRow[] => {
+  const inScope = scope.scope
+    ? scope.subUnits === false
+      ? new Set([scope.scope])
+      : descendantIdsOf(scope.scope, index)
+    : null;
+  return [...index.byId.values()]
+    .filter((u) => !u.archived && u.ownerIds.length > 0)
+    .filter((u) => !inScope || inScope.has(u.id))
+    .filter((u) => !scope.relationship || resolveRelationship(u.id, index) === scope.relationship)
+    .filter((u) => !scope.ownerIds?.length || u.ownerIds.some((o) => scope.ownerIds?.includes(o)))
+    .filter((u) => anyOf(scope.marketIds, resolveInherited(u.id, 'marketId', index).value))
+    .filter((u) => anyOf(scope.sectorIds, resolveInherited(u.id, 'sectorId', index).value))
+    .map((unit) => {
+      const lastTouchedAt = lastTouched.get(unit.id)?.lastTouchedAt;
+      const overdue =
+        !lastTouchedAt ||
+        diffCalendarDays(parseLocalDate(lastTouchedAt), now) > settings.inactiveAfterDays;
+      return { unit, ...(lastTouchedAt ? { lastTouchedAt } : {}), overdue };
+    })
+    .filter((row) => !options.overdueOnly || row.overdue)
+    .sort((a, b) => byOldestTouch(a.lastTouchedAt, b.lastTouchedAt));
+};

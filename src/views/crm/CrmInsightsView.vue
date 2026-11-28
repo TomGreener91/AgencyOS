@@ -279,17 +279,7 @@
         </AppCard>
       </div>
 
-      <AppCard
-        title="Relationship Cover"
-        description="Everyone with an owner, longest since contact first."
-        no-padding
-        class="overflow-hidden"
-      >
-        <StakeholderTable
-          :stakeholders="coverPeople"
-          empty-text="No owned relationships within these filters."
-        />
-      </AppCard>
+      <RelationshipCoverCard :people="coverPeople" :organisations="coverOrganisations" />
 
       <AppCard
         title="Influenced Opportunities"
@@ -312,11 +302,11 @@
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
   import InfluenceMap from '@/components/crm/insights/InfluenceMap.vue';
+  import RelationshipCoverCard from '@/components/crm/insights/RelationshipCoverCard.vue';
   import type { BarItem } from '@/components/crm/insights/types';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
   import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
-  import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
@@ -355,6 +345,7 @@
     topOrgs,
     overdue,
     coverPeople,
+    coverOrganisations,
     influencedOpportunities,
   } = useCrmInsights();
 
