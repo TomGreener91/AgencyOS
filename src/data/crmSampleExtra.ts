@@ -1,4 +1,5 @@
 import type { Client, Engagement, NextStep, LevelHistoryEntry, Stakeholder } from '../types';
+import { type SeedFieldProps, withSeedFields } from './seedFields';
 import { relationshipPath, type SeedImportance, type SeedStep } from './seedLevels';
 import type { SeedPursuit } from './seedPursuits';
 
@@ -10,18 +11,19 @@ const SEED_TIME = '2026-01-05T09:00:00.000Z';
 
 // --- ORGANISATIONS ---
 
-const unit = (id: string, name: string, extra: Partial<Client>): Client => ({
-  id,
-  name,
-  sectorId: '',
-  contactEmail: '',
-  status: 'Active',
-  ownerIds: [],
-  tagIds: [],
-  createdAt: SEED_TIME,
-  updatedAt: SEED_TIME,
-  ...extra,
-});
+const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps): Client =>
+  withSeedFields<Client>({
+    id,
+    name,
+    sectorId: '',
+    contactEmail: '',
+    status: 'Active',
+    ownerIds: [],
+    tagIds: [],
+    createdAt: SEED_TIME,
+    updatedAt: SEED_TIME,
+    ...extra,
+  });
 
 export const EXTRA_ORGANISATIONS: Client[] = [
   unit('cl_northgate', 'Northgate City Council', {
@@ -113,24 +115,25 @@ const person = (
   id: string,
   fullName: string,
   clientId: string,
-  extra: Partial<Stakeholder>,
-): Stakeholder => ({
-  id,
-  fullName,
-  clientId,
-  isMainContact: false,
-  sectorIds: [],
-  supportingOwnerIds: [],
-  tagIds: [],
-  connections: [],
-  playbook: {},
-  links: [],
-  roleHistory: [],
-  createdAt: SEED_TIME,
-  createdBy: 'st_10',
-  updatedAt: SEED_TIME,
-  ...extra,
-});
+  extra: Partial<Stakeholder> & SeedFieldProps,
+): Stakeholder =>
+  withSeedFields<Stakeholder>({
+    id,
+    fullName,
+    clientId,
+    isMainContact: false,
+    sectorIds: [],
+    supportingOwnerIds: [],
+    tagIds: [],
+    connections: [],
+    playbook: {},
+    links: [],
+    roleHistory: [],
+    createdAt: SEED_TIME,
+    createdBy: 'st_10',
+    updatedAt: SEED_TIME,
+    ...extra,
+  });
 
 export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_ng_1', 'Harriet Cole', 'cl_northgate_highways', {

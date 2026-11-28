@@ -81,7 +81,7 @@ describe('descendants and inheritance', () => {
   it('reports own values without an inheritance source', () =>
     expect(resolveInherited('grp', 'sectorId', idx)).toEqual({ value: 's1' }));
   it('returns nothing when no ancestor sets the field', () =>
-    expect(resolveInherited('fin2', 'marketId', idx)).toEqual({}));
+    expect(resolveInherited('fin2', 'regionId', idx)).toEqual({}));
 });
 
 describe('moves', () => {

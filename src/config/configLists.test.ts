@@ -4,8 +4,8 @@ import { getIcon, ICONS } from '@/constants/icons';
 
 describe('config list registry', () => {
   it('defines every key exactly once', () => {
-    expect(CONFIG_LIST_KEYS).toHaveLength(10);
-    expect(new Set(CONFIG_LIST_KEYS).size).toBe(10);
+    expect(CONFIG_LIST_KEYS).toHaveLength(7);
+    expect(new Set(CONFIG_LIST_KEYS).size).toBe(7);
     for (const key of CONFIG_LIST_KEYS) expect(CONFIG_LISTS[key].key).toBe(key);
   });
 
@@ -33,8 +33,28 @@ describe('config list registry', () => {
       'countsAsMeeting',
     ]));
 
-  it('looks up definitions by key', () =>
-    expect(getConfigListDefinition('markets').label).toBe('Markets'));
+  it('looks up system definitions by key', () =>
+    expect(getConfigListDefinition('tags').label).toBe('Tags'));
+
+  it('builds a definition for a custom field’s values', () => {
+    const def = getConfigListDefinition('cf_market', [
+      {
+        id: 'market',
+        name: 'Market',
+        kind: 'single',
+        appliesTo: ['stakeholder', 'organisation'],
+        order: 1,
+      },
+    ]);
+    expect(def).toMatchObject({ key: 'cf_market', label: 'Market', area: 'Custom' });
+    expect(def.description).toBe('Pick one · applies to people, organisations');
+  });
+
+  it('limits tag names to 20 characters and fixes the level lists', () => {
+    expect(CONFIG_LISTS.tags.nameMaxLength).toBe(20);
+    expect(CONFIG_LISTS.relationshipLevels.fixed).toBe(true);
+    expect(CONFIG_LISTS.importanceLevels.fixed).toBe(true);
+  });
 });
 
 describe('icon registry', () => {

@@ -1,3 +1,5 @@
+import type { CustomFieldValues } from './config';
+
 export type OrganisationRelationship = 'external' | 'internal';
 
 export type ContactCadence =
@@ -28,14 +30,12 @@ export type Stakeholder = {
   phone?: string;
   profileUrl?: string;
   sectorIds: string[];
-  marketId?: string;
   regionId?: string;
-  leadershipLevelId?: string;
-  archetypeId?: string;
   ownerId?: string;
   supportingOwnerIds: string[];
   cadence?: ContactCadence;
   tagIds: string[];
+  fields?: CustomFieldValues;
   connections: StakeholderConnection[];
   playbook: Record<string, string>;
   links: ResourceLink[];

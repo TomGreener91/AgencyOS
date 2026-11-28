@@ -1,5 +1,6 @@
-import type { Client, CrmSettings, Stakeholder } from '@/types';
+import type { Client, CrmSettings, CustomFieldDefinition, Stakeholder } from '@/types';
 import { isInactive } from '@/utils/cadence';
+import { matchesFieldFilters, resolveFieldValues } from '@/utils/customFields';
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
 import type { InsightsScope } from '@/utils/insights';
 import {
@@ -11,7 +12,7 @@ import {
 
 export type OrganisationCoverRow = { unit: Client; lastTouchedAt?: string; overdue: boolean };
 
-type CoverOptions = { overdueOnly?: boolean };
+type CoverOptions = { overdueOnly?: boolean; fieldDefs?: CustomFieldDefinition[] };
 
 const byOldestTouch = (a?: string, b?: string): number => (a ?? '').localeCompare(b ?? '');
 
@@ -53,7 +54,14 @@ export const organisationCover = (
     .filter((u) => !inScope || inScope.has(u.id))
     .filter((u) => !scope.relationship || resolveRelationship(u.id, index) === scope.relationship)
     .filter((u) => !scope.ownerIds?.length || u.ownerIds.some((o) => scope.ownerIds?.includes(o)))
-    .filter((u) => anyOf(scope.marketIds, resolveInherited(u.id, 'marketId', index).value))
+    .filter((u) => {
+      if (!scope.fields) return true;
+      const defs = new Map((options.fieldDefs ?? []).map((d) => [d.id, d]));
+      return matchesFieldFilters((id) => {
+        const def = defs.get(id);
+        return def ? resolveFieldValues(u.id, def, index).values : (u.fields?.[id] ?? []);
+      }, scope.fields);
+    })
     .filter((u) => anyOf(scope.sectorIds, resolveInherited(u.id, 'sectorId', index).value))
     .map((unit) => {
       const lastTouchedAt = lastTouched.get(unit.id)?.lastTouchedAt;

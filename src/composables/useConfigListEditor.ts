@@ -1,5 +1,4 @@
 import { computed, ref, type Ref } from 'vue';
-import { CONFIG_LISTS } from '@/config/configLists';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import type { ConfigItem, ConfigListKey } from '@/types/config';
 import { findDuplicateByName, nextOrder } from '@/utils/configItems';
@@ -12,7 +11,7 @@ export const useConfigListEditor = (listKey: Ref<ConfigListKey>) => {
   const store = useConfigListsStore();
   const processing = ref(false);
 
-  const definition = computed(() => CONFIG_LISTS[listKey.value]);
+  const definition = computed(() => store.definitionFor(listKey.value));
   const rows = computed(() => store.items(listKey.value, { includeArchived: true }));
 
   const siblingsOf = (parentId?: string): ConfigItem[] =>
@@ -25,6 +24,10 @@ export const useConfigListEditor = (listKey: Ref<ConfigListKey>) => {
     if (processing.value) return { ok: false, error: 'Another change is still saving.' };
     const name = draft.name.trim().replace(/\s+/g, ' ');
     if (!name) return { ok: false, error: 'Name is required.' };
+    const maxLength = definition.value.nameMaxLength;
+    if (maxLength && name.length > maxLength) {
+      return { ok: false, error: `Names can be at most ${maxLength} characters.` };
+    }
     const parentDef = definition.value.parent;
     if (parentDef?.required && !draft.parentId) {
       return { ok: false, error: `${parentDef.label} is required.` };

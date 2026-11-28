@@ -16,6 +16,7 @@ import type {
   Project,
   Stakeholder,
 } from '../types';
+import { type SeedFieldProps, withSeedFields } from './seedFields';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
 import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
 import {
@@ -47,13 +48,13 @@ const item = (
 });
 
 export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
-  markets: [
+  cf_market: [
     item('mkt_uk', 'United Kingdom', 1),
     item('mkt_ie', 'Ireland', 2),
     item('mkt_eu', 'Continental Europe', 3),
     item('mkt_na', 'North America', 4),
   ],
-  archetypes: [
+  cf_archetype: [
     item('arc_sponsor', 'Strategic sponsor & connector', 1, {
       description: 'Opens doors across the organisation and champions our work.',
     }),
@@ -66,7 +67,7 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     }),
     item('arc_csuite', 'C-suite', 5),
   ],
-  leadershipLevels: [
+  cf_leadership: [
     item('lvl_exec', 'Executive', 1),
     item('lvl_director', 'Director', 2),
     item('lvl_head', 'Head of', 3),
@@ -92,6 +93,12 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     item('tpt_call', 'Call', 4, { icon: 'phone', color: 'green' }),
     item('tpt_email', 'Email', 5, { icon: 'mail', color: 'gray' }),
     item('tpt_followup', 'Follow-up', 6, { icon: 'message-square', color: 'amber' }),
+  ],
+  cf_procurement: [
+    item('pr_framework', 'Framework call-off', 1, { color: 'indigo' }),
+    item('pr_direct', 'Direct award', 2, { color: 'emerald' }),
+    item('pr_tender', 'Open tender', 3, { color: 'amber' }),
+    item('pr_negotiated', 'Negotiated', 4, { color: 'cyan' }),
   ],
   relationshipLevels: [
     item('rl_0', 'None', 0),
@@ -213,18 +220,19 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
 
 // --- ORGANISATION TREE ---
 
-const unit = (id: string, name: string, extra: Partial<Client>): Client => ({
-  id,
-  name,
-  sectorId: '',
-  contactEmail: '',
-  status: 'Active',
-  ownerIds: [],
-  tagIds: [],
-  createdAt: SEED_TIME,
-  updatedAt: SEED_TIME,
-  ...extra,
-});
+const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps): Client =>
+  withSeedFields<Client>({
+    id,
+    name,
+    sectorId: '',
+    contactEmail: '',
+    status: 'Active',
+    ownerIds: [],
+    tagIds: [],
+    createdAt: SEED_TIME,
+    updatedAt: SEED_TIME,
+    ...extra,
+  });
 
 const CORE_ORGANISATIONS: Client[] = [
   // Internal group
@@ -286,24 +294,25 @@ const person = (
   id: string,
   fullName: string,
   clientId: string,
-  extra: Partial<Stakeholder>,
-): Stakeholder => ({
-  id,
-  fullName,
-  clientId,
-  isMainContact: false,
-  sectorIds: [],
-  supportingOwnerIds: [],
-  tagIds: [],
-  connections: [],
-  playbook: {},
-  links: [],
-  roleHistory: [],
-  createdAt: SEED_TIME,
-  createdBy: 'st_10',
-  updatedAt: SEED_TIME,
-  ...extra,
-});
+  extra: Partial<Stakeholder> & SeedFieldProps,
+): Stakeholder =>
+  withSeedFields<Stakeholder>({
+    id,
+    fullName,
+    clientId,
+    isMainContact: false,
+    sectorIds: [],
+    supportingOwnerIds: [],
+    tagIds: [],
+    connections: [],
+    playbook: {},
+    links: [],
+    roleHistory: [],
+    createdAt: SEED_TIME,
+    createdBy: 'st_10',
+    updatedAt: SEED_TIME,
+    ...extra,
+  });
 
 const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_cc_1', 'Alex Morgan', 'cl_tech', {
@@ -689,6 +698,8 @@ const CORE_IMPORTANCE: SeedImportance[] = [
     importance: 5,
   },
 ];
+
+export { SEED_CUSTOM_FIELDS as CUSTOM_FIELDS } from './seedFields';
 
 export const LEVEL_HISTORY: LevelHistoryEntry[] = [
   ...RELATIONSHIP_HISTORY,

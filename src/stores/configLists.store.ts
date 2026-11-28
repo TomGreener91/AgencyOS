@@ -1,19 +1,27 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { CONFIG_LIST_KEYS, CONFIG_LISTS } from '@/config/configLists';
+import { CONFIG_LIST_KEYS, getConfigListDefinition } from '@/config/configLists';
 import { dataService } from '@/services/data.service';
 import { useToastStore } from '@/stores/toast.store';
-import type { ConfigItem, ConfigListKey } from '@/types/config';
+import type {
+  ConfigItem,
+  ConfigListDefinition,
+  ConfigListKey,
+  CustomFieldDefinition,
+  TaggableEntity,
+} from '@/types/config';
+import { customFieldListKey, fieldsFor } from '@/utils/customFields';
 import { activeItems, sortConfigItems } from '@/utils/configItems';
 import { logger } from '@/utils/logger';
 
 type ActionResult = { ok: boolean; error?: string };
 
 /**
- * Caches every admin-managed config list and exposes sorted, archive-aware accessors and mutations.
+ * Caches every admin-managed list (system fields and custom fields' values) plus custom field definitions.
  */
 export const useConfigListsStore = defineStore('configLists', () => {
   const lists = ref<Partial<Record<ConfigListKey, ConfigItem[]>>>({});
+  const customFields = ref<CustomFieldDefinition[]>([]);
   const isLoaded = ref(false);
   const isLoading = ref(false);
   let loadPromise: Promise<void> | null = null;
@@ -28,9 +36,12 @@ export const useConfigListsStore = defineStore('configLists', () => {
    * Reloads one list, or every registered list when no key is given.
    */
   const refresh = async (key?: ConfigListKey): Promise<void> => {
-    const keys = key ? [key] : CONFIG_LIST_KEYS;
     isLoading.value = true;
     try {
+      if (!key) customFields.value = await dataService.getCustomFields();
+      const keys: ConfigListKey[] = key
+        ? [key]
+        : [...CONFIG_LIST_KEYS, ...customFields.value.map((f) => customFieldListKey(f.id))];
       const results = await Promise.all(keys.map((k) => dataService.getConfigList(k)));
       const next = { ...lists.value };
       keys.forEach((k, i) => {
@@ -65,7 +76,51 @@ export const useConfigListsStore = defineStore('configLists', () => {
   ): ConfigItem[] => {
     const all = lists.value[key] ?? [];
     const visible = opts.includeArchived ? all : activeItems(all, opts.keepId);
-    return sortConfigItems(visible, CONFIG_LISTS[key].ordered);
+    return sortConfigItems(visible, definitionFor(key).ordered);
+  };
+
+  /**
+   * Returns the list definition for a system field or a custom field's values.
+   */
+  const definitionFor = (key: ConfigListKey): ConfigListDefinition =>
+    getConfigListDefinition(key, customFields.value);
+
+  /**
+   * Lists the custom fields that apply to a record type, in admin order.
+   */
+  const fieldsForEntity = (
+    entity: TaggableEntity,
+    opts: { includeArchived?: boolean } = {},
+  ): CustomFieldDefinition[] => fieldsFor(entity, customFields.value, opts);
+
+  /**
+   * Creates or updates a custom field definition and reloads the cache.
+   */
+  const saveField = async (field: CustomFieldDefinition): Promise<ActionResult> => {
+    try {
+      await dataService.saveCustomField(field);
+      customFields.value = await dataService.getCustomFields();
+      await refresh(customFieldListKey(field.id));
+      return { ok: true };
+    } catch (err: unknown) {
+      return fail(`Unable to save "${field.name}".`, err);
+    }
+  };
+
+  /**
+   * Permanently deletes a custom field and its values; callers check it holds no answers first.
+   */
+  const deleteField = async (fieldId: string): Promise<ActionResult> => {
+    try {
+      await dataService.deleteCustomField(fieldId);
+      customFields.value = customFields.value.filter((f) => f.id !== fieldId);
+      const next = { ...lists.value };
+      delete next[customFieldListKey(fieldId)];
+      lists.value = next;
+      return { ok: true };
+    } catch (err: unknown) {
+      return fail('Unable to delete the field.', err);
+    }
   };
 
   /**
@@ -119,6 +174,11 @@ export const useConfigListsStore = defineStore('configLists', () => {
 
   return {
     lists,
+    customFields,
+    definitionFor,
+    fieldsForEntity,
+    saveField,
+    deleteField,
     isLoaded,
     isLoading,
     ensureLoaded,

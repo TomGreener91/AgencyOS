@@ -56,7 +56,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     [...ancestors.value, ...(unit.value ? [unit.value] : [])].flatMap((u) => u.tagIds ?? []),
   );
 
-  const inherited = (field: 'sectorId' | 'marketId' | 'regionId') =>
+  const inherited = (field: 'sectorId' | 'regionId') =>
     resolveInherited(clientId.value, field, orgIndex.value);
 
   const scopedProjects = computed<Array<Project & { revenue: number; unitName: string }>>(() =>

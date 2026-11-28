@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import type { Client, Stakeholder } from '@/types';
+import type { Client, CustomFieldDefinition, Stakeholder } from '@/types';
 import { organisationCover, peopleCover } from '@/utils/cover';
 import { buildOrgIndex } from '@/utils/orgTree';
 
 const now = new Date(2026, 10, 28, 12);
 const settings = { ...DEFAULT_CRM_SETTINGS, inactiveAfterDays: 60 };
+
+const market: CustomFieldDefinition = {
+  id: 'market',
+  name: 'Market',
+  kind: 'single',
+  appliesTo: ['stakeholder', 'organisation'],
+  inheritInTree: true,
+  order: 1,
+};
 
 const unit = (id: string, extra: Partial<Client> = {}): Client => ({
   id,
@@ -19,7 +28,7 @@ const unit = (id: string, extra: Partial<Client> = {}): Client => ({
 });
 
 const units = [
-  unit('grp', { relationship: 'external', marketId: 'm1' }),
+  unit('grp', { relationship: 'external', fields: { market: ['m1'] } }),
   unit('uk', { parentId: 'grp', ownerIds: ['st_2'] }),
   unit('quiet', { relationship: 'external' }),
   unit('nobody', { ownerIds: [] }),
@@ -35,18 +44,20 @@ const lastTouched = new Map<string, { lastTouchedAt?: string }>([
 ]);
 
 describe('organisationCover', () => {
-  const rows = organisationCover(index, lastTouched, {}, settings, now);
+  const rows = organisationCover(index, lastTouched, {}, settings, now, { fieldDefs: [market] });
   it('lists every owned, active unit, never-touched then longest since contact first', () =>
     expect(rows.map((r) => r.unit.id)).toEqual(['quiet', 'uk', 'grp', 'us']));
   it('flags units past the contact window', () =>
     expect(rows.filter((r) => r.overdue).map((r) => r.unit.id)).toEqual(['quiet', 'uk']));
-  it('honours scope, relationship, owner and market filters', () => {
+  it('honours scope, relationship, owner and custom field filters', () => {
     const ids = (scope: Parameters<typeof organisationCover>[2]) =>
-      organisationCover(index, lastTouched, scope, settings, now).map((r) => r.unit.id);
+      organisationCover(index, lastTouched, scope, settings, now, { fieldDefs: [market] }).map(
+        (r) => r.unit.id,
+      );
     expect(ids({ scope: 'grp', subUnits: true })).toEqual(['uk', 'grp']);
     expect(ids({ relationship: 'internal' })).toEqual(['us']);
     expect(ids({ ownerIds: ['st_2'] })).toEqual(['uk']);
-    expect(ids({ marketIds: ['m1'] })).toEqual(['uk', 'grp']);
+    expect(ids({ fields: { market: ['m1'] } })).toEqual(['uk', 'grp']);
   });
   it('can show only overdue units', () =>
     expect(

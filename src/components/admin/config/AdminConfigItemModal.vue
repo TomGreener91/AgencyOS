@@ -22,8 +22,12 @@
           v-model="draft.name"
           type="text"
           required
+          :maxlength="definition.nameMaxLength"
           class="input-base"
         />
+        <span v-if="definition.nameMaxLength" class="muted mt-1 block">
+          {{ draft.name.length }} / {{ definition.nameMaxLength }} characters
+        </span>
       </label>
 
       <label v-if="definition.parent" :for="`${formId}-parent`" class="block">

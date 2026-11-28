@@ -1,15 +1,15 @@
 <template>
   <div class="grid gap-4 lg:grid-cols-[16rem_1fr]">
-    <nav aria-label="Configuration lists" class="card-surface p-2">
-      <div v-for="area in AREAS" :key="area" class="mb-2 last:mb-0">
+    <nav aria-label="Fields" class="card-surface p-2">
+      <div class="mb-3">
         <p class="px-3 pt-2 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase">
-          {{ area }}
+          System fields
         </p>
         <button
-          v-for="def in listsInArea(area)"
+          v-for="def in systemLists"
           :key="def.key"
           type="button"
-          class="focus-visible:ring-primary w-full rounded-lg px-3 py-2 text-start text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          class="focus-visible:ring-primary flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
           :class="
             selectedKey === def.key
               ? 'bg-blue-50 text-blue-700'
@@ -18,7 +18,41 @@
           :aria-current="selectedKey === def.key ? 'page' : undefined"
           @click="selectedKey = def.key"
         >
+          <Lock class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
           {{ def.label }}
+        </button>
+      </div>
+      <div>
+        <p class="px-3 pt-2 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase">
+          Custom fields
+        </p>
+        <p v-if="customFields.length === 0" class="px-3 py-2 text-xs text-slate-500 italic">
+          None yet.
+        </p>
+        <button
+          v-for="field in customFields"
+          :key="field.id"
+          type="button"
+          class="focus-visible:ring-primary w-full rounded-lg px-3 py-2 text-start text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          :class="[
+            selectedKey === keyFor(field)
+              ? 'bg-blue-50 text-blue-700'
+              : 'text-slate-700 hover:bg-slate-100',
+            field.archived ? 'italic opacity-70' : '',
+          ]"
+          :aria-current="selectedKey === keyFor(field) ? 'page' : undefined"
+          @click="selectedKey = keyFor(field)"
+        >
+          {{ field.name }}
+        </button>
+        <button
+          v-if="canManage"
+          type="button"
+          class="btn-secondary group mt-2 w-full justify-center"
+          @click="openField(null)"
+        >
+          <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+          <span>Add field</span>
         </button>
       </div>
     </nav>
@@ -29,10 +63,29 @@
           <h3 :id="headingId">{{ definition.label }}</h3>
           <p v-if="definition.description" class="muted mt-1">{{ definition.description }}</p>
         </div>
-        <button v-if="canManage" type="button" class="btn-primary" @click="openModal(null)">
-          <Plus class="h-4 w-4" aria-hidden="true" />
-          <span>Add</span>
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <template v-if="canManage && selectedField">
+            <button type="button" class="btn-secondary" @click="openField(selectedField)">
+              <Settings2 class="h-4 w-4" aria-hidden="true" />
+              <span>Field settings</span>
+            </button>
+            <button type="button" class="btn-secondary" @click="fieldTarget = selectedField">
+              <ArchiveRestore v-if="selectedField.archived" class="h-4 w-4" aria-hidden="true" />
+              <Archive v-else-if="fieldInUse" class="h-4 w-4" aria-hidden="true" />
+              <Trash2 v-else class="h-4 w-4" aria-hidden="true" />
+              <span>{{ fieldButtonLabel }}</span>
+            </button>
+          </template>
+          <button
+            v-if="canManage && !definition.fixed"
+            type="button"
+            class="btn-primary"
+            @click="openModal(null)"
+          >
+            <Plus class="h-4 w-4" aria-hidden="true" />
+            <span>Add value</span>
+          </button>
+        </div>
       </div>
 
       <AppCard no-padding class="overflow-hidden">
@@ -100,7 +153,7 @@
               </td>
               <td class="px-4 py-3 text-end">
                 <div v-if="canManage" class="flex items-center justify-end gap-1">
-                  <template v-if="definition.ordered">
+                  <template v-if="definition.ordered && !definition.fixed">
                     <button
                       type="button"
                       class="btn-ghost p-1.5"
@@ -129,6 +182,7 @@
                     <Edit2 class="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
+                    v-if="!definition.fixed"
                     type="button"
                     class="btn-ghost p-1.5"
                     :aria-label="row.archived ? `Restore ${row.name}` : `Archive ${row.name}`"
@@ -158,6 +212,22 @@
       @close="isModalOpen = false"
     />
 
+    <CustomFieldModal
+      :is-open="fieldModalOpen"
+      :field="fieldEditing"
+      @close="fieldModalOpen = false"
+    />
+
+    <AppConfirmModal
+      :is-open="Boolean(fieldTarget)"
+      :title="fieldAction.title"
+      :message="fieldAction.message"
+      :confirm-label="fieldAction.confirm"
+      :variant="fieldTarget?.archived ? 'primary' : 'danger'"
+      @confirm="confirmFieldAction"
+      @cancel="fieldTarget = null"
+    />
+
     <AppConfirmModal
       :is-open="Boolean(archiveTarget)"
       :title="archiveTarget?.archived ? 'Restore item' : 'Archive item'"
@@ -176,21 +246,33 @@
 </template>
 
 <script setup lang="ts">
-  import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Edit2, Plus } from 'lucide-vue-next';
-  import { onMounted, ref, useId } from 'vue';
+  import {
+    Archive,
+    ArchiveRestore,
+    ArrowDown,
+    ArrowUp,
+    Edit2,
+    Lock,
+    Plus,
+    Settings2,
+    Trash2,
+  } from 'lucide-vue-next';
+  import { computed, onMounted, ref, useId } from 'vue';
   import AdminConfigItemModal from '@/components/admin/config/AdminConfigItemModal.vue';
+  import CustomFieldModal from '@/components/admin/config/CustomFieldModal.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useAdminConfigLists } from '@/composables/useAdminConfigLists';
+  import { useCustomFieldAdmin } from '@/composables/useCustomFieldAdmin';
   import { getIcon } from '@/constants/icons';
   import { useConfigListsStore } from '@/stores/configLists.store';
-  import type { ConfigItem } from '@/types/config';
+  import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
+  import { customFieldListKey } from '@/utils/customFields';
 
   const props = defineProps<{ showArchived: boolean; canManage: boolean }>();
 
-  const AREAS = ['CRM', 'Shared'] as const;
   const headingId = useId();
 
   const {
@@ -199,7 +281,9 @@
     processing,
     groups,
     parentOptions,
-    listsInArea,
+    systemLists,
+    customFields,
+    selectedField,
     detailsFor,
     save,
     move,
@@ -226,6 +310,58 @@
     const result = await save(draft);
     if (result.ok) isModalOpen.value = false;
     else formError.value = result.error ?? 'Unable to save.';
+  };
+
+  const fieldAdmin = useCustomFieldAdmin();
+  const fieldModalOpen = ref(false);
+  const fieldEditing = ref<CustomFieldDefinition | null>(null);
+  const fieldTarget = ref<CustomFieldDefinition | null>(null);
+
+  const keyFor = (field: CustomFieldDefinition) => customFieldListKey(field.id);
+  const fieldInUse = computed(() =>
+    selectedField.value ? fieldAdmin.usageOf(selectedField.value.id).records > 0 : false,
+  );
+  const fieldButtonLabel = computed(() => {
+    if (selectedField.value?.archived) return 'Restore field';
+    return fieldInUse.value ? 'Archive field' : 'Delete field';
+  });
+  const fieldAction = computed(() => {
+    const field = fieldTarget.value;
+    if (!field) return { title: '', message: '', confirm: '' };
+    if (field.archived) {
+      return {
+        title: 'Restore field',
+        message: `Restore “${field.name}”? It returns to forms and filters.`,
+        confirm: 'Restore',
+      };
+    }
+    const used = fieldAdmin.usageOf(field.id).records;
+    if (used) {
+      return {
+        title: 'Archive field',
+        message: `${used} ${used === 1 ? 'record holds' : 'records hold'} an answer for “${field.name}”, so it will be archived: hidden from forms and filters, with answers kept.`,
+        confirm: 'Archive',
+      };
+    }
+    return {
+      title: 'Delete field',
+      message: `Delete “${field.name}” and its values? No record uses it. This cannot be undone.`,
+      confirm: 'Delete',
+    };
+  });
+
+  const openField = (field: CustomFieldDefinition | null): void => {
+    fieldEditing.value = field;
+    fieldModalOpen.value = true;
+  };
+
+  const confirmFieldAction = async (): Promise<void> => {
+    const field = fieldTarget.value;
+    fieldTarget.value = null;
+    if (!field) return;
+    if (field.archived) await fieldAdmin.setArchived(field, false);
+    else if (fieldAdmin.usageOf(field.id).records > 0) await fieldAdmin.setArchived(field, true);
+    else if (await fieldAdmin.remove(field)) selectedKey.value = 'tags';
   };
 
   const confirmArchive = async (): Promise<void> => {

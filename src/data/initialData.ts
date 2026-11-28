@@ -1,4 +1,5 @@
 import type {
+  CustomFieldValues,
   Sector,
   Client,
   Team,
@@ -518,7 +519,7 @@ export const CLIENTS: Client[] = [
     contactEmail: 'contact@techcorp.example',
     status: 'Active',
     ownerIds: ['st_9', 'st_1'],
-    marketId: 'mkt_na',
+    fields: { market: ['mkt_na'] },
     regionId: 'reg_usa',
     tagIds: [],
   },
@@ -530,7 +531,7 @@ export const CLIENTS: Client[] = [
     contactEmail: 'marketing@retailgiant.example',
     status: 'Active',
     ownerIds: ['st_9', 'st_10'],
-    marketId: 'mkt_uk',
+    fields: { market: ['mkt_uk'] },
     regionId: 'reg_uk',
     tagIds: [],
   },
@@ -542,7 +543,7 @@ export const CLIENTS: Client[] = [
     contactEmail: 'procurement@finplus.example',
     status: 'Active',
     ownerIds: ['st_10'],
-    marketId: 'mkt_uk',
+    fields: { market: ['mkt_uk'] },
     regionId: 'reg_uk',
     tagIds: [],
   },
@@ -554,7 +555,7 @@ export const CLIENTS: Client[] = [
     contactEmail: 'info@medicare.example',
     status: 'Active',
     ownerIds: ['st_1'],
-    marketId: 'mkt_ie',
+    fields: { market: ['mkt_ie'] },
     regionId: 'reg_uk',
     tagIds: ['tag_watch'],
   },
@@ -566,7 +567,7 @@ export const CLIENTS: Client[] = [
     contactEmail: 'sales@velocity.example',
     status: 'Prospect',
     ownerIds: ['st_9'],
-    marketId: 'mkt_na',
+    fields: { market: ['mkt_na'] },
     regionId: 'reg_usa',
     tagIds: ['tag_enhanced'],
   },
@@ -817,13 +818,24 @@ export const ALLOCATIONS: Allocation[] = [
   },
 ];
 
+/** Sample answers for the "Procurement route" custom field. */
+const PROJECT_FIELDS: Record<string, CustomFieldValues> = {
+  prj_new_1: { procurement: ['pr_framework'] },
+  prj_6: { procurement: ['pr_tender'] },
+  prj_lead_1: { procurement: ['pr_direct'] },
+  opp_riv_resilience: { procurement: ['pr_framework'] },
+  opp_acme_bid: { procurement: ['pr_tender'] },
+  opp_hr_stations: { procurement: ['pr_negotiated'] },
+  opp_ng_corridor: { procurement: ['pr_direct'] },
+};
+
 export const PROJECTS: Project[] = [
   ...BASE_PROJECTS.map((p) => ({ ...p, ...PROJECT_RELATIONSHIPS[p.id] })),
   ...PIPELINE_PROJECTS,
-];
+].map((p) => (PROJECT_FIELDS[p.id] ? { ...p, fields: PROJECT_FIELDS[p.id] } : p));
 
 // --- CRM (organisation tree, people, touchpoints, config) ---
-export { CONFIG_LISTS, ENGAGEMENTS, LEVEL_HISTORY, STAKEHOLDERS } from './crmSeed';
+export { CONFIG_LISTS, CUSTOM_FIELDS, ENGAGEMENTS, LEVEL_HISTORY, STAKEHOLDERS } from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [

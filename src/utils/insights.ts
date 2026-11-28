@@ -3,16 +3,18 @@ import { LEVEL_VALUES } from '@/config/defaults';
 import type {
   ConfigItem,
   CrmSettings,
-  Engagement,
+  CustomFieldDefinition,
+  CustomFieldValues,
   LevelHistoryEntry,
   OrganisationRelationship,
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
+import { breakdownByField, resolveFieldValues, serializeFieldFilters } from '@/utils/customFields';
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
-import { ancestorsOf, descendantIdsOf, resolveInherited } from '@/utils/orgTree';
-import { isInfluenced } from '@/utils/pipeline';
+import { ancestorsOf, descendantIdsOf } from '@/utils/orgTree';
+import { isInfluenced, isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
 export type InsightsData = RollupData & {
@@ -26,9 +28,8 @@ export type InsightsScope = {
   subUnits: boolean;
   relationship?: OrganisationRelationship;
   ownerIds?: string[];
-  marketIds?: string[];
   sectorIds?: string[];
-  archetypeIds?: string[];
+  fields?: CustomFieldValues;
 };
 
 type Range = { start: Date; end: Date };
@@ -53,9 +54,8 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     s.scope ||
     s.relationship ||
     s.ownerIds?.length ||
-    s.marketIds?.length ||
     s.sectorIds?.length ||
-    s.archetypeIds?.length,
+    Object.values(s.fields ?? {}).some((v) => v.length),
   );
   if (!peopleFiltered) return data;
   const people = filterStakeholders(
@@ -65,9 +65,8 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
       subUnits: s.subUnits,
       relationship: s.relationship,
       ownerIds: s.ownerIds,
-      marketIds: s.marketIds,
       sectorIds: s.sectorIds,
-      archetypeIds: s.archetypeIds,
+      fields: s.fields ? serializeFieldFilters(s.fields) : undefined,
       archived: true,
     },
     { index: data.index, settings: data.settings, now: new Date() },
@@ -194,25 +193,98 @@ export const activityByStaff = (data: InsightsData, range: Range) => {
   );
 };
 
-const marketFor = (data: InsightsData, e: Engagement): string => {
-  const person = data.stakeholders.find((s) => e.stakeholderIds?.includes(s.id) && s.marketId);
-  if (person?.marketId) return person.marketId;
-  return resolveInherited(e.clientId, 'marketId', data.index).value ?? 'none';
-};
+/**
+ * Touchpoints per value of a custom field in the period: the people's answers, else the unit's, else none.
+ */
+export const activityByField = (data: InsightsData, range: Range, field: CustomFieldDefinition) =>
+  breakdownByField(
+    data.engagements
+      .filter((e) => inRange(e.date, range))
+      .map((e) => {
+        const fromPeople = [
+          ...new Set(
+            data.stakeholders
+              .filter((s) => e.stakeholderIds?.includes(s.id))
+              .flatMap((s) => s.fields?.[field.id] ?? []),
+          ),
+        ];
+        const values = fromPeople.length
+          ? fromPeople
+          : resolveFieldValues(e.clientId, field, data.index).values;
+        return { values, weight: 1 };
+      }),
+  );
 
 /**
- * Touchpoints per market in the period (person's market, else the unit's), busiest first.
+ * Touchpoints per touchpoint type in the period, busiest first.
  */
-export const activityByMarket = (data: InsightsData, range: Range) => {
-  const counts = new Map<string, number>();
-  for (const e of data.engagements) {
-    if (!inRange(e.date, range)) continue;
-    const market = marketFor(data, e);
-    counts.set(market, (counts.get(market) ?? 0) + 1);
+export const activityByType = (data: InsightsData, range: Range) =>
+  breakdownByField(
+    data.engagements
+      .filter((e) => inRange(e.date, range))
+      .map((e) => ({ values: e.typeId ? [e.typeId] : [], weight: 1 })),
+  );
+
+const valuesFor = (
+  own: string[] | undefined,
+  unitId: string,
+  field: CustomFieldDefinition,
+  data: InsightsData,
+): string[] =>
+  own?.length
+    ? own
+    : field.appliesTo.includes('organisation')
+      ? resolveFieldValues(unitId, field, data.index).values
+      : [];
+
+/**
+ * Active people per value of a custom field, using their unit's answer when they have none.
+ */
+export const peopleByField = (data: InsightsData, field: CustomFieldDefinition) =>
+  breakdownByField(
+    data.stakeholders
+      .filter((s) => !s.archived)
+      .map((s) => ({
+        values: valuesFor(s.fields?.[field.id], s.clientId, field, data),
+        weight: 1,
+      })),
+  );
+
+/**
+ * Estimated value of projects still being pursued, per value of a custom field.
+ */
+export const pipelineByField = (data: InsightsData, field: CustomFieldDefinition) =>
+  breakdownByField(
+    data.projects
+      .filter((p) => projectOutcome(p) === 'open')
+      .map((p) => ({
+        values: valuesFor(p.fields?.[field.id], p.clientId, field, data),
+        weight: p.estimatedBudgetValue ?? 0,
+      })),
+  );
+
+/**
+ * Headline pipeline figures: projects being pursued, their value, single-threaded ones and the lead type split.
+ */
+export const pipelineSummary = (data: InsightsData) => {
+  const open = data.projects.filter((p) => projectOutcome(p) === 'open');
+  const people = new Map(data.stakeholders.map((s) => [s.id, s]));
+  const byType = new Map<string, { leadTypeId: string; count: number; value: number }>();
+  for (const p of open) {
+    const key = p.leadTypeId ?? 'none';
+    const entry = byType.get(key) ?? { leadTypeId: key, count: 0, value: 0 };
+    entry.count += 1;
+    entry.value += p.estimatedBudgetValue ?? 0;
+    byType.set(key, entry);
   }
-  return [...counts.entries()]
-    .map(([marketId, touchpoints]) => ({ marketId, touchpoints }))
-    .sort((a, b) => b.touchpoints - a.touchpoints || a.marketId.localeCompare(b.marketId));
+  return {
+    openCount: open.length,
+    openValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
+    singleThreaded: open.filter((p) => isSingleThreaded(p, people)).length,
+    byLeadType: [...byType.values()].sort(
+      (a, b) => b.count - a.count || a.leadTypeId.localeCompare(b.leadTypeId),
+    ),
+  };
 };
 
 /**

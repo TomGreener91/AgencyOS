@@ -64,14 +64,6 @@
         </select>
       </label>
 
-      <label :for="`${formId}-market`" class="block">
-        <span class="label-base">Market</span>
-        <select :id="`${formId}-market`" v-model="draft.marketId" class="input-base">
-          <option :value="undefined">{{ inheritHint('marketId') }}</option>
-          <option v-for="m in markets" :key="m.id" :value="m.id">{{ m.name }}</option>
-        </select>
-      </label>
-
       <label :for="`${formId}-region`" class="block">
         <span class="label-base">Region</span>
         <select :id="`${formId}-region`" v-model="draft.regionId" class="input-base">
@@ -129,6 +121,14 @@
       </div>
 
       <div class="md:col-span-2">
+        <CustomFieldsEditor
+          v-model="draft.fields"
+          entity="organisation"
+          :inherited-hints="inheritedFieldHints"
+        />
+      </div>
+
+      <div class="md:col-span-2">
         <AppTagPicker v-model="draft.tagIds" entity="organisation" />
       </div>
     </form>
@@ -150,6 +150,7 @@
 <script setup lang="ts">
   import { storeToRefs } from 'pinia';
   import { computed, onMounted, useId, watch } from 'vue';
+  import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
@@ -157,7 +158,6 @@
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useOrgUnitForm } from '@/composables/useOrgUnitForm';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useStaffStore } from '@/stores/staff.store';
@@ -170,16 +170,15 @@
   const emit = defineEmits<{ close: []; saved: [id: string] }>();
 
   const formId = useId();
-  const configLists = useConfigListsStore();
   const configStore = useConfigStore();
   const staffStore = useStaffStore();
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(staffStore);
   const { crm } = useCrmSettings();
-  const { draft, error, saving, isTopLevel, reset, inheritedLabel, save } = useOrgUnitForm();
+  const { draft, error, saving, isTopLevel, reset, inheritedLabel, inheritedFieldHints, save } =
+    useOrgUnitForm();
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
-  const markets = computed(() => configLists.items('markets', { keepId: draft.value.marketId }));
   const activeSectors = computed(() =>
     sectors.value.filter((s) => !s.archived || s.id === draft.value.sectorId),
   );
@@ -205,7 +204,7 @@
     { immediate: true },
   );
 
-  const inheritHint = (field: 'sectorId' | 'marketId' | 'regionId'): string => {
+  const inheritHint = (field: 'sectorId' | 'regionId'): string => {
     const inherited = inheritedLabel(field);
     return inherited ? `Inherited: ${inherited}` : '—';
   };

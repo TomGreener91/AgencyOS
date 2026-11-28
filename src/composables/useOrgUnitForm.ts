@@ -3,7 +3,12 @@ import { computed, ref } from 'vue';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Client, OrganisationRelationship } from '@/types';
+import type { Client, CustomFieldValues, OrganisationRelationship } from '@/types';
+import {
+  customFieldListKey,
+  missingRequiredFields,
+  resolveFieldValues,
+} from '@/utils/customFields';
 import { createEntityId } from '@/utils/id';
 import { findDuplicateSibling, resolveInherited, wouldCreateCycle } from '@/utils/orgTree';
 
@@ -14,7 +19,6 @@ export type OrgUnitDraft = {
   relationshipLevel?: number;
   importanceLevel?: number;
   sectorId: string;
-  marketId?: string;
   regionId?: string;
   status: Client['status'];
   contactEmail: string;
@@ -23,9 +27,10 @@ export type OrgUnitDraft = {
   headquarters: string;
   ownerIds: string[];
   tagIds: string[];
+  fields: CustomFieldValues;
 };
 
-type InheritField = 'sectorId' | 'marketId' | 'regionId';
+type InheritField = 'sectorId' | 'regionId';
 
 /**
  * Validates and saves an organisation unit (create, edit or move), with inherited-field hints.
@@ -52,6 +57,7 @@ export const useOrgUnitForm = () => {
       headquarters: '',
       ownerIds: [],
       tagIds: [],
+      fields: {},
     };
   }
 
@@ -69,7 +75,6 @@ export const useOrgUnitForm = () => {
           relationshipLevel: unit.relationshipLevel,
           importanceLevel: unit.importanceLevel,
           sectorId: unit.sectorId ?? '',
-          marketId: unit.marketId,
           regionId: unit.regionId,
           status: unit.status,
           contactEmail: unit.contactEmail ?? '',
@@ -78,6 +83,7 @@ export const useOrgUnitForm = () => {
           headquarters: unit.headquarters ?? '',
           ownerIds: [...unit.ownerIds],
           tagIds: [...(unit.tagIds ?? [])],
+          fields: { ...(unit.fields ?? {}) },
         }
       : blank(parentId);
   };
@@ -92,9 +98,27 @@ export const useOrgUnitForm = () => {
     const { value } = resolveInherited(draft.value.parentId, field, crmStore.orgIndex);
     if (!value) return undefined;
     if (field === 'sectorId') return sectors.value.find((s) => s.id === value)?.name;
-    if (field === 'regionId') return regions.value.find((r) => r.id === value)?.name;
-    return configLists.lookup('markets').get(value)?.name;
+    return regions.value.find((r) => r.id === value)?.name;
   };
+
+  /**
+   * Names the custom field values a new or moved unit would inherit from its parent, by field id.
+   */
+  const inheritedFieldHints = computed<Record<string, string>>(() => {
+    const parentId = draft.value.parentId;
+    if (!parentId) return {};
+    return Object.fromEntries(
+      configLists
+        .fieldsForEntity('organisation')
+        .filter((f) => f.inheritInTree)
+        .flatMap((f) => {
+          const { values } = resolveFieldValues(parentId, f, crmStore.orgIndex);
+          const names = configLists.lookup(customFieldListKey(f.id));
+          const label = values.map((v) => names.get(v)?.name ?? v).join(', ');
+          return label ? [[f.id, label]] : [];
+        }),
+    );
+  });
 
   /**
    * Validates sibling names and moves, then saves the unit; resolves with the saved id.
@@ -107,6 +131,15 @@ export const useOrgUnitForm = () => {
     }
     if (draft.value.relationshipLevel === undefined || draft.value.importanceLevel === undefined) {
       error.value = 'Choose a level of relationship and a level of importance.';
+      return null;
+    }
+    const missing = missingRequiredFields(
+      'organisation',
+      configLists.customFields,
+      draft.value.fields,
+    );
+    if (missing.length) {
+      error.value = `Fill in: ${missing.join(', ')}.`;
       return null;
     }
     const index = crmStore.orgIndex;
@@ -129,7 +162,6 @@ export const useOrgUnitForm = () => {
       relationshipLevel: d.relationshipLevel,
       importanceLevel: d.importanceLevel,
       sectorId: d.sectorId,
-      marketId: d.marketId,
       regionId: d.regionId,
       status: d.status,
       contactEmail: d.contactEmail.trim(),
@@ -138,6 +170,7 @@ export const useOrgUnitForm = () => {
       headquarters: d.headquarters.trim() || undefined,
       ownerIds: d.ownerIds,
       tagIds: d.tagIds,
+      fields: d.fields,
     };
     saving.value = true;
     const result = await crmStore.saveClient(record);
@@ -149,5 +182,15 @@ export const useOrgUnitForm = () => {
     return id;
   };
 
-  return { draft, editing, error, saving, isTopLevel, reset, inheritedLabel, save };
+  return {
+    draft,
+    editing,
+    error,
+    saving,
+    isTopLevel,
+    reset,
+    inheritedLabel,
+    inheritedFieldHints,
+    save,
+  };
 };

@@ -1,3 +1,4 @@
+import type { CustomFieldValues } from './config';
 import type {
   NextStep,
   OrganisationRelationship,
@@ -27,9 +28,9 @@ export type Client = {
   ownerIds: string[]; // List of Staff IDs who manage this account
   parentId?: string;
   relationship?: OrganisationRelationship;
-  marketId?: string;
   regionId?: string;
   tagIds: string[];
+  fields?: CustomFieldValues;
   links?: ResourceLink[];
   relationshipLevel?: number;
   importanceLevel?: number;
@@ -51,6 +52,8 @@ export type Engagement = {
   projectIds?: string[];
   nextStep?: NextStep;
   levelChanges?: LevelChange[];
+  tagIds?: string[];
+  fields?: CustomFieldValues;
   links?: ResourceLink[];
   alertAcknowledged?: boolean;
   createdAt?: string;
@@ -201,6 +204,7 @@ export type Project = {
   leadStaffId?: string;
   externalRef?: string;
   tagIds?: string[];
+  fields?: CustomFieldValues;
   nextStep?: NextStep;
 };
 

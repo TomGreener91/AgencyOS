@@ -1,6 +1,7 @@
 import type { CrmSettings, Stakeholder } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 import type { FilterSchema } from '@/utils/filters';
+import { matchesFieldFilters, parseFieldFilters } from '@/utils/customFields';
 import { levelKey } from '@/utils/levels';
 import { descendantIdsOf, pathOf, resolveRelationship, type OrgIndex } from '@/utils/orgTree';
 import { normaliseSearchText } from '@/utils/text';
@@ -13,10 +14,8 @@ export type StakeholderFilters = {
   mainOnly: boolean;
   ownerIds: string[];
   sectorIds: string[];
-  marketIds: string[];
   regionIds: string[];
-  archetypeIds: string[];
-  leadershipLevelIds: string[];
+  fields: string;
   relationshipLevels: string[];
   importanceLevels: string[];
   tagIds: string[];
@@ -33,10 +32,8 @@ export const STAKEHOLDER_FILTER_SCHEMA: FilterSchema<StakeholderFilters> = {
   mainOnly: 'boolean',
   ownerIds: 'string[]',
   sectorIds: 'string[]',
-  marketIds: 'string[]',
   regionIds: 'string[]',
-  archetypeIds: 'string[]',
-  leadershipLevelIds: 'string[]',
+  fields: 'string',
   relationshipLevels: 'string[]',
   importanceLevels: 'string[]',
   tagIds: 'string[]',
@@ -73,6 +70,7 @@ export const filterStakeholders = (
       : descendantIdsOf(f.scope, ctx.index, { includeArchived: true })
     : null;
   const q = normaliseSearchText(f.q ?? '');
+  const fieldFilters = f.fields ? parseFieldFilters(f.fields) : null;
 
   return list.filter((s) => {
     if (s.archived && !f.archived) return false;
@@ -82,10 +80,9 @@ export const filterStakeholders = (
     if (f.mainOnly && !s.isMainContact) return false;
     if (!anyOf(f.ownerIds, s.ownerId)) return false;
     if (!overlaps(f.sectorIds, s.sectorIds)) return false;
-    if (!anyOf(f.marketIds, s.marketId)) return false;
     if (!anyOf(f.regionIds, s.regionId)) return false;
-    if (!anyOf(f.archetypeIds, s.archetypeId)) return false;
-    if (!anyOf(f.leadershipLevelIds, s.leadershipLevelId)) return false;
+    if (fieldFilters && !matchesFieldFilters((id) => s.fields?.[id] ?? [], fieldFilters))
+      return false;
     if (!anyOf(f.relationshipLevels, levelKey(s.relationshipLevel))) return false;
     if (!anyOf(f.importanceLevels, levelKey(s.importanceLevel))) return false;
     if (!overlaps(f.tagIds, s.tagIds)) return false;

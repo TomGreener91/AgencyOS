@@ -60,7 +60,7 @@ const list: Stakeholder[] = [
     nextStepDueAt: '2026-11-01',
   }),
   person('p3', 'grp', { fullName: 'Zoë Ward', jobTitle: 'Finance Partner' }),
-  person('p4', 'riv', { fullName: 'Taylor Nguyen', marketId: 'mkt_uk' }),
+  person('p4', 'riv', { fullName: 'Taylor Nguyen', fields: { market: ['mkt_uk'] } }),
   person('p5', 'uk', { fullName: 'Lee Marsh', archived: true }),
 ];
 
@@ -92,9 +92,9 @@ describe('filterStakeholders', () => {
       'p4',
     ]);
   });
-  it('filters by owner, market and tags', () => {
+  it('filters by owner, custom fields and tags', () => {
     expect(ids(filterStakeholders(list, { ownerIds: ['st_2'] }, ctx))).toEqual(['p2']);
-    expect(ids(filterStakeholders(list, { marketIds: ['mkt_uk'] }, ctx))).toEqual(['p4']);
+    expect(ids(filterStakeholders(list, { fields: 'market:mkt_uk' }, ctx))).toEqual(['p4']);
     expect(ids(filterStakeholders(list, { tagIds: ['tag_key'] }, ctx))).toEqual(['p1']);
   });
   it('searches the unit path and ignores accents', () => {

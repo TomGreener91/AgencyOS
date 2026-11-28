@@ -1,6 +1,8 @@
 import { ref } from 'vue';
+import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { ContactCadence, Stakeholder } from '@/types';
+import type { ContactCadence, CustomFieldValues, Stakeholder } from '@/types';
+import { missingRequiredFields } from '@/utils/customFields';
 import { createEntityId } from '@/utils/id';
 
 export type StakeholderDraft = {
@@ -16,11 +18,10 @@ export type StakeholderDraft = {
   relationshipLevel?: number;
   importanceLevel?: number;
   cadence?: ContactCadence;
-  archetypeId?: string;
-  leadershipLevelId?: string;
+
   sectorIds: string[];
-  marketId?: string;
   regionId?: string;
+  fields: CustomFieldValues;
   tagIds: string[];
 };
 
@@ -37,12 +38,14 @@ const blank = (clientId?: string): StakeholderDraft => ({
   supportingOwnerIds: [],
   sectorIds: [],
   tagIds: [],
+  fields: {},
 });
 
 /**
  * Validates and saves a person; journey stage changes go through the stage-history path.
  */
 export const useStakeholderForm = () => {
+  const configLists = useConfigListsStore();
   const crmStore = useCrmStore();
   const draft = ref<StakeholderDraft>(blank());
   const editing = ref<Stakeholder | null>(null);
@@ -69,11 +72,10 @@ export const useStakeholderForm = () => {
           relationshipLevel: person.relationshipLevel,
           importanceLevel: person.importanceLevel,
           cadence: person.cadence,
-          archetypeId: person.archetypeId,
-          leadershipLevelId: person.leadershipLevelId,
+
           sectorIds: [...person.sectorIds],
-          marketId: person.marketId,
           regionId: person.regionId,
+          fields: { ...(person.fields ?? {}) },
           tagIds: [...person.tagIds],
         }
       : blank(presetClientId);
@@ -84,6 +86,8 @@ export const useStakeholderForm = () => {
     if (!d.clientId) return 'Choose the organisation or department they belong to.';
     if (d.relationshipLevel === undefined) return 'Choose a level of relationship.';
     if (d.importanceLevel === undefined) return 'Choose a level of importance.';
+    const missing = missingRequiredFields('stakeholder', configLists.customFields, d.fields);
+    if (missing.length) return `Fill in: ${missing.join(', ')}.`;
     if (d.email.trim() && !EMAIL.test(d.email.trim())) return 'Enter a valid email address.';
     if (d.profileUrl.trim() && !/^https?:\/\//i.test(d.profileUrl.trim())) {
       return 'Profile link must start with http:// or https://.';
@@ -123,11 +127,10 @@ export const useStakeholderForm = () => {
       relationshipLevel: d.relationshipLevel,
       importanceLevel: d.importanceLevel,
       cadence: d.cadence,
-      archetypeId: d.archetypeId,
-      leadershipLevelId: d.leadershipLevelId,
+
       sectorIds: d.sectorIds,
-      marketId: d.marketId,
       regionId: d.regionId,
+      fields: d.fields,
       tagIds: d.tagIds,
     };
     saving.value = true;

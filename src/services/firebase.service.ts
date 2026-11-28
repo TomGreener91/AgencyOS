@@ -36,6 +36,7 @@ import type {
   Client,
   ConfigItem,
   ConfigListKey,
+  CustomFieldDefinition,
   Engagement,
   LevelHistoryEntry,
   HardwareItem,
@@ -172,6 +173,13 @@ export class FirebaseDataProvider implements IDataProvider {
       'leave',
       'rate_card',
     ];
+    let customFieldLists: string[] = [];
+    try {
+      const fields = await getDocs(collection(db, 'configurations', 'master', 'customFields'));
+      customFieldLists = fields.docs.map((d) => `cf_${d.id}`);
+    } catch (err: unknown) {
+      logger.warn('Failed to list custom fields before wiping:', err);
+    }
     const configSubCollections = [
       'sectors',
       'regions',
@@ -180,6 +188,11 @@ export class FirebaseDataProvider implements IDataProvider {
       'permissions',
       'roles',
       ...CONFIG_LIST_KEYS,
+      ...customFieldLists,
+      'customFields',
+      'markets',
+      'archetypes',
+      'leadershipLevels',
       'organisationUnitTypes',
       'journeyStages',
       'settings',
@@ -1422,6 +1435,45 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
+   * Lists every custom field definition (including archived).
+   */
+  async getCustomFields(): Promise<CustomFieldDefinition[]> {
+    return this.handleCommand(
+      getDocs(collection(db, 'configurations', 'master', 'customFields')).then((s) =>
+        s.docs.map((d) => d.data() as CustomFieldDefinition),
+      ),
+      'list',
+      'configurations/master/customFields',
+    );
+  }
+
+  /**
+   * Creates or overwrites a custom field definition.
+   */
+  async saveCustomField(field: CustomFieldDefinition): Promise<void> {
+    await this.handleCommand(
+      setDoc(
+        doc(db, 'configurations', 'master', 'customFields', field.id),
+        this.sanitizeRecord(field),
+      ),
+      'save',
+      `configurations/master/customFields/${field.id}`,
+    );
+  }
+
+  /**
+   * Permanently deletes a custom field and its values (only used when no record holds an answer).
+   */
+  async deleteCustomField(fieldId: string): Promise<void> {
+    const values = await getDocs(collection(db, 'configurations', 'master', `cf_${fieldId}`));
+    const ops: BatchOp[] = [
+      ...values.docs.map<BatchOp>((d) => ({ type: 'delete', ref: d.ref })),
+      { type: 'delete', ref: doc(db, 'configurations', 'master', 'customFields', fieldId) },
+    ];
+    await this.handleCommand(this.commitChunkedOps(ops), 'delete', `customFields/${fieldId}`);
+  }
+
+  /**
    * Persists a new item order for a config list in one batch.
    */
   async reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void> {
@@ -1656,6 +1708,14 @@ export class FirebaseDataProvider implements IDataProvider {
           data: this.sanitizeRecord(item),
         });
       }
+    }
+
+    for (const field of data.CUSTOM_FIELDS ?? []) {
+      ops.push({
+        type: 'set',
+        ref: doc(db, 'configurations', 'master', 'customFields', field.id),
+        data: this.sanitizeRecord(field),
+      });
     }
 
     for (const [key, items] of Object.entries(data.CONFIG_LISTS ?? {})) {

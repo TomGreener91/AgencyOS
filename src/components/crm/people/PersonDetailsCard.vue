@@ -63,6 +63,7 @@
           {{ formatDate(person.nextStepDueAt) }}
         </dd>
       </div>
+      <CustomFieldList entity="stakeholder" :values="person.fields" />
     </dl>
   </AppCard>
 </template>
@@ -71,6 +72,7 @@
   import { Building2, Link2, Mail, Phone } from 'lucide-vue-next';
   import { computed, type Component } from 'vue';
   import { RouterLink, type RouteLocationRaw } from 'vue-router';
+  import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';

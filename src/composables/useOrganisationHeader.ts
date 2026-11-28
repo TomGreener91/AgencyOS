@@ -36,19 +36,15 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
   });
 
   const contextParts = computed(() => {
-    const describe = (
-      field: 'sectorId' | 'marketId' | 'regionId',
-      name?: string,
-    ): string | null => {
+    const describe = (field: 'sectorId' | 'regionId', name?: string): string | null => {
       if (!name) return null;
       const { inheritedFromId } = resolveInherited(clientId.value, field, orgIndex.value);
       return inheritedFromId ? `${name} (inherited)` : name;
     };
-    const value = (field: 'sectorId' | 'marketId' | 'regionId') =>
+    const value = (field: 'sectorId' | 'regionId') =>
       resolveInherited(clientId.value, field, orgIndex.value).value;
     return [
       describe('sectorId', sectors.value.find((s) => s.id === value('sectorId'))?.name),
-      describe('marketId', configLists.lookup('markets').get(value('marketId') ?? '')?.name),
       describe('regionId', regions.value.find((r) => r.id === value('regionId'))?.name),
     ].filter((part): part is string => Boolean(part));
   });

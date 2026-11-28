@@ -105,26 +105,10 @@
           placeholder="Any tag"
           @update:model-value="(v) => emit('update', 'tagIds', v)"
         />
-        <AppSearchableSelect
-          label="Archetype"
-          :options="options.archetypes"
-          :model-value="filters.archetypeIds ?? []"
-          placeholder="Any"
-          @update:model-value="(v) => emit('update', 'archetypeIds', v)"
-        />
-        <AppSearchableSelect
-          label="Leadership level"
-          :options="options.levels"
-          :model-value="filters.leadershipLevelIds ?? []"
-          placeholder="Any"
-          @update:model-value="(v) => emit('update', 'leadershipLevelIds', v)"
-        />
-        <AppSearchableSelect
-          label="Market"
-          :options="options.markets"
-          :model-value="filters.marketIds ?? []"
-          placeholder="Any"
-          @update:model-value="(v) => emit('update', 'marketIds', v)"
+        <CustomFieldFilters
+          entity="stakeholder"
+          :model-value="parseFieldFilters(filters.fields)"
+          @update:model-value="(v) => emit('update', 'fields', serializeFieldFilters(v))"
         />
         <AppSearchableSelect
           label="Sector"
@@ -168,9 +152,11 @@
 <script setup lang="ts">
   import { Search, SlidersHorizontal } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
+  import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
+  import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
   import { countActiveFilters } from '@/utils/filters';
   import {
     STAKEHOLDER_FILTER_DEFAULTS,

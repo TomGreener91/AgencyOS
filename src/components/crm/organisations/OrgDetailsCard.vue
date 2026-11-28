@@ -25,6 +25,12 @@
         </div>
       </div>
     </div>
+    <dl
+      v-if="hasFields"
+      class="mt-4 space-y-2 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-sm"
+    >
+      <CustomFieldList entity="organisation" :values="unit.fields" :unit-id="unit.id" />
+    </dl>
     <hr class="my-4 border-slate-100" />
     <div class="rounded-lg border border-slate-200/80 bg-slate-50 p-3">
       <h3 class="mb-2 text-xs font-semibold tracking-wider text-slate-600 uppercase">
@@ -55,8 +61,10 @@
   import { Globe, Mail, MapPin, Phone } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, type Component } from 'vue';
+  import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useCrmSettings } from '@/composables/useCrmSettings';
+  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useStaffStore } from '@/stores/staff.store';
   import type { Client, Staff } from '@/types';
 
@@ -64,7 +72,9 @@
   const { staffList } = storeToRefs(useStaffStore());
   const { crm } = useCrmSettings();
 
+  const configLists = useConfigListsStore();
   const organisationLabel = computed(() => crm.value.organisationLabel);
+  const hasFields = computed(() => configLists.fieldsForEntity('organisation').length > 0);
 
   const websiteHref = (raw?: string): string | undefined => {
     const value = raw?.trim();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, Engagement, Project, Stakeholder } from '@/types';
+import type { Client, CustomFieldDefinition, Engagement, Project, Stakeholder } from '@/types';
 import { filterPipeline } from '@/utils/pipelineFilters';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -15,6 +15,15 @@ const unit = (id: string, parentId?: string, extra: Partial<Client> = {}): Clien
   tagIds: [],
   ...extra,
 });
+
+const market: CustomFieldDefinition = {
+  id: 'market',
+  name: 'Market',
+  kind: 'single',
+  appliesTo: ['stakeholder', 'organisation'],
+  inheritInTree: true,
+  order: 1,
+};
 
 const engagements: Engagement[] = [
   {
@@ -31,12 +40,13 @@ const engagements: Engagement[] = [
 
 const ctx = {
   index: buildOrgIndex([
-    unit('grp', undefined, { marketId: 'm1' }),
+    unit('grp', undefined, { fields: { market: ['m1'] } }),
     unit('uk', 'grp'),
     unit('riv'),
   ]),
   stakeholders: new Map<string, Stakeholder>(['p1', 'p2'].map((id) => [id, { id } as Stakeholder])),
   engagements,
+  fieldDefs: [market],
 };
 
 const list: Project[] = [
@@ -88,6 +98,6 @@ describe('filterPipeline', () => {
     expect(ids(filterPipeline(list, { leadIds: ['st_1'] }, ctx))).toEqual(['o1']);
     expect(ids(filterPipeline(list, { q: 'catchment' }, ctx))).toEqual(['o1']);
   });
-  it('filters by market inherited from the organisation', () =>
-    expect(ids(filterPipeline(list, { marketIds: ['m1'] }, ctx))).toEqual(['o1', 'o2']));
+  it('filters by an organisation field inherited down the tree', () =>
+    expect(ids(filterPipeline(list, { fields: 'market:m1' }, ctx))).toEqual(['o1', 'o2']));
 });

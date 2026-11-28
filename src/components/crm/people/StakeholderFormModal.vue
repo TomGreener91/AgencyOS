@@ -105,48 +105,12 @@
         </select>
       </label>
 
-      <label :for="`${id}-arch`" class="block">
-        <span class="label-base">Archetype</span>
-        <select :id="`${id}-arch`" v-model="draft.archetypeId" class="input-base">
-          <option :value="undefined">—</option>
-          <option
-            v-for="a in listOptions('archetypes', draft.archetypeId)"
-            :key="a.id"
-            :value="a.id"
-          >
-            {{ a.name }}
-          </option>
-        </select>
-      </label>
-      <label :for="`${id}-level`" class="block">
-        <span class="label-base">Leadership level</span>
-        <select :id="`${id}-level`" v-model="draft.leadershipLevelId" class="input-base">
-          <option :value="undefined">—</option>
-          <option
-            v-for="l in listOptions('leadershipLevels', draft.leadershipLevelId)"
-            :key="l.id"
-            :value="l.id"
-          >
-            {{ l.name }}
-          </option>
-        </select>
-      </label>
-
       <AppSearchableSelect
         v-model="draft.sectorIds"
         label="Sectors"
         :options="options.sectors"
         placeholder="Any…"
       />
-      <label :for="`${id}-market`" class="block">
-        <span class="label-base">Market</span>
-        <select :id="`${id}-market`" v-model="draft.marketId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="m in listOptions('markets', draft.marketId)" :key="m.id" :value="m.id">
-            {{ m.name }}
-          </option>
-        </select>
-      </label>
       <label :for="`${id}-region`" class="block">
         <span class="label-base">Region</span>
         <select :id="`${id}-region`" v-model="draft.regionId" class="input-base">
@@ -154,6 +118,10 @@
           <option v-for="r in options.regions" :key="r.id" :value="r.id">{{ r.label }}</option>
         </select>
       </label>
+
+      <div class="md:col-span-2">
+        <CustomFieldsEditor v-model="draft.fields" entity="stakeholder" />
+      </div>
 
       <div class="md:col-span-2">
         <AppTagPicker v-model="draft.tagIds" entity="stakeholder" />
@@ -176,6 +144,7 @@
 
 <script setup lang="ts">
   import { useId, watch } from 'vue';
+  import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
@@ -184,8 +153,7 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useStakeholderForm } from '@/composables/useStakeholderForm';
-  import { useConfigListsStore } from '@/stores/configLists.store';
-  import type { ConfigItem, ConfigListKey, Stakeholder } from '@/types';
+  import type { Stakeholder } from '@/types';
   import { CADENCE_LABELS } from '@/utils/cadence';
 
   const props = withDefaults(
@@ -195,12 +163,8 @@
   const emit = defineEmits<{ close: []; saved: [id: string] }>();
 
   const id = useId();
-  const configLists = useConfigListsStore();
   const options = useCrmFilterOptions('stakeholder');
   const { draft, error, saving, reset, save } = useStakeholderForm();
-
-  const listOptions = (key: ConfigListKey, keepId?: string): ConfigItem[] =>
-    configLists.items(key, { keepId });
 
   watch(
     () => props.isOpen,

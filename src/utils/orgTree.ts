@@ -3,7 +3,7 @@ import { normaliseSearchText } from '@/utils/text';
 
 export type OrgIndex = { byId: Map<string, Client>; children: Map<string | null, Client[]> };
 
-type InheritableField = 'sectorId' | 'marketId' | 'regionId';
+type InheritableField = 'sectorId' | 'regionId';
 
 const PATH_SEPARATOR = ' › ';
 

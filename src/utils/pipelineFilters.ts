@@ -1,4 +1,5 @@
-import type { Engagement, Project, Stakeholder } from '@/types';
+import type { CustomFieldDefinition, Engagement, Project, Stakeholder } from '@/types';
+import { matchesFieldFilters, parseFieldFilters, resolveFieldValues } from '@/utils/customFields';
 import type { FilterSchema } from '@/utils/filters';
 import { descendantIdsOf, pathOf, resolveInherited, type OrgIndex } from '@/utils/orgTree';
 import { isInfluenced, isSingleThreaded, projectOutcome } from '@/utils/pipeline';
@@ -14,9 +15,9 @@ export type PipelineFilters = {
   leadTypeIds: string[];
   leadIds: string[];
   sectorIds: string[];
-  marketIds: string[];
   regionIds: string[];
   tagIds: string[];
+  fields: string;
   influenced: boolean;
   singleThreaded: boolean;
   minEstimated: string;
@@ -33,9 +34,9 @@ export const PIPELINE_FILTER_SCHEMA: FilterSchema<PipelineFilters> = {
   leadTypeIds: 'string[]',
   leadIds: 'string[]',
   sectorIds: 'string[]',
-  marketIds: 'string[]',
   regionIds: 'string[]',
   tagIds: 'string[]',
+  fields: 'string',
   influenced: 'boolean',
   singleThreaded: 'boolean',
   minEstimated: 'string',
@@ -48,6 +49,7 @@ export type PipelineFilterContext = {
   index: OrgIndex;
   stakeholders: Map<string, Stakeholder>;
   engagements: Engagement[];
+  fieldDefs?: CustomFieldDefinition[];
 };
 
 const toNumber = (raw?: string): number | undefined => {
@@ -75,7 +77,16 @@ export const filterPipeline = (
   const minEstimated = toNumber(f.minEstimated);
   const maxEstimated = toNumber(f.maxEstimated);
   const q = normaliseSearchText(f.q ?? '');
-  const inherited = (p: Project, field: 'sectorId' | 'marketId' | 'regionId') =>
+  const fieldFilters = f.fields ? parseFieldFilters(f.fields) : null;
+  const defs = new Map((ctx.fieldDefs ?? []).map((d) => [d.id, d]));
+  // A project's own answer, else its organisation's (for fields that also apply to organisations).
+  const valuesOf = (p: Project, fieldId: string): string[] => {
+    const own = p.fields?.[fieldId] ?? [];
+    const def = defs.get(fieldId);
+    if (own.length || !def?.appliesTo.includes('organisation')) return own;
+    return resolveFieldValues(p.clientId, def, ctx.index).values;
+  };
+  const inherited = (p: Project, field: 'sectorId' | 'regionId') =>
     resolveInherited(p.clientId, field, ctx.index).value;
 
   return list.filter((p) => {
@@ -86,7 +97,7 @@ export const filterPipeline = (
     if (!anyOf(f.leadTypeIds, p.leadTypeId)) return false;
     if (!anyOf(f.leadIds, p.leadStaffId)) return false;
     if (!anyOf(f.sectorIds, inherited(p, 'sectorId'))) return false;
-    if (!anyOf(f.marketIds, inherited(p, 'marketId'))) return false;
+    if (fieldFilters && !matchesFieldFilters((id) => valuesOf(p, id), fieldFilters)) return false;
     if (!anyOf(f.regionIds, inherited(p, 'regionId'))) return false;
     if (f.tagIds?.length && !(p.tagIds ?? []).some((t) => f.tagIds?.includes(t))) return false;
     if (f.influenced && !isInfluenced(p, ctx.engagements)) return false;

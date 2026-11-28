@@ -1,4 +1,5 @@
 import type {
+  CustomFieldDefinition,
   Allocation,
   Client,
   ConfigItem,
@@ -57,6 +58,7 @@ export interface SeedDataset {
   STAFF_HISTORY?: StaffHistory[];
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
+  CUSTOM_FIELDS?: CustomFieldDefinition[];
   STAKEHOLDERS?: Stakeholder[];
   LEVEL_HISTORY?: LevelHistoryEntry[];
 }
@@ -82,6 +84,9 @@ export interface IDataProvider {
   ): Promise<Stakeholder>;
   updateProjectRelationship(project: Project): Promise<void>;
   getLevelHistory(): Promise<LevelHistoryEntry[]>;
+  getCustomFields(): Promise<CustomFieldDefinition[]>;
+  saveCustomField(field: CustomFieldDefinition): Promise<void>;
+  deleteCustomField(fieldId: string): Promise<void>;
   commitCrmWriteSet(set: CrmWriteSet): Promise<void>;
 
   // Projects

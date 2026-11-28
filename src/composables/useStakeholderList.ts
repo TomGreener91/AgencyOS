@@ -1,5 +1,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
+import { useFieldFilterChips } from '@/composables/useFieldFilterChips';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
@@ -31,9 +32,6 @@ const LIST_FIELDS: Array<
   ['importanceLevels', 'Importance', 'importanceLevels'],
   ['ownerIds', 'Owner', 'staff'],
   ['tagIds', 'Tag', 'tags'],
-  ['archetypeIds', 'Archetype', 'archetypes'],
-  ['leadershipLevelIds', 'Level', 'leadershipLevels'],
-  ['marketIds', 'Market', 'markets'],
   ['sectorIds', 'Sector', 'sectors'],
   ['regionIds', 'Region', 'regions'],
 ];
@@ -48,6 +46,7 @@ export const useStakeholderList = () => {
   const { stakeholders, orgIndex } = storeToRefs(crmStore);
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(useStaffStore());
+  const fieldChips = useFieldFilterChips();
   const { filters, setFilter, setFilters, clearAll, activeCount } = useUrlFilters(
     STAKEHOLDER_FILTER_SCHEMA,
     STAKEHOLDER_FILTER_DEFAULTS,
@@ -105,6 +104,7 @@ export const useStakeholderList = () => {
         });
       }
     }
+    result.push(...fieldChips.chipsFor(f.fields));
     for (const [key, label] of Object.entries(FLAG_LABELS)) {
       if (f[key as keyof StakeholderFilters]) result.push({ id: key, key, label });
     }
@@ -116,6 +116,10 @@ export const useStakeholderList = () => {
    */
   const removeChip = (chip: FilterChip): void => {
     const key = chip.key as keyof StakeholderFilters;
+    if (key === 'fields' && chip.value !== undefined) {
+      setFilter('fields', fieldChips.without(filters.value.fields, chip.value));
+      return;
+    }
     if (chip.value !== undefined) {
       const current = (filters.value[key] as string[] | undefined) ?? [];
       setFilter(key, current.filter((v) => v !== chip.value) as never);

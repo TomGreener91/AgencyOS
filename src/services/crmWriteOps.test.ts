@@ -96,6 +96,7 @@ describe('projectRelationshipUpdate', () => {
       leadStaffId: DELETE_FIELD,
       externalRef: DELETE_FIELD,
       tagIds: DELETE_FIELD,
+      fields: DELETE_FIELD,
       nextStep: DELETE_FIELD,
     }));
 });

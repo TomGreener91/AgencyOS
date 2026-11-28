@@ -10,13 +10,18 @@ import { isOverdue } from '@/utils/cadence';
 import { organisationCover, peopleCover } from '@/utils/cover';
 import { periodRange, type CrmPeriod } from '@/utils/date';
 import type { FilterSchema } from '@/utils/filters';
+import { parseFieldFilters } from '@/utils/customFields';
 import {
-  activityByMarket,
+  activityByField,
   activityByStaff,
+  activityByType,
   computeKpis,
   levelMovement,
   mapPoints,
   medianDaysToFirstMeeting,
+  peopleByField,
+  pipelineByField,
+  pipelineSummary,
   relationshipSpread,
   scopeInsightsData,
   topOrganisations,
@@ -31,9 +36,8 @@ type InsightsFilters = {
   subUnits: boolean;
   relationship: string;
   ownerIds: string[];
-  marketIds: string[];
   sectorIds: string[];
-  archetypeIds: string[];
+  fields: string;
 };
 
 const SCHEMA: FilterSchema<InsightsFilters> = {
@@ -42,12 +46,19 @@ const SCHEMA: FilterSchema<InsightsFilters> = {
   subUnits: 'boolean',
   relationship: 'string',
   ownerIds: 'string[]',
-  marketIds: 'string[]',
   sectorIds: 'string[]',
-  archetypeIds: 'string[]',
+  fields: 'string',
 };
 const DEFAULTS: Partial<InsightsFilters> = { period: 'quarter', subUnits: true };
 const PERIODS: CrmPeriod[] = ['week', 'month', 'quarter', 'year'];
+const PERIOD_LABELS: Record<CrmPeriod, string> = {
+  week: 'this week',
+  month: 'this month',
+  quarter: 'this quarter',
+  year: 'this year',
+};
+
+export type BreakdownMeasure = 'touchpoints' | 'people' | 'pipeline';
 
 export type OverdueAction = {
   id: string;
@@ -62,6 +73,7 @@ export type OverdueAction = {
 /**
  * Assembles every Insights widget from the CRM store, scoped by URL-synced period and filters.
  */
+
 export const useCrmInsights = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
@@ -80,6 +92,8 @@ export const useCrmInsights = () => {
   );
   const now = new Date();
   const range = computed(() => periodRange(period.value, now));
+  const periodLabel = computed(() => PERIOD_LABELS[period.value]);
+  const fieldFilters = computed(() => parseFieldFilters(filters.value.fields));
 
   const data = computed<InsightsData>(() =>
     scopeInsightsData(
@@ -94,9 +108,8 @@ export const useCrmInsights = () => {
         subUnits: filters.value.subUnits !== false,
         relationship: filters.value.relationship as OrganisationRelationship | undefined,
         ownerIds: filters.value.ownerIds,
-        marketIds: filters.value.marketIds,
         sectorIds: filters.value.sectorIds,
-        archetypeIds: filters.value.archetypeIds,
+        fields: fieldFilters.value,
       },
     ),
   );
@@ -107,7 +120,22 @@ export const useCrmInsights = () => {
   const points = computed(() => mapPoints(data.value, now));
   const medianDays = computed(() => medianDaysToFirstMeeting(data.value));
   const byStaff = computed(() => activityByStaff(data.value, range.value));
-  const byMarket = computed(() => activityByMarket(data.value, range.value));
+  const byType = computed(() => activityByType(data.value, range.value));
+  const pipeline = computed(() => pipelineSummary(data.value));
+  const reportableFields = computed(() =>
+    configLists.customFields.filter((f) => f.reportable && !f.archived),
+  );
+
+  /**
+   * Totals touchpoints (in the period), people or pipeline value per value of a reportable custom field.
+   */
+  const fieldBreakdown = (fieldId: string, measure: BreakdownMeasure) => {
+    const field = reportableFields.value.find((f) => f.id === fieldId);
+    if (!field) return [];
+    if (measure === 'people') return peopleByField(data.value, field);
+    if (measure === 'pipeline') return pipelineByField(data.value, field);
+    return activityByField(data.value, range.value, field);
+  };
   const topOrgs = (metric: 'revenue' | 'pipeline' | 'people' | 'importance', depth: number) =>
     topOrganisations(data.value, { depth, metric, limit: 8, now });
 
@@ -150,11 +178,12 @@ export const useCrmInsights = () => {
         subUnits: filters.value.subUnits !== false,
         relationship: filters.value.relationship as OrganisationRelationship | undefined,
         ownerIds: filters.value.ownerIds,
-        marketIds: filters.value.marketIds,
         sectorIds: filters.value.sectorIds,
+        fields: fieldFilters.value,
       },
       DEFAULT_CRM_SETTINGS,
       now,
+      { fieldDefs: configLists.customFields },
     ),
   );
 
@@ -168,13 +197,17 @@ export const useCrmInsights = () => {
     setFilters,
     clearAll,
     period,
+    periodLabel,
     kpis,
     spread,
     movement,
     points,
     medianDays,
     byStaff,
-    byMarket,
+    byType,
+    pipeline,
+    reportableFields,
+    fieldBreakdown,
     topOrgs,
     overdue,
     coverPeople,
@@ -182,3 +215,6 @@ export const useCrmInsights = () => {
     influencedProjects,
   };
 };
+
+/** Everything the Insights sub-pages read, as returned by useCrmInsights. */
+export type CrmInsights = ReturnType<typeof useCrmInsights>;

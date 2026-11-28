@@ -11,12 +11,16 @@ import type {
 } from '@/types';
 import { periodRange } from '@/utils/date';
 import {
-  activityByMarket,
+  activityByField,
   activityByStaff,
+  activityByType,
   computeKpis,
   levelMovement,
   mapPoints,
   medianDaysToFirstMeeting,
+  peopleByField,
+  pipelineByField,
+  pipelineSummary,
   relationshipSpread,
   scopeInsightsData,
   topOrganisations,
@@ -104,14 +108,14 @@ const project = (id: string, clientId: string): Project => ({
 const data: InsightsData = {
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
-    unit('uk', { parentId: 'grp', marketId: 'mkt_uk' }),
+    unit('uk', { parentId: 'grp', fields: { market: ['mkt_uk'] } }),
     unit('riv', { relationship: 'external', importanceLevel: 4, relationshipLevel: 1 }),
   ]),
   stakeholders: [
     person('p1', 'uk', {
       relationshipLevel: 3,
       importanceLevel: 4,
-      marketId: 'mkt_uk',
+      fields: { market: ['mkt_uk'] },
       ownerId: 'st_1',
       cadence: 'monthly',
       lastTouchpointAt: '2026-11-20',
@@ -122,7 +126,7 @@ const data: InsightsData = {
       importanceLevel: 2,
       lastTouchpointAt: '2026-11-12',
     }),
-    person('p4', 'riv', { marketId: 'mkt_eu' }),
+    person('p4', 'riv', { fields: { market: ['mkt_eu'] } }),
   ],
   engagements: [
     tp('e1', '2026-11-03', 'intro', 'uk', {
@@ -157,6 +161,7 @@ const data: InsightsData = {
       involvedAt: '2026-11-10',
       stakeholderIds: ['p1'],
       estimatedBudgetValue: 50000,
+      leadTypeId: 'lt_pursuit',
     }),
     proj({
       id: 'o2',
@@ -237,10 +242,19 @@ describe('activity', () => {
       { staffId: 'st_1', touchpoints: 2, introductions: 1 },
       { staffId: 'st_2', touchpoints: 2, introductions: 1 },
     ]));
-  it('counts touchpoints by market, falling back to the unit and then none', () =>
-    expect(activityByMarket(data, nov)).toEqual([
-      { marketId: 'mkt_uk', touchpoints: 3 },
-      { marketId: 'none', touchpoints: 1 },
+  it('counts touchpoints by a custom field, from the people, then the unit, then none', () =>
+    expect(
+      activityByField(data, nov, {
+        id: 'market',
+        name: 'Market',
+        kind: 'single',
+        appliesTo: ['stakeholder', 'organisation'],
+        inheritInTree: true,
+        order: 1,
+      }),
+    ).toEqual([
+      { valueId: 'mkt_uk', total: 3 },
+      { valueId: 'none', total: 1 },
     ]));
 });
 
@@ -273,4 +287,52 @@ describe('scopeInsightsData', () => {
   });
   it('leaves data untouched without filters', () =>
     expect(scopeInsightsData(data, { subUnits: true }).stakeholders).toHaveLength(4));
+});
+
+const marketField = {
+  id: 'market',
+  name: 'Market',
+  kind: 'single' as const,
+  appliesTo: ['stakeholder' as const, 'organisation' as const],
+  inheritInTree: true,
+  order: 1,
+};
+
+describe('activityByType', () => {
+  it('counts touchpoints per type in the period, busiest first', () =>
+    expect(activityByType(data, nov)).toEqual([
+      { valueId: 'intro', total: 2 },
+      { valueId: 'call', total: 1 },
+      { valueId: 'meeting', total: 1 },
+    ]));
+});
+
+describe('peopleByField', () => {
+  it('counts active people per value, using their unit’s answer when they have none', () =>
+    expect(peopleByField(data, marketField)).toEqual([
+      { valueId: 'mkt_uk', total: 2 },
+      { valueId: 'mkt_eu', total: 1 },
+      { valueId: 'none', total: 1 },
+    ]));
+});
+
+describe('pipelineByField', () => {
+  it('totals the estimated value of projects being pursued per value', () =>
+    expect(pipelineByField(data, marketField)).toEqual([
+      { valueId: 'mkt_uk', total: 50000 },
+      { valueId: 'none', total: 0 },
+    ]));
+});
+
+describe('pipelineSummary', () => {
+  it('summarises projects being pursued, their value, single-threading and lead type', () =>
+    expect(pipelineSummary(data)).toEqual({
+      openCount: 3,
+      openValue: 50000,
+      singleThreaded: 3,
+      byLeadType: [
+        { leadTypeId: 'none', count: 2, value: 0 },
+        { leadTypeId: 'lt_pursuit', count: 1, value: 50000 },
+      ],
+    }));
 });

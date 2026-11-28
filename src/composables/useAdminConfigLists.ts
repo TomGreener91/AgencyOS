@@ -7,13 +7,15 @@ import type {
   ConfigItem,
   ConfigListDefinition,
   ConfigListKey,
+  CustomFieldDefinition,
 } from '@/types/config';
+import { customFieldListKey } from '@/utils/customFields';
 import { readAttr } from '@/utils/configItems';
 
 type RowGroup = { id: string; label: string; items: ConfigItem[] };
 
 /**
- * Adds list selection, parent grouping and summary badges on top of the generic config list editor.
+ * Adds field selection (system and custom), parent grouping and summary badges on top of the generic list editor.
  */
 export const useAdminConfigLists = (showArchived: MaybeRefOrGetter<boolean>) => {
   const store = useConfigListsStore();
@@ -48,8 +50,17 @@ export const useAdminConfigLists = (showArchived: MaybeRefOrGetter<boolean>) => 
       : grouped;
   });
 
-  const listsInArea = (area: ConfigListDefinition['area']): ConfigListDefinition[] =>
-    CONFIG_LIST_KEYS.map((key) => CONFIG_LISTS[key]).filter((def) => def.area === area);
+  const systemLists = computed<ConfigListDefinition[]>(() =>
+    CONFIG_LIST_KEYS.map((key) => CONFIG_LISTS[key]),
+  );
+  const customFields = computed<CustomFieldDefinition[]>(() =>
+    [...store.customFields]
+      .filter((f) => toValue(showArchived) || !f.archived)
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name)),
+  );
+  const selectedField = computed(() =>
+    store.customFields.find((f) => customFieldListKey(f.id) === selectedKey.value),
+  );
 
   const detailsFor = (row: ConfigItem): string[] => {
     const def = editor.definition.value;
@@ -74,5 +85,14 @@ export const useAdminConfigLists = (showArchived: MaybeRefOrGetter<boolean>) => 
     return details;
   };
 
-  return { selectedKey, ...editor, groups, parentOptions, listsInArea, detailsFor };
+  return {
+    selectedKey,
+    ...editor,
+    groups,
+    parentOptions,
+    systemLists,
+    customFields,
+    selectedField,
+    detailsFor,
+  };
 };

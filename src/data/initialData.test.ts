@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CLIENTS,
   CONFIG_LISTS,
+  CUSTOM_FIELDS,
   ENGAGEMENTS,
   LEVEL_HISTORY,
   PROJECTS,
@@ -65,6 +66,23 @@ describe('seed data integrity', () => {
       (r.tagIds ?? []).forEach((t) => expect(tagIds.has(t), r.id).toBe(true)),
     );
     PROJECTS.forEach((p) => p.leadTypeId && expect(leadTypes.has(p.leadTypeId), p.id).toBe(true));
+  });
+
+  it('answers only defined custom fields, with values from their lists', () => {
+    const defs = new Map(CUSTOM_FIELDS.map((f) => [f.id, f]));
+    const records = [
+      ...STAKEHOLDERS.map((r) => ['stakeholder', r] as const),
+      ...CLIENTS.map((r) => ['organisation', r] as const),
+      ...PROJECTS.map((r) => ['project', r] as const),
+    ];
+    for (const [type, record] of records) {
+      for (const [fieldId, values] of Object.entries(record.fields ?? {})) {
+        const def = defs.get(fieldId);
+        expect(def?.appliesTo.includes(type), `${record.id} ${fieldId}`).toBe(true);
+        const options = ids(CONFIG_LISTS[`cf_${fieldId}`]);
+        values.forEach((v) => expect(options.has(v), `${record.id} ${fieldId}=${v}`).toBe(true));
+      }
+    }
   });
 
   it('rates every active person and organisation 0–5 on both levels', () => {

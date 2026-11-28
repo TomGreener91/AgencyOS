@@ -34,9 +34,6 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
 
   return reactive({
     touchpointTypes: computed(() => fromList('touchpointTypes')),
-    archetypes: computed(() => fromList('archetypes')),
-    levels: computed(() => fromList('leadershipLevels')),
-    markets: computed(() => fromList('markets')),
     tags: computed(() =>
       tagsApplicableTo(tagEntity, tagContext.value).map((t) => ({
         id: t.id,
