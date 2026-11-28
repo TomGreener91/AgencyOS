@@ -34,17 +34,16 @@ The dev overlay's **reset database** action wipes the connected Firestore projec
 
 The CRM tracks relationships through two linked records:
 
-- **Organisations** — a nestable tree (group → company → division → department → team, with level names set by you). Internal (your own group) and external organisations are set at the top level and inherited below. People, projects and touchpoints can sit at any level, and totals roll up the tree.
-- **People** — each belongs to one organisation unit, has an owner, journey stage, contact frequency, scores, playbook, connections and links. Moving someone keeps their history.
+- **Organisations** — a nestable tree of any depth (group → company → division → department → team). Internal (your own group) and external organisations are set at the top level and inherited below. Each unit has its own level of relationship and importance. People, projects and touchpoints can sit at any level, and totals roll up the tree.
+- **People** — each belongs to one organisation unit, has a primary owner and secondary owners, a contact frequency, a required **level of relationship** and **level of importance** (0–5), a playbook, connections and links. Every level change is recorded. Moving someone keeps their history.
 
-Around them: **touchpoints** (log from the sidebar or any person/organisation page, with next steps and stage changes; click one to read it or add an update), the **pipeline** (projects from Lead to won or lost, with the people involved, value score, "influenced" and single-thread risk flags — edited from each project's Relationships card), and **Insights** (KPIs, funnel, influence map, top organisations, activity, overdue next steps, and relationship cover for people and organisations).
+Around them: **touchpoints** (log from the sidebar or any person/organisation page, with next steps and relationship level changes; click one to read it or add an update), the **pipeline** (projects from Lead to won or lost — Lead can be marked Lead or Pursuit — with the people involved and "influenced" and single-thread flags, filtered on the Projects page and edited from each project's Relationships section), and **Insights** in four sub-pages: Overview, Relationships (level spread and movement, influence map of importance × relationship, relationship cover), Activity (by team member, type and any reportable custom field) and Pipeline.
 
 ### Configuring it for your organisation
 
 Nothing company-specific is hard-coded. In **Admin**:
 
-- **Lists** — organisation unit types, markets, archetypes, leadership levels, touchpoint types, journey stages, playbook sections, tag groups and tags (icon, colour, featured flag and optional alert).
-- **Scoring** — rating scales and composite scores (factors, scale, tiers), which apply to people and/or organisations, the two axes and quadrant labels of the influence map, and the project value scale. Dimensions already used in scores are archived rather than deleted.
-- **Settings** — inactivity threshold, rescore interval, the label for an external system reference, and the word used for an organisation.
+- **Fields → System fields** — tags and tag groups (icon, colour and optional alert; names up to 20 characters), touchpoint types, relationship and importance level names (six fixed values each), lead types and playbook sections. Their values are editable; the fields always exist.
+- **Fields → Custom fields** — add your own (pick one or pick any), apply them to people, organisations, projects or touchpoints, and choose whether each is required, a filter, shown on cards, reported in Insights, or inherited down the organisation tree. Market, Archetype, Leadership level and Procurement route ship as examples.
 
-These tabs need the `manage_config` admin permission.
+The Fields tab needs the `manage_config` admin permission. CRM behaviour settings (inactive after 60 days, the "CRM ID" label) are fixed defaults for now.

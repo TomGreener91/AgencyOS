@@ -1,6 +1,6 @@
 # AgencyOS: product requirements
 
-Last updated: 2026-11-28
+Last updated: 2026-11-28 (this round built) (this round built)
 
 ## 1. Purpose
 
@@ -43,36 +43,36 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 - **Organisation tree (built).** An unlimited-depth tree of units: group → company → division → department → team. The level is shown by position in the tree; there are no unit types to manage. A unit is **internal** (our own group) or **external**, set at the top level and inherited below.
 - **Unit details (built).** Name, status, owners, sector, region, phone, website, headquarters, links and tags. Sector and region are inherited down the tree unless set.
-- **Relationship and importance levels (next).** Each organisation has its own **Level of relationship (0–5)** and **Level of importance (0–5)**, both required. They are set directly, not calculated from its people, so a critical organisation shows as critical even before we know anyone there.
+- **Relationship and importance levels (built).** Each organisation has its own **Level of relationship (0–5)** and **Level of importance (0–5)**, both required. They are set directly, not calculated from its people, so a critical organisation shows as critical even before we know anyone there.
 - **Roll-ups (built).** Revenue from approved quotes, pipeline value, people, main contacts, touchpoints in the period, last touched, and overdue next steps. All include sub-units when asked.
 - **Archive and restore (built).** Archived units disappear from pickers; existing links stay.
 
 ### 4.2 CRM: people
 
 - **Person record (built).** Name, organisation unit, job title, contact details, primary owner, secondary owners, contact frequency, playbook, connections, links, role history, tags and custom fields.
-- **Required levels (next).** **Level of relationship (0–5)** and **Level of importance (0–5)**. Each level can have a name set in Admin (e.g. None, Limited, Reasonable, Good, Excellent, Trusted Advisor), or just show the number. Together they place the person on the influence map.
-- **Level history (next).** Every change to either level is recorded: who changed it, when, the old and new values, and the touchpoint if it was changed from one. This replaces journey stages, which have been removed.
+- **Required levels (built).** **Level of relationship (0–5)** and **Level of importance (0–5)**. Each level can have a name set in Admin (e.g. None, Limited, Reasonable, Good, Excellent, Trusted Advisor), or just show the number. Together they place the person on the influence map.
+- **Level history (built).** Every change to either level is recorded: who changed it, when, the old and new values, and the touchpoint if it was changed from one. This replaces journey stages, which have been removed.
 - **Card and list views (built).** Cards are the default. Both views show tag icons with names on hover.
 - **Archive and restore (built).**
 
 ### 4.3 CRM: touchpoints
 
 - **Log a touchpoint (built).** Log from the sidebar, or from any person, organisation or project. Record the date, type, people, our team, related projects, notes, links and a next step.
-- **Relationship changes from a touchpoint (next).** Logging a touchpoint can update an attendee's level of relationship, and the change is added to their level history.
+- **Relationship changes from a touchpoint (built).** Logging a touchpoint can update an attendee's level of relationship, and the change is added to their level history.
 - **Read view (built).** Click a touchpoint to read it in full. You can add a dated, attributed update without editing the record.
 - **Touchpoints list (built).** Search and filter by organisation, type, people, team member, date and tags.
 
 ### 4.4 Projects and pipeline
 
 - **Projects (built).** A project runs Lead → Quoting → With Client → Active → Closed (Won / Lost / Cancelled). The same project carries the work from first conversation to delivery.
-- **Lead type (next).** While a project is at Lead, it can be marked **Lead** (inbound or identified) or **Pursuit** (actively chased through relationships). The two values can be renamed.
+- **Lead type (built).** While a project is at Lead, it can be marked **Lead** (inbound or identified) or **Pursuit** (actively chased through relationships). The two values can be renamed.
 - **Relationships on a project (built).** People involved, the date we got involved, strategic value, our lead, an external reference, tags, a next step, and a touchpoint history. A project is **influenced** when we had a touchpoint with one of its people on or before getting involved. It is **single-threaded** when it is still being pursued and relies on one relationship or none.
-- **Pipeline in the Projects page (next).** The separate CRM Pipeline tab is removed. The Projects page gains relationship filters (being pursued / won / lost, lead type, influenced, single-threaded, our lead, tags, custom fields) and shows those flags on each project. Pipeline summaries live in Insights → Pipeline, and later on the central dashboard.
+- **Pipeline in the Projects page (built).** The separate CRM Pipeline tab is removed. The Projects page gains relationship filters (being pursued / won / lost, lead type, influenced, single-threaded, our lead, tags, custom fields) and shows those flags on each project. Pipeline summaries live in Insights → Pipeline, and later on the central dashboard.
 - **Quotes, budgets, expenses, resourcing (built).** Unchanged by the CRM work.
 
 ### 4.5 Insights
 
-Insights is split into four sub-pages (**next**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
+Insights is split into four sub-pages (**built**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
 
 | Sub-page          | Contents                                                                                                                                           |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,12 +85,12 @@ Insights is split into four sub-pages (**next**). Each has its own address, and 
 
 ### 4.6 Admin
 
-- **Fields (next).** Replaces the Lists and Scoring tabs.
+- **Fields (built).** Replaces the Lists and Scoring tabs.
   - **System fields**: Tags (with groups, icons, colours and alerts), Touchpoint types (with introduction and meeting counters), Relationship levels and Importance levels (six fixed values whose names you can edit), Lead types, and Playbook sections. Their values can be edited; the fields themselves can't be removed.
   - **Custom fields**: you set a name, single or multiple choice, and which records the field applies to (people, organisations, projects, touchpoints). You can also make it required, a filter, shown on cards, reported in Insights, and (for organisations) inherited down the tree. Values have a name, colour, icon, order and can be archived. The seed includes Market, Archetype and Leadership level as example custom fields.
   - **Rules**: renaming a value updates it everywhere. A field or value in use is archived, not deleted. Changing what a field applies to hides it but keeps stored answers. A field can change from single to multiple choice, but not back while records hold several values.
   - **Tag names** are limited to 20 characters.
-- **Settings tab removed (next).** CRM defaults are fixed for now: inactive after 60 days, external reference label "CRM ID", organisation label "Organisation".
+- **Settings tab removed (built).** CRM defaults are fixed for now: inactive after 60 days, external reference label "CRM ID", organisation label "Organisation".
 - **Teams, Staff, Roles, Locations, Sectors, Permissions (built).** Roles sits next to Staff, and Locations next to Sectors.
 
 ### 4.7 Other modules (built, unchanged by this round)
@@ -120,8 +120,8 @@ The sample data is fictional. Resetting the database from the dev overlay reload
 
 ## 7. Roadmap
 
-| Phase                 | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Built**             | Organisation tree, people, touchpoints, projects with relationships, relationship cover, reminders, Insights (single page), tags with alerts, archive and restore                                                                                                                                                                                                                                                                        |
-| **Next (this round)** | Relationship and importance levels with history; removal of scoring, journey stages, unit types and the Settings tab; Fields admin (system and custom fields); pipeline folded into Projects with Lead type; Insights sub-pages with breakdowns; tag icons on every card; 20-character tag names                                                                                                                                         |
-| **Future**            | Central dashboard (CRM and delivery together); world map of relationships; connectors for other CRM, Monday.com and Excel sources (external IDs as references only); permissions and Firestore rules; email digests of reminders; more custom field types (number, date, text); stage-type custom fields if a journey is needed again; saved Insights views; the review items listed in [features](features.md#known-issues-and-backlog) |
+| Phase      | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Built**  | Organisation tree, people, touchpoints, projects with relationships, relationship cover, reminders, tags with alerts, archive and restore. Added 2026-11-28: relationship and importance levels with history; scoring, journey stages, unit types and the Settings tab removed; Fields admin (system and custom fields); pipeline folded into Projects with Lead type; Insights sub-pages with breakdowns; tag icons on every card; 20-character tag names |
+| **Next**   | Feedback from the pilot team on this round                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **Future** | Central dashboard (CRM and delivery together); world map of relationships; connectors for other CRM, Monday.com and Excel sources (external IDs as references only); permissions and Firestore rules; email digests of reminders; more custom field types (number, date, text); stage-type custom fields if a journey is needed again; saved Insights views; the review items listed in [features](features.md#known-issues-and-backlog)                   |

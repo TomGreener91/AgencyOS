@@ -10,6 +10,9 @@ Status markers used throughout:
 
 - **Built**: in the app today.
 - **Next**: agreed and planned for the coming phase.
+
+Everything marked **Built** for the 2026-11-28 round is in the `feat/crm-relationships` branch.
+
 - **Future**: wanted, but not yet scheduled.
 
 Earlier design notes (the original CRM relationships spec, implementation plan and decision log) are kept in git history. They were removed from this folder on 2026-11-28, when these documents replaced them.

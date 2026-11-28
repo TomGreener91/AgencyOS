@@ -13,6 +13,18 @@
       <div class="md:col-span-2">
         <OrgUnitPicker v-model="clientId" label="Organisation or department" required />
       </div>
+      <LevelSelect
+        v-model="relationshipLevel"
+        kind="relationship"
+        label="Level of relationship"
+        required
+      />
+      <LevelSelect
+        v-model="importanceLevel"
+        kind="importance"
+        label="Level of importance"
+        required
+      />
     </div>
     <p v-if="error" role="alert" class="text-sm font-medium text-red-700">{{ error }}</p>
     <div class="flex justify-end gap-2">
@@ -24,6 +36,7 @@
 
 <script setup lang="ts">
   import { ref, useId } from 'vue';
+  import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import { useCrmStore } from '@/stores/crm.store';
   import { createEntityId } from '@/utils/id';
@@ -36,6 +49,8 @@
   const name = ref('');
   const jobTitle = ref('');
   const clientId = ref<string | undefined>(props.defaultClientId);
+  const relationshipLevel = ref<number | undefined>(undefined);
+  const importanceLevel = ref<number | undefined>(undefined);
   const error = ref<string | null>(null);
   const saving = ref(false);
 
@@ -48,6 +63,10 @@
       error.value = 'Choose where they work.';
       return;
     }
+    if (relationshipLevel.value === undefined || importanceLevel.value === undefined) {
+      error.value = 'Choose a level of relationship and a level of importance.';
+      return;
+    }
     error.value = null;
     saving.value = true;
     const result = await crmStore.saveStakeholder({
@@ -56,6 +75,8 @@
       clientId: clientId.value,
       jobTitle: jobTitle.value.trim() || undefined,
       isMainContact: false,
+      relationshipLevel: relationshipLevel.value,
+      importanceLevel: importanceLevel.value,
       sectorIds: [],
       supportingOwnerIds: [],
       tagIds: [],
