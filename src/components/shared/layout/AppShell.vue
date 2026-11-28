@@ -30,6 +30,7 @@
     <DevOverlay v-if="isDev && isDevAdmin" />
 
     <TouchpointLogModal />
+    <TouchpointViewModal />
 
     <main
       ref="mainRef"
@@ -50,6 +51,7 @@
   import { useRoute } from 'vue-router';
   import DevOverlay from '@/components/admin/DevOverlay.vue';
   import TouchpointLogModal from '@/components/crm/touchpoints/TouchpointLogModal.vue';
+  import TouchpointViewModal from '@/components/crm/touchpoints/TouchpointViewModal.vue';
   import AppSidebar from '@/components/shared/layout/AppSidebar.vue';
   import { IS_SCROLLED_KEY } from '@/components/shared/layout/layoutKeys';
   import { useAuthStore } from '@/stores/auth.store';

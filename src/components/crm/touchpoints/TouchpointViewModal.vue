@@ -1,0 +1,171 @@
+<template>
+  <AppModal
+    :is-open="Boolean(engagement)"
+    :title="engagement?.subject ?? 'Touchpoint'"
+    max-width="max-w-2xl"
+    @close="close()"
+  >
+    <div v-if="engagement" class="space-y-5">
+      <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <span class="tag-chip" :class="typeClasses">
+          <component
+            :is="getIcon(type?.icon ?? 'message-square')"
+            class="h-3.5 w-3.5"
+            aria-hidden="true"
+          />
+          {{ type?.name ?? 'Touchpoint' }}
+        </span>
+        <span>{{ formatDate(engagement.date) }}</span>
+        <template v-if="engagement.clientId">
+          <span aria-hidden="true">•</span>
+          <RouterLink
+            :to="{ name: 'client-detail', params: { clientId: engagement.clientId } }"
+            class="crumb-link"
+            @click="close()"
+          >
+            {{ unitPath }}
+          </RouterLink>
+        </template>
+      </div>
+
+      <section>
+        <h3 class="label-base">Notes</h3>
+        <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
+          {{ engagement.notes || 'No notes.' }}
+        </p>
+      </section>
+
+      <dl class="grid gap-4 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="label-base">With</dt>
+          <dd v-if="people.length" class="text-slate-800">
+            <template v-for="(person, i) in people" :key="`${person.id ?? ''}-${person.name}`">
+              <RouterLink
+                v-if="person.id"
+                :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
+                class="crumb-link"
+                @click="close()"
+                >{{ person.name }}</RouterLink
+              >
+              <span v-else>{{ person.name }}</span>
+              <span v-if="i < people.length - 1">, </span>
+            </template>
+          </dd>
+          <dd v-else class="text-slate-500 italic">Nobody recorded</dd>
+        </div>
+        <div>
+          <dt class="label-base">Our team</dt>
+          <dd class="text-slate-800">{{ team.join(', ') || '—' }}</dd>
+        </div>
+        <div v-if="opportunities.length">
+          <dt class="label-base">Opportunities</dt>
+          <dd class="flex flex-wrap gap-x-2">
+            <RouterLink
+              v-for="o in opportunities"
+              :key="o.id"
+              :to="{ name: 'crm-opportunity', params: { opportunityId: o.id } }"
+              class="crumb-link"
+              @click="close()"
+              >{{ o.name }}</RouterLink
+            >
+          </dd>
+        </div>
+        <div v-if="engagement.createdBy">
+          <dt class="label-base">Logged by</dt>
+          <dd class="text-slate-800">{{ staffName(engagement.createdBy) ?? 'Unknown' }}</dd>
+        </div>
+      </dl>
+
+      <NextStepItem
+        v-if="engagement.nextStep"
+        :step="engagement.nextStep"
+        :target="{ kind: 'touchpoint', id: engagement.id }"
+        :can-complete="canEdit"
+      />
+      <p
+        v-for="change in engagement.stageChanges ?? []"
+        :key="change.stakeholderId"
+        class="text-xs text-indigo-700"
+      >
+        Moved {{ personName(change.stakeholderId) }} to
+        <strong>{{ stageName(change.toStageId) }}</strong>
+      </p>
+      <ul v-if="engagement.links?.length" class="flex flex-wrap gap-3">
+        <li v-for="link in engagement.links" :key="link.id">
+          <a
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-primary text-sm hover:underline"
+            >{{ link.label || link.url }}</a
+          >
+        </li>
+      </ul>
+
+      <form v-if="canEdit" class="space-y-2" @submit.prevent="addUpdate">
+        <label :for="`${id}-update`" class="block">
+          <span class="label-base">Add an update</span>
+          <textarea
+            :id="`${id}-update`"
+            v-model="update"
+            rows="3"
+            class="input-base"
+            placeholder="What has happened since? It is added to the notes with today's date and your name."
+          />
+        </label>
+        <div class="flex justify-end">
+          <button type="submit" class="btn-secondary group" :disabled="saving || !update.trim()">
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Add update</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <template #footer>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" class="btn-secondary" @click="close()">Close</button>
+        <button v-if="canEdit" type="button" class="btn-primary" @click="edit()">
+          <Edit2 class="h-4 w-4" aria-hidden="true" />
+          <span>Edit</span>
+        </button>
+      </div>
+    </template>
+  </AppModal>
+</template>
+
+<script setup lang="ts">
+  import { Edit2, MessageSquarePlus } from 'lucide-vue-next';
+  import { computed, useId } from 'vue';
+  import { RouterLink } from 'vue-router';
+  import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import AppModal from '@/components/shared/ui/AppModal.vue';
+  import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
+  import { useTouchpointView } from '@/composables/useTouchpointView';
+  import { getIcon } from '@/constants/icons';
+  import { formatDate } from '@/utils/format';
+
+  const id = useId();
+  const {
+    engagement,
+    type,
+    unitPath,
+    people,
+    team,
+    opportunities,
+    canEdit,
+    update,
+    saving,
+    personName,
+    stageName,
+    staffName,
+    addUpdate,
+    edit,
+    close,
+  } = useTouchpointView();
+
+  const typeClasses = computed(() => {
+    const styles = UI_COLOR_MAP[type.value?.color ?? 'gray'];
+    return [styles.bg, styles.text];
+  });
+</script>

@@ -189,7 +189,13 @@
                   <AppBadge variant="neutral">{{ typeName(eng.typeId) }}</AppBadge>
                 </td>
                 <td class="px-6 py-4 align-top">
-                  <p class="font-bold text-slate-900">{{ eng.subject }}</p>
+                  <button
+                    type="button"
+                    class="crumb-link text-start font-bold text-slate-900"
+                    @click="touchpointLog.openView(eng.id)"
+                  >
+                    {{ eng.subject }}
+                  </button>
                   <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
                   <NextStepItem
                     v-if="eng.nextStep"

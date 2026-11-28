@@ -3,12 +3,13 @@ import { ref } from 'vue';
 import type { TouchpointPrefill } from '@/utils/touchpointForm';
 
 /**
- * Controls the single app-wide touchpoint modal so any page can open it, prefilled or for editing.
+ * Controls the app-wide touchpoint modals so any page can log, view or edit a touchpoint.
  */
 export const useTouchpointLogStore = defineStore('touchpointLog', () => {
   const isOpen = ref(false);
   const prefill = ref<TouchpointPrefill>({});
   const editingId = ref<string | null>(null);
+  const viewingId = ref<string | null>(null);
 
   /**
    * Opens the modal for a new touchpoint, optionally prefilled with people, a unit or opportunities.
@@ -23,6 +24,7 @@ export const useTouchpointLogStore = defineStore('touchpointLog', () => {
    * Opens the modal to edit an existing touchpoint.
    */
   const openEdit = (id: string): void => {
+    viewingId.value = null;
     prefill.value = {};
     editingId.value = id;
     isOpen.value = true;
@@ -35,5 +37,19 @@ export const useTouchpointLogStore = defineStore('touchpointLog', () => {
     isOpen.value = false;
   };
 
-  return { isOpen, prefill, editingId, open, openEdit, close };
+  /**
+   * Opens the read-only view of a touchpoint.
+   */
+  const openView = (id: string): void => {
+    viewingId.value = id;
+  };
+
+  /**
+   * Closes the read-only view.
+   */
+  const closeView = (): void => {
+    viewingId.value = null;
+  };
+
+  return { isOpen, prefill, editingId, viewingId, open, openEdit, close, openView, closeView };
 });

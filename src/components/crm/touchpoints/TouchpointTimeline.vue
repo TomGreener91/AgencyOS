@@ -19,7 +19,15 @@
           </div>
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
-              <h3 class="text-sm font-bold text-slate-900">{{ eng.subject }}</h3>
+              <h3 class="text-sm font-bold text-slate-900">
+                <button
+                  type="button"
+                  class="crumb-link text-start"
+                  @click="touchpointLog.openView(eng.id)"
+                >
+                  {{ eng.subject }}
+                </button>
+              </h3>
               <p class="text-xs font-medium text-slate-600">
                 {{ formatDate(eng.date) }} • {{ typeOf(eng.typeId)?.name ?? 'Touchpoint' }}
                 <template v-if="showUnit && eng.clientId">
