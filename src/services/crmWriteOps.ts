@@ -1,4 +1,4 @@
-import type { Client, ScoreSnapshot, ScoreSubject, Stakeholder } from '@/types';
+import type { Client, Project, ScoreSnapshot, ScoreSubject, Stakeholder } from '@/types';
 
 /** Marks a field to be removed from the stored document; the data provider maps it to its own delete sentinel. */
 export const DELETE_FIELD: unique symbol = Symbol('deleteField');
@@ -62,6 +62,17 @@ const STAKEHOLDER_PROFILE_FIELDS = [
   'updatedAt',
 ] as const satisfies readonly (keyof Stakeholder)[];
 
+const PROJECT_RELATIONSHIP_FIELDS = [
+  'stakeholderIds',
+  'involvedAt',
+  'strategicValue',
+  'valueScore',
+  'leadStaffId',
+  'externalRef',
+  'tagIds',
+  'nextStep',
+] as const satisfies readonly (keyof Project)[];
+
 type StakeholderProfileField = (typeof STAKEHOLDER_PROFILE_FIELDS)[number];
 
 const pickForUpdate = <T extends object, K extends keyof T>(
@@ -97,6 +108,12 @@ export const stakeholderProfileUpdate = (
     : STAKEHOLDER_PROFILE_FIELDS;
   return pickForUpdate<Stakeholder, StakeholderProfileField>(stakeholder, keys);
 };
+
+/**
+ * Builds a project's relationship fields, so CRM edits never overwrite its budget, status or delivery details.
+ */
+export const projectRelationshipUpdate = (project: Project): UpdatePayload<Project> =>
+  pickForUpdate(project, PROJECT_RELATIONSHIP_FIELDS);
 
 /**
  * Plans a score write: the history entry plus a wholesale replacement of the subject's latest score.

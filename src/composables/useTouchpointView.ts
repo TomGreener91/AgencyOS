@@ -17,8 +17,7 @@ export const useTouchpointView = () => {
   const configLists = useConfigListsStore();
   const log = useTouchpointLogStore();
   const { viewingId } = storeToRefs(log);
-  const { engagementLookup, stakeholderLookup, opportunityLookup, orgIndex } =
-    storeToRefs(crmStore);
+  const { engagementLookup, stakeholderLookup, projectLookup, orgIndex } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const update = ref('');
   const saving = ref(false);
@@ -44,10 +43,10 @@ export const useTouchpointView = () => {
   const team = computed(() =>
     (engagement.value?.internalAttendeeIds ?? []).map((id) => staffName(id) ?? 'Unknown'),
   );
-  const opportunities = computed(() =>
-    (engagement.value?.opportunityIds ?? []).flatMap((id) => {
-      const o = opportunityLookup.value.get(id);
-      return o ? [o] : [];
+  const projects = computed(() =>
+    (engagement.value?.projectIds ?? []).flatMap((id) => {
+      const p = projectLookup.value.get(id);
+      return p ? [p] : [];
     }),
   );
   const canEdit = computed(
@@ -81,7 +80,7 @@ export const useTouchpointView = () => {
     unitPath,
     people,
     team,
-    opportunities,
+    projects,
     canEdit,
     update,
     saving,

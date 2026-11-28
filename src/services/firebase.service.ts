@@ -20,6 +20,7 @@ import { db, storage } from '@/lib/firebase';
 import {
   clientUpdate,
   DELETE_FIELD,
+  projectRelationshipUpdate,
   scoreWrites,
   stakeholderActivityUpdate,
   stakeholderProfileUpdate,
@@ -41,7 +42,6 @@ import type {
   LeaveAllowance,
   LeaveRequest,
   Office,
-  Opportunity,
   Permission,
   Project,
   ProjectExpense,
@@ -376,28 +376,17 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Lists every opportunity record.
+   * Updates only a project's relationship fields (people, pursuit details, next step).
    */
-  async getOpportunities(): Promise<Opportunity[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'opportunities')).then((s) =>
-        s.docs.map((d) => d.data() as Opportunity),
-      ),
-      'list',
-      'opportunities',
-    );
-  }
-
-  /**
-   * Creates or overwrites an opportunity record.
-   */
-  async saveOpportunity(opportunity: Opportunity): Promise<Opportunity> {
+  async updateProjectRelationship(project: Project): Promise<void> {
     await this.handleCommand(
-      setDoc(doc(db, 'opportunities', opportunity.id), this.sanitizeRecord(opportunity)),
-      'save',
-      `opportunities/${opportunity.id}`,
+      updateDoc(
+        doc(db, 'projects', project.id),
+        this.toFirestoreUpdate(projectRelationshipUpdate(project)),
+      ),
+      'update',
+      `projects/${project.id}`,
     );
-    return opportunity;
   }
 
   private scoreCollection(subject: ScoreSubject): string {
@@ -1671,7 +1660,6 @@ export class FirebaseDataProvider implements IDataProvider {
     addSimpleCollection('clients', data.CLIENTS);
     addSimpleCollection('engagements', data.ENGAGEMENTS);
     addSimpleCollection('stakeholders', data.STAKEHOLDERS);
-    addSimpleCollection('opportunities', data.OPPORTUNITIES);
 
     for (const entry of data.STAGE_HISTORY ?? []) {
       ops.push({

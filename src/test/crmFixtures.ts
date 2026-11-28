@@ -1,17 +1,16 @@
-import type { Opportunity, Quote } from '@/types';
+import type { Project, Quote } from '@/types';
 
-/** Builds a minimal opportunity for unit tests. */
-export const opp = (extra: Partial<Opportunity> = {}): Opportunity => ({
-  id: 'o1',
-  name: 'Opp',
-  stageId: 'open',
-  strategicValue: 'medium',
+/** Builds a minimal pre-sale project for unit tests. */
+export const proj = (extra: Partial<Project> = {}): Project => ({
+  id: 'pr1',
+  clientId: 'c',
+  name: 'Project',
+  description: '',
+  status: 'Lead',
+  startDate: '',
+  dueDate: '',
+  defaultUpliftMultiplier: 1,
   stakeholderIds: ['p1'],
-  projectIds: [],
-  tagIds: [],
-  createdAt: '',
-  createdBy: '',
-  updatedAt: '',
   ...extra,
 });
 

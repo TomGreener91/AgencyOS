@@ -21,14 +21,13 @@
         />
         <div v-if="item.kind === 'next_step'" class="min-w-0 text-sm">
           <component
-            :is="item.source === 'opportunity' ? RouterLink : 'span'"
+            :is="item.source === 'project' ? RouterLink : 'button'"
             v-bind="
-              item.source === 'opportunity'
-                ? { to: { name: 'crm-opportunity', params: { opportunityId: item.id } } }
-                : {}
+              item.source === 'project'
+                ? { to: { name: 'project-detail', params: { projectId: item.id } } }
+                : { type: 'button', onClick: () => touchpointLog.openView(item.id) }
             "
-            class="font-semibold text-slate-900"
-            :class="item.source === 'opportunity' ? 'crumb-link' : ''"
+            class="crumb-link text-start font-semibold text-slate-900"
           >
             {{ item.text }}
           </component>
@@ -65,6 +64,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useCrmReminders } from '@/composables/useCrmReminders';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { formatDate } from '@/utils/format';
   import type { ReminderItem } from '@/utils/reminders';
 
@@ -72,6 +72,7 @@
 
   const { items } = useCrmReminders();
   const { stakeholderLookup } = storeToRefs(useCrmStore());
+  const touchpointLog = useTouchpointLogStore();
 
   const visible = computed(() => items.value.slice(0, props.limit));
   const keyOf = (item: ReminderItem): string =>

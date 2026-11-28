@@ -57,13 +57,13 @@
           <dt class="label-base">Our team</dt>
           <dd class="text-slate-800">{{ team.join(', ') || '—' }}</dd>
         </div>
-        <div v-if="opportunities.length">
-          <dt class="label-base">Opportunities</dt>
+        <div v-if="projects.length">
+          <dt class="label-base">Projects</dt>
           <dd class="flex flex-wrap gap-x-2">
             <RouterLink
-              v-for="o in opportunities"
+              v-for="o in projects"
               :key="o.id"
-              :to="{ name: 'crm-opportunity', params: { opportunityId: o.id } }"
+              :to="{ name: 'project-detail', params: { projectId: o.id } }"
               class="crumb-link"
               @click="close()"
               >{{ o.name }}</RouterLink
@@ -152,7 +152,7 @@
     unitPath,
     people,
     team,
-    opportunities,
+    projects,
     canEdit,
     update,
     saving,

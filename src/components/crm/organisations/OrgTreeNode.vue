@@ -39,9 +39,9 @@
           <Users class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.people }}
           <span class="sr-only">people</span>
         </span>
-        <span :title="'Open opportunities'">
-          <Target class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.openOpportunities }}
-          <span class="sr-only">open opportunities</span>
+        <span :title="'Projects being pursued'">
+          <Target class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.openPipeline }}
+          <span class="sr-only">projects being pursued</span>
         </span>
         <span class="w-24 text-end">{{ formatRelativeDays(count.lastTouchedAt, now) }}</span>
       </span>
@@ -114,6 +114,6 @@
       : undefined,
   );
   const count = computed(
-    () => tree.counts.value.get(props.unit.id) ?? { people: 0, openOpportunities: 0 },
+    () => tree.counts.value.get(props.unit.id) ?? { people: 0, openPipeline: 0 },
   );
 </script>

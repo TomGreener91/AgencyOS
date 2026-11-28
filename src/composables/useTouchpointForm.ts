@@ -29,7 +29,7 @@ export const useTouchpointForm = () => {
   const authStore = useAuthStore();
   const tagContext = useTagContext();
   const { isOpen, prefill, editingId } = storeToRefs(log);
-  const { stakeholders, stakeholderLookup, orgIndex, opportunities, engagementLookup } =
+  const { stakeholders, stakeholderLookup, orgIndex, projects, engagementLookup } =
     storeToRefs(crmStore);
 
   const draft = ref<TouchpointDraft>(emptyDraft({}, formatDateKey(new Date()), ''));
@@ -110,14 +110,15 @@ export const useTouchpointForm = () => {
       .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
-  const opportunityOptions = computed<SelectOption[]>(() =>
-    opportunities.value
-      .filter((o) => !o.archived || draft.value.opportunityIds.includes(o.id))
-      .map((o) => ({
-        id: o.id,
-        label: o.name,
-        subLabel: o.clientId ? pathOf(o.clientId, orgIndex.value) : undefined,
-      })),
+  const projectOptions = computed<SelectOption[]>(() =>
+    projects.value
+      .filter((p) => p.status !== 'Closed' || draft.value.projectIds.includes(p.id))
+      .map((p) => ({
+        id: p.id,
+        label: p.name,
+        subLabel: `${p.status} · ${pathOf(p.clientId, orgIndex.value)}`,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
   );
   const selectedPeople = computed(() =>
     draft.value.stakeholderIds
@@ -157,7 +158,7 @@ export const useTouchpointForm = () => {
     externalNamesText,
     alerts,
     peopleOptions,
-    opportunityOptions,
+    projectOptions,
     selectedPeople,
     setUnit,
     save,

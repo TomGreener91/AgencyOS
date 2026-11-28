@@ -185,8 +185,7 @@
   provide(ORGANISATION_TREE_KEY, tree);
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
-  const countsFor = (id: string) =>
-    tree.counts.value.get(id) ?? { people: 0, openOpportunities: 0 };
+  const countsFor = (id: string) => tree.counts.value.get(id) ?? { people: 0, openPipeline: 0 };
 
   const matches = computed(() => {
     const q = normaliseSearchText(tree.query.value);

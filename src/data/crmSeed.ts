@@ -1,7 +1,7 @@
 import { DEFAULT_CRM_SETTINGS } from '../config/defaults';
 import {
   EXTRA_ENGAGEMENTS,
-  EXTRA_OPPORTUNITIES,
+  EXTRA_PURSUITS,
   EXTRA_ORGANISATIONS,
   EXTRA_SCORE_INPUTS,
   EXTRA_STAGE_HISTORY,
@@ -13,7 +13,7 @@ import type {
   ConfigItem,
   ConfigListKey,
   Engagement,
-  Opportunity,
+  Project,
   ScoreSnapshot,
   ScoreSubject,
   ScoringModel,
@@ -23,6 +23,7 @@ import type {
 } from '../types';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
 import { buildScoreSnapshot } from '../utils/scoring';
+import { pursuitProject, pursuitRelationship, type SeedPursuit } from './seedPursuits';
 
 // Fictional example data only. Every organisation and person below is invented.
 
@@ -111,14 +112,6 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
       description: 'Introduces us or brings work.',
     }),
   ],
-  opportunityStages: [
-    item('os_target', 'Target', 1, { color: 'gray', category: 'open' }),
-    item('os_emerging', 'Emerging', 2, { color: 'blue', category: 'open' }),
-    item('os_active', 'Active', 3, { color: 'indigo', category: 'open' }),
-    item('os_pursued', 'Pursued', 4, { color: 'amber', category: 'open' }),
-    item('os_won', 'Won', 5, { color: 'emerald', category: 'won' }),
-    item('os_lost', 'Lost', 6, { color: 'red', category: 'lost' }),
-  ],
   playbookSections: [
     item('pb_background', 'Background', 1, {
       description: 'Who they are and what they care about.',
@@ -134,7 +127,7 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
   ],
   tagGroups: [
     item('tg_markers', 'Markers', 1, {
-      attrs: { selection: 'multi', appliesTo: ['stakeholder', 'opportunity'] },
+      attrs: { selection: 'multi', appliesTo: ['stakeholder', 'project'] },
     }),
     item('tg_risk', 'Risk', 2, {
       attrs: { selection: 'single', appliesTo: ['organisation', 'stakeholder'] },
@@ -569,7 +562,7 @@ const touchpoint = (
   internalAttendeeIds: [],
   externalAttendeeNames: [],
   stakeholderIds: [],
-  opportunityIds: [],
+  projectIds: [],
   stageChanges: [],
   links: [],
   createdAt: at(date),
@@ -582,7 +575,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
     notes: 'Defined the core approach for the AI sprint.',
     internalAttendeeIds: ['st_4', 'st_9'],
     stakeholderIds: ['pp_cc_1'],
-    opportunityIds: ['opp_tech_ai'],
+    projectIds: ['prj_new_1'],
     nextStep: {
       text: 'Set up the discovery repository',
       dueDate: '2026-04-28',
@@ -606,7 +599,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
   touchpoint('eng_retail_1', '2026-06-11', 'tpt_meeting', 'cl_retail', 'Loyalty programme review', {
     internalAttendeeIds: ['st_10'],
     stakeholderIds: ['pp_cc_2'],
-    opportunityIds: ['opp_retail_loyalty'],
+    projectIds: ['opp_retail_loyalty'],
   }),
   touchpoint('eng_acme_3', '2026-08-20', 'tpt_call', 'cl_acme_uk_rail', 'Rail digital twin idea', {
     internalAttendeeIds: ['st_9'],
@@ -670,7 +663,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
     {
       internalAttendeeIds: ['st_9'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
-      opportunityIds: ['opp_riv_resilience'],
+      projectIds: ['opp_riv_resilience'],
       stageChanges: [
         { stakeholderId: 'pp_riv_1', fromStageId: 'js_engaged', toStageId: 'js_advocate' },
       ],
@@ -684,7 +677,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
   touchpoint('eng_acme_2', '2026-11-18', 'tpt_workshop', 'cl_acme_uk_water', 'Joint bid planning', {
     internalAttendeeIds: ['st_10', 'st_9'],
     stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
-    opportunityIds: ['opp_acme_bid'],
+    projectIds: ['opp_acme_bid'],
     nextStep: { text: 'Draft the joint bid outline', dueDate: '2026-12-05', ownerId: 'st_10' },
   }),
 ];
@@ -881,23 +874,24 @@ export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => {
   return latestScore ? { ...c, latestScore } : c;
 });
 
-// --- OPPORTUNITIES ---
+// --- PURSUITS (seeded as projects) ---
 
-const opportunity = (id: string, name: string, extra: Partial<Opportunity>): Opportunity => ({
+const opportunity = (
+  id: string,
+  name: string,
+  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
+): SeedPursuit => ({
   id,
   name,
   stageId: 'os_target',
   strategicValue: 'medium',
   stakeholderIds: [],
-  projectIds: [],
   tagIds: [],
   createdAt: SEED_TIME,
-  createdBy: 'st_9',
-  updatedAt: SEED_TIME,
   ...extra,
 });
 
-const CORE_OPPORTUNITIES: Opportunity[] = [
+const CORE_PURSUITS: SeedPursuit[] = [
   opportunity('opp_riv_resilience', 'Catchment resilience programme', {
     clientId: 'cl_riverside_flood',
     stageId: 'os_active',
@@ -908,7 +902,6 @@ const CORE_OPPORTUNITIES: Opportunity[] = [
     involvedAt: '2026-11-12',
     leadStaffId: 'st_9',
     externalRef: 'CRM-10482',
-    marketId: 'mkt_uk',
     tagIds: ['tag_key_opp'],
     createdAt: at('2026-11-12'),
   }),
@@ -938,7 +931,6 @@ const CORE_OPPORTUNITIES: Opportunity[] = [
     valueScore: 3,
     estimatedValue: 85000,
     stakeholderIds: ['pp_cc_1'],
-    projectIds: ['prj_new_1'],
     involvedAt: '2026-04-20',
     leadStaffId: 'st_9',
     createdAt: at('2026-04-01'),
@@ -972,4 +964,18 @@ const CORE_OPPORTUNITIES: Opportunity[] = [
   }),
 ];
 
-export const OPPORTUNITIES: Opportunity[] = [...CORE_OPPORTUNITIES, ...EXTRA_OPPORTUNITIES];
+/** Pursuits that describe an existing seeded project rather than a new one. */
+const MERGED_INTO: Record<string, string> = { opp_tech_ai: 'prj_new_1', opp_auto_ev: 'prj_lead_1' };
+const ALL_PURSUITS = [...CORE_PURSUITS, ...EXTRA_PURSUITS];
+
+/** Relationship fields to add to existing seeded projects, by project id. */
+export const PROJECT_RELATIONSHIPS: Record<string, Partial<Project>> = Object.fromEntries(
+  ALL_PURSUITS.flatMap((p) =>
+    MERGED_INTO[p.id] ? [[MERGED_INTO[p.id], pursuitRelationship(p)] as const] : [],
+  ),
+);
+
+/** Projects still being pursued (or recently won or lost), seeded from the sample pursuits. */
+export const PIPELINE_PROJECTS: Project[] = ALL_PURSUITS.filter((p) => !MERGED_INTO[p.id]).map(
+  pursuitProject,
+);

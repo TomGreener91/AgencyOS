@@ -9,7 +9,6 @@ import { useToastStore } from '@/stores/toast.store';
 import type {
   Client,
   Engagement,
-  Opportunity,
   Project,
   Quote,
   ScoreSnapshot,
@@ -35,12 +34,11 @@ const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
 };
 
 /**
- * Holds every CRM record (organisation tree, people, touchpoints, opportunities) and their write actions.
+ * Holds every CRM record (organisation tree, people, touchpoints, projects) and their write actions.
  */
 export const useCrmStore = defineStore('crm', () => {
   const clients = ref<Client[]>([]);
   const stakeholders = ref<Stakeholder[]>([]);
-  const opportunities = ref<Opportunity[]>([]);
   const engagements = ref<Engagement[]>([]);
   const stageHistory = ref<StageHistoryEntry[]>([]);
   const projects = ref<Project[]>([]);
@@ -53,7 +51,7 @@ export const useCrmStore = defineStore('crm', () => {
 
   const orgIndex = computed(() => buildOrgIndex(clients.value));
   const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
-  const opportunityLookup = computed(() => new Map(opportunities.value.map((o) => [o.id, o])));
+  const projectLookup = computed(() => new Map(projects.value.map((p) => [p.id, p])));
   const engagementLookup = computed(() => new Map(engagements.value.map((e) => [e.id, e])));
 
   const fail = (message: string, err: unknown): CrmActionResult => {
@@ -93,10 +91,9 @@ export const useCrmStore = defineStore('crm', () => {
   const refresh = async (): Promise<void> => {
     isLoading.value = true;
     try {
-      const [c, s, o, e, h, p, q] = await Promise.all([
+      const [c, s, e, h, p, q] = await Promise.all([
         dataService.getClients(),
         dataService.getStakeholders(),
-        dataService.getOpportunities(),
         dataService.getAllEngagements(),
         dataService.getAllStageHistory(),
         dataService.getProjects(),
@@ -106,7 +103,6 @@ export const useCrmStore = defineStore('crm', () => {
       ]);
       clients.value = c;
       stakeholders.value = s;
-      opportunities.value = o;
       engagements.value = e;
       stageHistory.value = h;
       projects.value = p;
@@ -222,30 +218,23 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates an opportunity, stamping audit fields.
+   * Saves a project's relationship fields (people, pursuit details, next step) without touching delivery data.
    */
-  const saveOpportunity = async (next: Opportunity): Promise<CrmActionResult> => {
-    const staffId = useAuthStore().currentUser?.id;
-    if (!staffId) return notSignedIn();
-    const now = new Date().toISOString();
-    const exists = opportunities.value.some((o) => o.id === next.id);
-    const record: Opportunity = exists
-      ? { ...next, updatedAt: now }
-      : { ...next, createdAt: now, createdBy: staffId, updatedAt: now };
+  const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
     try {
-      await dataService.saveOpportunity(record);
-      opportunities.value = upsert(opportunities.value, [record]);
-      return { ok: true, id: record.id };
+      await dataService.updateProjectRelationship(next);
+      projects.value = upsert(projects.value, [next]);
+      return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.name}".`, err);
     }
   };
 
   /**
-   * Marks the next step on a touchpoint or opportunity as done.
+   * Marks the next step on a touchpoint or project as done.
    */
   const completeNextStep = async (target: {
-    kind: 'touchpoint' | 'opportunity';
+    kind: 'touchpoint' | 'project';
     id: string;
   }): Promise<CrmActionResult> => {
     const completedAt = new Date().toISOString();
@@ -254,9 +243,9 @@ export const useCrmStore = defineStore('crm', () => {
       if (!engagement?.nextStep) return { ok: false, error: 'No next step to complete.' };
       return saveTouchpoint({ ...engagement, nextStep: { ...engagement.nextStep, completedAt } });
     }
-    const opportunity = opportunityLookup.value.get(target.id);
-    if (!opportunity?.nextStep) return { ok: false, error: 'No next step to complete.' };
-    return saveOpportunity({ ...opportunity, nextStep: { ...opportunity.nextStep, completedAt } });
+    const project = projectLookup.value.get(target.id);
+    if (!project?.nextStep) return { ok: false, error: 'No next step to complete.' };
+    return saveProjectRelationship({ ...project, nextStep: { ...project.nextStep, completedAt } });
   };
 
   /**
@@ -287,7 +276,6 @@ export const useCrmStore = defineStore('crm', () => {
   return {
     clients,
     stakeholders,
-    opportunities,
     engagements,
     stageHistory,
     projects,
@@ -296,7 +284,7 @@ export const useCrmStore = defineStore('crm', () => {
     isLoading,
     orgIndex,
     stakeholderLookup,
-    opportunityLookup,
+    projectLookup,
     engagementLookup,
     ensureLoaded,
     invalidate,
@@ -307,7 +295,7 @@ export const useCrmStore = defineStore('crm', () => {
     deleteTouchpoint,
     changeStage,
     completeNextStep,
-    saveOpportunity,
+    saveProjectRelationship,
     rescore,
   };
 });

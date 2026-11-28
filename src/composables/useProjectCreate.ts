@@ -68,6 +68,7 @@ export const useProjectCreate = () => {
         defaultUpliftMultiplier: uplift,
         color: payload.color || '#3b82f6',
         isExternal: payload.isExternal,
+        createdAt: new Date().toISOString(),
       };
       await dataService.addProject(created);
       const crmStore = useCrmStore();

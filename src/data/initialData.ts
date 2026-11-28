@@ -17,7 +17,7 @@ import type {
   HardwareItem,
   Permission,
 } from '../types';
-import { CRM_ORGANISATIONS } from './crmSeed';
+import { CRM_ORGANISATIONS, PIPELINE_PROJECTS, PROJECT_RELATIONSHIPS } from './crmSeed';
 
 // --- PERMISSIONS ---
 export const PERMISSIONS: Permission[] = [
@@ -575,7 +575,7 @@ export const CLIENTS: Client[] = [
 // --- PROJECTS ---
 // Current Date: 2026-05-05
 // 3 Weeks Ago: 2026-04-14
-export const PROJECTS: Project[] = [
+const BASE_PROJECTS: Project[] = [
   // Existing Historical
   {
     id: 'prj_1',
@@ -816,11 +816,15 @@ export const ALLOCATIONS: Allocation[] = [
   },
 ];
 
-// --- CRM (organisation tree, people, touchpoints, opportunities, config) ---
+export const PROJECTS: Project[] = [
+  ...BASE_PROJECTS.map((p) => ({ ...p, ...PROJECT_RELATIONSHIPS[p.id] })),
+  ...PIPELINE_PROJECTS,
+];
+
+// --- CRM (organisation tree, people, touchpoints, config) ---
 export {
   CONFIG_LISTS,
   ENGAGEMENTS,
-  OPPORTUNITIES,
   SCORES,
   SETTINGS,
   STAGE_HISTORY,

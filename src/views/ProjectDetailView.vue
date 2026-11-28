@@ -182,6 +182,8 @@
       </button>
     </div>
 
+    <ProjectRelationshipsSection :project="project" @updated="(next) => (project = next)" />
+
     <!-- 1. Briefing Section -->
     <AppCard v-if="showAllSections || project.status === 'Lead'" title="Project Briefing">
       <label :for="briefingNotesId" class="block">
@@ -635,6 +637,7 @@
   } from 'lucide-vue-next';
   import { computed, ref, useId, watch } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
+  import ProjectRelationshipsSection from '@/components/crm/pipeline/ProjectRelationshipsSection.vue';
   import ProjectClosedSection from '@/components/projects/ProjectClosedSection.vue';
   import ProjectModals from '@/components/projects/ProjectModals.vue';
   import QuoteBuilderModal from '@/components/quotes/QuoteBuilderModal.vue';

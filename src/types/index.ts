@@ -4,6 +4,7 @@ import type {
   ResourceLink,
   ScoreSnapshot,
   StageChange,
+  StrategicValue,
 } from './crm';
 
 export * from './config';
@@ -49,7 +50,7 @@ export type Engagement = {
   externalAttendeeNames: string[];
   typeId?: string;
   stakeholderIds?: string[];
-  opportunityIds?: string[];
+  projectIds?: string[];
   nextStep?: NextStep;
   stageChanges?: StageChange[];
   links?: ResourceLink[];
@@ -193,6 +194,16 @@ export type Project = {
   closeoutNotes?: string;
   closureType?: ProjectClosureType;
   closureReason?: string;
+  createdAt?: string;
+  // Relationship fields: who we know on it and how it is being pursued
+  stakeholderIds?: string[];
+  involvedAt?: string;
+  strategicValue?: StrategicValue;
+  valueScore?: number;
+  leadStaffId?: string;
+  externalRef?: string;
+  tagIds?: string[];
+  nextStep?: NextStep;
 };
 
 // Actual Project Expenses (distinct from Quote estimates)

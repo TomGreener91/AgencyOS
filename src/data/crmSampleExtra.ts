@@ -2,11 +2,11 @@ import type {
   Client,
   Engagement,
   NextStep,
-  Opportunity,
   ScoreSubject,
   StageHistoryEntry,
   Stakeholder,
 } from '../types';
+import type { SeedPursuit } from './seedPursuits';
 
 // Additional fictional sample data so every CRM field and Insights widget has something to show.
 // Dates cluster in the current quarter (Oct–Dec 2026), with a few in the current week.
@@ -97,7 +97,6 @@ export const EXTRA_ORGANISATIONS: Client[] = [
   unit('cl_acme_eu_ireland', 'Acme Ireland', {
     parentId: 'cl_acme',
     unitTypeId: 'ut_company',
-    marketId: 'mkt_ie',
   }),
 ];
 
@@ -405,7 +404,7 @@ const tp = (
   internalAttendeeIds,
   externalAttendeeNames: [],
   stakeholderIds,
-  opportunityIds: [],
+  projectIds: [],
   stageChanges: [],
   links: [],
   createdAt: at(date),
@@ -444,7 +443,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_ng_1', 'pp_ng_2'],
     ['st_10', 'st_1'],
     {
-      opportunityIds: ['opp_ng_corridor'],
+      projectIds: ['opp_ng_corridor'],
       nextStep: step('Draft the scope for the corridor study', '2026-11-21', 'st_10'),
     },
   ),
@@ -535,7 +534,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_hr_1'],
     ['st_9'],
     {
-      opportunityIds: ['opp_hr_stations'],
+      projectIds: ['opp_hr_stations'],
     },
   ),
   tp(
@@ -547,7 +546,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_hr_1', 'pp_hr_2'],
     ['st_9', 'st_2'],
     {
-      opportunityIds: ['opp_hr_stations'],
+      projectIds: ['opp_hr_stations'],
       nextStep: step('Circulate the win themes', '2026-11-26', 'st_2'),
     },
   ),
@@ -620,7 +619,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_acme_8'],
     ['st_10'],
     {
-      opportunityIds: ['opp_acme_bid'],
+      projectIds: ['opp_acme_bid'],
     },
   ),
   tp(
@@ -746,23 +745,24 @@ export const EXTRA_SCORE_INPUTS: ScoreInput[] = [
   },
 ];
 
-// --- OPPORTUNITIES ---
+// --- PURSUITS (seeded as projects) ---
 
-const opportunity = (id: string, name: string, extra: Partial<Opportunity>): Opportunity => ({
+const opportunity = (
+  id: string,
+  name: string,
+  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
+): SeedPursuit => ({
   id,
   name,
   stageId: 'os_target',
   strategicValue: 'medium',
   stakeholderIds: [],
-  projectIds: [],
   tagIds: [],
   createdAt: SEED_TIME,
-  createdBy: 'st_10',
-  updatedAt: SEED_TIME,
   ...extra,
 });
 
-export const EXTRA_OPPORTUNITIES: Opportunity[] = [
+export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_ng_corridor', 'Corridor resilience study', {
     clientId: 'cl_northgate_highways',
     stageId: 'os_active',
@@ -773,7 +773,6 @@ export const EXTRA_OPPORTUNITIES: Opportunity[] = [
     involvedAt: '2026-11-03',
     leadStaffId: 'st_10',
     externalRef: 'CRM-11730',
-    marketId: 'mkt_uk',
     tagIds: ['tag_key_opp'],
     notes: 'Scope likely to include three junctions and a drainage review.',
     createdAt: at('2026-10-07'),
@@ -808,7 +807,6 @@ export const EXTRA_OPPORTUNITIES: Opportunity[] = [
     estimatedValue: 90000,
     stakeholderIds: ['pp_me_1'],
     leadStaffId: 'st_3',
-    marketId: 'mkt_eu',
     createdAt: at('2026-11-06'),
   }),
   opportunity('opp_acme_data', 'Joint data and digital offer', {
@@ -829,7 +827,6 @@ export const EXTRA_OPPORTUNITIES: Opportunity[] = [
     estimatedValue: 150000,
     stakeholderIds: ['pp_acme_9'],
     leadStaffId: 'st_10',
-    marketId: 'mkt_ie',
     createdAt: at('2026-11-14'),
   }),
   opportunity('opp_riv_mapping', 'Thames flood mapping, phase 1', {

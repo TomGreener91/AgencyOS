@@ -10,7 +10,7 @@ const defineConfigList = (definition: ConfigListDefinition): ConfigListDefinitio
 const TAGGABLE_ENTITY_OPTIONS: Array<ConfigOption & { value: TaggableEntity }> = [
   { value: 'stakeholder', label: 'People' },
   { value: 'organisation', label: 'Organisations' },
-  { value: 'opportunity', label: 'Opportunities' },
+  { value: 'project', label: 'Projects' },
   { value: 'touchpoint', label: 'Touchpoints' },
 ];
 
@@ -74,19 +74,6 @@ export const CONFIG_LISTS: Record<ConfigListKey, ConfigListDefinition> = {
     description: 'The relationship ladder; the order defines the funnel.',
     ordered: true,
     fields: { color: true, description: true },
-    attrs: [],
-  }),
-  opportunityStages: defineConfigList({
-    key: 'opportunityStages',
-    label: 'Opportunity stages',
-    area: 'CRM',
-    ordered: true,
-    fields: { color: true, description: true },
-    categories: [
-      { value: 'open', label: 'Open' },
-      { value: 'won', label: 'Won' },
-      { value: 'lost', label: 'Lost' },
-    ],
     attrs: [],
   }),
   playbookSections: defineConfigList({

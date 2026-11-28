@@ -3,7 +3,6 @@ import {
   CLIENTS,
   CONFIG_LISTS,
   ENGAGEMENTS,
-  OPPORTUNITIES,
   PROJECTS,
   SCORES,
   SETTINGS,
@@ -37,10 +36,10 @@ describe('seed data integrity', () => {
     expect(new Set(finance.map((c) => c.parentId)).size).toBeGreaterThanOrEqual(2);
   });
 
-  it('links people, touchpoints, opportunities and projects to real records', () => {
+  it('links people, touchpoints and projects to real records', () => {
     const units = ids(CLIENTS);
     const people = ids(STAKEHOLDERS);
-    const opps = ids(OPPORTUNITIES);
+    const projects = ids(PROJECTS);
     const staff = ids(STAFF);
     const touchpointTypes = ids(CONFIG_LISTS.touchpointTypes);
     for (const s of STAKEHOLDERS) {
@@ -51,30 +50,27 @@ describe('seed data integrity', () => {
     for (const e of ENGAGEMENTS) {
       expect(units.has(e.clientId), e.id).toBe(true);
       e.stakeholderIds?.forEach((id) => expect(people.has(id), e.id).toBe(true));
-      e.opportunityIds?.forEach((id) => expect(opps.has(id), e.id).toBe(true));
+      e.projectIds?.forEach((id) => expect(projects.has(id), e.id).toBe(true));
       e.internalAttendeeIds.forEach((id) => expect(staff.has(id), e.id).toBe(true));
       expect(touchpointTypes.has(e.typeId ?? ''), e.id).toBe(true);
     }
-    for (const o of OPPORTUNITIES) {
-      if (o.clientId) expect(units.has(o.clientId), o.id).toBe(true);
-      o.stakeholderIds.forEach((id) => expect(people.has(id), o.id).toBe(true));
-      o.projectIds.forEach((id) => expect(ids(PROJECTS).has(id), o.id).toBe(true));
+    for (const p of PROJECTS) {
+      expect(units.has(p.clientId), p.id).toBe(true);
+      p.stakeholderIds?.forEach((id) => expect(people.has(id), p.id).toBe(true));
+      if (p.leadStaffId) expect(staff.has(p.leadStaffId), p.id).toBe(true);
     }
-    for (const p of PROJECTS) expect(units.has(p.clientId), p.id).toBe(true);
   });
 
   it('only references existing config items', () => {
     const tagIds = ids(CONFIG_LISTS.tags);
     const journey = ids(CONFIG_LISTS.journeyStages);
-    const oppStages = ids(CONFIG_LISTS.opportunityStages);
     const unitTypes = ids(CONFIG_LISTS.organisationUnitTypes);
-    [...CLIENTS, ...STAKEHOLDERS, ...OPPORTUNITIES].forEach((r) =>
+    [...CLIENTS, ...STAKEHOLDERS, ...PROJECTS].forEach((r) =>
       (r.tagIds ?? []).forEach((t) => expect(tagIds.has(t), r.id).toBe(true)),
     );
     STAKEHOLDERS.forEach(
       (s) => s.journeyStageId && expect(journey.has(s.journeyStageId), s.id).toBe(true),
     );
-    OPPORTUNITIES.forEach((o) => expect(oppStages.has(o.stageId), o.id).toBe(true));
     CLIENTS.forEach((c) => c.unitTypeId && expect(unitTypes.has(c.unitTypeId), c.id).toBe(true));
   });
 
@@ -106,7 +102,8 @@ describe('seed data integrity', () => {
     expect(STAKEHOLDERS.some((s) => s.archived)).toBe(true);
     expect(ENGAGEMENTS.some((e) => e.nextStep && !e.nextStep.completedAt)).toBe(true);
     expect(CLIENTS.some((c) => c.tagIds?.includes('tag_restricted'))).toBe(true);
-    expect(OPPORTUNITIES.length).toBeGreaterThanOrEqual(6);
+    expect(PROJECTS.filter((p) => p.stakeholderIds?.length).length).toBeGreaterThanOrEqual(6);
+    expect(PROJECTS.some((p) => p.status === 'Closed' && p.closureType === 'Lost')).toBe(true);
     expect(PROJECTS.some((p) => idx.byId.get(p.clientId)?.parentId)).toBe(true);
   });
 

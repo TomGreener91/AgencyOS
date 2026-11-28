@@ -46,7 +46,9 @@
           class="input-base"
           :disabled="!canManage"
         />
-        <span class="muted mt-1 block">Shown on opportunities, e.g. the ID in another CRM.</span>
+        <span class="muted mt-1 block"
+          >Shown on projects in the pipeline, e.g. the ID in another CRM.</span
+        >
       </label>
 
       <label :for="`${formId}-org`" class="block">

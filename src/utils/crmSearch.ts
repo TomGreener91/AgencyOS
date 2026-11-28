@@ -1,11 +1,11 @@
-import type { Opportunity, Stakeholder } from '@/types';
+import type { Project, Stakeholder } from '@/types';
 import { ancestorsOf, pathOf, type OrgIndex } from '@/utils/orgTree';
 import { normaliseSearchText } from '@/utils/text';
 
 export { normaliseSearchText };
 
 export type CrmSearchResult = {
-  kind: 'person' | 'organisation' | 'opportunity';
+  kind: 'person' | 'organisation' | 'project';
   id: string;
   label: string;
   subLabel?: string;
@@ -39,11 +39,11 @@ const unitPath = (id: string | undefined, index: OrgIndex): string | undefined =
   id && index.byId.has(id) ? pathOf(id, index) : undefined;
 
 /**
- * Ranks people, organisation units and opportunities against a query for the CRM quick search.
+ * Ranks people, organisation units and projects against a query for the CRM quick search.
  */
 export const searchCrm = (
   query: string,
-  sources: { stakeholders: Stakeholder[]; index: OrgIndex; opportunities: Opportunity[] },
+  sources: { stakeholders: Stakeholder[]; index: OrgIndex; projects: Project[] },
   limit = 8,
 ): CrmSearchResult[] => {
   const q = normaliseSearchText(query);
@@ -76,18 +76,16 @@ export const searchCrm = (
           haystack: [s.fullName, s.jobTitle, s.email, path].filter(Boolean).join(' '),
         };
       }),
-    ...sources.opportunities
-      .filter((o) => !o.archived)
-      .map((o) => {
-        const path = unitPath(o.clientId, index);
-        return {
-          kind: 'opportunity' as const,
-          id: o.id,
-          label: o.name,
-          subLabel: path,
-          haystack: [o.name, o.externalRef, path].filter(Boolean).join(' '),
-        };
-      }),
+    ...sources.projects.map((p) => {
+      const path = unitPath(p.clientId, index);
+      return {
+        kind: 'project' as const,
+        id: p.id,
+        label: p.name,
+        subLabel: path,
+        haystack: [p.name, p.externalRef, path].filter(Boolean).join(' '),
+      };
+    }),
   ];
 
   return candidates

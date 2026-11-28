@@ -5,7 +5,7 @@ import { hasDangerAlert, type TagAlert } from '@/utils/tags';
 export type TouchpointPrefill = {
   stakeholderIds?: string[];
   clientId?: string;
-  opportunityIds?: string[];
+  projectIds?: string[];
 };
 
 export type TouchpointDraft = {
@@ -19,7 +19,7 @@ export type TouchpointDraft = {
   internalAttendeeIds: string[];
   clientId?: string;
   clientIdTouched: boolean;
-  opportunityIds: string[];
+  projectIds: string[];
   nextStepText: string;
   nextStepDueDate: string;
   nextStepOwnerId: string;
@@ -46,7 +46,7 @@ export const emptyDraft = (
   internalAttendeeIds: [currentStaffId],
   clientId: prefill.clientId,
   clientIdTouched: Boolean(prefill.clientId),
-  opportunityIds: [...(prefill.opportunityIds ?? [])],
+  projectIds: [...(prefill.projectIds ?? [])],
   nextStepText: '',
   nextStepDueDate: '',
   nextStepOwnerId: currentStaffId,
@@ -69,7 +69,7 @@ export const draftFromEngagement = (e: Engagement): TouchpointDraft => ({
   internalAttendeeIds: [...e.internalAttendeeIds],
   clientId: e.clientId || undefined,
   clientIdTouched: true,
-  opportunityIds: [...(e.opportunityIds ?? [])],
+  projectIds: [...(e.projectIds ?? [])],
   nextStepText: e.nextStep?.text ?? '',
   nextStepDueDate: e.nextStep?.dueDate ?? '',
   nextStepOwnerId: e.nextStep?.ownerId ?? '',
@@ -159,7 +159,7 @@ export const draftToEngagement = (
     internalAttendeeIds: d.internalAttendeeIds,
     externalAttendeeNames: d.externalAttendeeNames,
     stakeholderIds: d.stakeholderIds,
-    opportunityIds: d.opportunityIds,
+    projectIds: d.projectIds,
     ...(text
       ? {
           nextStep: {

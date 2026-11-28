@@ -21,7 +21,7 @@ import {
   topOrganisations,
   type InsightsData,
 } from '@/utils/insights';
-import { isInfluenced } from '@/utils/opportunities';
+import { isInfluenced } from '@/utils/pipeline';
 import { countsByUnit } from '@/utils/orgRollups';
 
 type InsightsFilters = {
@@ -53,7 +53,7 @@ export type OverdueAction = {
   text: string;
   dueDate: string;
   ownerId: string;
-  source: 'touchpoint' | 'opportunity';
+  source: 'touchpoint' | 'project';
   sourceId: string;
   sourceLabel: string;
 };
@@ -125,20 +125,14 @@ export const useCrmInsights = () => {
           sourceId: e.id,
           sourceLabel: e.subject,
         })),
-      ...data.value.opportunities
-        .filter(
-          (o) =>
-            !o.archived &&
-            o.nextStep &&
-            !o.nextStep.completedAt &&
-            isOverdue(o.nextStep.dueDate, now),
-        )
+      ...data.value.projects
+        .filter((o) => o.nextStep && !o.nextStep.completedAt && isOverdue(o.nextStep.dueDate, now))
         .map((o) => ({
           id: `o-${o.id}`,
           text: o.nextStep?.text ?? '',
           dueDate: o.nextStep?.dueDate ?? '',
           ownerId: o.nextStep?.ownerId ?? '',
-          source: 'opportunity' as const,
+          source: 'project' as const,
           sourceId: o.id,
           sourceLabel: o.name,
         })),
@@ -163,8 +157,8 @@ export const useCrmInsights = () => {
     ),
   );
 
-  const influencedOpportunities = computed(() =>
-    data.value.opportunities.filter((o) => !o.archived && isInfluenced(o, data.value.engagements)),
+  const influencedProjects = computed(() =>
+    data.value.projects.filter((p) => isInfluenced(p, data.value.engagements)),
   );
 
   return {
@@ -183,6 +177,6 @@ export const useCrmInsights = () => {
     overdue,
     coverPeople,
     coverOrganisations,
-    influencedOpportunities,
+    influencedProjects,
   };
 };

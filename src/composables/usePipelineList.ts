@@ -8,29 +8,35 @@ import { useCrmStore } from '@/stores/crm.store';
 import { useSettingsStore } from '@/stores/settings.store';
 import type { FilterChip } from '@/utils/filters';
 import { formatCurrency } from '@/utils/format';
+import { projectOutcome } from '@/utils/pipeline';
 import {
-  filterOpportunities,
-  OPPORTUNITY_FILTER_DEFAULTS,
-  OPPORTUNITY_FILTER_SCHEMA,
-  type OpportunityFilters,
-} from '@/utils/opportunityFilters';
+  filterPipeline,
+  PIPELINE_FILTER_DEFAULTS,
+  PIPELINE_FILTER_SCHEMA,
+  type PipelineFilters,
+} from '@/utils/pipelineFilters';
 import { pathOf } from '@/utils/orgTree';
 
-const CATEGORY_LABELS: Record<string, string> = { open: 'Open', won: 'Won', lost: 'Lost' };
+const OUTCOME_LABELS: Record<string, string> = {
+  open: 'Being pursued',
+  won: 'Won',
+  lost: 'Lost',
+};
+const OUTCOME_ORDER: Record<string, number> = { open: 0, won: 1, lost: 2 };
 
 /**
- * Drives the Opportunities list: URL-synced filters, sorted results and removable chips.
+ * Drives the Pipeline list of projects: URL-synced filters, sorted results and removable chips.
  */
-export const useOpportunityList = () => {
+export const usePipelineList = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { opportunities, orgIndex, stakeholderLookup, engagements } = storeToRefs(crmStore);
+  const { projects, orgIndex, stakeholderLookup, engagements } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const { sectors, regions } = storeToRefs(useConfigStore());
   const { scoringModel } = storeToRefs(useSettingsStore());
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
-    OPPORTUNITY_FILTER_SCHEMA,
-    OPPORTUNITY_FILTER_DEFAULTS,
+    PIPELINE_FILTER_SCHEMA,
+    PIPELINE_FILTER_DEFAULTS,
   );
 
   onMounted(() => {
@@ -38,12 +44,15 @@ export const useOpportunityList = () => {
   });
 
   const results = computed(() =>
-    filterOpportunities(opportunities.value, filters.value, {
+    filterPipeline(projects.value, filters.value, {
       index: orgIndex.value,
-      stages: configLists.lookup('opportunityStages'),
       stakeholders: stakeholderLookup.value,
       engagements: engagements.value,
-    }).sort((a, b) => a.name.localeCompare(b.name)),
+    }).sort(
+      (a, b) =>
+        (OUTCOME_ORDER[projectOutcome(a)] ?? 0) - (OUTCOME_ORDER[projectOutcome(b)] ?? 0) ||
+        a.name.localeCompare(b.name),
+    ),
   );
 
   const chips = computed<FilterChip[]>(() => {
@@ -57,16 +66,16 @@ export const useOpportunityList = () => {
         label: `${pathOf(f.scope, orgIndex.value)}${f.subUnits === false ? ' (this unit only)' : ''}`,
       });
     }
-    for (const id of f.stageIds ?? []) {
-      out.push({
-        id: `stage:${id}`,
-        key: 'stageIds',
-        value: id,
-        label: `Stage: ${configLists.lookup('opportunityStages').get(id)?.name ?? id}`,
-      });
+    for (const id of f.statuses ?? []) {
+      out.push({ id: `status:${id}`, key: 'statuses', value: id, label: `Status: ${id}` });
     }
-    for (const id of f.categories ?? []) {
-      out.push({ id: `cat:${id}`, key: 'categories', value: id, label: CATEGORY_LABELS[id] ?? id });
+    for (const id of f.outcomes ?? []) {
+      out.push({
+        id: `outcome:${id}`,
+        key: 'outcomes',
+        value: id,
+        label: OUTCOME_LABELS[id] ?? id,
+      });
     }
     for (const id of f.strategicValues ?? []) {
       out.push({ id: `sv:${id}`, key: 'strategicValues', value: id, label: `Strategic: ${id}` });
@@ -79,7 +88,7 @@ export const useOpportunityList = () => {
         label: `Lead: ${staffName(id) ?? id}`,
       });
     }
-    const named: [keyof OpportunityFilters, string, (id: string) => string | undefined][] = [
+    const named: [keyof PipelineFilters, string, (id: string) => string | undefined][] = [
       ['sectorIds', 'Sector', (id) => sectors.value.find((s) => s.id === id)?.name],
       ['marketIds', 'Market', (id) => configLists.lookup('markets').get(id)?.name],
       ['regionIds', 'Region', (id) => regions.value.find((r) => r.id === id)?.name],
@@ -114,7 +123,6 @@ export const useOpportunityList = () => {
     if (f.influenced) out.push({ id: 'influenced', key: 'influenced', label: 'Influenced' });
     if (f.singleThreaded)
       out.push({ id: 'single', key: 'singleThreaded', label: 'Single-threaded' });
-    if (f.archived) out.push({ id: 'archived', key: 'archived', label: 'Including archived' });
     return out;
   });
 
@@ -122,7 +130,7 @@ export const useOpportunityList = () => {
    * Removes the filter behind one chip.
    */
   const removeChip = (chip: FilterChip): void => {
-    const key = chip.key as keyof OpportunityFilters;
+    const key = chip.key as keyof PipelineFilters;
     if (chip.value !== undefined) {
       const current = (filters.value[key] as string[] | undefined) ?? [];
       setFilter(key, current.filter((v) => v !== chip.value) as never);

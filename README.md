@@ -34,17 +34,17 @@ The dev overlay's **reset database** action wipes the connected Firestore projec
 
 The CRM tracks relationships through two linked records:
 
-- **Organisations** — a nestable tree (group → company → division → department → team, with level names set by you). Internal (your own group) and external organisations are set at the top level and inherited below. People, projects, opportunities and touchpoints can sit at any level, and totals roll up the tree.
+- **Organisations** — a nestable tree (group → company → division → department → team, with level names set by you). Internal (your own group) and external organisations are set at the top level and inherited below. People, projects and touchpoints can sit at any level, and totals roll up the tree.
 - **People** — each belongs to one organisation unit, has an owner, journey stage, contact frequency, scores, playbook, connections and links. Moving someone keeps their history.
 
-Around them: **touchpoints** (log from the sidebar or any person/organisation page, with next steps and stage changes), **opportunities** (pursuits linked to people, with "influenced" and single-thread risk flags, and a project created from them when work is won), and **Insights** (KPIs, funnel, influence map, top organisations, activity, overdue next steps).
+Around them: **touchpoints** (log from the sidebar or any person/organisation page, with next steps and stage changes; click one to read it or add an update), the **pipeline** (projects from Lead to won or lost, with the people involved, value score, "influenced" and single-thread risk flags — edited from each project's Relationships card), and **Insights** (KPIs, funnel, influence map, top organisations, activity, overdue next steps, and relationship cover for people and organisations).
 
 ### Configuring it for your organisation
 
 Nothing company-specific is hard-coded. In **Admin**:
 
-- **Lists** — organisation unit types, markets, archetypes, leadership levels, touchpoint types, journey stages, opportunity stages (each mapped to open/won/lost), playbook sections, tag groups and tags (icon, colour, featured flag and optional alert).
-- **Scoring** — rating scales and composite scores (factors, scale, tiers), which apply to people and/or organisations, the two axes and quadrant labels of the influence map, and the opportunity value scale. Dimensions already used in scores are archived rather than deleted.
+- **Lists** — organisation unit types, markets, archetypes, leadership levels, touchpoint types, journey stages, playbook sections, tag groups and tags (icon, colour, featured flag and optional alert).
+- **Scoring** — rating scales and composite scores (factors, scale, tiers), which apply to people and/or organisations, the two axes and quadrant labels of the influence map, and the project value scale. Dimensions already used in scores are archived rather than deleted.
 - **Settings** — inactivity threshold, rescore interval, the label for an external system reference, and the word used for an organisation.
 
 These tabs need the `manage_config` admin permission.

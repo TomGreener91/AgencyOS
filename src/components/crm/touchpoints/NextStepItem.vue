@@ -38,7 +38,7 @@
   const props = withDefaults(
     defineProps<{
       step: NextStep;
-      target: { kind: 'touchpoint' | 'opportunity'; id: string };
+      target: { kind: 'touchpoint' | 'project'; id: string };
       canComplete?: boolean;
     }>(),
     { canComplete: true },

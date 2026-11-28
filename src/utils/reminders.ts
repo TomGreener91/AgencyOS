@@ -1,10 +1,10 @@
-import type { CrmSettings, Engagement, Opportunity, Stakeholder } from '@/types';
+import type { CrmSettings, Engagement, Project, Stakeholder } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 
 export type ReminderItem =
   | {
       kind: 'next_step';
-      source: 'touchpoint' | 'opportunity';
+      source: 'touchpoint' | 'project';
       id: string;
       text: string;
       dueDate: string;
@@ -19,7 +19,7 @@ export const myReminders = (
   data: {
     stakeholders: Stakeholder[];
     engagements: Engagement[];
-    opportunities: Opportunity[];
+    projects: Project[];
     settings: CrmSettings;
   },
   now: Date,
@@ -41,8 +41,7 @@ export const myReminders = (
           ]
         : [],
     ),
-    ...data.opportunities.flatMap((o) =>
-      !o.archived &&
+    ...data.projects.flatMap((o) =>
       o.nextStep &&
       !o.nextStep.completedAt &&
       o.nextStep.ownerId === staffId &&
@@ -50,7 +49,7 @@ export const myReminders = (
         ? [
             {
               kind: 'next_step' as const,
-              source: 'opportunity' as const,
+              source: 'project' as const,
               id: o.id,
               text: o.nextStep.text,
               dueDate: o.nextStep.dueDate,

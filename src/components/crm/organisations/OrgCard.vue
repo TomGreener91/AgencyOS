@@ -45,9 +45,9 @@
         <Building class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
         {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }}
       </span>
-      <span class="flex items-center gap-1.5" :title="'Open opportunities'">
+      <span class="flex items-center gap-1.5" :title="'Projects being pursued'">
         <Target class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-        {{ counts.openOpportunities }} open
+        {{ counts.openPipeline }} open
       </span>
     </div>
     <p class="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
@@ -81,7 +81,7 @@
   const props = withDefaults(
     defineProps<{
       unit: Client;
-      counts: { people: number; openOpportunities: number; lastTouchedAt?: string };
+      counts: { people: number; openPipeline: number; lastTouchedAt?: string };
       showPath?: boolean;
     }>(),
     { showPath: false },

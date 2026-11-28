@@ -61,7 +61,7 @@
 </template>
 
 <script setup lang="ts">
-  import { Building2, Search, Target, User } from 'lucide-vue-next';
+  import { Briefcase, Building2, Search, User } from 'lucide-vue-next';
   import { onBeforeUnmount, onMounted, ref, useId, type Component } from 'vue';
   import { useCrmSearch } from '@/composables/useCrmSearch';
   import type { CrmSearchResult } from '@/utils/crmSearch';
@@ -69,12 +69,12 @@
   const KIND_ICONS: Record<CrmSearchResult['kind'], Component> = {
     person: User,
     organisation: Building2,
-    opportunity: Target,
+    project: Briefcase,
   };
   const KIND_LABELS: Record<CrmSearchResult['kind'], string> = {
     person: 'Person',
     organisation: 'Organisation',
-    opportunity: 'Opportunity',
+    project: 'Project',
   };
 
   const inputId = useId();

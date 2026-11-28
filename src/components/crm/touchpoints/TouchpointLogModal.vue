@@ -101,9 +101,9 @@
 
         <div class="md:col-span-2">
           <AppSearchableSelect
-            v-model="draft.opportunityIds"
-            label="Related opportunities"
-            :options="opportunityOptions"
+            v-model="draft.projectIds"
+            label="Related projects"
+            :options="projectOptions"
             placeholder="Optional"
           />
         </div>
@@ -254,7 +254,7 @@
     externalNamesText,
     alerts,
     peopleOptions,
-    opportunityOptions,
+    projectOptions,
     selectedPeople,
     setUnit,
     save,

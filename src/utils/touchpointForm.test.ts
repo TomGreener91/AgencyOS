@@ -143,7 +143,7 @@ describe('draftToEngagement', () => {
       internalAttendeeIds: ['st_1'],
       externalAttendeeNames: ['A. Guest'],
       stakeholderIds: ['p1'],
-      opportunityIds: ['o1'],
+      projectIds: ['o1'],
       nextStep: {
         text: 'Follow up',
         dueDate: '2026-11-30',

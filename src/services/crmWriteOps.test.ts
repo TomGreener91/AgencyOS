@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   clientUpdate,
   DELETE_FIELD,
+  projectRelationshipUpdate,
   scoreWrites,
   stakeholderActivityUpdate,
   stakeholderProfileUpdate,
 } from '@/services/crmWriteOps';
+import { proj } from '@/test/crmFixtures';
 import type { Client, ScoreSnapshot, Stakeholder } from '@/types';
 
 const client: Client = {
@@ -119,4 +121,22 @@ describe('scoreWrites', () => {
       'clients',
       'cl_1',
     ]));
+});
+
+describe('projectRelationshipUpdate', () => {
+  it('writes only relationship fields, clearing emptied ones, never project delivery fields', () =>
+    expect(
+      projectRelationshipUpdate(
+        proj({ stakeholderIds: ['p1'], strategicValue: 'high', status: 'Active', name: 'X' }),
+      ),
+    ).toEqual({
+      stakeholderIds: ['p1'],
+      involvedAt: DELETE_FIELD,
+      strategicValue: 'high',
+      valueScore: DELETE_FIELD,
+      leadStaffId: DELETE_FIELD,
+      externalRef: DELETE_FIELD,
+      tagIds: DELETE_FIELD,
+      nextStep: DELETE_FIELD,
+    }));
 });

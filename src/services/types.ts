@@ -10,7 +10,6 @@ import type {
   LeaveAllowance,
   LeaveRequest,
   Office,
-  Opportunity,
   Permission,
   Project,
   ProjectExpense,
@@ -64,7 +63,6 @@ export interface SeedDataset {
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
   SETTINGS?: Partial<SettingsDocs>;
   STAKEHOLDERS?: Stakeholder[];
-  OPPORTUNITIES?: Opportunity[];
   STAGE_HISTORY?: StageHistoryEntry[];
   SCORES?: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[];
 }
@@ -88,8 +86,7 @@ export interface IDataProvider {
     stakeholder: Stakeholder,
     fields?: readonly (keyof Stakeholder)[],
   ): Promise<Stakeholder>;
-  getOpportunities(): Promise<Opportunity[]>;
-  saveOpportunity(opportunity: Opportunity): Promise<Opportunity>;
+  updateProjectRelationship(project: Project): Promise<void>;
   getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]>;
   addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void>;
   getAllStageHistory(): Promise<StageHistoryEntry[]>;

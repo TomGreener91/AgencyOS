@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import { approvedQuote, opp } from '@/test/crmFixtures';
+import { approvedQuote, proj } from '@/test/crmFixtures';
 import type {
   Client,
   ConfigItem,
@@ -191,37 +191,35 @@ const data: InsightsData = {
     tp('e4', '2026-10-10', 'call', 'riv', { stakeholderIds: ['p3'] }),
     tp('e5', '2026-11-12', 'call', 'riv', { stakeholderIds: ['p3'] }),
   ],
-  opportunities: [
-    opp({
+  projects: [
+    project('projA', 'uk'),
+    project('projB', 'riv'),
+    proj({
       id: 'o1',
       clientId: 'uk',
       createdAt: '2026-11-04T10:00:00.000Z',
       involvedAt: '2026-11-10',
       stakeholderIds: ['p1'],
       valueScore: 4,
-      estimatedValue: 50000,
+      estimatedBudgetValue: 50000,
     }),
-    opp({
+    proj({
       id: 'o2',
       clientId: 'riv',
       createdAt: '2026-11-15T10:00:00.000Z',
       stakeholderIds: ['p3'],
     }),
-    opp({
+    proj({
       id: 'o3',
       clientId: 'uk',
-      stageId: 'won',
+      status: 'Closed',
+      closureType: 'Won',
       createdAt: '2026-11-20T10:00:00.000Z',
       stakeholderIds: [],
     }),
-    opp({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
+    proj({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
   ],
-  projects: [project('projA', 'uk'), project('projB', 'riv')],
   quotes: [approvedQuote('projA', 15000), approvedQuote('projB', 4000)],
-  opportunityStages: new Map<string, ConfigItem>([
-    ['open', { id: 'open', name: 'Open', order: 1, category: 'open' }],
-    ['won', { id: 'won', name: 'Won', order: 2, category: 'won' }],
-  ]),
   tierDimensionId: 'inf',
   stageHistory: [
     stage('p1', 'identified', '2026-11-01'),
@@ -247,16 +245,14 @@ describe('computeKpis', () => {
   it('counts people and active relationships', () =>
     expect([kpis.activeStakeholders, kpis.activeRelationships]).toEqual([4, 3]));
   it('counts identified vs influenced and introductions', () =>
-    expect([
-      kpis.opportunitiesIdentified,
-      kpis.opportunitiesInfluenced,
-      kpis.introductions,
-    ]).toEqual([3, 1, 2]));
+    expect([kpis.projectsIdentified, kpis.projectsInfluenced, kpis.introductions]).toEqual([
+      3, 1, 2,
+    ]));
   it('computes next-step completion', () => expect(kpis.nextStepCompletion).toBe(0.5));
   it('sums value influenced', () => expect(kpis.valueInfluenced).toBe(4));
   it('returns null completion when nothing was due', () =>
     expect(
-      computeKpis({ ...data, engagements: [], opportunities: [] }, nov, now).nextStepCompletion,
+      computeKpis({ ...data, engagements: [], projects: [] }, nov, now).nextStepCompletion,
     ).toBeNull());
 });
 
@@ -328,7 +324,7 @@ describe('scopeInsightsData', () => {
     const scoped = scopeInsightsData(data, { scope: 'riv', subUnits: true });
     expect(scoped.stakeholders.map((s) => s.id)).toEqual(['p3', 'p4']);
     expect(scoped.engagements.map((e) => e.id)).toEqual(['e4', 'e5']);
-    expect(scoped.opportunities.map((o) => o.id)).toEqual(['o2']);
+    expect(scoped.projects.map((p) => p.id)).toEqual(['projB', 'o2']);
   });
   it('leaves data untouched without filters', () =>
     expect(scopeInsightsData(data, { subUnits: true }).stakeholders).toHaveLength(4));

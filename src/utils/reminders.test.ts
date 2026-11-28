@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import { opp } from '@/test/crmFixtures';
+import { proj } from '@/test/crmFixtures';
 import type { Engagement, Stakeholder } from '@/types';
 import { myReminders } from '@/utils/reminders';
 
@@ -35,12 +35,16 @@ const data = {
     tp('t3', '2026-11-01', 'st_1', '2026-11-02T10:00:00.000Z'),
     tp('t4', '2026-11-01', 'st_2'),
   ],
-  opportunities: [
-    opp({ id: 'o2', nextStep: { text: 'Chase', dueDate: '2026-11-20', ownerId: 'st_1' } }),
-    opp({
+  projects: [
+    proj({ id: 'o2', nextStep: { text: 'Chase', dueDate: '2026-11-20', ownerId: 'st_1' } }),
+    proj({
       id: 'o3',
-      archived: true,
-      nextStep: { text: 'Old', dueDate: '2026-11-01', ownerId: 'st_1' },
+      nextStep: {
+        text: 'Old',
+        dueDate: '2026-11-01',
+        ownerId: 'st_1',
+        completedAt: '2026-11-02T10:00:00.000Z',
+      },
     }),
   ],
 };
@@ -61,7 +65,7 @@ describe('myReminders', () => {
       'inactive',
       'inactive',
     ]));
-  it('ignores archived records and other people’s items', () => {
+  it('ignores archived people, completed steps and other people’s items', () => {
     const ids = reminders.map((r) => (r.kind === 'inactive' ? r.stakeholderId : r.id));
     expect(ids).not.toContain('p5');
     expect(ids).not.toContain('p6');

@@ -12,7 +12,7 @@ export const useTouchpointLogStore = defineStore('touchpointLog', () => {
   const viewingId = ref<string | null>(null);
 
   /**
-   * Opens the modal for a new touchpoint, optionally prefilled with people, a unit or opportunities.
+   * Opens the modal for a new touchpoint, optionally prefilled with people, a unit or projects.
    */
   const open = (initial: TouchpointPrefill = {}): void => {
     prefill.value = initial;

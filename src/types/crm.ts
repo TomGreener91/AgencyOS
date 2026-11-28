@@ -73,30 +73,4 @@ export type StageHistoryEntry = {
 
 export type StageChange = { stakeholderId: string; fromStageId?: string; toStageId: string };
 
-export type OpportunityStrategicValue = 'low' | 'medium' | 'high';
-
-export type Opportunity = {
-  id: string;
-  name: string;
-  description?: string;
-  clientId?: string;
-  sectorId?: string;
-  marketId?: string;
-  regionId?: string;
-  leadStaffId?: string;
-  stageId: string;
-  strategicValue: OpportunityStrategicValue;
-  valueScore?: number;
-  estimatedValue?: number;
-  stakeholderIds: string[];
-  involvedAt?: string;
-  externalRef?: string;
-  projectIds: string[];
-  tagIds: string[];
-  nextStep?: NextStep;
-  notes?: string;
-  archived?: boolean;
-  createdAt: string;
-  createdBy: string;
-  updatedAt: string;
-};
+export type StrategicValue = 'low' | 'medium' | 'high';

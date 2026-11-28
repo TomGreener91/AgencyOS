@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Client, Opportunity, Stakeholder } from '@/types';
+import { proj } from '@/test/crmFixtures';
+import type { Client, Project, Stakeholder } from '@/types';
 import { normaliseSearchText, searchCrm } from '@/utils/crmSearch';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -51,23 +52,9 @@ const stakeholders: Stakeholder[] = [
   person('p2', 'Archie Ash', 'riv', { archived: true }),
 ];
 
-const opportunities: Opportunity[] = [
-  {
-    id: 'o1',
-    name: 'Catchment programme',
-    clientId: 'flood',
-    stageId: 's',
-    strategicValue: 'high',
-    stakeholderIds: [],
-    projectIds: [],
-    tagIds: [],
-    createdAt: '',
-    createdBy: '',
-    updatedAt: '',
-  },
-];
+const projects: Project[] = [proj({ id: 'o1', name: 'Catchment programme', clientId: 'flood' })];
 
-const src = { stakeholders, index, opportunities };
+const src = { stakeholders, index, projects };
 
 describe('normaliseSearchText', () => {
   it('strips diacritics, case and extra whitespace', () =>

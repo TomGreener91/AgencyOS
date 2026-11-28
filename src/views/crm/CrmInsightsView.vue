@@ -103,9 +103,9 @@
         />
         <AppStatCard
           color="indigo"
-          title="Opportunities Identified"
-          :value="kpis.opportunitiesIdentified"
-          :subtitle="`${kpis.opportunitiesInfluenced} influenced by us`"
+          title="Projects Identified"
+          :value="kpis.projectsIdentified"
+          :subtitle="`${kpis.projectsInfluenced} influenced by us`"
         />
         <AppStatCard
           color="purple"
@@ -142,8 +142,8 @@
         />
         <AppStatCard
           color="emerald"
-          title="Influenced Opportunities"
-          :value="influencedOpportunities.length"
+          title="Influenced Projects"
+          :value="influencedProjects.length"
           subtitle="All time, within filters"
         />
       </div>
@@ -260,8 +260,8 @@
                   <td class="px-6 py-3 font-semibold text-slate-900">{{ item.text }}</td>
                   <td class="px-6 py-3">
                     <RouterLink
-                      v-if="item.source === 'opportunity'"
-                      :to="{ name: 'crm-opportunity', params: { opportunityId: item.sourceId } }"
+                      v-if="item.source === 'project'"
+                      :to="{ name: 'project-detail', params: { projectId: item.sourceId } }"
                       class="crumb-link text-slate-700"
                     >
                       {{ item.sourceLabel }}
@@ -282,14 +282,14 @@
       <RelationshipCoverCard :people="coverPeople" :organisations="coverOrganisations" />
 
       <AppCard
-        title="Influenced Opportunities"
+        title="Influenced Projects"
         description="Where our relationships came before our involvement."
         no-padding
         class="overflow-hidden"
       >
-        <OpportunityTable
-          :opportunities="influencedOpportunities"
-          empty-text="No influenced opportunities within these filters."
+        <PipelineTable
+          :projects="influencedProjects"
+          empty-text="No influenced projects within these filters."
         />
       </AppCard>
     </template>
@@ -305,7 +305,7 @@
   import RelationshipCoverCard from '@/components/crm/insights/RelationshipCoverCard.vue';
   import type { BarItem } from '@/components/crm/insights/types';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
-  import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
+  import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
@@ -346,7 +346,7 @@
     overdue,
     coverPeople,
     coverOrganisations,
-    influencedOpportunities,
+    influencedProjects,
   } = useCrmInsights();
 
   const orgMetric = ref<'revenue' | 'pipeline' | 'people' | 'importance'>('revenue');

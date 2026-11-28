@@ -1,26 +1,24 @@
-import type { ConfigItem, Engagement, Opportunity, Project, Quote, Stakeholder } from '@/types';
+import type { Engagement, Project, Quote, Stakeholder } from '@/types';
 import { isOverdue } from '@/utils/cadence';
 import { parseLocalDate } from '@/utils/date';
-import { isInfluenced, stageCategory } from '@/utils/opportunities';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
+import { isInfluenced, projectOutcome } from '@/utils/pipeline';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 import { tierKeyFor } from '@/utils/scoring';
 
 export type RollupData = {
   index: OrgIndex;
   stakeholders: Stakeholder[];
-  opportunities: Opportunity[];
   engagements: Engagement[];
   projects: Project[];
   quotes: Quote[];
-  opportunityStages: Map<string, ConfigItem>;
   tierDimensionId?: string;
 };
 
 export type OrgRollup = {
   unitIds: Set<string>;
   revenue: number;
-  openOpportunityCount: number;
+  openPipelineCount: number;
   pipelineValue: number;
   influencedCount: number;
   peopleCount: number;
@@ -59,17 +57,13 @@ export const computeOrgRollup = (
   const people = data.stakeholders.filter((s) => !s.archived && unitIds.has(s.clientId));
   const personIds = new Set(people.map((p) => p.id));
 
-  const projectIds = new Set(data.projects.filter((p) => unitIds.has(p.clientId)).map((p) => p.id));
-  const revenue = [...projectIds].reduce(
-    (sum, id) =>
-      sum + calculateApprovedProjectBudget(data.quotes.filter((q) => q.projectId === id)),
+  const projects = data.projects.filter((p) => unitIds.has(p.clientId));
+  const revenue = projects.reduce(
+    (sum, p) =>
+      sum + calculateApprovedProjectBudget(data.quotes.filter((q) => q.projectId === p.id)),
     0,
   );
-
-  const opps = data.opportunities.filter(
-    (o) => !o.archived && o.clientId && unitIds.has(o.clientId),
-  );
-  const open = opps.filter((o) => stageCategory(o.stageId, data.opportunityStages) === 'open');
+  const open = projects.filter((p) => projectOutcome(p) === 'open');
 
   const touchpoints = data.engagements.filter(
     (e) => unitIds.has(e.clientId) || (e.stakeholderIds ?? []).some((id) => personIds.has(id)),
@@ -103,16 +97,16 @@ export const computeOrgRollup = (
     touchpoints.filter(
       (e) => e.nextStep && !e.nextStep.completedAt && isOverdue(e.nextStep.dueDate, opts.now),
     ).length +
-    opps.filter(
-      (o) => o.nextStep && !o.nextStep.completedAt && isOverdue(o.nextStep.dueDate, opts.now),
+    projects.filter(
+      (p) => p.nextStep && !p.nextStep.completedAt && isOverdue(p.nextStep.dueDate, opts.now),
     ).length;
 
   return {
     unitIds,
     revenue,
-    openOpportunityCount: open.length,
-    pipelineValue: open.reduce((sum, o) => sum + (o.estimatedValue ?? 0), 0),
-    influencedCount: opps.filter((o) => isInfluenced(o, data.engagements)).length,
+    openPipelineCount: open.length,
+    pipelineValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
+    influencedCount: projects.filter((p) => isInfluenced(p, data.engagements)).length,
     peopleCount: people.length,
     mainContactIds: people
       .filter((p) => p.isMainContact)
@@ -131,16 +125,16 @@ export const computeOrgRollup = (
 };
 
 /**
- * Computes subtree-inclusive people, open opportunity and last-touch counts for every unit in one pass.
+ * Computes subtree-inclusive people, projects-being-pursued and last-touch counts for every unit in one pass.
  */
 export const countsByUnit = (
   data: RollupData,
-): Map<string, { people: number; openOpportunities: number; lastTouchedAt?: string }> => {
+): Map<string, { people: number; openPipeline: number; lastTouchedAt?: string }> => {
   const result = new Map<
     string,
-    { people: number; openOpportunities: number; lastTouchedAt?: string }
+    { people: number; openPipeline: number; lastTouchedAt?: string }
   >();
-  for (const id of data.index.byId.keys()) result.set(id, { people: 0, openOpportunities: 0 });
+  for (const id of data.index.byId.keys()) result.set(id, { people: 0, openPipeline: 0 });
 
   const chainOf = (unitId: string): string[] =>
     data.index.byId.has(unitId)
@@ -162,17 +156,16 @@ export const countsByUnit = (
       if (entry) entry.lastTouchedAt = latest(entry.lastTouchedAt, e.date);
     }
   }
-  for (const o of data.opportunities) {
-    if (o.archived || !o.clientId) continue;
-    if (stageCategory(o.stageId, data.opportunityStages) !== 'open') continue;
-    for (const id of chainOf(o.clientId)) {
+  for (const p of data.projects) {
+    if (projectOutcome(p) !== 'open') continue;
+    for (const id of chainOf(p.clientId)) {
       const entry = result.get(id);
-      if (entry) entry.openOpportunities += 1;
+      if (entry) entry.openPipeline += 1;
     }
   }
   for (const [id, entry] of result) {
     if (!entry.lastTouchedAt)
-      result.set(id, { people: entry.people, openOpportunities: entry.openOpportunities });
+      result.set(id, { people: entry.people, openPipeline: entry.openPipeline });
   }
   return result;
 };

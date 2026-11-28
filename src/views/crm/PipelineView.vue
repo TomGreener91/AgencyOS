@@ -3,12 +3,17 @@
     <template #header>
       <AppPageHeader
         title="CRM"
-        description="Pursuits and growth targets our relationships can influence."
+        description="Projects we are pursuing, and the relationships behind them."
       >
         <template #actions>
-          <button v-if="canEdit" type="button" class="btn-primary group" @click="formOpen = true">
-            <Target class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-            <span>Add Opportunity</span>
+          <button
+            v-if="canCreateProject"
+            type="button"
+            class="btn-primary group"
+            @click="formOpen = true"
+          >
+            <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>New Project</span>
           </button>
         </template>
       </AppPageHeader>
@@ -17,7 +22,7 @@
       <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <div class="flex flex-col gap-2 md:flex-row md:items-center">
           <label :for="`${id}-q`" class="relative block flex-1">
-            <span class="sr-only">Search opportunities</span>
+            <span class="sr-only">Search the pipeline</span>
             <Search
               class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
               aria-hidden="true"
@@ -76,18 +81,18 @@
               </label>
             </div>
             <AppSearchableSelect
-              label="Stage"
-              :options="options.opportunityStages"
-              :model-value="filters.stageIds ?? []"
-              placeholder="Any stage"
-              @update:model-value="(v) => setFilter('stageIds', v)"
+              label="Outcome"
+              :options="OUTCOME_OPTIONS"
+              :model-value="filters.outcomes ?? []"
+              placeholder="Pursuing, won or lost"
+              @update:model-value="(v) => setFilter('outcomes', v)"
             />
             <AppSearchableSelect
               label="Status"
-              :options="CATEGORY_OPTIONS"
-              :model-value="filters.categories ?? []"
-              placeholder="Open, won or lost"
-              @update:model-value="(v) => setFilter('categories', v)"
+              :options="STATUS_OPTIONS"
+              :model-value="filters.statuses ?? []"
+              placeholder="Any status"
+              @update:model-value="(v) => setFilter('statuses', v)"
             />
             <AppSearchableSelect
               label="Strategic value"
@@ -209,67 +214,75 @@
       </div>
     </template>
 
-    <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading opportunities..." />
+    <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading pipeline..." />
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm font-medium text-slate-600">
-          {{ results.length }} opportunit{{ results.length === 1 ? 'y' : 'ies' }}
+          {{ results.length }} {{ results.length === 1 ? 'project' : 'projects' }}
         </p>
         <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
       <AppCard no-padding class="overflow-hidden">
-        <OpportunityTable
-          :opportunities="results"
-          empty-text="No opportunities match these filters."
-        />
+        <PipelineTable :projects="results" empty-text="No projects match these filters." />
       </AppCard>
     </template>
 
-    <OpportunityFormModal :is-open="formOpen" @close="formOpen = false" />
+    <ProjectCreateModal
+      :is-open="formOpen"
+      @close="formOpen = false"
+      @created="
+        (project) => router.push({ name: 'project-detail', params: { projectId: project.id } })
+      "
+    />
   </AppPageLayout>
 </template>
 
 <script setup lang="ts">
-  import { Search, SlidersHorizontal, Target } from 'lucide-vue-next';
+  import { Plus, Search, SlidersHorizontal } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
+  import { useRouter } from 'vue-router';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
-  import OpportunityFormModal from '@/components/crm/opportunities/OpportunityFormModal.vue';
-  import OpportunityTable from '@/components/crm/opportunities/OpportunityTable.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
+  import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
-  import { useOpportunityList } from '@/composables/useOpportunityList';
-  import { useAuthStore } from '@/stores/auth.store';
+  import { usePipelineList } from '@/composables/usePipelineList';
+  import { useProjectCreate } from '@/composables/useProjectCreate';
   import { useCrmStore } from '@/stores/crm.store';
   import { useSettingsStore } from '@/stores/settings.store';
 
-  const CATEGORY_OPTIONS = [
-    { id: 'open', label: 'Open' },
+  const OUTCOME_OPTIONS = [
+    { id: 'open', label: 'Being pursued' },
     { id: 'won', label: 'Won' },
     { id: 'lost', label: 'Lost' },
   ];
+  const STATUS_OPTIONS = ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'].map((s) => ({
+    id: s,
+    label: s,
+  }));
   const VALUE_OPTIONS = [
     { id: 'high', label: 'High' },
     { id: 'medium', label: 'Medium' },
     { id: 'low', label: 'Low' },
   ];
-  const FLAGS: Array<{ key: 'influenced' | 'singleThreaded' | 'archived'; label: string }> = [
+  const FLAGS: Array<{ key: 'influenced' | 'singleThreaded'; label: string }> = [
     { key: 'influenced', label: 'Influenced by our relationships' },
     { key: 'singleThreaded', label: 'Single-threaded (one contact or none)' },
-    { key: 'archived', label: 'Include archived' },
   ];
 
   const id = useId();
   const crmStore = useCrmStore();
-  const authStore = useAuthStore();
-  const options = useCrmFilterOptions('opportunity');
-  const { filters, setFilter, clearAll, results, chips, removeChip } = useOpportunityList();
+  const router = useRouter();
+  const options = useCrmFilterOptions('project');
+  const { canCreateProject } = useProjectCreate();
+  const { filters, setFilter, clearAll, results, chips, removeChip } = usePipelineList();
   const panelOpen = ref(false);
   const formOpen = ref(false);
   const { scoringModel } = storeToRefs(useSettingsStore());
@@ -283,8 +296,4 @@
       return { value, label: name ? `${value} – ${name}` : value };
     });
   });
-
-  const canEdit = computed(
-    () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
-  );
 </script>

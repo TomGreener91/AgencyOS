@@ -30,7 +30,6 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
 
   return reactive({
     stages: computed(() => fromList('journeyStages')),
-    opportunityStages: computed(() => fromList('opportunityStages')),
     touchpointTypes: computed(() => fromList('touchpointTypes')),
     archetypes: computed(() => fromList('archetypes')),
     levels: computed(() => fromList('leadershipLevels')),

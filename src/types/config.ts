@@ -9,7 +9,6 @@ export type ConfigListKey =
   | 'leadershipLevels'
   | 'touchpointTypes'
   | 'journeyStages'
-  | 'opportunityStages'
   | 'playbookSections'
   | 'tagGroups'
   | 'tags';
@@ -53,7 +52,7 @@ export type ConfigListDefinition = {
   attrs: ConfigAttrDefinition[];
 };
 
-export type TaggableEntity = 'stakeholder' | 'organisation' | 'opportunity' | 'touchpoint';
+export type TaggableEntity = 'stakeholder' | 'organisation' | 'project' | 'touchpoint';
 
 export type TagAlertLevel = 'none' | 'info' | 'warning' | 'danger';
 

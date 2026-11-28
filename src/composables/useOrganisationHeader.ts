@@ -76,9 +76,9 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
   const counts = computed(() => countsByUnit(rollupData.value));
 
   /**
-   * Returns subtree people and open-opportunity counts for a unit.
+   * Returns subtree people and projects-being-pursued counts for a unit.
    */
-  const countsFor = (id: string) => counts.value.get(id) ?? { people: 0, openOpportunities: 0 };
+  const countsFor = (id: string) => counts.value.get(id) ?? { people: 0, openPipeline: 0 };
 
   return { unitType, tags, contextParts, ownerNames, hasOrgScoring, countsFor };
 };

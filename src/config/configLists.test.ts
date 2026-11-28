@@ -4,8 +4,8 @@ import { getIcon, ICONS } from '@/constants/icons';
 
 describe('config list registry', () => {
   it('defines every key exactly once', () => {
-    expect(CONFIG_LIST_KEYS).toHaveLength(10);
-    expect(new Set(CONFIG_LIST_KEYS).size).toBe(10);
+    expect(CONFIG_LIST_KEYS).toHaveLength(9);
+    expect(new Set(CONFIG_LIST_KEYS).size).toBe(9);
     for (const key of CONFIG_LIST_KEYS) expect(CONFIG_LISTS[key].key).toBe(key);
   });
 
@@ -16,20 +16,13 @@ describe('config list registry', () => {
       required: true,
     }));
 
-  it('maps opportunity stages to fixed categories', () =>
-    expect(CONFIG_LISTS.opportunityStages.categories?.map((c) => c.value)).toEqual([
-      'open',
-      'won',
-      'lost',
-    ]));
-
   it('declares tag group selection and applicability attrs with defaults', () => {
     const attrs = CONFIG_LISTS.tagGroups.attrs;
     expect(attrs.find((a) => a.key === 'selection')?.default).toBe('multi');
     expect(attrs.find((a) => a.key === 'appliesTo')?.default).toEqual([
       'stakeholder',
       'organisation',
-      'opportunity',
+      'project',
       'touchpoint',
     ]);
   });

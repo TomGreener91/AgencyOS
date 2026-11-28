@@ -23,7 +23,7 @@ const t = (
   internalAttendeeIds: [],
   externalAttendeeNames: [],
   stakeholderIds,
-  opportunityIds: [],
+  projectIds: [],
   stageChanges: [],
   links: [],
   ...(nextStep ? { nextStep } : {}),

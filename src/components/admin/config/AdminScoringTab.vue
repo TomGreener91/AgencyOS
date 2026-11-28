@@ -93,7 +93,10 @@
       </div>
     </AppCard>
 
-    <AppCard title="Opportunity value" description="Scale used for each opportunity’s value score.">
+    <AppCard
+      title="Project value"
+      description="Scale used for each project’s value score in the pipeline."
+    >
       <ScaleEditor
         v-model="draft.opportunityValueScale"
         label="Value scale"

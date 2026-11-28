@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { approvedQuote, opp } from '@/test/crmFixtures';
-import type { Client, ConfigItem, Engagement, Opportunity, Project, Stakeholder } from '@/types';
+import { approvedQuote, proj } from '@/test/crmFixtures';
+import type { Client, Engagement, Project, Stakeholder } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -78,23 +78,30 @@ const engagements: Engagement[] = [
   },
 ];
 
-const opportunities: Opportunity[] = [
-  opp({
+const pipeline: Project[] = [
+  proj({
     id: 'o1',
     clientId: 'water',
-    estimatedValue: 50000,
+    estimatedBudgetValue: 50000,
     stakeholderIds: ['p2'],
     involvedAt: '2026-11-10',
   }),
-  opp({
+  proj({
     id: 'o2',
     clientId: 'uk',
-    estimatedValue: 30000,
+    status: 'Quoting',
+    estimatedBudgetValue: 30000,
     stakeholderIds: [],
     nextStep: { text: 'Later', dueDate: '2026-12-30', ownerId: 'st_1' },
   }),
-  opp({ id: 'o3', clientId: 'flood', stageId: 'won', estimatedValue: 999 }),
-  opp({ id: 'o4', clientId: 'riv', estimatedValue: 7 }),
+  proj({
+    id: 'o3',
+    clientId: 'flood',
+    status: 'Closed',
+    closureType: 'Won',
+    estimatedBudgetValue: 999,
+  }),
+  proj({ id: 'o4', clientId: 'riv', estimatedBudgetValue: 7 }),
 ];
 
 const data: RollupData = {
@@ -120,14 +127,9 @@ const data: RollupData = {
     person('p4', 'riv'),
     person('p5', 'fin1', { archived: true, isMainContact: true }),
   ],
-  opportunities,
   engagements,
-  projects: [project('prjA', 'flood'), project('prjB', 'riv')],
+  projects: [project('prjA', 'flood'), project('prjB', 'riv'), ...pipeline],
   quotes: [approvedQuote('prjA', 15000), approvedQuote('prjB', 4000)],
-  opportunityStages: new Map<string, ConfigItem>([
-    ['open', { id: 'open', name: 'Open', order: 1, category: 'open' }],
-    ['won', { id: 'won', name: 'Won', order: 2, category: 'won' }],
-  ]),
   tierDimensionId: 'influence',
 };
 
@@ -153,9 +155,9 @@ describe('computeOrgRollup', () => {
       engaged: 1,
       none: 1,
     }));
-  it('counts open pipeline and influenced opportunities', () => {
+  it('counts projects still being pursued, their value and influenced projects', () => {
     const r = computeOrgRollup('grp', data, all);
-    expect([r.openOpportunityCount, r.pipelineValue, r.influencedCount]).toEqual([2, 80000, 1]);
+    expect([r.openPipelineCount, r.pipelineValue, r.influencedCount]).toEqual([2, 80000, 1]);
   });
   it('lists active main contacts across the subtree', () =>
     expect(computeOrgRollup('grp', data, all).mainContactIds).toEqual(['p1', 'p3']));
@@ -177,15 +179,15 @@ describe('countsByUnit', () => {
     expect(countsByUnit(data).get('uk')?.people).toBe(
       computeOrgRollup('uk', data, all).peopleCount,
     ));
-  it('includes open opportunities and last touch per subtree', () => {
+  it('includes projects being pursued and last touch per subtree', () => {
     expect(countsByUnit(data).get('grp')).toEqual({
       people: 3,
-      openOpportunities: 2,
+      openPipeline: 2,
       lastTouchedAt: '2026-11-20',
     });
     expect(countsByUnit(data).get('riv')).toEqual({
       people: 1,
-      openOpportunities: 1,
+      openPipeline: 1,
       lastTouchedAt: '2026-11-25',
     });
   });

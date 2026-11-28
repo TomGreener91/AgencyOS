@@ -10,9 +10,9 @@ import type {
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
-import { isInfluenced } from '@/utils/opportunities';
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
 import { ancestorsOf, descendantIdsOf, resolveInherited } from '@/utils/orgTree';
+import { isInfluenced } from '@/utils/pipeline';
 import { dimensionsFor, mapValue, tierKeyFor } from '@/utils/scoring';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
@@ -49,7 +49,7 @@ const typeFlag = (data: InsightsData, typeId: string | undefined, key: string): 
 
 /**
  * Narrows insights data to an organisation subtree and/or people filters; touchpoints and
- * opportunities are kept when they sit in scope or involve a kept person.
+ * projects are kept when they sit in scope or involve a kept person.
  */
 export const scopeInsightsData = (data: InsightsData, s: InsightsScope): InsightsData => {
   const peopleFiltered = Boolean(
@@ -89,9 +89,8 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     engagements: data.engagements.filter(
       (e) => (units ? units.has(e.clientId) : false) || involvesKept(e.stakeholderIds),
     ),
-    opportunities: data.opportunities.filter(
-      (o) =>
-        (units && o.clientId ? units.has(o.clientId) : false) || involvesKept(o.stakeholderIds),
+    projects: data.projects.filter(
+      (p) => (units ? units.has(p.clientId) : false) || involvesKept(p.stakeholderIds),
     ),
     stageHistory: data.stageHistory.filter((h) => kept.has(h.stakeholderId)),
   };
@@ -102,26 +101,27 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
  */
 export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
   const people = data.stakeholders.filter((s) => !s.archived);
-  const opps = data.opportunities.filter((o) => !o.archived);
-  const influenced = opps.filter(
-    (o) => inRange(o.involvedAt, range) && isInfluenced(o, data.engagements),
+  const projects = data.projects;
+  const influenced = projects.filter(
+    (p) => inRange(p.involvedAt, range) && isInfluenced(p, data.engagements),
   );
-  const steps = [...data.engagements.map((e) => e.nextStep), ...opps.map((o) => o.nextStep)].filter(
-    (step) => step && inRange(step.dueDate, range),
-  );
+  const steps = [
+    ...data.engagements.map((e) => e.nextStep),
+    ...projects.map((p) => p.nextStep),
+  ].filter((step) => step && inRange(step.dueDate, range));
   const completedOnTime = steps.filter(
     (step) => step?.completedAt && step.completedAt.slice(0, 10) <= step.dueDate,
   ).length;
   return {
     activeStakeholders: people.length,
     activeRelationships: people.filter((s) => !isInactive(s, data.settings, now)).length,
-    opportunitiesIdentified: opps.filter((o) => inRange(o.createdAt, range)).length,
-    opportunitiesInfluenced: influenced.length,
+    projectsIdentified: projects.filter((p) => inRange(p.createdAt ?? p.startDate, range)).length,
+    projectsInfluenced: influenced.length,
     introductions: data.engagements.filter(
       (e) => inRange(e.date, range) && typeFlag(data, e.typeId, 'countsAsIntroduction'),
     ).length,
     nextStepCompletion: steps.length ? completedOnTime / steps.length : null,
-    valueInfluenced: influenced.reduce((sum, o) => sum + (o.valueScore ?? 0), 0),
+    valueInfluenced: influenced.reduce((sum, p) => sum + (p.valueScore ?? 0), 0),
   };
 };
 

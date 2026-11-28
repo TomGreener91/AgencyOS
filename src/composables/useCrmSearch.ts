@@ -7,7 +7,7 @@ import { searchCrm, type CrmSearchResult } from '@/utils/crmSearch';
 const ROUTES: Record<CrmSearchResult['kind'], { name: string; param: string }> = {
   person: { name: 'crm-person', param: 'stakeholderId' },
   organisation: { name: 'client-detail', param: 'clientId' },
-  opportunity: { name: 'crm-opportunity', param: 'opportunityId' },
+  project: { name: 'project-detail', param: 'projectId' },
 };
 
 const isEditable = (target: EventTarget | null): boolean =>
@@ -20,7 +20,7 @@ const isEditable = (target: EventTarget | null): boolean =>
 export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
   const router = useRouter();
   const crmStore = useCrmStore();
-  const { stakeholders, opportunities, orgIndex } = storeToRefs(crmStore);
+  const { stakeholders, projects, orgIndex } = storeToRefs(crmStore);
   const query = ref('');
   const highlighted = ref(0);
   const isOpen = ref(false);
@@ -33,7 +33,7 @@ export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
     searchCrm(query.value, {
       index: orgIndex.value,
       stakeholders: router.hasRoute(ROUTES.person.name) ? stakeholders.value : [],
-      opportunities: router.hasRoute(ROUTES.opportunity.name) ? opportunities.value : [],
+      projects: router.hasRoute(ROUTES.project.name) ? projects.value : [],
     }),
   );
 

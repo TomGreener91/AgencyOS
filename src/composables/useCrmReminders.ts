@@ -11,7 +11,7 @@ import { myReminders } from '@/utils/reminders';
 export const useCrmReminders = () => {
   const authStore = useAuthStore();
   const crmStore = useCrmStore();
-  const { stakeholders, engagements, opportunities, isLoaded } = storeToRefs(crmStore);
+  const { stakeholders, engagements, projects, isLoaded } = storeToRefs(crmStore);
   const { crm } = storeToRefs(useSettingsStore());
 
   const enabled = computed(() => authStore.hasAccess('crm', 'view'));
@@ -28,7 +28,7 @@ export const useCrmReminders = () => {
       {
         stakeholders: stakeholders.value,
         engagements: engagements.value,
-        opportunities: opportunities.value,
+        projects: projects.value,
         settings: crm.value,
       },
       new Date(),

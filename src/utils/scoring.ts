@@ -180,7 +180,7 @@ export const validateScoringModel = (model: ScoringModel): string[] => {
     }
   }
   if (!(model.opportunityValueScale.min < model.opportunityValueScale.max)) {
-    errors.push('Opportunity value scale minimum must be below its maximum.');
+    errors.push('Project value scale minimum must be below its maximum.');
   }
   return errors;
 };
