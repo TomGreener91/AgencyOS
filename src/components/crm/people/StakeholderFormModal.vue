@@ -70,7 +70,7 @@
       </label>
 
       <label :for="`${id}-owner`" class="block">
-        <span class="label-base">Relationship owner</span>
+        <span class="label-base">Primary owner</span>
         <select :id="`${id}-owner`" v-model="draft.ownerId" class="input-base">
           <option :value="undefined">—</option>
           <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
@@ -78,7 +78,7 @@
       </label>
       <AppSearchableSelect
         v-model="draft.supportingOwnerIds"
-        label="Also known by"
+        label="Secondary owners"
         :options="options.staff"
         placeholder="Other staff…"
       />

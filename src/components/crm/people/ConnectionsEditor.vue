@@ -33,16 +33,18 @@
 
     <form
       v-if="editable"
-      class="grid gap-2 md:grid-cols-[1fr_12rem_1fr_auto] md:items-end"
+      class="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2"
       @submit.prevent="add"
     >
-      <AppSearchableSelect
-        v-model="targetIds"
-        label="Person"
-        :options="personOptions"
-        :multi="false"
-        placeholder="Choose someone…"
-      />
+      <div class="sm:col-span-2">
+        <AppSearchableSelect
+          v-model="targetIds"
+          label="Person"
+          :options="personOptions"
+          :multi="false"
+          placeholder="Choose someone…"
+        />
+      </div>
       <label :for="`${id}-type`" class="block">
         <span class="label-base">Relationship</span>
         <select :id="`${id}-type`" v-model="type" class="input-base">
@@ -53,9 +55,19 @@
       </label>
       <label :for="`${id}-note`" class="block">
         <span class="label-base">Note</span>
-        <input :id="`${id}-note`" v-model="note" type="text" class="input-base" />
+        <input
+          :id="`${id}-note`"
+          v-model="note"
+          type="text"
+          class="input-base"
+          placeholder="Optional"
+        />
       </label>
-      <button type="submit" class="btn-secondary" :disabled="!targetIds.length">
+      <button
+        type="submit"
+        class="btn-secondary group justify-self-end sm:col-span-2"
+        :disabled="!targetIds.length"
+      >
         <Plus class="h-4 w-4" aria-hidden="true" />
         <span>Add</span>
       </button>

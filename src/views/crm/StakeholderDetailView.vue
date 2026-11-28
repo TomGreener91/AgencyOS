@@ -26,7 +26,7 @@
       <div
         class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center"
       >
-        <div class="flex items-start gap-4">
+        <div class="flex min-w-0 items-start gap-4">
           <div
             class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-xl font-bold text-purple-700"
             aria-hidden="true"
@@ -96,6 +96,7 @@
           </button>
           <CrmArchiveButton
             v-if="canEdit"
+            compact
             :archived="Boolean(stakeholder.archived)"
             :name="stakeholder.fullName"
             noun="person"

@@ -141,8 +141,8 @@
   const ADMIN_TABS: Array<{ id: AdminTabId; label: string; icon: Component }> = [
     { id: 'teams', label: 'Teams', icon: Layers },
     { id: 'staff', label: 'Staff', icon: Users },
-    { id: 'locations', label: 'Locations', icon: MapPin },
     { id: 'roles', label: 'Roles', icon: DollarSign },
+    { id: 'locations', label: 'Locations', icon: MapPin },
     { id: 'sectors', label: 'Sectors', icon: Briefcase },
     { id: 'permissions', label: 'Permissions', icon: Shield },
     { id: 'lists', label: 'Lists', icon: List },

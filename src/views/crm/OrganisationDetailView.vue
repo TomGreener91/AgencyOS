@@ -24,102 +24,105 @@
         <CrmBreadcrumbs v-if="ancestors.length > 1" :client-id="unit.id" :include-unit="false" />
       </div>
 
-      <div
-        class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center"
-      >
-        <div class="flex items-start gap-4">
-          <div
-            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
-            :class="
-              relationship === 'internal'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'bg-blue-50 text-blue-700'
-            "
-            aria-hidden="true"
-          >
-            <component :is="getIcon(unitType?.icon ?? 'building-2')" class="h-8 w-8" />
-          </div>
-          <div class="min-w-0">
-            <h1>{{ unit.name }}</h1>
-            <div class="mt-2 flex flex-wrap items-center gap-2.5">
-              <span class="text-sm font-medium text-slate-600">{{ contextLine }}</span>
-              <AppBadge :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
-                unit.status
-              }}</AppBadge>
-              <AppBadge :variant="relationship === 'internal' ? 'info' : 'neutral'">
-                {{ relationship === 'internal' ? 'Internal' : 'External' }}
-              </AppBadge>
-              <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
-              <span
-                v-if="rollup?.lastTouchedAt"
-                class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
-              >
-                <Clock class="h-3 w-3" aria-hidden="true" />
-                <span>Last touched: {{ formatDate(rollup.lastTouchedAt) }}</span>
-              </span>
-              <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
+      <div class="@container">
+        <div
+          class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm @6xl:flex-row @6xl:items-center"
+        >
+          <div class="flex min-w-0 items-start gap-4">
+            <div
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
+              :class="
+                relationship === 'internal'
+                  ? 'bg-indigo-50 text-indigo-700'
+                  : 'bg-blue-50 text-blue-700'
+              "
+              aria-hidden="true"
+            >
+              <component :is="getIcon(unitType?.icon ?? 'building-2')" class="h-8 w-8" />
+            </div>
+            <div class="min-w-0">
+              <h1>{{ unit.name }}</h1>
+              <div class="mt-2 flex flex-wrap items-center gap-2.5">
+                <span class="text-sm font-medium text-slate-600">{{ contextLine }}</span>
+                <AppBadge :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
+                  unit.status
+                }}</AppBadge>
+                <AppBadge :variant="relationship === 'internal' ? 'info' : 'neutral'">
+                  {{ relationship === 'internal' ? 'Internal' : 'External' }}
+                </AppBadge>
+                <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
+                <span
+                  v-if="rollup?.lastTouchedAt"
+                  class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
+                >
+                  <Clock class="h-3 w-3" aria-hidden="true" />
+                  <span>Last touched: {{ formatDate(rollup.lastTouchedAt) }}</span>
+                </span>
+                <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <label :for="periodId" class="flex items-center gap-2">
-            <Filter class="h-4 w-4 text-slate-500" aria-hidden="true" />
-            <span class="sr-only">Period for activity figures</span>
-            <select
-              :id="periodId"
-              v-model="period"
-              class="input-base w-auto bg-slate-50 py-2 font-medium"
+          <div class="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
+            <label :for="periodId" class="flex items-center gap-2">
+              <Filter class="h-4 w-4 text-slate-500" aria-hidden="true" />
+              <span class="sr-only">Period for activity figures</span>
+              <select
+                :id="periodId"
+                v-model="period"
+                class="input-base w-auto bg-slate-50 py-2 font-medium"
+              >
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="quarter">This Quarter</option>
+                <option value="year">This Year</option>
+              </select>
+            </label>
+            <label
+              v-if="children.length"
+              :for="subUnitsId"
+              class="me-1 flex items-center gap-2 text-sm font-medium text-slate-700"
             >
-              <option value="week">This Week</option>
-              <option value="month">This Month</option>
-              <option value="quarter">This Quarter</option>
-              <option value="year">This Year</option>
-            </select>
-          </label>
-          <label
-            v-if="children.length"
-            :for="subUnitsId"
-            class="flex items-center gap-2 text-sm font-medium text-slate-700"
-          >
-            <input
-              :id="subUnitsId"
-              v-model="includeDescendants"
-              type="checkbox"
-              class="h-4 w-4 rounded border-slate-300"
+              <input
+                :id="subUnitsId"
+                v-model="includeDescendants"
+                type="checkbox"
+                class="h-4 w-4 rounded border-slate-300"
+              />
+              Include sub-units
+            </label>
+            <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
+              <Edit2 class="h-4 w-4" aria-hidden="true" />
+              <span>Edit Details</span>
+            </button>
+            <CrmArchiveButton
+              v-if="canEdit"
+              compact
+              :archived="Boolean(unit.archived)"
+              :name="unit.name"
+              noun="unit"
+              archive-note="It and its sub-units are hidden from pickers; people, projects and history keep their link."
+              @toggle="toggleArchived"
             />
-            Include sub-units
-          </label>
-          <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
-            <Edit2 class="h-4 w-4" aria-hidden="true" />
-            <span>Edit Details</span>
-          </button>
-          <CrmArchiveButton
-            v-if="canEdit"
-            :archived="Boolean(unit.archived)"
-            :name="unit.name"
-            noun="unit"
-            archive-note="It and its sub-units are hidden from pickers; people, projects and history keep their link."
-            @toggle="toggleArchived"
-          />
-          <button
-            v-if="canLog"
-            type="button"
-            class="btn-secondary group"
-            @click="touchpointLog.open({ clientId: unit.id })"
-          >
-            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-            <span>Log Touchpoint</span>
-          </button>
-          <button
-            v-if="canCreateProject"
-            type="button"
-            class="btn-primary"
-            @click="projectOpen = true"
-          >
-            <Plus class="h-4 w-4" aria-hidden="true" />
-            <span>Create Project</span>
-          </button>
+            <button
+              v-if="canLog"
+              type="button"
+              class="btn-secondary group"
+              @click="touchpointLog.open({ clientId: unit.id })"
+            >
+              <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+              <span>Log Touchpoint</span>
+            </button>
+            <button
+              v-if="canCreateProject"
+              type="button"
+              class="btn-primary"
+              @click="projectOpen = true"
+            >
+              <Plus class="h-4 w-4" aria-hidden="true" />
+              <span>Create Project</span>
+            </button>
+          </div>
         </div>
       </div>
     </template>

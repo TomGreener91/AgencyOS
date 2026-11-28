@@ -66,7 +66,7 @@
           @update:model-value="(v) => emit('update', 'stageIds', v)"
         />
         <AppSearchableSelect
-          label="Relationship owner"
+          label="Primary owner"
           :options="options.staff"
           :model-value="filters.ownerIds ?? []"
           placeholder="Anyone"

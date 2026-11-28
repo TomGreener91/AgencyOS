@@ -35,13 +35,13 @@
     <hr class="my-4 border-slate-100" />
     <dl class="space-y-2 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-sm">
       <div class="flex justify-between gap-2">
-        <dt class="text-slate-600">Relationship owner</dt>
+        <dt class="text-slate-600">Primary owner</dt>
         <dd class="font-semibold text-slate-900">
           {{ staffName(person.ownerId) ?? 'Unassigned' }}
         </dd>
       </div>
       <div v-if="supporting" class="flex justify-between gap-2">
-        <dt class="text-slate-600">Also known by</dt>
+        <dt class="text-slate-600">Secondary owners</dt>
         <dd class="text-end font-medium text-slate-800">{{ supporting }}</dd>
       </div>
       <div class="flex justify-between gap-2">
