@@ -5,19 +5,19 @@ import type {
   Client,
   ConfigItem,
   Engagement,
+  LevelHistoryEntry,
   Project,
-  ScoringModel,
-  StageHistoryEntry,
   Stakeholder,
 } from '@/types';
 import { periodRange } from '@/utils/date';
 import {
   activityByMarket,
   activityByStaff,
-  computeFunnel,
   computeKpis,
+  levelMovement,
   mapPoints,
   medianDaysToFirstMeeting,
+  relationshipSpread,
   scopeInsightsData,
   topOrganisations,
   type InsightsData,
@@ -74,10 +74,18 @@ const tp = (
   ...extra,
 });
 
-const stage = (stakeholderId: string, toStageId: string, date: string): StageHistoryEntry => ({
-  id: `${stakeholderId}-${toStageId}`,
-  stakeholderId,
-  toStageId,
+const change = (
+  subjectId: string,
+  from: number | undefined,
+  to: number,
+  date: string,
+): LevelHistoryEntry => ({
+  id: `${subjectId}-${date}`,
+  subjectType: 'stakeholder',
+  subjectId,
+  level: 'relationship',
+  ...(from !== undefined ? { from } : {}),
+  to,
   changedAt: `${date}T10:00:00.000Z`,
   changedBy: 'st_1',
 });
@@ -93,80 +101,28 @@ const project = (id: string, clientId: string): Project => ({
   defaultUpliftMultiplier: 1,
 });
 
-const model: ScoringModel = {
-  dimensions: [
-    {
-      id: 'rel',
-      kind: 'rating',
-      name: 'Relationship',
-      appliesTo: ['stakeholder'],
-      scale: { min: 0, max: 5, labels: {} },
-      color: 'green',
-    },
-    {
-      id: 'inf',
-      kind: 'composite',
-      name: 'Influence',
-      appliesTo: ['stakeholder'],
-      factors: ['a', 'b', 'c', 'd'].map((f) => ({ id: f, name: f, lowLabel: '', highLabel: '' })),
-      factorScale: { min: 1, max: 5, labels: {} },
-      tiers: [{ id: 't1', name: 'Tier 1', minTotal: 16, color: 'purple' }],
-      color: 'purple',
-    },
-    {
-      id: 'acct',
-      kind: 'rating',
-      name: 'Account',
-      appliesTo: ['organisation'],
-      scale: { min: 0, max: 5, labels: {} },
-      color: 'blue',
-    },
-  ],
-  map: { xDimensionId: 'rel', yDimensionId: 'inf', quadrantLabels: ['a', 'b', 'c', 'd'] },
-  opportunityValueScale: { min: 0, max: 5, labels: {} },
-};
-
-const journeyStages: ConfigItem[] = ['identified', 'contacted', 'met', 'engaged', 'advocate'].map(
-  (id, i) => ({ id, name: id, order: i + 1 }),
-);
-
 const data: InsightsData = {
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
     unit('uk', { parentId: 'grp', marketId: 'mkt_uk' }),
-    unit('riv', {
-      relationship: 'external',
-      latestScore: {
-        id: 's',
-        values: { acct: 4 },
-        factorValues: {},
-        totals: {},
-        tierIds: {},
-        scoredAt: '',
-        scoredBy: '',
-      },
-    }),
+    unit('riv', { relationship: 'external', importanceLevel: 4, relationshipLevel: 1 }),
   ]),
   stakeholders: [
     person('p1', 'uk', {
-      journeyStageId: 'met',
+      relationshipLevel: 3,
+      importanceLevel: 4,
       marketId: 'mkt_uk',
       ownerId: 'st_1',
       cadence: 'monthly',
       lastTouchpointAt: '2026-11-20',
-      latestScore: {
-        id: 's1',
-        values: { rel: 4 },
-        factorValues: {},
-        totals: { inf: 16 },
-        tierIds: { inf: 't1' },
-        scoredAt: '',
-        scoredBy: '',
-      },
     }),
-    person('p2', 'uk', { journeyStageId: 'contacted', lastTouchpointAt: '2026-11-05' }),
-    person('p3', 'riv', { journeyStageId: 'identified', lastTouchpointAt: '2026-11-12' }),
-    person('p4', 'riv', { journeyStageId: 'identified', marketId: 'mkt_eu' }),
+    person('p2', 'uk', { relationshipLevel: 1, lastTouchpointAt: '2026-11-05' }),
+    person('p3', 'riv', {
+      relationshipLevel: 1,
+      importanceLevel: 2,
+      lastTouchpointAt: '2026-11-12',
+    }),
+    person('p4', 'riv', { marketId: 'mkt_eu' }),
   ],
   engagements: [
     tp('e1', '2026-11-03', 'intro', 'uk', {
@@ -200,7 +156,6 @@ const data: InsightsData = {
       createdAt: '2026-11-04T10:00:00.000Z',
       involvedAt: '2026-11-10',
       stakeholderIds: ['p1'],
-      valueScore: 4,
       estimatedBudgetValue: 50000,
     }),
     proj({
@@ -220,24 +175,18 @@ const data: InsightsData = {
     proj({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
   ],
   quotes: [approvedQuote('projA', 15000), approvedQuote('projB', 4000)],
-  tierDimensionId: 'inf',
-  stageHistory: [
-    stage('p1', 'identified', '2026-11-01'),
-    stage('p2', 'identified', '2026-11-01'),
-    stage('p3', 'identified', '2026-11-02'),
-    stage('p4', 'identified', '2026-11-02'),
-    stage('p1', 'contacted', '2026-11-03'),
-    stage('p2', 'contacted', '2026-11-05'),
-    stage('p1', 'met', '2026-11-17'),
+  levelHistory: [
+    change('p1', undefined, 1, '2026-10-01'),
+    change('p1', 1, 3, '2026-11-17'),
+    change('p2', 2, 1, '2026-11-05'),
+    change('p3', undefined, 1, '2026-11-02'),
   ],
-  journeyStages,
   touchpointTypes: new Map<string, ConfigItem>([
     ['intro', { id: 'intro', name: 'Intro', order: 1, attrs: { countsAsIntroduction: true } }],
     ['meeting', { id: 'meeting', name: 'Meeting', order: 2, attrs: { countsAsMeeting: true } }],
     ['call', { id: 'call', name: 'Call', order: 3 }],
   ]),
   settings: DEFAULT_CRM_SETTINGS,
-  scoringModel: model,
 };
 
 describe('computeKpis', () => {
@@ -249,29 +198,25 @@ describe('computeKpis', () => {
       3, 1, 2,
     ]));
   it('computes next-step completion', () => expect(kpis.nextStepCompletion).toBe(0.5));
-  it('sums value influenced', () => expect(kpis.valueInfluenced).toBe(4));
+  it('sums the estimated value of influenced projects', () =>
+    expect(kpis.valueInfluenced).toBe(50000));
   it('returns null completion when nothing was due', () =>
     expect(
       computeKpis({ ...data, engagements: [], projects: [] }, nov, now).nextStepCompletion,
     ).toBeNull());
 });
 
-describe('computeFunnel', () => {
-  it('builds stage counts and conversions in order', () =>
-    expect(
-      computeFunnel(data, nov).map((s) => [
-        s.stageId,
-        s.current,
-        s.enteredInPeriod,
-        s.conversionFromPrevious,
-      ]),
-    ).toEqual([
-      ['identified', 2, 4, null],
-      ['contacted', 1, 2, 0.5],
-      ['met', 1, 1, 0.5],
-      ['engaged', 0, 0, 0],
-      ['advocate', 0, 0, null],
-    ]));
+describe('relationshipSpread', () => {
+  it('counts active people at each relationship level, plus those not rated', () =>
+    expect(relationshipSpread(data)).toEqual({
+      levels: [0, 2, 0, 1, 0, 0],
+      unset: 1,
+    }));
+});
+
+describe('levelMovement', () => {
+  it('counts relationships that moved up or down in the period, ignoring first ratings', () =>
+    expect(levelMovement(data, nov)).toEqual({ up: 1, down: 1 }));
 });
 
 describe('medianDaysToFirstMeeting', () => {
@@ -305,17 +250,17 @@ describe('topOrganisations', () => {
       { clientId: 'grp', value: 15000 },
       { clientId: 'riv', value: 4000 },
     ]));
-  it('ranks by account importance, skipping unscored', () =>
+  it('ranks by organisation importance, skipping unrated', () =>
     expect(topOrganisations(data, { depth: 0, metric: 'importance', limit: 5, now })).toEqual([
       { clientId: 'riv', value: 4 },
     ]));
 });
 
 describe('mapPoints', () => {
-  it('plots scored people on 0–1 axes and omits the unscored', () => {
+  it('plots importance across and relationship up on 0–1 axes, omitting the unrated', () => {
     const points = mapPoints(data, now);
-    expect(points.map((p) => p.stakeholderId)).toEqual(['p1']);
-    expect(points[0]).toMatchObject({ x: 0.8, y: 0.75, tierId: 't1' });
+    expect(points.map((p) => p.stakeholderId)).toEqual(['p1', 'p3']);
+    expect(points[0]).toMatchObject({ x: 0.8, y: 0.6 });
   });
 });
 

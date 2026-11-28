@@ -33,7 +33,7 @@ const index = buildOrgIndex([
 
 const people = new Map<string, Stakeholder>(
   [
-    { id: 'p1', clientId: 'flood', journeyStageId: 'contacted' },
+    { id: 'p1', clientId: 'flood', relationshipLevel: 1 },
     { id: 'p2', clientId: 'fin1' },
     { id: 'p3', clientId: 'riv' },
   ].map((p) => [p.id, p as Stakeholder]),
@@ -112,26 +112,24 @@ describe('validateTouchpointDraft', () => {
 });
 
 describe('draftToEngagement', () => {
-  it('maps next steps and stage changes', () => {
+  it('maps next steps and relationship level changes', () => {
     const e = draftToEngagement(
       valid({
         nextStepText: 'Send deck',
         nextStepDueDate: '2026-12-01',
         nextStepOwnerId: 'st_1',
-        stageChanges: { p1: 'met' },
+        levelChanges: { p1: 3 },
       }),
       meta,
     );
     expect(e.nextStep).toEqual({ text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' });
-    expect(e.stageChanges).toEqual([
-      { stakeholderId: 'p1', fromStageId: 'contacted', toStageId: 'met' },
-    ]);
+    expect(e.levelChanges).toEqual([{ stakeholderId: 'p1', from: 1, to: 3 }]);
     expect(e).toMatchObject({ id: 'eng_new', createdAt: meta.now, createdBy: 'st_1' });
   });
-  it('drops stage changes to the current stage', () =>
-    expect(
-      draftToEngagement(valid({ stageChanges: { p1: 'contacted' } }), meta).stageChanges,
-    ).toEqual([]));
+  it('drops level changes to the current level, or for people not on the touchpoint', () => {
+    expect(draftToEngagement(valid({ levelChanges: { p1: 1 } }), meta).levelChanges).toEqual([]);
+    expect(draftToEngagement(valid({ levelChanges: { p9: 4 } }), meta).levelChanges).toEqual([]);
+  });
   it('round-trips an existing engagement', () => {
     const existing: Engagement = {
       id: 'eng_1',
@@ -150,7 +148,7 @@ describe('draftToEngagement', () => {
         ownerId: 'st_1',
         completedAt: '2026-11-25T10:00:00.000Z',
       },
-      stageChanges: [{ stakeholderId: 'p1', fromStageId: 'identified', toStageId: 'contacted' }],
+      levelChanges: [{ stakeholderId: 'p1', from: 0, to: 1 }],
       links: [{ id: 'l1', label: 'Deck', url: 'https://example.org/deck' }],
       createdAt: '2026-11-20T10:00:00.000Z',
       createdBy: 'st_2',

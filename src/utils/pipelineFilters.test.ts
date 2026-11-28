@@ -49,7 +49,7 @@ const list: Project[] = [
     involvedAt: '2026-10-05',
     strategicValue: 'high',
     leadStaffId: 'st_1',
-    valueScore: 4,
+    leadTypeId: 'lt_pursuit',
   }),
   proj({
     id: 'o2',
@@ -58,7 +58,6 @@ const list: Project[] = [
     status: 'Quoting',
     estimatedBudgetValue: 30000,
     stakeholderIds: ['p1'],
-    valueScore: 2,
   }),
   proj({ id: 'o3', name: 'Framework', clientId: 'riv', status: 'Active', stakeholderIds: [] }),
   proj({ id: 'o4', name: 'Old idea', clientId: 'riv', status: 'Closed', closureType: 'Lost' }),
@@ -83,9 +82,9 @@ describe('filterPipeline', () => {
   });
   it('scopes to sub-units', () =>
     expect(ids(filterPipeline(list, { scope: 'grp', subUnits: true }, ctx))).toEqual(['o1', 'o2']));
-  it('filters by strategic value, value score, lead and search', () => {
+  it('filters by strategic value, lead type, lead and search', () => {
     expect(ids(filterPipeline(list, { strategicValues: ['high'] }, ctx))).toEqual(['o1']);
-    expect(ids(filterPipeline(list, { minValueScore: '3' }, ctx))).toEqual(['o1']);
+    expect(ids(filterPipeline(list, { leadTypeIds: ['lt_pursuit'] }, ctx))).toEqual(['o1']);
     expect(ids(filterPipeline(list, { leadIds: ['st_1'] }, ctx))).toEqual(['o1']);
     expect(ids(filterPipeline(list, { q: 'catchment' }, ctx))).toEqual(['o1']);
   });

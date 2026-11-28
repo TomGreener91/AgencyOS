@@ -38,7 +38,7 @@
               "
               aria-hidden="true"
             >
-              <component :is="getIcon(unitType?.icon ?? 'building-2')" class="h-8 w-8" />
+              <component :is="getIcon(unit.parentId ? 'building' : 'building-2')" class="h-8 w-8" />
             </div>
             <div class="min-w-0">
               <h1>{{ unit.name }}</h1>
@@ -190,13 +190,13 @@
           :can-add="canEdit"
           @add="personOpen = true"
         />
-        <ScoresPanel
-          v-if="hasOrgScoring"
-          :key="unit.id"
-          subject="organisation"
+        <LevelsCard
+          subject-type="organisation"
           :subject-id="unit.id"
-          :latest="unit.latestScore"
+          :relationship-level="unit.relationshipLevel"
+          :importance-level="unit.importanceLevel"
           :editable="canEdit"
+          @change="setLevel"
         />
 
         <AppCard :title="`Sub-units (${children.length})`">
@@ -269,7 +269,6 @@
     Plus,
     UserPlus,
   } from 'lucide-vue-next';
-  import { storeToRefs } from 'pinia';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
@@ -283,7 +282,7 @@
   import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
   import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
-  import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
+  import LevelsCard from '@/components/crm/levels/LevelsCard.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
@@ -299,7 +298,7 @@
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Client } from '@/types';
   import type { CrmPeriod } from '@/utils/date';
   import { formatDate } from '@/utils/format';
@@ -321,7 +320,7 @@
     () =>
       authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
   );
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const periodId = useId();
   const subUnitsId = useId();
   const clientId = toRef(props, 'clientId');
@@ -339,15 +338,13 @@
     projects,
     saveLinks,
     toggleArchived,
+    setLevel,
   } = useOrganisationDetail(clientId);
-  const { unitType, tags, contextParts, hasOrgScoring, countsFor } =
-    useOrganisationHeader(clientId);
+  const { tags, contextParts, countsFor } = useOrganisationHeader(clientId);
   const { canCreateProject } = useProjectCreate();
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
-  const contextLine = computed(() =>
-    [unitType.value?.name, ...contextParts.value].filter(Boolean).join(' • '),
-  );
+  const contextLine = computed(() => contextParts.value.join(' • '));
   const backLink = computed(() => {
     const parent = ancestors.value.at(-1);
     return parent

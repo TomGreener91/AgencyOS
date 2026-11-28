@@ -34,13 +34,18 @@
         />
       </div>
 
-      <label :for="`${formId}-type`" class="block">
-        <span class="label-base">Unit type</span>
-        <select :id="`${formId}-type`" v-model="draft.unitTypeId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="t in unitTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
-        </select>
-      </label>
+      <LevelSelect
+        v-model="draft.relationshipLevel"
+        kind="relationship"
+        label="Level of relationship"
+        required
+      />
+      <LevelSelect
+        v-model="draft.importanceLevel"
+        kind="importance"
+        label="Level of importance"
+        required
+      />
 
       <label v-if="isTopLevel" :for="`${formId}-rel`" class="block">
         <span class="label-base">Relationship</span>
@@ -145,6 +150,7 @@
 <script setup lang="ts">
   import { storeToRefs } from 'pinia';
   import { computed, onMounted, useId, watch } from 'vue';
+  import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
@@ -153,7 +159,7 @@
   import { useOrgUnitForm } from '@/composables/useOrgUnitForm';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useConfigStore } from '@/stores/config.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useStaffStore } from '@/stores/staff.store';
   import type { Client } from '@/types';
 
@@ -169,13 +175,10 @@
   const staffStore = useStaffStore();
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(staffStore);
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const { draft, error, saving, isTopLevel, reset, inheritedLabel, save } = useOrgUnitForm();
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
-  const unitTypes = computed(() =>
-    configLists.items('organisationUnitTypes', { keepId: draft.value.unitTypeId }),
-  );
   const markets = computed(() => configLists.items('markets', { keepId: draft.value.marketId }));
   const activeSectors = computed(() =>
     sectors.value.filter((s) => !s.archived || s.id === draft.value.sectorId),

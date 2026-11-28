@@ -1,15 +1,9 @@
-import type { Client, Project, ScoreSnapshot, ScoreSubject, Stakeholder } from '@/types';
+import type { Client, Project, Stakeholder } from '@/types';
 
 /** Marks a field to be removed from the stored document; the data provider maps it to its own delete sentinel. */
 export const DELETE_FIELD: unique symbol = Symbol('deleteField');
 
 export type UpdatePayload<T> = { [K in keyof T]?: T[K] | typeof DELETE_FIELD };
-
-export type DocWrite = {
-  path: string[];
-  data: Record<string, unknown>;
-  mergeFields?: string[];
-};
 
 const CLIENT_FIELDS = [
   'name',
@@ -21,8 +15,9 @@ const CLIENT_FIELDS = [
   'status',
   'ownerIds',
   'parentId',
-  'unitTypeId',
   'relationship',
+  'relationshipLevel',
+  'importanceLevel',
   'marketId',
   'regionId',
   'tagIds',
@@ -34,7 +29,7 @@ const CLIENT_FIELDS = [
 const STAKEHOLDER_ACTIVITY_FIELDS = [
   'lastTouchpointAt',
   'nextStepDueAt',
-  'journeyStageId',
+  'relationshipLevel',
 ] as const satisfies readonly (keyof Stakeholder)[];
 
 const STAKEHOLDER_PROFILE_FIELDS = [
@@ -53,6 +48,8 @@ const STAKEHOLDER_PROFILE_FIELDS = [
   'ownerId',
   'supportingOwnerIds',
   'cadence',
+  'relationshipLevel',
+  'importanceLevel',
   'tagIds',
   'connections',
   'playbook',
@@ -63,10 +60,10 @@ const STAKEHOLDER_PROFILE_FIELDS = [
 ] as const satisfies readonly (keyof Stakeholder)[];
 
 const PROJECT_RELATIONSHIP_FIELDS = [
+  'leadTypeId',
   'stakeholderIds',
   'involvedAt',
   'strategicValue',
-  'valueScore',
   'leadStaffId',
   'externalRef',
   'tagIds',
@@ -91,13 +88,13 @@ export const clientUpdate = (client: Client): UpdatePayload<Client> =>
   pickForUpdate(client, CLIENT_FIELDS);
 
 /**
- * Builds the touchpoint-derived fields of a person, so activity writes never overwrite their profile or scores.
+ * Builds the touchpoint-derived fields of a person (activity and relationship level), so touchpoint saves never overwrite their profile.
  */
 export const stakeholderActivityUpdate = (stakeholder: Stakeholder): UpdatePayload<Stakeholder> =>
   pickForUpdate(stakeholder, STAKEHOLDER_ACTIVITY_FIELDS);
 
 /**
- * Builds a person's profile fields (optionally only the given ones), leaving scores, activity and stage untouched.
+ * Builds a person's profile fields and levels (optionally only the given ones), leaving touchpoint activity untouched.
  */
 export const stakeholderProfileUpdate = (
   stakeholder: Stakeholder,
@@ -114,22 +111,3 @@ export const stakeholderProfileUpdate = (
  */
 export const projectRelationshipUpdate = (project: Project): UpdatePayload<Project> =>
   pickForUpdate(project, PROJECT_RELATIONSHIP_FIELDS);
-
-/**
- * Plans a score write: the history entry plus a wholesale replacement of the subject's latest score.
- */
-export const scoreWrites = (
-  subject: ScoreSubject,
-  subjectId: string,
-  snapshot: ScoreSnapshot,
-): DocWrite[] => {
-  const collection = subject === 'stakeholder' ? 'stakeholders' : 'clients';
-  return [
-    { path: [collection, subjectId, 'scores', snapshot.id], data: snapshot },
-    {
-      path: [collection, subjectId],
-      data: { latestScore: snapshot },
-      mergeFields: ['latestScore'],
-    },
-  ];
-};

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Engagement, NextStep, Stakeholder } from '@/types';
 import {
   deriveStakeholderActivity,
-  planStageChange,
   planStakeholderSave,
   planTouchpointDelete,
   planTouchpointSave,
@@ -24,7 +23,7 @@ const t = (
   externalAttendeeNames: [],
   stakeholderIds,
   projectIds: [],
-  stageChanges: [],
+  levelChanges: [],
   links: [],
   ...(nextStep ? { nextStep } : {}),
 });
@@ -109,11 +108,11 @@ describe('planTouchpointSave', () => {
     expect(set.stakeholders[0].lastTouchpointAt).toBe('2026-11-26');
   });
 
-  it('applies a new stage change once', () => {
-    const stakeholders = new Map([['p1', person('p1', { journeyStageId: 'contacted' })]]);
+  it('applies a new relationship level change once', () => {
+    const stakeholders = new Map([['p1', person('p1', { relationshipLevel: 1 })]]);
     const withStage: Engagement = {
       ...t('2026-11-26', ['p1'], undefined, 'tp2'),
-      stageChanges: [{ stakeholderId: 'p1', fromStageId: 'contacted', toStageId: 'met' }],
+      levelChanges: [{ stakeholderId: 'p1', from: 1, to: 3 }],
     };
     const first = planTouchpointSave({
       next: withStage,
@@ -123,15 +122,17 @@ describe('planTouchpointSave', () => {
       now,
       newId,
     });
-    expect(first.stageHistory).toHaveLength(1);
-    expect(first.stageHistory[0]).toMatchObject({
-      stakeholderId: 'p1',
-      fromStageId: 'contacted',
-      toStageId: 'met',
+    expect(first.levelHistory).toHaveLength(1);
+    expect(first.levelHistory[0]).toMatchObject({
+      subjectType: 'stakeholder',
+      subjectId: 'p1',
+      level: 'relationship',
+      from: 1,
+      to: 3,
       touchpointId: 'tp2',
       changedBy: 'st_1',
     });
-    expect(first.stakeholders[0].journeyStageId).toBe('met');
+    expect(first.stakeholders[0].relationshipLevel).toBe(3);
 
     const again = planTouchpointSave({
       prev: withStage,
@@ -142,20 +143,20 @@ describe('planTouchpointSave', () => {
       now,
       newId,
     });
-    expect(again.stageHistory).toHaveLength(0);
+    expect(again.levelHistory).toHaveLength(0);
   });
 
-  it('drops stage changes for people no longer on the touchpoint', () => {
+  it('drops level changes for people no longer on the touchpoint', () => {
     const stakeholders = new Map([
-      ['p1', person('p1', { journeyStageId: 'contacted' })],
-      ['p2', person('p2', { journeyStageId: 'contacted' })],
+      ['p1', person('p1', { relationshipLevel: 1 })],
+      ['p2', person('p2', { relationshipLevel: 1 })],
     ]);
     const set = planTouchpointSave({
       next: {
         ...t('2026-11-26', ['p1'], undefined, 'tp3'),
-        stageChanges: [
-          { stakeholderId: 'p1', fromStageId: 'contacted', toStageId: 'met' },
-          { stakeholderId: 'p2', fromStageId: 'contacted', toStageId: 'met' },
+        levelChanges: [
+          { stakeholderId: 'p1', from: 1, to: 2 },
+          { stakeholderId: 'p2', from: 1, to: 2 },
         ],
       },
       engagements: [],
@@ -164,8 +165,8 @@ describe('planTouchpointSave', () => {
       now,
       newId,
     });
-    expect(set.stageHistory.map((h) => h.stakeholderId)).toEqual(['p1']);
-    expect(set.engagements[0].stageChanges?.map((c) => c.stakeholderId)).toEqual(['p1']);
+    expect(set.levelHistory.map((h) => h.subjectId)).toEqual(['p1']);
+    expect(set.engagements[0].levelChanges?.map((c) => c.stakeholderId)).toEqual(['p1']);
     expect(set.stakeholders.map((s) => s.id)).toEqual(['p1']);
   });
 });
@@ -198,19 +199,4 @@ describe('planStakeholderSave', () => {
   it('leaves role history alone for other edits', () =>
     expect(planStakeholderSave(p, { ...p, phone: '1' }, now).roleHistory).toEqual([]));
   it('stamps updatedAt', () => expect(planStakeholderSave(p, { ...p }, now).updatedAt).toBe(now));
-});
-
-describe('planStageChange', () => {
-  const meta = { changedBy: 'st_1', now, newId };
-  it('ignores a change to the current stage', () =>
-    expect(planStageChange(person('p1', { journeyStageId: 'met' }), 'met', meta)).toBeNull());
-  it('records the transition', () => {
-    const result = planStageChange(person('p1', { journeyStageId: 'met' }), 'engaged', meta);
-    expect(result?.stakeholder.journeyStageId).toBe('engaged');
-    expect(result?.entry).toMatchObject({
-      fromStageId: 'met',
-      toStageId: 'engaged',
-      changedAt: now,
-    });
-  });
 });

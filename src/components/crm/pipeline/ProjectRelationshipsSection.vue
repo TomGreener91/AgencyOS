@@ -112,10 +112,10 @@
   const emit = defineEmits<{ updated: [project: Project] }>();
 
   const RELATIONSHIP_KEYS = [
+    'leadTypeId',
     'stakeholderIds',
     'involvedAt',
     'strategicValue',
-    'valueScore',
     'leadStaffId',
     'externalRef',
     'tagIds',

@@ -150,32 +150,33 @@
 
       <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <AppCard
-          title="Relationship Funnel"
-          :description="`People at each stage now, and how many moved stage ${periodLabel}.`"
+          title="Relationship Levels"
+          :description="`How many people sit at each level of relationship, and how many moved ${periodLabel}.`"
         >
           <HorizontalBars
-            :items="funnelBars"
-            label="People per journey stage"
-            empty-text="No journey stages set up yet."
+            :items="spreadBars"
+            label="People per level of relationship"
+            empty-text="Nobody rated yet."
           />
-          <ul class="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
-            <li v-for="step in funnelSteps" :key="step.stageId" class="flex justify-between gap-3">
-              <span
-                >Moved into <strong class="text-slate-800">{{ step.name }}</strong></span
-              >
-              <span class="tabular-nums">
-                {{ step.enteredInPeriod }}
-                <span v-if="step.conversionFromPrevious !== null" class="text-slate-500">
-                  ({{ Math.round(step.conversionFromPrevious * 100) }}% of previous)
-                </span>
-              </span>
-            </li>
-          </ul>
+          <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm">
+            <div class="flex items-center gap-2">
+              <TrendingUp class="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              <dt class="text-slate-600">Moved up</dt>
+              <dd class="ms-auto font-semibold text-slate-900 tabular-nums">{{ movement.up }}</dd>
+            </div>
+            <div class="flex items-center gap-2">
+              <TrendingDown class="h-4 w-4 text-red-600" aria-hidden="true" />
+              <dt class="text-slate-600">Moved down</dt>
+              <dd class="ms-auto font-semibold text-slate-900 tabular-nums">
+                {{ movement.down }}
+              </dd>
+            </div>
+          </dl>
         </AppCard>
 
         <AppCard
           title="Influence Map"
-          description="Where each scored person sits; click a dot to open them."
+          description="Importance against relationship; click a dot to open the person."
         >
           <InfluenceMap :points="points" />
         </AppCard>
@@ -297,6 +298,7 @@
 </template>
 
 <script setup lang="ts">
+  import { TrendingDown, TrendingUp } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
@@ -331,13 +333,14 @@
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
   const options = useCrmFilterOptions('stakeholder');
-  const { staffName } = useStakeholderLabels();
+  const { staffName, relationshipLabel } = useStakeholderLabels();
   const {
     filters,
     setFilter,
     period,
     kpis,
-    funnel,
+    spread,
+    movement,
     points,
     medianDays,
     byStaff,
@@ -353,16 +356,12 @@
   const orgDepth = ref(0);
   const periodLabel = computed(() => PERIOD_LABELS[period.value]);
 
-  const stageNames = computed(() => configLists.lookup('journeyStages'));
-  const funnelSteps = computed(() =>
-    funnel.value.map((step) => ({
-      ...step,
-      name: stageNames.value.get(step.stageId)?.name ?? step.stageId,
-    })),
-  );
-  const funnelBars = computed<BarItem[]>(() =>
-    funnelSteps.value.map((step) => ({ id: step.stageId, label: step.name, value: step.current })),
-  );
+  const spreadBars = computed<BarItem[]>(() => [
+    ...spread.value.levels
+      .map((count, level) => ({ id: String(level), label: relationshipLabel(level), value: count }))
+      .reverse(),
+    ...(spread.value.unset ? [{ id: 'unset', label: 'Not rated', value: spread.value.unset }] : []),
+  ]);
   const topOrgBars = computed<BarItem[]>(() =>
     topOrgs(orgMetric.value, orgDepth.value).map((entry) => ({
       id: entry.clientId,

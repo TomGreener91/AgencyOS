@@ -3,8 +3,6 @@ import type {
   Client,
   ConfigItem,
   ConfigListKey,
-  SettingsDocKey,
-  SettingsDocs,
   Engagement,
   HardwareItem,
   LeaveAllowance,
@@ -17,11 +15,9 @@ import type {
   Quote,
   QuoteTemplate,
   Region,
-  ScoreSnapshot,
-  ScoreSubject,
   Sector,
   Staff,
-  StageHistoryEntry,
+  LevelHistoryEntry,
   Stakeholder,
   StaffHistory,
   StaffRole,
@@ -61,10 +57,8 @@ export interface SeedDataset {
   STAFF_HISTORY?: StaffHistory[];
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
-  SETTINGS?: Partial<SettingsDocs>;
   STAKEHOLDERS?: Stakeholder[];
-  STAGE_HISTORY?: StageHistoryEntry[];
-  SCORES?: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[];
+  LEVEL_HISTORY?: LevelHistoryEntry[];
 }
 
 export interface IDataProvider {
@@ -87,9 +81,7 @@ export interface IDataProvider {
     fields?: readonly (keyof Stakeholder)[],
   ): Promise<Stakeholder>;
   updateProjectRelationship(project: Project): Promise<void>;
-  getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]>;
-  addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void>;
-  getAllStageHistory(): Promise<StageHistoryEntry[]>;
+  getLevelHistory(): Promise<LevelHistoryEntry[]>;
   commitCrmWriteSet(set: CrmWriteSet): Promise<void>;
 
   // Projects
@@ -175,8 +167,6 @@ export interface IDataProvider {
   saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem>;
   archiveConfigItem(key: ConfigListKey, id: string, archived: boolean): Promise<void>;
   reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void>;
-  getSettingsDoc<K extends SettingsDocKey>(key: K): Promise<SettingsDocs[K] | undefined>;
-  saveSettingsDoc<K extends SettingsDocKey>(key: K, value: SettingsDocs[K]): Promise<void>;
 
   // Roles
   getRoles(date: string): Promise<StaffRole[]>;

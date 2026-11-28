@@ -110,7 +110,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Stakeholder } from '@/types';
   import { isInactive } from '@/utils/cadence';
   import type { OrganisationCoverRow } from '@/utils/cover';
@@ -127,7 +127,7 @@
   const id = useId();
   const now = new Date();
   const { orgIndex } = storeToRefs(useCrmStore());
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const { staffName } = useStakeholderLabels();
   const kind = ref<'people' | 'organisations'>('people');
   const overdueOnly = ref(false);

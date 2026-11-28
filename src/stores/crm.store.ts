@@ -4,18 +4,8 @@ import * as crmService from '@/services/crm.service';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
-import { useSettingsStore } from '@/stores/settings.store';
 import { useToastStore } from '@/stores/toast.store';
-import type {
-  Client,
-  Engagement,
-  Project,
-  Quote,
-  ScoreSnapshot,
-  ScoreSubject,
-  StageHistoryEntry,
-  Stakeholder,
-} from '@/types';
+import type { Client, Engagement, Project, Quote, LevelHistoryEntry, Stakeholder } from '@/types';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
@@ -40,7 +30,7 @@ export const useCrmStore = defineStore('crm', () => {
   const clients = ref<Client[]>([]);
   const stakeholders = ref<Stakeholder[]>([]);
   const engagements = ref<Engagement[]>([]);
-  const stageHistory = ref<StageHistoryEntry[]>([]);
+  const levelHistory = ref<LevelHistoryEntry[]>([]);
   const projects = ref<Project[]>([]);
   const quotes = ref<Quote[]>([]);
   const isLoaded = ref(false);
@@ -82,11 +72,11 @@ export const useCrmStore = defineStore('crm', () => {
       set.engagements,
     );
     stakeholders.value = upsert(stakeholders.value, set.stakeholders);
-    stageHistory.value = [...stageHistory.value, ...set.stageHistory];
+    levelHistory.value = [...levelHistory.value, ...set.levelHistory];
   };
 
   /**
-   * Reloads every CRM collection plus the config and settings they depend on.
+   * Reloads every CRM collection plus the config lists they depend on.
    */
   const refresh = async (): Promise<void> => {
     isLoading.value = true;
@@ -95,16 +85,15 @@ export const useCrmStore = defineStore('crm', () => {
         dataService.getClients(),
         dataService.getStakeholders(),
         dataService.getAllEngagements(),
-        dataService.getAllStageHistory(),
+        dataService.getLevelHistory(),
         dataService.getProjects(),
         dataService.getQuotesByProject('all'),
         useConfigListsStore().ensureLoaded(),
-        useSettingsStore().ensureLoaded(),
       ]);
       clients.value = c;
       stakeholders.value = s;
       engagements.value = e;
-      stageHistory.value = h;
+      levelHistory.value = h;
       projects.value = p;
       quotes.value = q;
       isLoaded.value = true;
@@ -136,17 +125,19 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates an organisation unit.
+   * Creates or updates an organisation unit, recording relationship and importance level changes.
    */
   const saveClient = async (client: Client): Promise<CrmActionResult> => {
+    const ctx = context();
+    if (!ctx) return notSignedIn();
     const now = new Date().toISOString();
-    const exists = clients.value.some((c) => c.id === client.id);
-    const record: Client = exists
+    const prev = clients.value.find((c) => c.id === client.id);
+    const record: Client = prev
       ? { ...client, updatedAt: now }
       : { ...client, createdAt: client.createdAt ?? now, updatedAt: now };
     try {
-      if (exists) await dataService.updateClient(record);
-      else await dataService.addClient(record);
+      const history = await crmService.saveClientRecord(record, prev, ctx);
+      levelHistory.value = [...levelHistory.value, ...history];
       clients.value = upsert(clients.value, [record]);
       return { ok: true, id: record.id };
     } catch (err: unknown) {
@@ -155,7 +146,7 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates a person, recording role history; pass `fields` to write only those fields.
+   * Creates or updates a person, recording role and level history; pass `fields` to write only those fields.
    */
   const saveStakeholder = async (
     next: Stakeholder,
@@ -164,8 +155,13 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      const saved = await crmService.saveStakeholderRecord(next, ctx, fields);
+      const { stakeholder: saved, history } = await crmService.saveStakeholderRecord(
+        next,
+        ctx,
+        fields,
+      );
       stakeholders.value = upsert(stakeholders.value, [saved]);
+      levelHistory.value = [...levelHistory.value, ...history];
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.fullName}".`, err);
@@ -201,23 +197,6 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Moves a person to another journey stage.
-   */
-  const changeStage = async (
-    stakeholderId: string,
-    toStageId: string,
-  ): Promise<CrmActionResult> => {
-    const ctx = context();
-    if (!ctx) return notSignedIn();
-    try {
-      applyWriteSet(await crmService.changeStage(stakeholderId, toStageId, ctx));
-      return { ok: true, id: stakeholderId };
-    } catch (err: unknown) {
-      return fail('Unable to change the journey stage.', err);
-    }
-  };
-
-  /**
    * Saves a project's relationship fields (people, pursuit details, next step) without touching delivery data.
    */
   const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
@@ -248,36 +227,11 @@ export const useCrmStore = defineStore('crm', () => {
     return saveProjectRelationship({ ...project, nextStep: { ...project.nextStep, completedAt } });
   };
 
-  /**
-   * Stores a new score for a person or organisation and updates their latest score.
-   */
-  const rescore = async (
-    subject: ScoreSubject,
-    subjectId: string,
-    snapshot: ScoreSnapshot,
-  ): Promise<CrmActionResult> => {
-    try {
-      await crmService.rescore(subject, subjectId, snapshot);
-      if (subject === 'stakeholder') {
-        stakeholders.value = stakeholders.value.map((s) =>
-          s.id === subjectId ? { ...s, latestScore: snapshot } : s,
-        );
-      } else {
-        clients.value = clients.value.map((c) =>
-          c.id === subjectId ? { ...c, latestScore: snapshot } : c,
-        );
-      }
-      return { ok: true, id: snapshot.id };
-    } catch (err: unknown) {
-      return fail('Unable to save the score.', err);
-    }
-  };
-
   return {
     clients,
     stakeholders,
     engagements,
-    stageHistory,
+    levelHistory,
     projects,
     quotes,
     isLoaded,
@@ -293,9 +247,7 @@ export const useCrmStore = defineStore('crm', () => {
     saveStakeholder,
     saveTouchpoint,
     deleteTouchpoint,
-    changeStage,
     completeNextStep,
     saveProjectRelationship,
-    rescore,
   };
 });

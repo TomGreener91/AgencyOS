@@ -98,10 +98,6 @@
       :can-manage="canManageConfig"
     />
 
-    <AdminSettingsTab v-else-if="activeTab === 'settings'" :can-manage="canManageConfig" />
-
-    <AdminScoringTab v-else-if="activeTab === 'scoring'" :can-manage="canManageConfig" />
-
     <AdminPermissionsTab
       v-else
       :show-archived="showArchived"
@@ -112,21 +108,9 @@
 </template>
 
 <script setup lang="ts">
-  import {
-    Briefcase,
-    DollarSign,
-    Gauge,
-    Layers,
-    List,
-    MapPin,
-    Settings,
-    Shield,
-    Users,
-  } from 'lucide-vue-next';
+  import { Briefcase, DollarSign, Layers, List, MapPin, Shield, Users } from 'lucide-vue-next';
   import { useId, type Component } from 'vue';
-  import AdminScoringTab from '@/components/admin/config/AdminScoringTab.vue';
   import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
-  import AdminSettingsTab from '@/components/admin/config/AdminSettingsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
   import AdminPermissionsTab from '@/components/admin/AdminPermissionsTab.vue';
   import AdminRolesTab from '@/components/admin/AdminRolesTab.vue';
@@ -145,9 +129,7 @@
     { id: 'locations', label: 'Locations', icon: MapPin },
     { id: 'sectors', label: 'Sectors', icon: Briefcase },
     { id: 'permissions', label: 'Permissions', icon: Shield },
-    { id: 'lists', label: 'Lists', icon: List },
-    { id: 'scoring', label: 'Scoring', icon: Gauge },
-    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'lists', label: 'Fields', icon: List },
   ];
 
   const showArchivedLabelId = useId();

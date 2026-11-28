@@ -16,16 +16,6 @@ const TAGGABLE_ENTITY_OPTIONS: Array<ConfigOption & { value: TaggableEntity }> =
 
 /** Structural registry of every admin-managed list; values themselves live in Firestore. */
 export const CONFIG_LISTS: Record<ConfigListKey, ConfigListDefinition> = {
-  organisationUnitTypes: defineConfigList({
-    key: 'organisationUnitTypes',
-    label: 'Organisation unit types',
-    area: 'CRM',
-    description:
-      'Labels for levels in the organisation tree, such as Group, Company or Department.',
-    ordered: true,
-    fields: { icon: true, description: true },
-    attrs: [],
-  }),
   markets: defineConfigList({
     key: 'markets',
     label: 'Markets',
@@ -67,13 +57,35 @@ export const CONFIG_LISTS: Record<ConfigListKey, ConfigListDefinition> = {
       { key: 'countsAsMeeting', label: 'Counts as a meeting', type: 'boolean', default: false },
     ],
   }),
-  journeyStages: defineConfigList({
-    key: 'journeyStages',
-    label: 'Journey stages',
+  relationshipLevels: defineConfigList({
+    key: 'relationshipLevels',
+    label: 'Relationship levels',
     area: 'CRM',
-    description: 'The relationship ladder; the order defines the funnel.',
+    description:
+      'How well we know a person or organisation, from 0 to 5. Name each level, or leave it blank to show the number.',
     ordered: true,
-    fields: { color: true, description: true },
+    fixed: true,
+    fields: { description: true },
+    attrs: [],
+  }),
+  importanceLevels: defineConfigList({
+    key: 'importanceLevels',
+    label: 'Importance levels',
+    area: 'CRM',
+    description:
+      'How much a person or organisation matters to us, from 0 to 5. Name each level, or leave it blank to show the number.',
+    ordered: true,
+    fixed: true,
+    fields: { description: true },
+    attrs: [],
+  }),
+  leadTypes: defineConfigList({
+    key: 'leadTypes',
+    label: 'Lead types',
+    area: 'CRM',
+    description: 'How a project at Lead status came about, for example Lead or Pursuit.',
+    ordered: true,
+    fields: { description: true },
     attrs: [],
   }),
   playbookSections: defineConfigList({
@@ -114,6 +126,7 @@ export const CONFIG_LISTS: Record<ConfigListKey, ConfigListDefinition> = {
   tags: defineConfigList({
     key: 'tags',
     label: 'Tags',
+    nameMaxLength: 20,
     area: 'Shared',
     ordered: true,
     fields: { color: true, icon: true, description: true },

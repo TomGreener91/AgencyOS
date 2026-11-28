@@ -1,14 +1,14 @@
 import type { UiColor } from '@/components/shared/ui/uiColors';
 import type { IconKey } from '@/constants/icons';
-import type { ScoringModel } from '@/types/scoring';
 
 export type ConfigListKey =
-  | 'organisationUnitTypes'
   | 'markets'
   | 'archetypes'
   | 'leadershipLevels'
   | 'touchpointTypes'
-  | 'journeyStages'
+  | 'relationshipLevels'
+  | 'importanceLevels'
+  | 'leadTypes'
   | 'playbookSections'
   | 'tagGroups'
   | 'tags';
@@ -46,6 +46,9 @@ export type ConfigListDefinition = {
   area: 'CRM' | 'Shared';
   description?: string;
   ordered: boolean;
+  /** A fixed set of values (e.g. levels 0–5): names can be edited, but values can't be added, removed or reordered. */
+  fixed?: boolean;
+  nameMaxLength?: number;
   fields: { color?: boolean; icon?: boolean; description?: boolean };
   parent?: { list: ConfigListKey; label: string; required: boolean };
   categories?: ConfigOption[];
@@ -58,14 +61,6 @@ export type TagAlertLevel = 'none' | 'info' | 'warning' | 'danger';
 
 export type CrmSettings = {
   inactiveAfterDays: number;
-  rescoreAfterDays: number;
   externalRefLabel: string;
   organisationLabel: string;
 };
-
-export type SettingsDocs = {
-  crm: CrmSettings;
-  scoringModel: ScoringModel;
-};
-
-export type SettingsDocKey = keyof SettingsDocs;

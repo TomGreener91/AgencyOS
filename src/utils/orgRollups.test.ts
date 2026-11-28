@@ -33,16 +33,6 @@ const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}):
   ...extra,
 });
 
-const tier = (tierId: string) => ({
-  id: 's',
-  values: {},
-  factorValues: {},
-  totals: {},
-  tierIds: { influence: tierId },
-  scoredAt: '',
-  scoredBy: '',
-});
-
 const project = (id: string, clientId: string): Project => ({
   id,
   clientId,
@@ -117,12 +107,12 @@ const data: RollupData = {
   stakeholders: [
     person('p1', 'uk', {
       isMainContact: true,
-      journeyStageId: 'met',
-      latestScore: tier('t1'),
+      relationshipLevel: 3,
+      importanceLevel: 5,
       ownerId: 'st_1',
       lastTouchpointAt: '2026-11-20',
     }),
-    person('p2', 'flood', { journeyStageId: 'engaged', ownerId: 'st_2' }),
+    person('p2', 'flood', { relationshipLevel: 2, ownerId: 'st_2' }),
     person('p3', 'water', { isMainContact: true }),
     person('p4', 'riv'),
     person('p5', 'fin1', { archived: true, isMainContact: true }),
@@ -130,7 +120,6 @@ const data: RollupData = {
   engagements,
   projects: [project('prjA', 'flood'), project('prjB', 'riv'), ...pipeline],
   quotes: [approvedQuote('prjA', 15000), approvedQuote('prjB', 4000)],
-  tierDimensionId: 'influence',
 };
 
 const now = new Date(2026, 10, 27, 12);
@@ -147,13 +136,13 @@ describe('computeOrgRollup', () => {
     expect(computeOrgRollup('uk', data, all).coverage).toEqual({ covered: 2, total: 3 }));
   it('returns null coverage for leaves', () =>
     expect(computeOrgRollup('flood', data, all).coverage).toBeNull());
-  it('buckets people by tier including unscored', () =>
-    expect(computeOrgRollup('grp', data, all).peopleByTier).toEqual({ t1: 1, unscored: 2 }));
-  it('buckets people by stage including none', () =>
-    expect(computeOrgRollup('grp', data, all).peopleByStage).toEqual({
-      met: 1,
-      engaged: 1,
-      none: 1,
+  it('buckets people by importance level, including unrated', () =>
+    expect(computeOrgRollup('grp', data, all).peopleByImportance).toEqual({ '5': 1, unset: 2 }));
+  it('buckets people by relationship level, including unrated', () =>
+    expect(computeOrgRollup('grp', data, all).peopleByRelationship).toEqual({
+      '3': 1,
+      '2': 1,
+      unset: 1,
     }));
   it('counts projects still being pursued, their value and influenced projects', () => {
     const r = computeOrgRollup('grp', data, all);

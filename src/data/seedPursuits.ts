@@ -7,7 +7,6 @@ export type SeedPursuit = {
   clientId: string;
   stageId: 'os_target' | 'os_emerging' | 'os_pursued' | 'os_active' | 'os_won' | 'os_lost';
   strategicValue: StrategicValue;
-  valueScore?: number;
   estimatedValue?: number;
   stakeholderIds: string[];
   involvedAt?: string;
@@ -33,7 +32,6 @@ export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
   strategicValue: p.strategicValue,
   stakeholderIds: p.stakeholderIds,
   tagIds: p.tagIds,
-  ...(p.valueScore !== undefined ? { valueScore: p.valueScore } : {}),
   ...(p.involvedAt ? { involvedAt: p.involvedAt } : {}),
   ...(p.leadStaffId ? { leadStaffId: p.leadStaffId } : {}),
   ...(p.externalRef ? { externalRef: p.externalRef } : {}),

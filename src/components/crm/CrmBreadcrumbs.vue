@@ -29,7 +29,7 @@
   import { computed } from 'vue';
   import { RouterLink } from 'vue-router';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import { ancestorsOf } from '@/utils/orgTree';
 
   const props = withDefaults(
@@ -38,7 +38,7 @@
   );
 
   const { orgIndex } = storeToRefs(useCrmStore());
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
 
   const rootLabel = computed(() => `${crm.value.organisationLabel}s`);
 

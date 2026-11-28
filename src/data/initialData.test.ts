@@ -3,15 +3,12 @@ import {
   CLIENTS,
   CONFIG_LISTS,
   ENGAGEMENTS,
+  LEVEL_HISTORY,
   PROJECTS,
-  SCORES,
-  SETTINGS,
   STAFF,
-  STAGE_HISTORY,
   STAKEHOLDERS,
 } from '@/data/initialData';
 import { ancestorsOf, buildOrgIndex, wouldCreateCycle } from '@/utils/orgTree';
-import { validateScoringModel } from '@/utils/scoring';
 
 const ids = (list: { id: string }[] = []): Set<string> => new Set(list.map((i) => i.id));
 
@@ -63,42 +60,52 @@ describe('seed data integrity', () => {
 
   it('only references existing config items', () => {
     const tagIds = ids(CONFIG_LISTS.tags);
-    const journey = ids(CONFIG_LISTS.journeyStages);
-    const unitTypes = ids(CONFIG_LISTS.organisationUnitTypes);
+    const leadTypes = ids(CONFIG_LISTS.leadTypes);
     [...CLIENTS, ...STAKEHOLDERS, ...PROJECTS].forEach((r) =>
       (r.tagIds ?? []).forEach((t) => expect(tagIds.has(t), r.id).toBe(true)),
     );
-    STAKEHOLDERS.forEach(
-      (s) => s.journeyStageId && expect(journey.has(s.journeyStageId), s.id).toBe(true),
-    );
-    CLIENTS.forEach((c) => c.unitTypeId && expect(unitTypes.has(c.unitTypeId), c.id).toBe(true));
+    PROJECTS.forEach((p) => p.leadTypeId && expect(leadTypes.has(p.leadTypeId), p.id).toBe(true));
   });
 
-  it('keeps stage history consistent with current stages', () => {
-    for (const s of STAKEHOLDERS.filter((p) => p.journeyStageId)) {
-      const last = STAGE_HISTORY.filter((h) => h.stakeholderId === s.id)
-        .sort((a, b) => a.changedAt.localeCompare(b.changedAt))
-        .at(-1);
-      expect(last?.toStageId, s.id).toBe(s.journeyStageId);
+  it('rates every active person and organisation 0–5 on both levels', () => {
+    const valid = (v: number | undefined): boolean => v !== undefined && v >= 0 && v <= 5;
+    for (const r of [
+      ...STAKEHOLDERS.filter((p) => !p.archived),
+      ...CLIENTS.filter((c) => !c.archived),
+    ]) {
+      expect(valid(r.relationshipLevel) && valid(r.importanceLevel), r.id).toBe(true);
     }
   });
 
-  it('ships a valid scoring model and consistent latest scores', () => {
-    expect(SETTINGS.scoringModel).toBeDefined();
-    expect(validateScoringModel(SETTINGS.scoringModel!)).toEqual([]);
-    for (const s of STAKEHOLDERS.filter((p) => p.latestScore)) {
-      expect(
-        SCORES.some((x) => x.snapshot.id === s.latestScore?.id),
-        s.id,
-      ).toBe(true);
+  it('keeps level history consistent with current levels', () => {
+    const subjects = [
+      ...STAKEHOLDERS.map((s) => ['stakeholder', s] as const),
+      ...CLIENTS.map((c) => ['organisation', c] as const),
+    ];
+    for (const [subjectType, record] of subjects) {
+      for (const level of ['relationship', 'importance'] as const) {
+        const last = LEVEL_HISTORY.filter(
+          (h) => h.subjectType === subjectType && h.subjectId === record.id && h.level === level,
+        )
+          .sort((a, b) => a.changedAt.localeCompare(b.changedAt))
+          .at(-1);
+        const current =
+          level === 'relationship' ? record.relationshipLevel : record.importanceLevel;
+        if (last) expect(last.to, `${record.id} ${level}`).toBe(current);
+      }
     }
+  });
+
+  it('names six fixed levels (0–5) for relationship and importance', () => {
+    expect(CONFIG_LISTS.relationshipLevels?.map((l) => l.order)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(CONFIG_LISTS.importanceLevels?.map((l) => l.order)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
   it('includes the scenarios the CRM screens rely on', () => {
     expect(
       STAKEHOLDERS.filter((s) => s.isMainContact && !s.archived).length,
     ).toBeGreaterThanOrEqual(2);
-    expect(STAKEHOLDERS.some((s) => !s.latestScore && !s.archived)).toBe(true);
+    expect(LEVEL_HISTORY.some((h) => h.touchpointId)).toBe(true);
     expect(STAKEHOLDERS.some((s) => s.archived)).toBe(true);
     expect(ENGAGEMENTS.some((e) => e.nextStep && !e.nextStep.completedAt)).toBe(true);
     expect(CLIENTS.some((c) => c.tagIds?.includes('tag_restricted'))).toBe(true);

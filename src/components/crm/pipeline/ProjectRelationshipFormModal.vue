@@ -46,14 +46,14 @@
         </select>
       </label>
 
-      <div v-if="scoringModel" class="md:col-span-2">
-        <ScoreScale
-          v-model="draft.valueScore"
-          :scale="scoringModel.opportunityValueScale"
-          color="indigo"
-          label="Value score"
-        />
-      </div>
+      <label v-if="project.status === 'Lead'" :for="`${id}-lt`" class="block md:col-span-2">
+        <span class="label-base">Lead type</span>
+        <select :id="`${id}-lt`" v-model="draft.leadTypeId" class="input-base">
+          <option :value="undefined">—</option>
+          <option v-for="t in options.leadTypes" :key="t.id" :value="t.id">{{ t.label }}</option>
+        </select>
+        <span class="muted mt-1 block">Whether this came to us, or we are chasing it.</span>
+      </label>
 
       <label :for="`${id}-inv`" class="block">
         <span class="label-base">Date we got involved</span>
@@ -113,7 +113,6 @@
 <script setup lang="ts">
   import { storeToRefs } from 'pinia';
   import { computed, useId, watch } from 'vue';
-  import ScoreScale from '@/components/crm/scoring/ScoreScale.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
@@ -121,7 +120,7 @@
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useProjectRelationshipForm } from '@/composables/useProjectRelationshipForm';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Project } from '@/types';
   import { pathOf } from '@/utils/orgTree';
 
@@ -130,7 +129,7 @@
 
   const id = useId();
   const { stakeholders, orgIndex } = storeToRefs(useCrmStore());
-  const { scoringModel, crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const options = useCrmFilterOptions('project');
   const { draft, error, saving, reset, save } = useProjectRelationshipForm();
 

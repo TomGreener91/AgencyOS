@@ -1,12 +1,12 @@
 import { dataService } from '@/services/data.service';
-import type { Engagement, ScoreSnapshot, ScoreSubject, Stakeholder } from '@/types';
+import type { Client, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
 import {
-  planStageChange,
   planStakeholderSave,
   planTouchpointDelete,
   planTouchpointSave,
   type CrmWriteSet,
 } from '@/utils/crmWrites';
+import { planLevelHistory } from '@/utils/levels';
 
 export type CrmContext = {
   engagements: Engagement[];
@@ -20,7 +20,12 @@ const EMPTY_SET: CrmWriteSet = {
   engagements: [],
   deleteEngagementIds: [],
   stakeholders: [],
-  stageHistory: [],
+  levelHistory: [],
+};
+
+const recordLevelHistory = async (entries: LevelHistoryEntry[]): Promise<LevelHistoryEntry[]> => {
+  if (entries.length) await dataService.commitCrmWriteSet({ ...EMPTY_SET, levelHistory: entries });
+  return entries;
 };
 
 /**
@@ -34,7 +39,7 @@ export const saveTouchpoint = async (next: Engagement, ctx: CrmContext): Promise
     stakeholders: ctx.stakeholders,
     changedBy: ctx.currentStaffId,
     now: ctx.now().toISOString(),
-    newId: () => ctx.newId('stg'),
+    newId: () => ctx.newId('lvl'),
   });
   await dataService.commitCrmWriteSet(set);
   return set;
@@ -56,15 +61,22 @@ export const deleteTouchpoint = async (id: string, ctx: CrmContext): Promise<Crm
 };
 
 /**
- * Saves a person, stamping audit fields and role history; edits write only profile fields (or just `fields`).
+ * Saves a person, stamping audit fields, role history and level history; edits write only profile fields (or just `fields`).
  */
 export const saveStakeholderRecord = async (
   next: Stakeholder,
   ctx: CrmContext,
   fields?: readonly (keyof Stakeholder)[],
-): Promise<Stakeholder> => {
+): Promise<{ stakeholder: Stakeholder; history: LevelHistoryEntry[] }> => {
   const now = ctx.now().toISOString();
   const prev = ctx.stakeholders.get(next.id);
+  const levelMeta = {
+    subjectType: 'stakeholder' as const,
+    subjectId: next.id,
+    changedBy: ctx.currentStaffId,
+    now,
+    newId: () => ctx.newId('lvl'),
+  };
   if (!prev) {
     const created = planStakeholderSave(
       undefined,
@@ -72,7 +84,8 @@ export const saveStakeholderRecord = async (
       now,
     );
     await dataService.saveStakeholder(created);
-    return created;
+    const history = await recordLevelHistory(planLevelHistory(undefined, created, levelMeta));
+    return { stakeholder: created, history };
   }
   const planned = planStakeholderSave(prev, next, now);
   const roleHistoryChanged = planned.roleHistory !== next.roleHistory;
@@ -80,39 +93,27 @@ export const saveStakeholderRecord = async (
     planned,
     fields && [...fields, 'updatedAt', ...(roleHistoryChanged ? (['roleHistory'] as const) : [])],
   );
-  return planned;
+  const history = await recordLevelHistory(planLevelHistory(prev, planned, levelMeta));
+  return { stakeholder: planned, history };
 };
 
 /**
- * Moves a person to a journey stage outside a touchpoint, recording stage history.
+ * Creates or updates an organisation unit and records any relationship or importance level change.
  */
-export const changeStage = async (
-  stakeholderId: string,
-  toStageId: string,
-  ctx: CrmContext,
-): Promise<CrmWriteSet> => {
-  const stakeholder = ctx.stakeholders.get(stakeholderId);
-  if (!stakeholder) throw new Error(`Stakeholder ${stakeholderId} not found`);
-  const planned = planStageChange(stakeholder, toStageId, {
-    changedBy: ctx.currentStaffId,
-    now: ctx.now().toISOString(),
-    newId: () => ctx.newId('stg'),
-  });
-  if (!planned) return EMPTY_SET;
-  const set: CrmWriteSet = {
-    ...EMPTY_SET,
-    stakeholders: [planned.stakeholder],
-    stageHistory: [planned.entry],
-  };
-  await dataService.commitCrmWriteSet(set);
-  return set;
+export const saveClientRecord = async (
+  next: Client,
+  prev: Client | undefined,
+  ctx: Pick<CrmContext, 'currentStaffId' | 'now' | 'newId'>,
+): Promise<LevelHistoryEntry[]> => {
+  if (prev) await dataService.updateClient(next);
+  else await dataService.addClient(next);
+  return recordLevelHistory(
+    planLevelHistory(prev, next, {
+      subjectType: 'organisation',
+      subjectId: next.id,
+      changedBy: ctx.currentStaffId,
+      now: ctx.now().toISOString(),
+      newId: () => ctx.newId('lvl'),
+    }),
+  );
 };
-
-/**
- * Stores a new score snapshot for a person or organisation.
- */
-export const rescore = (
-  subject: ScoreSubject,
-  subjectId: string,
-  snapshot: ScoreSnapshot,
-): Promise<void> => dataService.addScore(subject, subjectId, snapshot);

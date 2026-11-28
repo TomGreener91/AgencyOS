@@ -4,15 +4,13 @@ import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
-import { useSettingsStore } from '@/stores/settings.store';
 import { useStaffStore } from '@/stores/staff.store';
 import type { ConfigItem } from '@/types';
 import { countsByUnit } from '@/utils/orgRollups';
 import { resolveInherited } from '@/utils/orgTree';
-import { dimensionsFor } from '@/utils/scoring';
 
 /**
- * Resolves the display labels for an organisation header: type, tags, inherited context, owners and scoring.
+ * Resolves the display labels for an organisation header: tags, inherited context and owners.
  */
 export const useOrganisationHeader = (clientId: Ref<string>) => {
   const configLists = useConfigListsStore();
@@ -21,7 +19,6 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
   const { orgIndex } = storeToRefs(useCrmStore());
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(staffStore);
-  const { scoringModel } = storeToRefs(useSettingsStore());
   const rollupData = useCrmRollupData();
 
   onMounted(() => {
@@ -30,12 +27,6 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
   });
 
   const unit = computed(() => orgIndex.value.byId.get(clientId.value));
-
-  const unitType = computed(() =>
-    unit.value?.unitTypeId
-      ? configLists.lookup('organisationUnitTypes').get(unit.value.unitTypeId)
-      : undefined,
-  );
 
   const tags = computed<ConfigItem[]>(() => {
     const lookup = configLists.lookup('tags');
@@ -69,10 +60,6 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
       .join(', '),
   );
 
-  const hasOrgScoring = computed(
-    () => dimensionsFor(scoringModel.value, 'organisation').length > 0,
-  );
-
   const counts = computed(() => countsByUnit(rollupData.value));
 
   /**
@@ -80,5 +67,5 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
    */
   const countsFor = (id: string) => counts.value.get(id) ?? { people: 0, openPipeline: 0 };
 
-  return { unitType, tags, contextParts, ownerNames, hasOrgScoring, countsFor };
+  return { tags, contextParts, ownerNames, countsFor };
 };

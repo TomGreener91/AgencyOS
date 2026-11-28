@@ -82,13 +82,11 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/crm/pipeline',
-    name: 'crm-pipeline',
-    component: () => import('@/views/crm/PipelineView.vue'),
-    meta: { permission: 'crm', navKey: 'crm', title: 'Pipeline' },
+    redirect: { name: 'projects' },
   },
   {
     path: '/crm/opportunities',
-    redirect: { name: 'crm-pipeline' },
+    redirect: { name: 'projects' },
   },
   {
     path: '/crm/opportunities/:opportunityId',

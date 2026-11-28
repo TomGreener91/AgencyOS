@@ -11,15 +11,14 @@
 </template>
 
 <script setup lang="ts">
-  import { storeToRefs } from 'pinia';
   import { computed } from 'vue';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Stakeholder } from '@/types';
   import { contactWindowDays, isInactive, recencyRatio } from '@/utils/cadence';
   import { formatRelativeDays } from '@/utils/format';
 
   const props = defineProps<{ stakeholder: Stakeholder }>();
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const now = new Date();
 
   const ratio = computed(() => recencyRatio(props.stakeholder, crm.value, now));

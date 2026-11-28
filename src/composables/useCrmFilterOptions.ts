@@ -3,13 +3,13 @@ import { computed, onMounted, reactive } from 'vue';
 import { useTagContext } from '@/composables/useTagContext';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
-import { useSettingsStore } from '@/stores/settings.store';
 import { useStaffStore } from '@/stores/staff.store';
 import type { ConfigListKey, SelectOption, TaggableEntity } from '@/types';
+import { levelOptions } from '@/utils/levels';
 import { tagsApplicableTo } from '@/utils/tags';
 
 /**
- * Builds select options for CRM filter bars from admin lists, staff, tags and the scoring model.
+ * Builds select options for CRM filter bars from admin lists, staff, tags and level names.
  */
 export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
   const configLists = useConfigListsStore();
@@ -17,7 +17,6 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
   const staffStore = useStaffStore();
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(staffStore);
-  const { scoringModel } = storeToRefs(useSettingsStore());
   const tagContext = useTagContext();
 
   onMounted(() => {
@@ -28,8 +27,12 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
   const fromList = (key: ConfigListKey): SelectOption[] =>
     configLists.items(key).map((item) => ({ id: item.id, label: item.name }));
 
+  const levelSelectOptions = (key: 'relationshipLevels' | 'importanceLevels'): SelectOption[] => [
+    ...levelOptions(configLists.items(key)).map((o) => ({ id: String(o.value), label: o.label })),
+    { id: 'unset', label: 'Not rated' },
+  ];
+
   return reactive({
-    stages: computed(() => fromList('journeyStages')),
     touchpointTypes: computed(() => fromList('touchpointTypes')),
     archetypes: computed(() => fromList('archetypes')),
     levels: computed(() => fromList('leadershipLevels')),
@@ -52,13 +55,8 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
     regions: computed(() =>
       regions.value.filter((r) => !r.archived).map((r) => ({ id: r.id, label: r.name })),
     ),
-    tiers: computed<SelectOption[]>(() => [
-      ...(scoringModel.value?.dimensions ?? []).flatMap((d) =>
-        d.kind === 'composite' && !d.archived
-          ? d.tiers.map((t) => ({ id: t.id, label: t.name, subLabel: d.name }))
-          : [],
-      ),
-      { id: 'unscored', label: 'Unscored' },
-    ]),
+    relationshipLevels: computed(() => levelSelectOptions('relationshipLevels')),
+    importanceLevels: computed(() => levelSelectOptions('importanceLevels')),
+    leadTypes: computed(() => fromList('leadTypes')),
   });
 };

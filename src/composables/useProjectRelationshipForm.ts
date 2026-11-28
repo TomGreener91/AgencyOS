@@ -5,7 +5,7 @@ import type { Project, StrategicValue } from '@/types';
 export type ProjectRelationshipDraft = {
   stakeholderIds: string[];
   strategicValue?: StrategicValue;
-  valueScore?: number;
+  leadTypeId?: string;
   leadStaffId?: string;
   involvedAt: string;
   externalRef: string;
@@ -18,7 +18,7 @@ export type ProjectRelationshipDraft = {
 const draftFrom = (p: Project): ProjectRelationshipDraft => ({
   stakeholderIds: [...(p.stakeholderIds ?? [])],
   strategicValue: p.strategicValue,
-  valueScore: p.valueScore,
+  leadTypeId: p.leadTypeId,
   leadStaffId: p.leadStaffId,
   involvedAt: p.involvedAt ?? '',
   externalRef: p.externalRef ?? '',
@@ -61,7 +61,7 @@ export const useProjectRelationshipForm = () => {
       ...prev,
       stakeholderIds: d.stakeholderIds,
       strategicValue: d.strategicValue,
-      valueScore: d.valueScore,
+      leadTypeId: d.leadTypeId,
       leadStaffId: d.leadStaffId,
       involvedAt: d.involvedAt || undefined,
       externalRef: d.externalRef.trim() || undefined,

@@ -503,7 +503,8 @@ export const STAFF_HISTORY: StaffHistory[] = STAFF.map((s) => ({
 // --- CLIENTS ---
 const EXTERNAL_CLIENT = {
   relationship: 'external' as const,
-  unitTypeId: 'ut_company',
+  relationshipLevel: 2,
+  importanceLevel: 3,
   createdAt: '2026-01-05T09:00:00.000Z',
   updatedAt: '2026-01-05T09:00:00.000Z',
 };
@@ -822,14 +823,7 @@ export const PROJECTS: Project[] = [
 ];
 
 // --- CRM (organisation tree, people, touchpoints, config) ---
-export {
-  CONFIG_LISTS,
-  ENGAGEMENTS,
-  SCORES,
-  SETTINGS,
-  STAGE_HISTORY,
-  STAKEHOLDERS,
-} from './crmSeed';
+export { CONFIG_LISTS, ENGAGEMENTS, LEVEL_HISTORY, STAKEHOLDERS } from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [

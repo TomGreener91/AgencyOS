@@ -13,7 +13,6 @@ export const CRM_NAV: CrmNavItem[] = [
   { routeName: 'crm-insights', label: 'Insights', icon: 'trending-up', permission: 'crm' },
   { routeName: 'crm-people', label: 'People', icon: 'users', permission: 'crm' },
   { routeName: 'crm-organisations', label: 'Organisations', icon: 'building-2', permission: 'crm' },
-  { routeName: 'crm-pipeline', label: 'Pipeline', icon: 'target', permission: 'crm' },
   {
     routeName: 'crm-touchpoints',
     label: 'Touchpoints',

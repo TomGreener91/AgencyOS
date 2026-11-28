@@ -144,7 +144,7 @@
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import { ORGANISATION_TREE_KEY, useOrganisationTree } from '@/composables/useOrganisationTree';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Client } from '@/types';
   import { normaliseSearchText } from '@/utils/text';
 
@@ -155,7 +155,7 @@
 
   const crmStore = useCrmStore();
   const { orgIndex } = storeToRefs(crmStore);
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
   const searchId = useId();
   const archivedId = useId();
   const view = ref<'cards' | 'structure'>('cards');

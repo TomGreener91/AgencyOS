@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import type { Client, ScoreSnapshot, Stakeholder } from '@/types';
+import type { Client, Stakeholder } from '@/types';
 import { buildOrgIndex } from '@/utils/orgTree';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
@@ -13,16 +13,6 @@ const unit = (id: string, name: string, extra: Partial<Client> = {}): Client => 
   ownerIds: [],
   tagIds: [],
   ...extra,
-});
-
-const score = (tierId: string, scoredAt: string): ScoreSnapshot => ({
-  id: 's',
-  values: {},
-  factorValues: {},
-  totals: {},
-  tierIds: { influence: tierId },
-  scoredAt,
-  scoredBy: 'st_1',
 });
 
 const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}): Stakeholder => ({
@@ -55,19 +45,19 @@ const list: Stakeholder[] = [
   person('p1', 'uk', {
     fullName: 'Morgan Ellis',
     isMainContact: true,
-    journeyStageId: 'met',
+    relationshipLevel: 3,
+    importanceLevel: 5,
     ownerId: 'st_1',
     cadence: 'monthly',
     lastTouchpointAt: '2026-11-20',
-    latestScore: score('t1', '2026-11-20T10:00:00.000Z'),
     tagIds: ['tag_key'],
   }),
   person('p2', 'flood', {
     fullName: 'Chris Patel',
-    journeyStageId: 'engaged',
+    relationshipLevel: 4,
+    importanceLevel: 2,
     ownerId: 'st_2',
     nextStepDueAt: '2026-11-01',
-    latestScore: score('t2', '2026-06-01T10:00:00.000Z'),
   }),
   person('p3', 'grp', { fullName: 'Zoë Ward', jobTitle: 'Finance Partner' }),
   person('p4', 'riv', { fullName: 'Taylor Nguyen', marketId: 'mkt_uk' }),
@@ -78,7 +68,6 @@ const ctx = {
   index,
   settings: DEFAULT_CRM_SETTINGS,
   now: new Date(2026, 10, 27, 10),
-  tierDimensionId: 'influence',
 };
 const ids = (people: Stakeholder[]): string[] => people.map((p) => p.id);
 
@@ -94,10 +83,15 @@ describe('filterStakeholders', () => {
     expect(ids(filterStakeholders(list, { relationship: 'external' }, ctx))).toEqual(['p4']));
   it('ORs within a field and ANDs across fields', () =>
     expect(
-      ids(filterStakeholders(list, { stageIds: ['met', 'engaged'], mainOnly: true }, ctx)),
+      ids(filterStakeholders(list, { relationshipLevels: ['3', '4'], mainOnly: true }, ctx)),
     ).toEqual(['p1']));
-  it('filters unscored people by tier', () =>
-    expect(ids(filterStakeholders(list, { tierIds: ['unscored'] }, ctx))).toEqual(['p3', 'p4']));
+  it('filters by importance, including people not yet rated', () => {
+    expect(ids(filterStakeholders(list, { importanceLevels: ['5'] }, ctx))).toEqual(['p1']);
+    expect(ids(filterStakeholders(list, { relationshipLevels: ['unset'] }, ctx))).toEqual([
+      'p3',
+      'p4',
+    ]);
+  });
   it('filters by owner, market and tags', () => {
     expect(ids(filterStakeholders(list, { ownerIds: ['st_2'] }, ctx))).toEqual(['p2']);
     expect(ids(filterStakeholders(list, { marketIds: ['mkt_uk'] }, ctx))).toEqual(['p4']);
@@ -108,10 +102,9 @@ describe('filterStakeholders', () => {
     expect(ids(filterStakeholders(list, { q: 'zoe' }, ctx))).toEqual(['p3']);
     expect(ids(filterStakeholders(list, { q: 'finance partner' }, ctx))).toEqual(['p3']);
   });
-  it('flags overdue, inactive and rescoring needs', () => {
+  it('flags overdue next steps and inactive relationships', () => {
     expect(ids(filterStakeholders(list, { overdue: true }, ctx))).toEqual(['p2']);
     expect(ids(filterStakeholders(list, { inactive: true }, ctx))).toEqual(['p2', 'p3', 'p4']);
-    expect(ids(filterStakeholders(list, { rescore: true }, ctx))).toEqual(['p2', 'p3', 'p4']);
   });
   it('hides archived unless asked', () => {
     expect(ids(filterStakeholders(list, {}, ctx))).not.toContain('p5');

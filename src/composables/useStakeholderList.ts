@@ -4,9 +4,10 @@ import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
-import { useSettingsStore } from '@/stores/settings.store';
+import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import { useStaffStore } from '@/stores/staff.store';
 import type { ConfigListKey } from '@/types';
+import { levelLabel } from '@/utils/levels';
 import type { FilterChip } from '@/utils/filters';
 import { pathOf } from '@/utils/orgTree';
 import {
@@ -20,16 +21,15 @@ const FLAG_LABELS: Partial<Record<keyof StakeholderFilters, string>> = {
   mainOnly: 'Main contacts',
   overdue: 'Overdue next step',
   inactive: 'Inactive',
-  rescore: 'Needs rescoring',
   archived: 'Including archived',
 };
 
 const LIST_FIELDS: Array<
-  [keyof StakeholderFilters, string, ConfigListKey | 'sectors' | 'regions' | 'staff' | 'tiers']
+  [keyof StakeholderFilters, string, ConfigListKey | 'sectors' | 'regions' | 'staff']
 > = [
-  ['stageIds', 'Stage', 'journeyStages'],
+  ['relationshipLevels', 'Relationship', 'relationshipLevels'],
+  ['importanceLevels', 'Importance', 'importanceLevels'],
   ['ownerIds', 'Owner', 'staff'],
-  ['tierIds', 'Tier', 'tiers'],
   ['tagIds', 'Tag', 'tags'],
   ['archetypeIds', 'Archetype', 'archetypes'],
   ['leadershipLevelIds', 'Level', 'leadershipLevels'],
@@ -46,7 +46,6 @@ export const useStakeholderList = () => {
   const configLists = useConfigListsStore();
   const configStore = useConfigStore();
   const { stakeholders, orgIndex } = storeToRefs(crmStore);
-  const { crm, scoringModel } = storeToRefs(useSettingsStore());
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(useStaffStore());
   const { filters, setFilter, setFilters, clearAll, activeCount } = useUrlFilters(
@@ -59,19 +58,11 @@ export const useStakeholderList = () => {
     void configStore.ensureLoaded();
   });
 
-  const tierDimensionId = computed(
-    () =>
-      scoringModel.value?.dimensions.find(
-        (d) => d.kind === 'composite' && !d.archived && d.appliesTo.includes('stakeholder'),
-      )?.id,
-  );
-
   const results = computed(() =>
     filterStakeholders(stakeholders.value, filters.value, {
       index: orgIndex.value,
-      settings: crm.value,
+      settings: DEFAULT_CRM_SETTINGS,
       now: new Date(),
-      tierDimensionId: tierDimensionId.value,
     }).sort((a, b) => a.fullName.localeCompare(b.fullName)),
   );
 
@@ -79,12 +70,8 @@ export const useStakeholderList = () => {
     if (source === 'staff') return staffList.value.find((s) => s.id === id)?.fullName ?? id;
     if (source === 'sectors') return sectors.value.find((s) => s.id === id)?.name ?? id;
     if (source === 'regions') return regions.value.find((r) => r.id === id)?.name ?? id;
-    if (source === 'tiers') {
-      if (id === 'unscored') return 'Unscored';
-      const tier = scoringModel.value?.dimensions
-        .flatMap((d) => (d.kind === 'composite' ? d.tiers : []))
-        .find((t) => t.id === id);
-      return tier?.name ?? id;
+    if (source === 'relationshipLevels' || source === 'importanceLevels') {
+      return id === 'unset' ? 'Not rated' : levelLabel(Number(id), configLists.items(source));
     }
     return configLists.lookup(source).get(id)?.name ?? id;
   };

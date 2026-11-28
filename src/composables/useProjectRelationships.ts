@@ -2,8 +2,9 @@ import { storeToRefs } from 'pinia';
 import { computed, onMounted, type Ref } from 'vue';
 import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
 import { useAuthStore } from '@/stores/auth.store';
+import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
-import { useSettingsStore } from '@/stores/settings.store';
+import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import type { Project, Stakeholder } from '@/types';
 import { formatDate } from '@/utils/format';
 import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
@@ -13,9 +14,9 @@ import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
  */
 export const useProjectRelationships = (project: Ref<Project>) => {
   const crmStore = useCrmStore();
+  const configLists = useConfigListsStore();
   const authStore = useAuthStore();
   const { stakeholderLookup, engagements } = storeToRefs(crmStore);
-  const { crm } = storeToRefs(useSettingsStore());
   const { staffName } = useStakeholderLabels();
 
   onMounted(() => {
@@ -41,16 +42,20 @@ export const useProjectRelationships = (project: Ref<Project>) => {
   const singleThreaded = computed(() => isSingleThreaded(project.value, stakeholderLookup.value));
   const details = computed(() => {
     const p = project.value;
+    const leadType =
+      p.status === 'Lead' && p.leadTypeId
+        ? configLists.lookup('leadTypes').get(p.leadTypeId)?.name
+        : undefined;
     return [
+      ...(p.status === 'Lead' ? [{ label: 'Lead type', value: leadType }] : []),
       {
         label: 'Strategic value',
         value:
           p.strategicValue && `${p.strategicValue[0]?.toUpperCase()}${p.strategicValue.slice(1)}`,
       },
-      { label: 'Value score', value: p.valueScore?.toString() },
       { label: 'Our lead', value: staffName(p.leadStaffId) },
       { label: 'Involved since', value: p.involvedAt ? formatDate(p.involvedAt) : undefined },
-      { label: crm.value.externalRefLabel, value: p.externalRef },
+      { label: DEFAULT_CRM_SETTINGS.externalRefLabel, value: p.externalRef },
     ];
   });
   const canEdit = computed(

@@ -53,12 +53,7 @@
             <span v-if="p.strategicValue" class="font-semibold capitalize">{{
               p.strategicValue
             }}</span>
-            <span v-if="p.valueScore !== undefined" class="text-slate-500">
-              · score {{ p.valueScore }}</span
-            >
-            <span v-if="!p.strategicValue && p.valueScore === undefined" class="text-slate-400"
-              >—</span
-            >
+            <span v-else class="text-slate-400">—</span>
           </td>
           <td class="px-6 py-4 text-slate-700">{{ staffName(p.leadStaffId) ?? '—' }}</td>
           <td class="px-6 py-4 text-end font-semibold text-slate-900">
@@ -78,10 +73,12 @@
 <script setup lang="ts">
   import { TriangleAlert } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
+  import { computed } from 'vue';
   import { RouterLink } from 'vue-router';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge, { type BadgeVariant } from '@/components/shared/ui/AppBadge.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Project } from '@/types';
   import { formatCurrency } from '@/utils/format';
@@ -95,9 +92,15 @@
 
   const { orgIndex, quotes, engagements, stakeholderLookup } = storeToRefs(useCrmStore());
   const { staffName } = useStakeholderLabels();
+  const configLists = useConfigListsStore();
+  const leadTypes = computed(() => configLists.lookup('leadTypes'));
 
-  const statusLabel = (p: Project): string =>
-    p.status === 'Closed' && p.closureType ? `Closed · ${p.closureType}` : p.status;
+  const statusLabel = (p: Project): string => {
+    if (p.status === 'Closed' && p.closureType) return `Closed · ${p.closureType}`;
+    const leadType =
+      p.status === 'Lead' && p.leadTypeId ? leadTypes.value.get(p.leadTypeId) : undefined;
+    return leadType ? leadType.name : p.status;
+  };
   const statusVariant = (p: Project): BadgeVariant => {
     const outcome = projectOutcome(p);
     return outcome === 'won' ? 'success' : outcome === 'lost' ? 'danger' : 'info';

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
+import { levelLabel } from '@/utils/levels';
 import { pathOf } from '@/utils/orgTree';
 import { appendNoteUpdate } from '@/utils/touchpointNotes';
 
@@ -54,8 +55,8 @@ export const useTouchpointView = () => {
       authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
   );
   const personName = (id: string): string => stakeholderLookup.value.get(id)?.fullName ?? 'Someone';
-  const stageName = (id: string): string =>
-    configLists.lookup('journeyStages').get(id)?.name ?? 'a new stage';
+  const levelName = (level: number): string =>
+    levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
 
   /** Appends the typed update to the touchpoint's notes and saves it. */
   const addUpdate = async (): Promise<void> => {
@@ -85,7 +86,7 @@ export const useTouchpointView = () => {
     update,
     saving,
     personName,
-    stageName,
+    levelName,
     staffName,
     addUpdate,
     edit,

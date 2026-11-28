@@ -59,11 +59,11 @@
           </label>
         </div>
         <AppSearchableSelect
-          label="Journey stage"
-          :options="options.stages"
-          :model-value="filters.stageIds ?? []"
-          placeholder="Any stage"
-          @update:model-value="(v) => emit('update', 'stageIds', v)"
+          label="Level of relationship"
+          :options="options.relationshipLevels"
+          :model-value="filters.relationshipLevels ?? []"
+          placeholder="Any level"
+          @update:model-value="(v) => emit('update', 'relationshipLevels', v)"
         />
         <AppSearchableSelect
           label="Primary owner"
@@ -92,11 +92,11 @@
           </select>
         </label>
         <AppSearchableSelect
-          label="Tier"
-          :options="options.tiers"
-          :model-value="filters.tierIds ?? []"
-          placeholder="Any tier"
-          @update:model-value="(v) => emit('update', 'tierIds', v)"
+          label="Level of importance"
+          :options="options.importanceLevels"
+          :model-value="filters.importanceLevels ?? []"
+          placeholder="Any level"
+          @update:model-value="(v) => emit('update', 'importanceLevels', v)"
         />
         <AppSearchableSelect
           label="Tags"
@@ -191,13 +191,12 @@
   }>();
 
   const FLAGS: Array<{
-    key: 'mainOnly' | 'overdue' | 'inactive' | 'rescore' | 'archived';
+    key: 'mainOnly' | 'overdue' | 'inactive' | 'archived';
     label: string;
   }> = [
     { key: 'mainOnly', label: 'Main contacts' },
     { key: 'overdue', label: 'Overdue next step' },
     { key: 'inactive', label: 'Not contacted recently' },
-    { key: 'rescore', label: 'Needs rescoring' },
     { key: 'archived', label: 'Include archived' },
   ];
 

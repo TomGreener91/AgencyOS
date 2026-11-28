@@ -18,17 +18,6 @@ export type StakeholderConnection = {
   note?: string;
 };
 
-export type ScoreSnapshot = {
-  id: string;
-  values: Record<string, number>;
-  factorValues: Record<string, number>;
-  totals: Record<string, number>;
-  tierIds: Record<string, string>;
-  scoredAt: string;
-  scoredBy: string;
-  note?: string;
-};
-
 export type Stakeholder = {
   id: string;
   fullName: string;
@@ -45,14 +34,14 @@ export type Stakeholder = {
   archetypeId?: string;
   ownerId?: string;
   supportingOwnerIds: string[];
-  journeyStageId?: string;
   cadence?: ContactCadence;
   tagIds: string[];
   connections: StakeholderConnection[];
   playbook: Record<string, string>;
   links: ResourceLink[];
   roleHistory: RoleHistoryEntry[];
-  latestScore?: ScoreSnapshot;
+  relationshipLevel?: number;
+  importanceLevel?: number;
   lastTouchpointAt?: string;
   nextStepDueAt?: string;
   archived?: boolean;
@@ -61,16 +50,25 @@ export type Stakeholder = {
   updatedAt: string;
 };
 
-export type StageHistoryEntry = {
+/** The two required 0–5 ratings every person and organisation carries. */
+export type LevelKind = 'relationship' | 'importance';
+
+export type LevelSubject = 'stakeholder' | 'organisation';
+
+/** A recorded change to a person's or organisation's relationship or importance level. */
+export type LevelHistoryEntry = {
   id: string;
-  stakeholderId: string;
-  fromStageId?: string;
-  toStageId: string;
+  subjectType: LevelSubject;
+  subjectId: string;
+  level: LevelKind;
+  from?: number;
+  to: number;
   changedAt: string;
   changedBy: string;
   touchpointId?: string;
 };
 
-export type StageChange = { stakeholderId: string; fromStageId?: string; toStageId: string };
+/** A relationship level change recorded as part of a touchpoint. */
+export type LevelChange = { stakeholderId: string; from?: number; to: number };
 
 export type StrategicValue = 'low' | 'medium' | 'high';

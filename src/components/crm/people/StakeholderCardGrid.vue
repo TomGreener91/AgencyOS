@@ -16,8 +16,7 @@
     >
       <div class="mb-4 flex items-start justify-between gap-3">
         <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
-          :class="tierClasses(person)"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-700"
           aria-hidden="true"
         >
           {{ initials(person.fullName) }}
@@ -30,9 +29,6 @@
           />
           <AppTagIcons :tag-ids="person.tagIds" />
           <AppBadge v-if="person.archived" variant="neutral">Archived</AppBadge>
-          <span v-else-if="tierOf(person)" class="tag-chip" :class="tierClasses(person)">{{
-            tierOf(person)?.name
-          }}</span>
         </div>
       </div>
 
@@ -49,11 +45,9 @@
       <div
         class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600"
       >
-        <span class="flex min-w-0 items-center gap-1.5">
-          <Route class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-          <span class="truncate">{{ stageName(person) ?? 'No stage' }}</span>
-        </span>
-        <span class="flex min-w-0 items-center gap-1.5" title="Primary owner">
+        <LevelDots kind="relationship" :value="person.relationshipLevel" />
+        <LevelDots kind="importance" :value="person.importanceLevel" />
+        <span class="col-span-2 flex min-w-0 items-center gap-1.5" title="Primary owner">
           <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <span class="truncate">{{ staffName(person.ownerId) ?? 'Unassigned' }}</span>
         </span>
@@ -74,13 +68,13 @@
 </template>
 
 <script setup lang="ts">
-  import { Route, Star, UserRound } from 'lucide-vue-next';
+  import { Star, UserRound } from 'lucide-vue-next';
   import { useRouter } from 'vue-router';
+  import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import type { Stakeholder } from '@/types';
   import { isOverdue } from '@/utils/cadence';
@@ -92,7 +86,7 @@
 
   const router = useRouter();
   const now = new Date();
-  const { unitPath, stageName, staffName, tierOf } = useStakeholderLabels();
+  const { unitPath, staffName } = useStakeholderLabels();
 
   const initials = (name: string): string =>
     name
@@ -101,11 +95,6 @@
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
-
-  const tierClasses = (person: Stakeholder): string[] => {
-    const styles = UI_COLOR_MAP[tierOf(person)?.color ?? 'gray'];
-    return [styles.bg, styles.text];
-  };
 
   const open = (person: Stakeholder): void => {
     void router.push({ name: 'crm-person', params: { stakeholderId: person.id } });

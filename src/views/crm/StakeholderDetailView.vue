@@ -60,7 +60,8 @@
               <span class="text-sm font-medium text-slate-600">{{
                 [stakeholder.jobTitle, unitPath].filter(Boolean).join(' • ')
               }}</span>
-              <AppBadge v-if="stageLabel" variant="info">{{ stageLabel }}</AppBadge>
+              <LevelDots kind="relationship" :value="stakeholder.relationshipLevel" show-name />
+              <LevelDots kind="importance" :value="stakeholder.importanceLevel" show-name />
               <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
               <span
                 v-if="stakeholder.lastTouchpointAt"
@@ -75,21 +76,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <label :for="stageId" class="flex items-center gap-2">
-            <span class="text-sm font-medium text-slate-600">Stage</span>
-            <select
-              :id="stageId"
-              class="input-base w-auto bg-slate-50 py-2 font-medium"
-              :value="stakeholder.journeyStageId ?? ''"
-              :disabled="!canEdit"
-              @change="onStageChange(($event.target as HTMLSelectElement).value)"
-            >
-              <option value="" disabled>Not set</option>
-              <option v-for="stage in stageOptions" :key="stage.id" :value="stage.id">
-                {{ stage.name }}
-              </option>
-            </select>
-          </label>
           <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
             <Edit2 class="h-4 w-4" aria-hidden="true" />
             <span>Edit Details</span>
@@ -124,12 +110,16 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
         <AppTagAlerts :tag-ids="alertTagIds" />
-        <ScoresPanel
-          :key="stakeholder.id"
-          subject="stakeholder"
+        <LevelsCard
+          subject-type="stakeholder"
           :subject-id="stakeholder.id"
-          :latest="stakeholder.latestScore"
+          :relationship-level="stakeholder.relationshipLevel"
+          :importance-level="stakeholder.importanceLevel"
           :editable="canEdit"
+          @change="
+            (kind, value) =>
+              setLevel(kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel', value)
+          "
         />
         <AppCard title="Touchpoint History">
           <template v-if="canLog" #action>
@@ -202,7 +192,7 @@
 
 <script setup lang="ts">
   import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star } from 'lucide-vue-next';
-  import { computed, onMounted, ref, toRef, useId } from 'vue';
+  import { computed, onMounted, ref, toRef } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
@@ -213,7 +203,8 @@
   import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
-  import ScoresPanel from '@/components/crm/scoring/ScoresPanel.vue';
+  import LevelDots from '@/components/crm/levels/LevelDots.vue';
+  import LevelsCard from '@/components/crm/levels/LevelsCard.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppTagAlerts from '@/components/shared/tags/AppTagAlerts.vue';
   import AppTagChip from '@/components/shared/tags/AppTagChip.vue';
@@ -232,7 +223,6 @@
 
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const stageId = useId();
   const editOpen = ref(false);
   const personProjects = computed(() =>
     crmStore.projects.filter((p) => p.stakeholderIds?.includes(props.stakeholderId)),
@@ -253,7 +243,7 @@
     saveLinks,
     toggleMainContact,
     toggleArchived,
-    setStage,
+    setLevel,
   } = useStakeholderDetail(toRef(props, 'stakeholderId'));
 
   const initials = computed(() =>
@@ -269,24 +259,12 @@
       .filter((e) => e.stakeholderIds?.includes(props.stakeholderId))
       .sort((a, b) => b.date.localeCompare(a.date)),
   );
-  const stageOptions = computed(() =>
-    configLists.items('journeyStages', { keepId: stakeholder.value?.journeyStageId }),
-  );
-  const stageLabel = computed(() =>
-    stakeholder.value?.journeyStageId
-      ? configLists.lookup('journeyStages').get(stakeholder.value.journeyStageId)?.name
-      : undefined,
-  );
   const tags = computed<ConfigItem[]>(() => {
     const lookup = configLists.lookup('tags');
     return (stakeholder.value?.tagIds ?? [])
       .map((tagId) => lookup.get(tagId))
       .filter((t): t is ConfigItem => Boolean(t && !t.archived));
   });
-
-  const onStageChange = (value: string): void => {
-    if (value) void setStage(value);
-  };
 
   onMounted(() => {
     void crmStore.ensureLoaded();

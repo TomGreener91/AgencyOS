@@ -23,7 +23,7 @@ export type TouchpointDraft = {
   nextStepText: string;
   nextStepDueDate: string;
   nextStepOwnerId: string;
-  stageChanges: Record<string, string>;
+  levelChanges: Record<string, number | undefined>;
   links: ResourceLink[];
   alertAcknowledged: boolean;
 };
@@ -50,7 +50,7 @@ export const emptyDraft = (
   nextStepText: '',
   nextStepDueDate: '',
   nextStepOwnerId: currentStaffId,
-  stageChanges: {},
+  levelChanges: {},
   links: [],
   alertAcknowledged: false,
 });
@@ -73,9 +73,7 @@ export const draftFromEngagement = (e: Engagement): TouchpointDraft => ({
   nextStepText: e.nextStep?.text ?? '',
   nextStepDueDate: e.nextStep?.dueDate ?? '',
   nextStepOwnerId: e.nextStep?.ownerId ?? '',
-  stageChanges: Object.fromEntries(
-    (e.stageChanges ?? []).map((c) => [c.stakeholderId, c.toStageId]),
-  ),
+  levelChanges: Object.fromEntries((e.levelChanges ?? []).map((c) => [c.stakeholderId, c.to])),
   links: [...(e.links ?? [])],
   alertAcknowledged: Boolean(e.alertAcknowledged),
 });
@@ -133,16 +131,14 @@ export const draftToEngagement = (
   },
 ): Engagement => {
   const { prev } = meta;
-  const stageChanges = Object.entries(d.stageChanges).flatMap(([stakeholderId, toStageId]) => {
-    if (!toStageId) return [];
-    const earlier = prev?.stageChanges?.find(
-      (c) => c.stakeholderId === stakeholderId && c.toStageId === toStageId,
+  const levelChanges = Object.entries(d.levelChanges).flatMap(([stakeholderId, to]) => {
+    if (to === undefined || !d.stakeholderIds.includes(stakeholderId)) return [];
+    const earlier = prev?.levelChanges?.find(
+      (c) => c.stakeholderId === stakeholderId && c.to === to,
     );
-    const fromStageId = earlier
-      ? earlier.fromStageId
-      : meta.stakeholders.get(stakeholderId)?.journeyStageId;
-    if (!earlier && fromStageId === toStageId) return [];
-    return [{ stakeholderId, ...(fromStageId ? { fromStageId } : {}), toStageId }];
+    const from = earlier ? earlier.from : meta.stakeholders.get(stakeholderId)?.relationshipLevel;
+    if (!earlier && from === to) return [];
+    return [{ stakeholderId, ...(from !== undefined ? { from } : {}), to }];
   });
   const text = d.nextStepText.trim();
   const keepCompletion =
@@ -170,7 +166,7 @@ export const draftToEngagement = (
           },
         }
       : {}),
-    stageChanges,
+    levelChanges,
     links: d.links,
     ...(d.alertAcknowledged ? { alertAcknowledged: true } : {}),
     createdAt: prev?.createdAt ?? meta.now,

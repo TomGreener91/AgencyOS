@@ -3,7 +3,7 @@ import { computed, ref, type Ref } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Project, ResourceLink } from '@/types';
+import type { Project, ResourceLink, LevelKind } from '@/types';
 import { periodRange, type CrmPeriod } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
@@ -84,6 +84,15 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     if (unit.value) await crmStore.saveClient({ ...unit.value, archived: !unit.value.archived });
   };
 
+  /**
+   * Sets the unit's relationship or importance level, recording the change in its history.
+   */
+  const setLevel = async (kind: LevelKind, value: number): Promise<void> => {
+    if (!unit.value) return;
+    const field = kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel';
+    await crmStore.saveClient({ ...unit.value, [field]: value });
+  };
+
   return {
     unit,
     ancestors,
@@ -99,5 +108,6 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     projects: scopedProjects,
     saveLinks,
     toggleArchived,
+    setLevel,
   };
 };

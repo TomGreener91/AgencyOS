@@ -15,8 +15,8 @@
           <tr>
             <th scope="col" class="px-6 py-3.5 text-start">Name</th>
             <th v-if="showUnit" scope="col" class="px-6 py-3.5 text-start">Organisation</th>
-            <th scope="col" class="px-6 py-3.5 text-start">Tier</th>
-            <th scope="col" class="px-6 py-3.5 text-start">Stage</th>
+            <th scope="col" class="px-6 py-3.5 text-start">Relationship</th>
+            <th scope="col" class="px-6 py-3.5 text-start">Importance</th>
             <th scope="col" class="px-6 py-3.5 text-start">Last touched</th>
             <th scope="col" class="px-6 py-3.5 text-start">Next step</th>
             <th scope="col" class="px-6 py-3.5 text-start">Owner</th>
@@ -59,12 +59,21 @@
               {{ unitPath(person) }}
             </td>
             <td class="px-6 py-4">
-              <span v-if="tierOf(person)" class="tag-chip" :class="tierClasses(person)">{{
-                tierOf(person)?.name
-              }}</span>
-              <span v-else class="text-xs text-slate-500">Unscored</span>
+              <LevelDots
+                kind="relationship"
+                :value="person.relationshipLevel"
+                :show-label="false"
+                show-name
+              />
             </td>
-            <td class="px-6 py-4 text-slate-700">{{ stageName(person) ?? '—' }}</td>
+            <td class="px-6 py-4">
+              <LevelDots
+                kind="importance"
+                :value="person.importanceLevel"
+                :show-label="false"
+                show-name
+              />
+            </td>
             <td class="px-6 py-4"><RecencyIndicator :stakeholder="person" /></td>
             <td class="px-6 py-4">
               <span
@@ -98,9 +107,9 @@
   import { computed } from 'vue';
   import { RouterLink, useRouter } from 'vue-router';
   import PersonCard from '@/components/crm/organisations/PersonCard.vue';
+  import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
-  import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import type { Stakeholder } from '@/types';
   import { isOverdue } from '@/utils/cadence';
@@ -114,10 +123,5 @@
   const router = useRouter();
   const now = new Date();
   const linkable = computed(() => router.hasRoute('crm-person'));
-  const { unitPath, stageName, staffName, tierOf } = useStakeholderLabels();
-
-  const tierClasses = (person: Stakeholder): string[] => {
-    const styles = UI_COLOR_MAP[tierOf(person)?.color ?? 'gray'];
-    return [styles.bg, styles.text];
-  };
+  const { unitPath, staffName } = useStakeholderLabels();
 </script>

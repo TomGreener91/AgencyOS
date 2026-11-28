@@ -146,27 +146,29 @@
         class="space-y-2 rounded-xl border border-slate-200 p-3"
       >
         <legend class="px-1 text-sm font-semibold text-slate-800">
-          Move anyone along the journey? (optional)
+          Did a relationship change? (optional)
         </legend>
         <label
           v-for="person in selectedPeople"
           :key="person.id"
-          :for="`${id}-stage-${person.id}`"
+          :for="`${id}-level-${person.id}`"
           class="flex flex-wrap items-center justify-between gap-2 text-sm"
         >
           <span class="font-medium text-slate-800">
             {{ person.fullName }}
             <span class="text-xs font-normal text-slate-500"
-              >(now: {{ stageName(person.journeyStageId) }})</span
+              >(now: {{ levelName(person.relationshipLevel) }})</span
             >
           </span>
           <select
-            :id="`${id}-stage-${person.id}`"
-            v-model="draft.stageChanges[person.id]"
+            :id="`${id}-level-${person.id}`"
+            v-model.number="draft.levelChanges[person.id]"
             class="input-base w-auto py-1.5"
           >
             <option :value="undefined">No change</option>
-            <option v-for="s in stageOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
+            <option v-for="o in levelChoices" :key="o.value" :value="o.value">
+              {{ o.label }}
+            </option>
           </select>
         </label>
       </fieldset>
@@ -237,6 +239,7 @@
   import { useTouchpointForm } from '@/composables/useTouchpointForm';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
+  import { levelLabel, levelOptions } from '@/utils/levels';
   import { hasDangerAlert } from '@/utils/tags';
 
   const id = useId();
@@ -263,10 +266,10 @@
   const typeOptions = computed(() =>
     configLists.items('touchpointTypes', { keepId: draft.value.typeId }),
   );
-  const stageOptions = computed(() => configLists.items('journeyStages'));
+  const levelChoices = computed(() => levelOptions(configLists.items('relationshipLevels')));
   const hasDanger = computed(() => hasDangerAlert(alerts.value));
-  const stageName = (stageId?: string): string =>
-    (stageId && configLists.lookup('journeyStages').get(stageId)?.name) || 'not set';
+  const levelName = (level?: number): string =>
+    levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
 
   watch(isOpen, (open) => {
     if (open) addingPerson.value = false;

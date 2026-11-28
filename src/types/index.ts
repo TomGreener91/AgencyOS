@@ -2,14 +2,12 @@ import type {
   NextStep,
   OrganisationRelationship,
   ResourceLink,
-  ScoreSnapshot,
-  StageChange,
+  LevelChange,
   StrategicValue,
 } from './crm';
 
 export * from './config';
 export * from './crm';
-export * from './scoring';
 
 export type Sector = {
   id: string;
@@ -28,13 +26,13 @@ export type Client = {
   status: 'Active' | 'Prospect';
   ownerIds: string[]; // List of Staff IDs who manage this account
   parentId?: string;
-  unitTypeId?: string;
   relationship?: OrganisationRelationship;
   marketId?: string;
   regionId?: string;
   tagIds: string[];
   links?: ResourceLink[];
-  latestScore?: ScoreSnapshot;
+  relationshipLevel?: number;
+  importanceLevel?: number;
   archived?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -52,7 +50,7 @@ export type Engagement = {
   stakeholderIds?: string[];
   projectIds?: string[];
   nextStep?: NextStep;
-  stageChanges?: StageChange[];
+  levelChanges?: LevelChange[];
   links?: ResourceLink[];
   alertAcknowledged?: boolean;
   createdAt?: string;
@@ -196,10 +194,10 @@ export type Project = {
   closureReason?: string;
   createdAt?: string;
   // Relationship fields: who we know on it and how it is being pursued
+  leadTypeId?: string;
   stakeholderIds?: string[];
   involvedAt?: string;
   strategicValue?: StrategicValue;
-  valueScore?: number;
   leadStaffId?: string;
   externalRef?: string;
   tagIds?: string[];

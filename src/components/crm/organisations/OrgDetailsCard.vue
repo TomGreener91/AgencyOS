@@ -56,13 +56,13 @@
   import { storeToRefs } from 'pinia';
   import { computed, type Component } from 'vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import { useSettingsStore } from '@/stores/settings.store';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useStaffStore } from '@/stores/staff.store';
   import type { Client, Staff } from '@/types';
 
   const props = defineProps<{ unit: Client }>();
   const { staffList } = storeToRefs(useStaffStore());
-  const { crm } = storeToRefs(useSettingsStore());
+  const { crm } = useCrmSettings();
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
 

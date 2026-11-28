@@ -95,12 +95,12 @@
             </template>
           </p>
           <p
-            v-for="change in eng.stageChanges ?? []"
+            v-for="change in eng.levelChanges ?? []"
             :key="change.stakeholderId"
-            class="text-xs text-indigo-700"
+            class="text-xs text-emerald-700"
           >
-            Moved {{ personName(change.stakeholderId) }} to
-            <strong>{{ stageName(change.toStageId) }}</strong>
+            Relationship with {{ personName(change.stakeholderId) }} now
+            <strong>{{ levelName(change.to) }}</strong>
           </p>
           <ul v-if="eng.links?.length" class="flex flex-wrap gap-2">
             <li v-for="link in eng.links" :key="link.id">
@@ -172,6 +172,7 @@
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ConfigItem, Engagement } from '@/types';
   import { formatDate } from '@/utils/format';
+  import { levelLabel } from '@/utils/levels';
 
   const props = withDefaults(
     defineProps<{
@@ -214,8 +215,8 @@
   };
   const unitName = (id: string): string => orgIndex.value.byId.get(id)?.name ?? 'Unknown';
   const personName = (id: string): string => stakeholderLookup.value.get(id)?.fullName ?? 'Someone';
-  const stageName = (id: string): string =>
-    configLists.lookup('journeyStages').get(id)?.name ?? 'a new stage';
+  const levelName = (level: number): string =>
+    levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
   const peopleFor = (eng: Engagement): Array<{ id?: string; name: string }> => [
     ...(eng.stakeholderIds ?? []).map((id) => ({ id, name: personName(id) })),
     ...eng.externalAttendeeNames.map((name) => ({ name })),

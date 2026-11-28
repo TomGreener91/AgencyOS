@@ -10,8 +10,9 @@ import { findDuplicateSibling, resolveInherited, wouldCreateCycle } from '@/util
 export type OrgUnitDraft = {
   name: string;
   parentId?: string;
-  unitTypeId?: string;
   relationship: OrganisationRelationship;
+  relationshipLevel?: number;
+  importanceLevel?: number;
   sectorId: string;
   marketId?: string;
   regionId?: string;
@@ -64,8 +65,9 @@ export const useOrgUnitForm = () => {
       ? {
           name: unit.name,
           parentId: unit.parentId,
-          unitTypeId: unit.unitTypeId,
           relationship: unit.relationship ?? 'external',
+          relationshipLevel: unit.relationshipLevel,
+          importanceLevel: unit.importanceLevel,
           sectorId: unit.sectorId ?? '',
           marketId: unit.marketId,
           regionId: unit.regionId,
@@ -103,6 +105,10 @@ export const useOrgUnitForm = () => {
       error.value = 'Name is required.';
       return null;
     }
+    if (draft.value.relationshipLevel === undefined || draft.value.importanceLevel === undefined) {
+      error.value = 'Choose a level of relationship and a level of importance.';
+      return null;
+    }
     const index = crmStore.orgIndex;
     const id = editing.value?.id ?? createEntityId('cl');
     if (findDuplicateSibling(name, draft.value.parentId, index, id)) {
@@ -119,8 +125,9 @@ export const useOrgUnitForm = () => {
       id,
       name,
       parentId: d.parentId,
-      unitTypeId: d.unitTypeId,
       relationship: d.parentId ? undefined : d.relationship,
+      relationshipLevel: d.relationshipLevel,
+      importanceLevel: d.importanceLevel,
       sectorId: d.sectorId,
       marketId: d.marketId,
       regionId: d.regionId,

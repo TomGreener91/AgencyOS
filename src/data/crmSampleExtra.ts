@@ -1,11 +1,5 @@
-import type {
-  Client,
-  Engagement,
-  NextStep,
-  ScoreSubject,
-  StageHistoryEntry,
-  Stakeholder,
-} from '../types';
+import type { Client, Engagement, NextStep, LevelHistoryEntry, Stakeholder } from '../types';
+import { relationshipPath, type SeedImportance, type SeedStep } from './seedLevels';
 import type { SeedPursuit } from './seedPursuits';
 
 // Additional fictional sample data so every CRM field and Insights widget has something to show.
@@ -32,7 +26,6 @@ const unit = (id: string, name: string, extra: Partial<Client>): Client => ({
 export const EXTRA_ORGANISATIONS: Client[] = [
   unit('cl_northgate', 'Northgate City Council', {
     relationship: 'external',
-    unitTypeId: 'ut_public',
     marketId: 'mkt_uk',
     regionId: 'reg_uk',
     contactEmail: 'contact@northgate.example',
@@ -50,19 +43,15 @@ export const EXTRA_ORGANISATIONS: Client[] = [
   }),
   unit('cl_northgate_highways', 'Highways & Transport', {
     parentId: 'cl_northgate',
-    unitTypeId: 'ut_department',
   }),
   unit('cl_northgate_planning', 'Planning & Regeneration', {
     parentId: 'cl_northgate',
-    unitTypeId: 'ut_department',
   }),
   unit('cl_northgate_policy', 'Local Plan Team', {
     parentId: 'cl_northgate_planning',
-    unitTypeId: 'ut_team',
   }),
   unit('cl_harbour', 'Harbour Rail Partnership', {
     relationship: 'external',
-    unitTypeId: 'ut_company',
     marketId: 'mkt_uk',
     regionId: 'reg_uk',
     contactEmail: 'partnerships@harbourrail.example',
@@ -74,7 +63,6 @@ export const EXTRA_ORGANISATIONS: Client[] = [
   }),
   unit('cl_meridian', 'Meridian Energy Group', {
     relationship: 'external',
-    unitTypeId: 'ut_company',
     marketId: 'mkt_eu',
     regionId: 'reg_uk',
     website: 'meridian-energy.example',
@@ -84,19 +72,15 @@ export const EXTRA_ORGANISATIONS: Client[] = [
   }),
   unit('cl_meridian_offshore', 'Offshore Wind', {
     parentId: 'cl_meridian',
-    unitTypeId: 'ut_division',
   }),
   unit('cl_acme_uk_digital', 'Digital & Data', {
     parentId: 'cl_acme_uk',
-    unitTypeId: 'ut_division',
   }),
   unit('cl_acme_uk_bd', 'Business Development', {
     parentId: 'cl_acme_uk',
-    unitTypeId: 'ut_department',
   }),
   unit('cl_acme_eu_ireland', 'Acme Ireland', {
     parentId: 'cl_acme',
-    unitTypeId: 'ut_company',
   }),
 ];
 
@@ -155,7 +139,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     isMainContact: true,
     ownerId: 'st_10',
     supportingOwnerIds: ['st_3'],
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'monthly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_director',
@@ -170,7 +154,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_ng_2', 'Omar Siddiqui', 'cl_northgate_policy', {
     jobTitle: 'Head of Planning Policy',
     ownerId: 'st_1',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'quarterly',
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_head',
@@ -180,7 +164,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     jobTitle: 'Chief Executive',
     isMainContact: true,
     ownerId: 'st_10',
-    journeyStageId: 'js_contacted',
+    relationshipLevel: 1,
     archetypeId: 'arc_csuite',
     leadershipLevelId: 'lvl_exec',
     tagIds: ['tag_key'],
@@ -194,7 +178,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     phone: '07700 900123',
     isMainContact: true,
     ownerId: 'st_9',
-    journeyStageId: 'js_advocate',
+    relationshipLevel: 4,
     cadence: 'monthly',
     archetypeId: 'arc_sponsor',
     leadershipLevelId: 'lvl_director',
@@ -216,7 +200,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_hr_2', 'Lucy Hart', 'cl_harbour', {
     jobTitle: 'Commercial Manager',
     ownerId: 'st_2',
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'bimonthly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_manager',
@@ -225,7 +209,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_me_1', 'Felix Brandt', 'cl_meridian_offshore', {
     jobTitle: 'Head of Offshore Development',
     ownerId: 'st_3',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'bimonthly',
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_head',
@@ -234,7 +218,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_me_2', 'Ines Moreau', 'cl_meridian', {
     jobTitle: 'Procurement Director',
     ownerId: 'st_3',
-    journeyStageId: 'js_identified',
+    relationshipLevel: 0,
     leadershipLevelId: 'lvl_director',
     marketId: 'mkt_eu',
     tagIds: ['tag_detractor'],
@@ -242,14 +226,14 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_riv_4', 'Daniel Okafor', 'cl_riverside_thames', {
     jobTitle: 'Asset Manager',
     ownerId: 'st_1',
-    journeyStageId: 'js_contacted',
+    relationshipLevel: 1,
     leadershipLevelId: 'lvl_manager',
   }),
   person('pp_acme_7', 'Priya Nair', 'cl_acme_uk_digital', {
     jobTitle: 'Head of Digital',
     isMainContact: true,
     ownerId: 'st_9',
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'monthly',
     archetypeId: 'arc_internal',
     leadershipLevelId: 'lvl_head',
@@ -258,7 +242,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     jobTitle: 'Bid Director',
     isMainContact: true,
     ownerId: 'st_10',
-    journeyStageId: 'js_advocate',
+    relationshipLevel: 4,
     cadence: 'monthly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_director',
@@ -269,7 +253,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     jobTitle: 'Country Lead, Ireland',
     isMainContact: true,
     ownerId: 'st_10',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'quarterly',
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_director',
@@ -279,14 +263,14 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   person('pp_acme_10', 'Grace Lin', 'cl_acme_uk_digital', {
     jobTitle: 'Data Lead',
     ownerId: 'st_2',
-    journeyStageId: 'js_contacted',
+    relationshipLevel: 1,
     leadershipLevelId: 'lvl_specialist',
     connections: [{ stakeholderId: 'pp_acme_7', type: 'reports_to' }],
   }),
   person('pp_acme_11', 'Marcus Webb', 'cl_acme_uk_finance', {
     jobTitle: 'Finance Director',
     ownerId: 'st_1',
-    journeyStageId: 'js_identified',
+    relationshipLevel: 0,
     leadershipLevelId: 'lvl_director',
     roleHistory: [
       {
@@ -298,82 +282,74 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
   }),
 ];
 
-// --- STAGE HISTORY (one path per person, oldest first) ---
+// --- RELATIONSHIP HISTORY (one path per person, oldest first) ---
 
-const STAGE_PATHS: Record<string, Array<[string, string]>> = {
+const STAGE_PATHS: Record<string, Array<[SeedStep, string]>> = {
   pp_ng_1: [
-    ['js_identified', '2026-09-01'],
-    ['js_contacted', '2026-09-15'],
-    ['js_met', '2026-10-06'],
-    ['js_engaged', '2026-11-03'],
+    ['identified', '2026-09-01'],
+    ['contacted', '2026-09-15'],
+    ['met', '2026-10-06'],
+    ['engaged', '2026-11-03'],
   ],
   pp_ng_2: [
-    ['js_identified', '2026-10-01'],
-    ['js_contacted', '2026-10-14'],
-    ['js_met', '2026-11-10'],
+    ['identified', '2026-10-01'],
+    ['contacted', '2026-10-14'],
+    ['met', '2026-11-10'],
   ],
   pp_ng_3: [
-    ['js_identified', '2026-11-03'],
-    ['js_contacted', '2026-11-24'],
+    ['identified', '2026-11-03'],
+    ['contacted', '2026-11-24'],
   ],
   pp_hr_1: [
-    ['js_identified', '2026-05-20'],
-    ['js_contacted', '2026-06-10'],
-    ['js_met', '2026-07-02'],
-    ['js_engaged', '2026-09-01'],
-    ['js_advocate', '2026-10-21'],
+    ['identified', '2026-05-20'],
+    ['contacted', '2026-06-10'],
+    ['met', '2026-07-02'],
+    ['engaged', '2026-09-01'],
+    ['advocate', '2026-10-21'],
   ],
   pp_hr_2: [
-    ['js_identified', '2026-09-20'],
-    ['js_contacted', '2026-10-02'],
-    ['js_met', '2026-10-16'],
-    ['js_engaged', '2026-11-19'],
+    ['identified', '2026-09-20'],
+    ['contacted', '2026-10-02'],
+    ['met', '2026-10-16'],
+    ['engaged', '2026-11-19'],
   ],
   pp_me_1: [
-    ['js_identified', '2026-10-01'],
-    ['js_contacted', '2026-10-08'],
-    ['js_met', '2026-11-05'],
+    ['identified', '2026-10-01'],
+    ['contacted', '2026-10-08'],
+    ['met', '2026-11-05'],
   ],
-  pp_me_2: [['js_identified', '2026-11-06']],
+  pp_me_2: [['identified', '2026-11-06']],
   pp_riv_4: [
-    ['js_identified', '2026-11-12'],
-    ['js_contacted', '2026-11-25'],
+    ['identified', '2026-11-12'],
+    ['contacted', '2026-11-25'],
   ],
   pp_acme_7: [
-    ['js_identified', '2026-08-15'],
-    ['js_contacted', '2026-09-02'],
-    ['js_met', '2026-09-20'],
-    ['js_engaged', '2026-10-28'],
+    ['identified', '2026-08-15'],
+    ['contacted', '2026-09-02'],
+    ['met', '2026-09-20'],
+    ['engaged', '2026-10-28'],
   ],
   pp_acme_8: [
-    ['js_identified', '2026-01-15'],
-    ['js_contacted', '2026-02-01'],
-    ['js_met', '2026-03-01'],
-    ['js_engaged', '2026-05-01'],
-    ['js_advocate', '2026-10-09'],
+    ['identified', '2026-01-15'],
+    ['contacted', '2026-02-01'],
+    ['met', '2026-03-01'],
+    ['engaged', '2026-05-01'],
+    ['advocate', '2026-10-09'],
   ],
   pp_acme_9: [
-    ['js_identified', '2026-10-05'],
-    ['js_contacted', '2026-10-20'],
-    ['js_met', '2026-11-13'],
+    ['identified', '2026-10-05'],
+    ['contacted', '2026-10-20'],
+    ['met', '2026-11-13'],
   ],
   pp_acme_10: [
-    ['js_identified', '2026-10-28'],
-    ['js_contacted', '2026-11-18'],
+    ['identified', '2026-10-28'],
+    ['contacted', '2026-11-18'],
   ],
-  pp_acme_11: [['js_identified', '2026-09-05']],
+  pp_acme_11: [['identified', '2026-09-05']],
 };
 
-export const EXTRA_STAGE_HISTORY: StageHistoryEntry[] = Object.entries(STAGE_PATHS).flatMap(
-  ([stakeholderId, path]) =>
-    path.map(([toStageId, date], i) => ({
-      id: `stg_x_${stakeholderId}_${toStageId}`,
-      stakeholderId,
-      ...(i > 0 ? { fromStageId: path[i - 1][0] } : {}),
-      toStageId,
-      changedAt: at(date),
-      changedBy: 'st_10',
-    })),
+export const EXTRA_RELATIONSHIP_HISTORY: LevelHistoryEntry[] = Object.entries(STAGE_PATHS).flatMap(
+  ([stakeholderId, path]) => relationshipPath(stakeholderId, path),
 );
 
 // --- TOUCHPOINTS ---
@@ -405,7 +381,7 @@ const tp = (
   externalAttendeeNames: [],
   stakeholderIds,
   projectIds: [],
-  stageChanges: [],
+  levelChanges: [],
   links: [],
   createdAt: at(date),
   createdBy: internalAttendeeIds[0] ?? 'st_10',
@@ -684,64 +660,44 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
   ),
 ];
 
-// --- SCORES ---
+// --- IMPORTANCE RATINGS ---
 
-const influence = (d: number, r: number, p: number, a: number): Record<string, number> => ({
-  f_decision: d,
-  f_reach: r,
-  f_pipeline: p,
-  f_advocacy: a,
-});
-
-export type ScoreInput = {
-  subject: ScoreSubject;
-  subjectId: string;
-  date: string;
-  input: { values: Record<string, number>; factorValues: Record<string, number> };
-};
-
-const personScore = (
-  subjectId: string,
-  date: string,
-  rel: number,
-  imp: number,
-  f: [number, number, number, number],
-): ScoreInput => ({
+const personScore = (subjectId: string, date: string, importance: number): SeedImportance => ({
   subject: 'stakeholder',
   subjectId,
   date,
-  input: { values: { dim_relationship: rel, dim_importance: imp }, factorValues: influence(...f) },
+  importance,
 });
 
-export const EXTRA_SCORE_INPUTS: ScoreInput[] = [
-  personScore('pp_ng_1', '2026-11-04', 3, 4, [4, 4, 4, 3]),
-  personScore('pp_ng_2', '2026-11-11', 2, 3, [3, 2, 3, 2]),
-  personScore('pp_ng_3', '2026-11-25', 1, 5, [5, 5, 3, 2]),
-  personScore('pp_hr_1', '2026-07-03', 3, 5, [5, 4, 4, 3]),
-  personScore('pp_hr_1', '2026-10-22', 5, 5, [5, 4, 5, 5]),
-  personScore('pp_hr_2', '2026-11-20', 3, 3, [3, 3, 4, 3]),
-  personScore('pp_me_1', '2026-11-06', 2, 4, [3, 3, 4, 2]),
-  personScore('pp_me_2', '2026-11-07', 1, 3, [4, 3, 2, 1]),
-  personScore('pp_acme_7', '2026-10-29', 4, 4, [4, 3, 4, 4]),
-  personScore('pp_acme_8', '2026-10-10', 5, 5, [4, 5, 5, 5]),
-  personScore('pp_acme_9', '2026-11-14', 3, 4, [4, 4, 3, 3]),
+export const EXTRA_IMPORTANCE: SeedImportance[] = [
+  personScore('pp_ng_1', '2026-11-04', 4),
+  personScore('pp_ng_2', '2026-11-11', 3),
+  personScore('pp_ng_3', '2026-11-25', 5),
+  personScore('pp_hr_1', '2026-07-03', 5),
+  personScore('pp_hr_1', '2026-10-22', 5),
+  personScore('pp_hr_2', '2026-11-20', 3),
+  personScore('pp_me_1', '2026-11-06', 4),
+  personScore('pp_me_2', '2026-11-07', 3),
+  personScore('pp_acme_7', '2026-10-29', 4),
+  personScore('pp_acme_8', '2026-10-10', 5),
+  personScore('pp_acme_9', '2026-11-14', 4),
   {
     subject: 'organisation',
     subjectId: 'cl_northgate',
     date: '2026-11-04',
-    input: { values: { dim_account: 4 }, factorValues: {} },
+    importance: 4,
   },
   {
     subject: 'organisation',
     subjectId: 'cl_harbour',
     date: '2026-10-22',
-    input: { values: { dim_account: 5 }, factorValues: {} },
+    importance: 5,
   },
   {
     subject: 'organisation',
     subjectId: 'cl_meridian',
     date: '2026-11-06',
-    input: { values: { dim_account: 3 }, factorValues: {} },
+    importance: 3,
   },
 ];
 
@@ -767,7 +723,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_northgate_highways',
     stageId: 'os_active',
     strategicValue: 'high',
-    valueScore: 4,
     estimatedValue: 180000,
     stakeholderIds: ['pp_ng_1', 'pp_ng_2'],
     involvedAt: '2026-11-03',
@@ -780,7 +735,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_ng_localplan', 'Local plan evidence support', {
     clientId: 'cl_northgate_policy',
     stageId: 'os_emerging',
-    valueScore: 3,
     estimatedValue: 45000,
     stakeholderIds: ['pp_ng_2'],
     leadStaffId: 'st_1',
@@ -791,7 +745,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_harbour',
     stageId: 'os_pursued',
     strategicValue: 'high',
-    valueScore: 5,
     estimatedValue: 320000,
     stakeholderIds: ['pp_hr_1', 'pp_hr_2'],
     involvedAt: '2026-10-21',
@@ -803,7 +756,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_me_consent', 'Offshore consenting advisory', {
     clientId: 'cl_meridian_offshore',
     stageId: 'os_target',
-    valueScore: 3,
     estimatedValue: 90000,
     stakeholderIds: ['pp_me_1'],
     leadStaffId: 'st_3',
@@ -813,7 +765,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_acme_uk_digital',
     stageId: 'os_emerging',
     strategicValue: 'high',
-    valueScore: 4,
     estimatedValue: 120000,
     stakeholderIds: ['pp_acme_7', 'pp_acme_10'],
     involvedAt: '2026-10-28',
@@ -823,7 +774,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_acme_ie', 'Ireland water framework', {
     clientId: 'cl_acme_eu_ireland',
     stageId: 'os_target',
-    valueScore: 3,
     estimatedValue: 150000,
     stakeholderIds: ['pp_acme_9'],
     leadStaffId: 'st_10',
@@ -832,7 +782,6 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_riv_mapping', 'Thames flood mapping, phase 1', {
     clientId: 'cl_riverside_thames',
     stageId: 'os_won',
-    valueScore: 3,
     estimatedValue: 60000,
     stakeholderIds: ['pp_riv_2', 'pp_riv_1'],
     involvedAt: '2026-10-16',

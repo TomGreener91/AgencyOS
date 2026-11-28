@@ -9,7 +9,7 @@
         aria-hidden="true"
       >
         <component
-          :is="getIcon(unitType?.icon ?? 'building-2')"
+          :is="getIcon(unit.parentId ? 'building' : 'building-2')"
           class="motion-icon-wiggle h-5 w-5"
         />
       </div>
@@ -26,7 +26,7 @@
       {{ unit.name }}
     </h2>
     <p class="mt-1 truncate text-xs font-medium text-slate-600">
-      {{ [unitType?.name, sectorName].filter(Boolean).join(' • ') || 'Organisation' }}
+      {{ sectorName ?? (unit.parentId ? 'Department or team' : 'Organisation') }}
     </p>
     <p
       v-if="showPath && parentPath"
@@ -66,7 +66,6 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { getIcon } from '@/constants/icons';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Client } from '@/types';
@@ -88,16 +87,10 @@
   );
 
   const router = useRouter();
-  const configLists = useConfigListsStore();
   const { sectors } = storeToRefs(useConfigStore());
   const { orgIndex } = storeToRefs(useCrmStore());
   const now = new Date();
 
-  const unitType = computed(() =>
-    props.unit.unitTypeId
-      ? configLists.lookup('organisationUnitTypes').get(props.unit.unitTypeId)
-      : undefined,
-  );
   const relationship = computed(() => resolveRelationship(props.unit.id, orgIndex.value));
   const sectorName = computed(() => {
     const { value } = resolveInherited(props.unit.id, 'sectorId', orgIndex.value);

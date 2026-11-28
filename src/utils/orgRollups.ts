@@ -4,7 +4,7 @@ import { parseLocalDate } from '@/utils/date';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { isInfluenced, projectOutcome } from '@/utils/pipeline';
 import { calculateApprovedProjectBudget } from '@/utils/project';
-import { tierKeyFor } from '@/utils/scoring';
+import { levelKey } from '@/utils/levels';
 
 export type RollupData = {
   index: OrgIndex;
@@ -12,7 +12,6 @@ export type RollupData = {
   engagements: Engagement[];
   projects: Project[];
   quotes: Quote[];
-  tierDimensionId?: string;
 };
 
 export type OrgRollup = {
@@ -23,8 +22,8 @@ export type OrgRollup = {
   influencedCount: number;
   peopleCount: number;
   mainContactIds: string[];
-  peopleByStage: Record<string, number>;
-  peopleByTier: Record<string, number>;
+  peopleByRelationship: Record<string, number>;
+  peopleByImportance: Record<string, number>;
   coverage: { covered: number; total: number } | null;
   touchpointsInPeriod: number;
   lastTouchedAt?: string;
@@ -69,11 +68,11 @@ export const computeOrgRollup = (
     (e) => unitIds.has(e.clientId) || (e.stakeholderIds ?? []).some((id) => personIds.has(id)),
   );
 
-  const peopleByStage: Record<string, number> = {};
-  const peopleByTier: Record<string, number> = {};
+  const peopleByRelationship: Record<string, number> = {};
+  const peopleByImportance: Record<string, number> = {};
   for (const person of people) {
-    bump(peopleByStage, person.journeyStageId ?? 'none');
-    bump(peopleByTier, tierKeyFor(person.latestScore, data.tierDimensionId));
+    bump(peopleByRelationship, levelKey(person.relationshipLevel));
+    bump(peopleByImportance, levelKey(person.importanceLevel));
   }
 
   let coverage: OrgRollup['coverage'] = null;
@@ -112,8 +111,8 @@ export const computeOrgRollup = (
       .filter((p) => p.isMainContact)
       .sort((a, b) => a.fullName.localeCompare(b.fullName))
       .map((p) => p.id),
-    peopleByStage,
-    peopleByTier,
+    peopleByRelationship,
+    peopleByImportance,
     coverage,
     touchpointsInPeriod: touchpoints.filter((e) => inPeriod(e.date, opts.period)).length,
     lastTouchedAt,

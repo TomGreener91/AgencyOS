@@ -13,7 +13,8 @@ export type StakeholderDraft = {
   isMainContact: boolean;
   ownerId?: string;
   supportingOwnerIds: string[];
-  journeyStageId?: string;
+  relationshipLevel?: number;
+  importanceLevel?: number;
   cadence?: ContactCadence;
   archetypeId?: string;
   leadershipLevelId?: string;
@@ -65,7 +66,8 @@ export const useStakeholderForm = () => {
           isMainContact: person.isMainContact,
           ownerId: person.ownerId,
           supportingOwnerIds: [...person.supportingOwnerIds],
-          journeyStageId: person.journeyStageId,
+          relationshipLevel: person.relationshipLevel,
+          importanceLevel: person.importanceLevel,
           cadence: person.cadence,
           archetypeId: person.archetypeId,
           leadershipLevelId: person.leadershipLevelId,
@@ -80,6 +82,8 @@ export const useStakeholderForm = () => {
   const validate = (d: StakeholderDraft): string | null => {
     if (!d.fullName.trim()) return 'Name is required.';
     if (!d.clientId) return 'Choose the organisation or department they belong to.';
+    if (d.relationshipLevel === undefined) return 'Choose a level of relationship.';
+    if (d.importanceLevel === undefined) return 'Choose a level of importance.';
     if (d.email.trim() && !EMAIL.test(d.email.trim())) return 'Enter a valid email address.';
     if (d.profileUrl.trim() && !/^https?:\/\//i.test(d.profileUrl.trim())) {
       return 'Profile link must start with http:// or https://.';
@@ -116,7 +120,8 @@ export const useStakeholderForm = () => {
       isMainContact: d.isMainContact,
       ownerId: d.ownerId,
       supportingOwnerIds: d.supportingOwnerIds,
-      journeyStageId: base?.journeyStageId,
+      relationshipLevel: d.relationshipLevel,
+      importanceLevel: d.importanceLevel,
       cadence: d.cadence,
       archetypeId: d.archetypeId,
       leadershipLevelId: d.leadershipLevelId,
@@ -131,9 +136,6 @@ export const useStakeholderForm = () => {
       if (!result.ok) {
         error.value = result.error ?? 'Unable to save.';
         return null;
-      }
-      if (d.journeyStageId && d.journeyStageId !== record.journeyStageId) {
-        await crmStore.changeStage(record.id, d.journeyStageId);
       }
       return record.id;
     } finally {

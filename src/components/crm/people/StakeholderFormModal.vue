@@ -83,13 +83,18 @@
         placeholder="Other staff…"
       />
 
-      <label :for="`${id}-stage`" class="block">
-        <span class="label-base">Journey stage</span>
-        <select :id="`${id}-stage`" v-model="draft.journeyStageId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="s in stageOptions" :key="s.id" :value="s.id">{{ s.name }}</option>
-        </select>
-      </label>
+      <LevelSelect
+        v-model="draft.relationshipLevel"
+        kind="relationship"
+        label="Level of relationship"
+        required
+      />
+      <LevelSelect
+        v-model="draft.importanceLevel"
+        kind="importance"
+        label="Level of importance"
+        required
+      />
       <label :for="`${id}-cadence`" class="block">
         <span class="label-base">Contact frequency</span>
         <select :id="`${id}-cadence`" v-model="draft.cadence" class="input-base">
@@ -170,7 +175,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, useId, watch } from 'vue';
+  import { useId, watch } from 'vue';
+  import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
@@ -195,7 +201,6 @@
 
   const listOptions = (key: ConfigListKey, keepId?: string): ConfigItem[] =>
     configLists.items(key, { keepId });
-  const stageOptions = computed(() => listOptions('journeyStages', draft.value.journeyStageId));
 
   watch(
     () => props.isOpen,

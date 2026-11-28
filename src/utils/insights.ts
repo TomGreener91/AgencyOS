@@ -1,11 +1,11 @@
 import { CONFIG_LISTS } from '@/config/configLists';
+import { LEVEL_VALUES } from '@/config/defaults';
 import type {
   ConfigItem,
   CrmSettings,
   Engagement,
+  LevelHistoryEntry,
   OrganisationRelationship,
-  ScoringModel,
-  StageHistoryEntry,
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
@@ -13,15 +13,12 @@ import { diffCalendarDays, parseLocalDate } from '@/utils/date';
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
 import { ancestorsOf, descendantIdsOf, resolveInherited } from '@/utils/orgTree';
 import { isInfluenced } from '@/utils/pipeline';
-import { dimensionsFor, mapValue, tierKeyFor } from '@/utils/scoring';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
 export type InsightsData = RollupData & {
-  stageHistory: StageHistoryEntry[];
-  journeyStages: ConfigItem[];
+  levelHistory: LevelHistoryEntry[];
   touchpointTypes: Map<string, ConfigItem>;
   settings: CrmSettings;
-  scoringModel: ScoringModel | null;
 };
 
 export type InsightsScope = {
@@ -92,7 +89,9 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     projects: data.projects.filter(
       (p) => (units ? units.has(p.clientId) : false) || involvesKept(p.stakeholderIds),
     ),
-    stageHistory: data.stageHistory.filter((h) => kept.has(h.stakeholderId)),
+    levelHistory: data.levelHistory.filter((h) =>
+      h.subjectType === 'stakeholder' ? kept.has(h.subjectId) : !units || units.has(h.subjectId),
+    ),
   };
 };
 
@@ -121,27 +120,38 @@ export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
       (e) => inRange(e.date, range) && typeFlag(data, e.typeId, 'countsAsIntroduction'),
     ).length,
     nextStepCompletion: steps.length ? completedOnTime / steps.length : null,
-    valueInfluenced: influenced.reduce((sum, p) => sum + (p.valueScore ?? 0), 0),
+    valueInfluenced: influenced.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
   };
 };
 
 /**
- * Current people per journey stage and stage-to-stage conversion of entries within the period.
+ * How many active people sit at each relationship level (index = level), and how many aren't rated yet.
  */
-export const computeFunnel = (data: InsightsData, range: Range) => {
-  const stages = data.journeyStages.filter((s) => !s.archived).sort((a, b) => a.order - b.order);
-  const people = data.stakeholders.filter((s) => !s.archived);
-  const entered = stages.map(
-    (stage) =>
-      data.stageHistory.filter((h) => h.toStageId === stage.id && inRange(h.changedAt, range))
-        .length,
-  );
-  return stages.map((stage, i) => ({
-    stageId: stage.id,
-    current: people.filter((p) => p.journeyStageId === stage.id).length,
-    enteredInPeriod: entered[i],
-    conversionFromPrevious: i === 0 || entered[i - 1] === 0 ? null : entered[i] / entered[i - 1],
-  }));
+export const relationshipSpread = (data: InsightsData): { levels: number[]; unset: number } => {
+  const levels = LEVEL_VALUES.map(() => 0);
+  let unset = 0;
+  for (const person of data.stakeholders) {
+    if (person.archived) continue;
+    const level = person.relationshipLevel;
+    if (level === undefined || levels[level] === undefined) unset += 1;
+    else levels[level] += 1;
+  }
+  return { levels, unset };
+};
+
+/**
+ * Counts people whose relationship level went up or down within the period (first ratings don't count).
+ */
+export const levelMovement = (data: InsightsData, range: Range): { up: number; down: number } => {
+  let up = 0;
+  let down = 0;
+  for (const h of data.levelHistory) {
+    if (h.subjectType !== 'stakeholder' || h.level !== 'relationship') continue;
+    if (h.from === undefined || !inRange(h.changedAt, range)) continue;
+    if (h.to > h.from) up += 1;
+    else if (h.to < h.from) down += 1;
+  }
+  return { up, down };
 };
 
 /**
@@ -217,18 +227,12 @@ export const topOrganisations = (
     now: Date;
   },
 ) => {
-  const importanceDim = dimensionsFor(data.scoringModel, 'organisation').find(
-    (d) => d.kind === 'rating',
-  );
   const units = [...data.index.byId.values()].filter(
     (u) => !u.archived && ancestorsOf(u.id, data.index).length === opts.depth,
   );
   return units
     .map((u) => {
-      if (opts.metric === 'importance') {
-        const value = importanceDim ? u.latestScore?.values[importanceDim.id] : undefined;
-        return { clientId: u.id, value };
-      }
+      if (opts.metric === 'importance') return { clientId: u.id, value: u.importanceLevel };
       const rollup = computeOrgRollup(u.id, data, { includeDescendants: true, now: opts.now });
       const value =
         opts.metric === 'revenue'
@@ -247,29 +251,19 @@ export const topOrganisations = (
 };
 
 /**
- * Plots scored people on the configured 2×2 (0–1 axes); dot opacity follows contact recency.
+ * Plots rated people with importance across and relationship up (0–1 axes); dot opacity follows contact recency.
  */
-export const mapPoints = (data: InsightsData, now: Date) => {
-  const model = data.scoringModel;
-  if (!model?.map) return [];
-  const x = model.dimensions.find((d) => d.id === model.map?.xDimensionId);
-  const y = model.dimensions.find((d) => d.id === model.map?.yDimensionId);
-  if (!x || !y) return [];
-  return data.stakeholders
+export const mapPoints = (data: InsightsData, now: Date) =>
+  data.stakeholders
     .filter((s) => !s.archived)
     .flatMap((s) => {
-      const px = mapValue(x, s.latestScore, { min: 0, max: 1 });
-      const py = mapValue(y, s.latestScore, { min: 0, max: 1 });
-      if (px === undefined || py === undefined) return [];
-      const tier = tierKeyFor(s.latestScore, data.tierDimensionId);
+      if (s.importanceLevel === undefined || s.relationshipLevel === undefined) return [];
       return [
         {
           stakeholderId: s.id,
-          x: px,
-          y: py,
-          tierId: tier === 'unscored' ? undefined : tier,
+          x: s.importanceLevel / 5,
+          y: s.relationshipLevel / 5,
           opacity: Math.max(0.15, recencyRatio(s, data.settings, now)),
         },
       ];
     });
-};

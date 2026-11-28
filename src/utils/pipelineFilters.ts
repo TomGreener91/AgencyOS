@@ -11,7 +11,7 @@ export type PipelineFilters = {
   statuses: string[];
   outcomes: string[];
   strategicValues: string[];
-  minValueScore: string;
+  leadTypeIds: string[];
   leadIds: string[];
   sectorIds: string[];
   marketIds: string[];
@@ -30,7 +30,7 @@ export const PIPELINE_FILTER_SCHEMA: FilterSchema<PipelineFilters> = {
   statuses: 'string[]',
   outcomes: 'string[]',
   strategicValues: 'string[]',
-  minValueScore: 'string',
+  leadTypeIds: 'string[]',
   leadIds: 'string[]',
   sectorIds: 'string[]',
   marketIds: 'string[]',
@@ -74,7 +74,6 @@ export const filterPipeline = (
     : null;
   const minEstimated = toNumber(f.minEstimated);
   const maxEstimated = toNumber(f.maxEstimated);
-  const minScore = toNumber(f.minValueScore);
   const q = normaliseSearchText(f.q ?? '');
   const inherited = (p: Project, field: 'sectorId' | 'marketId' | 'regionId') =>
     resolveInherited(p.clientId, field, ctx.index).value;
@@ -84,7 +83,7 @@ export const filterPipeline = (
     if (!anyOf(f.statuses, p.status)) return false;
     if (!anyOf(f.outcomes, projectOutcome(p))) return false;
     if (!anyOf(f.strategicValues, p.strategicValue)) return false;
-    if (minScore !== undefined && (p.valueScore ?? -Infinity) < minScore) return false;
+    if (!anyOf(f.leadTypeIds, p.leadTypeId)) return false;
     if (!anyOf(f.leadIds, p.leadStaffId)) return false;
     if (!anyOf(f.sectorIds, inherited(p, 'sectorId'))) return false;
     if (!anyOf(f.marketIds, inherited(p, 'marketId'))) return false;

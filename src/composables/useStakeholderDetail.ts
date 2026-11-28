@@ -58,10 +58,9 @@ export const useStakeholderDetail = (id: Ref<string>) => {
     patch({ isMainContact: !stakeholder.value?.isMainContact });
   /** Archives or restores the person; their touchpoints and history are kept. */
   const toggleArchived = (): Promise<void> => patch({ archived: !stakeholder.value?.archived });
-  /** Moves the person to another journey stage, recording stage history. */
-  const setStage = async (stageId: string): Promise<void> => {
-    if (stakeholder.value) await crmStore.changeStage(stakeholder.value.id, stageId);
-  };
+  /** Sets the person's relationship or importance level, recording the change in their history. */
+  const setLevel = (level: 'relationshipLevel' | 'importanceLevel', value: number): Promise<void> =>
+    patch({ [level]: value });
 
   return {
     stakeholder,
@@ -75,6 +74,6 @@ export const useStakeholderDetail = (id: Ref<string>) => {
     saveLinks,
     toggleMainContact,
     toggleArchived,
-    setStage,
+    setLevel,
   };
 };

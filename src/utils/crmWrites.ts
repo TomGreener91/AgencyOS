@@ -1,13 +1,12 @@
-import type { Engagement, StageHistoryEntry, Stakeholder } from '@/types';
+import type { Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
+import { planLevelHistory } from '@/utils/levels';
 
 export type CrmWriteSet = {
   engagements: Engagement[];
   deleteEngagementIds: string[];
   stakeholders: Stakeholder[];
-  stageHistory: StageHistoryEntry[];
+  levelHistory: LevelHistoryEntry[];
 };
-
-type StageMeta = { changedBy: string; now: string; newId: () => string; touchpointId?: string };
 
 /**
  * Derives a person's last-touched date and earliest open next-step due date from their touchpoints.
@@ -30,27 +29,6 @@ export const deriveStakeholderActivity = (
     ...(lastTouchpointAt ? { lastTouchpointAt } : {}),
     ...(nextStepDueAt ? { nextStepDueAt } : {}),
   };
-};
-
-/**
- * Moves a person to a new journey stage and produces the history entry; null when the stage is unchanged.
- */
-export const planStageChange = (
-  stakeholder: Stakeholder,
-  toStageId: string,
-  meta: StageMeta,
-): { stakeholder: Stakeholder; entry: StageHistoryEntry } | null => {
-  if (stakeholder.journeyStageId === toStageId) return null;
-  const entry: StageHistoryEntry = {
-    id: meta.newId(),
-    stakeholderId: stakeholder.id,
-    ...(stakeholder.journeyStageId ? { fromStageId: stakeholder.journeyStageId } : {}),
-    toStageId,
-    changedAt: meta.now,
-    changedBy: meta.changedBy,
-    ...(meta.touchpointId ? { touchpointId: meta.touchpointId } : {}),
-  };
-  return { stakeholder: { ...stakeholder, journeyStageId: toStageId }, entry };
 };
 
 const refreshActivity = (
@@ -78,7 +56,7 @@ const refreshActivity = (
 };
 
 /**
- * Plans every write for creating or editing a touchpoint: the touchpoint, new stage changes, and affected people.
+ * Plans every write for creating or editing a touchpoint: the touchpoint, relationship level changes, and affected people.
  */
 export const planTouchpointSave = (input: {
   prev?: Engagement;
@@ -91,10 +69,10 @@ export const planTouchpointSave = (input: {
 }): CrmWriteSet => {
   const { prev, stakeholders, changedBy, now, newId } = input;
   const attendees = new Set(input.next.stakeholderIds ?? []);
-  const next: Engagement = input.next.stageChanges
+  const next: Engagement = input.next.levelChanges
     ? {
         ...input.next,
-        stageChanges: input.next.stageChanges.filter((c) => attendees.has(c.stakeholderId)),
+        levelChanges: input.next.levelChanges.filter((c) => attendees.has(c.stakeholderId)),
       }
     : input.next;
   const saved: Engagement = prev
@@ -103,37 +81,43 @@ export const planTouchpointSave = (input: {
   const postList = [...input.engagements.filter((e) => e.id !== next.id), saved];
 
   const working = new Map<string, Stakeholder>();
-  const stageHistory: StageHistoryEntry[] = [];
-  const stageChanged = new Set<string>();
+  const levelHistory: LevelHistoryEntry[] = [];
+  const levelChanged = new Set<string>();
   const appliedBefore = new Set(
-    (prev?.stageChanges ?? []).map((c) => `${c.stakeholderId}:${c.toStageId}`),
+    (prev?.levelChanges ?? []).map((c) => `${c.stakeholderId}:${c.to}`),
   );
-  for (const change of next.stageChanges ?? []) {
-    if (appliedBefore.has(`${change.stakeholderId}:${change.toStageId}`)) continue;
+  for (const change of next.levelChanges ?? []) {
+    if (appliedBefore.has(`${change.stakeholderId}:${change.to}`)) continue;
     const current = working.get(change.stakeholderId) ?? stakeholders.get(change.stakeholderId);
-    if (!current) continue;
-    const planned = planStageChange(current, change.toStageId, {
-      changedBy,
-      now,
-      newId,
-      touchpointId: next.id,
-    });
-    if (!planned) continue;
-    working.set(current.id, planned.stakeholder);
-    stageHistory.push(planned.entry);
-    stageChanged.add(current.id);
+    if (!current || current.relationshipLevel === change.to) continue;
+    levelHistory.push(
+      ...planLevelHistory(
+        current,
+        { relationshipLevel: change.to },
+        {
+          subjectType: 'stakeholder',
+          subjectId: current.id,
+          changedBy,
+          now,
+          newId,
+          touchpointId: next.id,
+        },
+      ),
+    );
+    working.set(current.id, { ...current, relationshipLevel: change.to });
+    levelChanged.add(current.id);
   }
 
   const affected = new Set([
     ...(prev?.stakeholderIds ?? []),
     ...(next.stakeholderIds ?? []),
-    ...stageChanged,
+    ...levelChanged,
   ]);
   return {
     engagements: [saved],
     deleteEngagementIds: [],
-    stakeholders: refreshActivity(affected, postList, working, stakeholders, stageChanged),
-    stageHistory,
+    stakeholders: refreshActivity(affected, postList, working, stakeholders, levelChanged),
+    levelHistory,
   };
 };
 
@@ -156,7 +140,7 @@ export const planTouchpointDelete = (input: {
       input.stakeholders,
       new Set(),
     ),
-    stageHistory: [],
+    levelHistory: [],
   };
 };
 

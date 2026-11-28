@@ -83,12 +83,12 @@
         :can-complete="canEdit"
       />
       <p
-        v-for="change in engagement.stageChanges ?? []"
+        v-for="change in engagement.levelChanges ?? []"
         :key="change.stakeholderId"
-        class="text-xs text-indigo-700"
+        class="text-xs text-emerald-700"
       >
-        Moved {{ personName(change.stakeholderId) }} to
-        <strong>{{ stageName(change.toStageId) }}</strong>
+        Relationship with {{ personName(change.stakeholderId) }} now
+        <strong>{{ levelName(change.to) }}</strong>
       </p>
       <ul v-if="engagement.links?.length" class="flex flex-wrap gap-3">
         <li v-for="link in engagement.links" :key="link.id">
@@ -157,7 +157,7 @@
     update,
     saving,
     personName,
-    stageName,
+    levelName,
     staffName,
     addUpdate,
     edit,

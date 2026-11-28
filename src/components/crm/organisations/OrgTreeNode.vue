@@ -18,7 +18,7 @@
       <span v-else class="w-6" aria-hidden="true" />
 
       <component
-        :is="getIcon(unitType?.icon ?? 'building')"
+        :is="getIcon(unit.parentId ? 'building' : 'building-2')"
         class="motion-icon-pop h-4 w-4 shrink-0 text-slate-500"
         aria-hidden="true"
       />
@@ -28,9 +28,6 @@
       >
         {{ unit.name }}
       </RouterLink>
-      <span v-if="unitType" class="hidden text-xs text-slate-500 sm:inline">{{
-        unitType.name
-      }}</span>
       <AppTagIcons :tag-ids="unit.tagIds ?? []" />
       <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
 
@@ -97,22 +94,15 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import { ORGANISATION_TREE_KEY } from '@/composables/useOrganisationTree';
   import { getIcon } from '@/constants/icons';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import type { Client } from '@/types';
   import { formatRelativeDays } from '@/utils/format';
 
   const props = defineProps<{ unit: Client; depth: number }>();
 
   const tree = inject(ORGANISATION_TREE_KEY)!;
-  const configLists = useConfigListsStore();
   const now = new Date();
 
   const children = computed(() => tree.childrenOf(props.unit.id));
-  const unitType = computed(() =>
-    props.unit.unitTypeId
-      ? configLists.lookup('organisationUnitTypes').get(props.unit.unitTypeId)
-      : undefined,
-  );
   const count = computed(
     () => tree.counts.value.get(props.unit.id) ?? { people: 0, openPipeline: 0 },
   );

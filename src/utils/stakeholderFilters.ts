@@ -1,8 +1,8 @@
 import type { CrmSettings, Stakeholder } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 import type { FilterSchema } from '@/utils/filters';
+import { levelKey } from '@/utils/levels';
 import { descendantIdsOf, pathOf, resolveRelationship, type OrgIndex } from '@/utils/orgTree';
-import { isRescoreDue, tierKeyFor } from '@/utils/scoring';
 import { normaliseSearchText } from '@/utils/text';
 
 export type StakeholderFilters = {
@@ -17,12 +17,11 @@ export type StakeholderFilters = {
   regionIds: string[];
   archetypeIds: string[];
   leadershipLevelIds: string[];
-  stageIds: string[];
-  tierIds: string[];
+  relationshipLevels: string[];
+  importanceLevels: string[];
   tagIds: string[];
   overdue: boolean;
   inactive: boolean;
-  rescore: boolean;
   archived: boolean;
 };
 
@@ -38,12 +37,11 @@ export const STAKEHOLDER_FILTER_SCHEMA: FilterSchema<StakeholderFilters> = {
   regionIds: 'string[]',
   archetypeIds: 'string[]',
   leadershipLevelIds: 'string[]',
-  stageIds: 'string[]',
-  tierIds: 'string[]',
+  relationshipLevels: 'string[]',
+  importanceLevels: 'string[]',
   tagIds: 'string[]',
   overdue: 'boolean',
   inactive: 'boolean',
-  rescore: 'boolean',
   archived: 'boolean',
 };
 
@@ -53,7 +51,6 @@ export type StakeholderFilterContext = {
   index: OrgIndex;
   settings: CrmSettings;
   now: Date;
-  tierDimensionId?: string;
 };
 
 const anyOf = (wanted: string[] | undefined, value: string | undefined): boolean =>
@@ -89,13 +86,11 @@ export const filterStakeholders = (
     if (!anyOf(f.regionIds, s.regionId)) return false;
     if (!anyOf(f.archetypeIds, s.archetypeId)) return false;
     if (!anyOf(f.leadershipLevelIds, s.leadershipLevelId)) return false;
-    if (!anyOf(f.stageIds, s.journeyStageId)) return false;
-    if (!anyOf(f.tierIds, tierKeyFor(s.latestScore, ctx.tierDimensionId))) return false;
+    if (!anyOf(f.relationshipLevels, levelKey(s.relationshipLevel))) return false;
+    if (!anyOf(f.importanceLevels, levelKey(s.importanceLevel))) return false;
     if (!overlaps(f.tagIds, s.tagIds)) return false;
     if (f.overdue && !isOverdue(s.nextStepDueAt, ctx.now)) return false;
     if (f.inactive && !isInactive(s, ctx.settings, ctx.now)) return false;
-    if (f.rescore && !isRescoreDue(s.latestScore, ctx.settings.rescoreAfterDays, ctx.now))
-      return false;
     if (q) {
       const haystack = normaliseSearchText(
         [s.fullName, s.jobTitle, s.email, pathOf(s.clientId, ctx.index)].filter(Boolean).join(' '),

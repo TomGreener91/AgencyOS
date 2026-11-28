@@ -4,7 +4,7 @@ import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
-import { useSettingsStore } from '@/stores/settings.store';
+import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import type { OrganisationRelationship } from '@/types';
 import { isOverdue } from '@/utils/cadence';
 import { organisationCover, peopleCover } from '@/utils/cover';
@@ -13,10 +13,11 @@ import type { FilterSchema } from '@/utils/filters';
 import {
   activityByMarket,
   activityByStaff,
-  computeFunnel,
   computeKpis,
+  levelMovement,
   mapPoints,
   medianDaysToFirstMeeting,
+  relationshipSpread,
   scopeInsightsData,
   topOrganisations,
   type InsightsData,
@@ -64,8 +65,7 @@ export type OverdueAction = {
 export const useCrmInsights = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { stageHistory } = storeToRefs(crmStore);
-  const { crm, scoringModel } = storeToRefs(useSettingsStore());
+  const { levelHistory } = storeToRefs(crmStore);
   const rollupData = useCrmRollupData();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(SCHEMA, DEFAULTS);
 
@@ -85,11 +85,9 @@ export const useCrmInsights = () => {
     scopeInsightsData(
       {
         ...rollupData.value,
-        stageHistory: stageHistory.value,
-        journeyStages: configLists.items('journeyStages'),
+        levelHistory: levelHistory.value,
         touchpointTypes: configLists.lookup('touchpointTypes'),
-        settings: crm.value,
-        scoringModel: scoringModel.value,
+        settings: DEFAULT_CRM_SETTINGS,
       },
       {
         scope: filters.value.scope,
@@ -104,7 +102,8 @@ export const useCrmInsights = () => {
   );
 
   const kpis = computed(() => computeKpis(data.value, range.value, now));
-  const funnel = computed(() => computeFunnel(data.value, range.value));
+  const spread = computed(() => relationshipSpread(data.value));
+  const movement = computed(() => levelMovement(data.value, range.value));
   const points = computed(() => mapPoints(data.value, now));
   const medianDays = computed(() => medianDaysToFirstMeeting(data.value));
   const byStaff = computed(() => activityByStaff(data.value, range.value));
@@ -139,7 +138,9 @@ export const useCrmInsights = () => {
     ].sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
   );
 
-  const coverPeople = computed(() => peopleCover(data.value.stakeholders, crm.value, now));
+  const coverPeople = computed(() =>
+    peopleCover(data.value.stakeholders, DEFAULT_CRM_SETTINGS, now),
+  );
   const coverOrganisations = computed(() =>
     organisationCover(
       rollupData.value.index,
@@ -152,7 +153,7 @@ export const useCrmInsights = () => {
         marketIds: filters.value.marketIds,
         sectorIds: filters.value.sectorIds,
       },
-      crm.value,
+      DEFAULT_CRM_SETTINGS,
       now,
     ),
   );
@@ -168,7 +169,8 @@ export const useCrmInsights = () => {
     clearAll,
     period,
     kpis,
-    funnel,
+    spread,
+    movement,
     points,
     medianDays,
     byStaff,

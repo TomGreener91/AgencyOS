@@ -21,7 +21,6 @@ import {
   clientUpdate,
   DELETE_FIELD,
   projectRelationshipUpdate,
-  scoreWrites,
   stakeholderActivityUpdate,
   stakeholderProfileUpdate,
   type UpdatePayload,
@@ -38,6 +37,7 @@ import type {
   ConfigItem,
   ConfigListKey,
   Engagement,
+  LevelHistoryEntry,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -49,15 +49,10 @@ import type {
   Quote,
   QuoteTemplate,
   Region,
-  ScoreSnapshot,
-  ScoreSubject,
   Sector,
-  SettingsDocKey,
-  SettingsDocs,
   Staff,
   StaffHistory,
   StaffRole,
-  StageHistoryEntry,
   Stakeholder,
   Team,
   Timesheet,
@@ -158,6 +153,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'clients',
       'engagements',
       'stakeholders',
+      'levelHistory',
       'opportunities',
       'staff',
       'projects',
@@ -184,6 +180,8 @@ export class FirebaseDataProvider implements IDataProvider {
       'permissions',
       'roles',
       ...CONFIG_LIST_KEYS,
+      'organisationUnitTypes',
+      'journeyStages',
       'settings',
     ];
     const deepCollections = [
@@ -389,61 +387,21 @@ export class FirebaseDataProvider implements IDataProvider {
     );
   }
 
-  private scoreCollection(subject: ScoreSubject): string {
-    return subject === 'stakeholder' ? 'stakeholders' : 'clients';
-  }
-
   /**
-   * Lists the score history of a person or organisation, newest first.
+   * Lists every recorded relationship and importance level change.
    */
-  async getScores(subject: ScoreSubject, subjectId: string): Promise<ScoreSnapshot[]> {
-    const coll = this.scoreCollection(subject);
+  async getLevelHistory(): Promise<LevelHistoryEntry[]> {
     return this.handleCommand(
-      getDocs(collection(db, coll, subjectId, 'scores')).then((s) =>
-        s.docs
-          .map((d) => d.data() as ScoreSnapshot)
-          .sort((a, b) => b.scoredAt.localeCompare(a.scoredAt)),
+      getDocs(collection(db, 'levelHistory')).then((s) =>
+        s.docs.map((d) => d.data() as LevelHistoryEntry),
       ),
       'list',
-      `${coll}/${subjectId}/scores`,
+      'levelHistory',
     );
   }
 
   /**
-   * Appends a score snapshot and stores it as the subject's latest score in one batch.
-   */
-  async addScore(subject: ScoreSubject, subjectId: string, snapshot: ScoreSnapshot): Promise<void> {
-    const ops = scoreWrites(subject, subjectId, snapshot).map<BatchOp>((write) => {
-      const [coll, id, ...rest] = write.path;
-      return {
-        type: 'set',
-        ref: doc(db, coll, id, ...rest),
-        data: this.sanitizeRecord(write.data),
-        ...(write.mergeFields ? { mergeFields: write.mergeFields } : {}),
-      };
-    });
-    await this.handleCommand(
-      this.commitChunkedOps(ops),
-      'score',
-      `${this.scoreCollection(subject)}/${subjectId}`,
-    );
-  }
-
-  /**
-   * Lists journey stage history across every stakeholder.
-   */
-  async getAllStageHistory(): Promise<StageHistoryEntry[]> {
-    return this.handleCommand(
-      getDocs(collectionGroup(db, 'stageHistory')).then((s) =>
-        s.docs.map((d) => d.data() as StageHistoryEntry),
-      ),
-      'list',
-      'stageHistory',
-    );
-  }
-
-  /**
-   * Writes a planned CRM change (touchpoints, deletions, people, stage history) in one batch.
+   * Writes a planned CRM change (touchpoints, deletions, people, level history) in one batch.
    */
   async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
     const ops: BatchOp[] = [
@@ -461,9 +419,9 @@ export class FirebaseDataProvider implements IDataProvider {
         ref: doc(db, 'stakeholders', s.id),
         data: this.toFirestoreUpdate(stakeholderActivityUpdate(s)),
       })),
-      ...set.stageHistory.map<BatchOp>((entry) => ({
+      ...set.levelHistory.map<BatchOp>((entry) => ({
         type: 'set',
-        ref: doc(db, 'stakeholders', entry.stakeholderId, 'stageHistory', entry.id),
+        ref: doc(db, 'levelHistory', entry.id),
         data: this.sanitizeRecord(entry),
       })),
     ];
@@ -1476,30 +1434,6 @@ export class FirebaseDataProvider implements IDataProvider {
     await this.handleCommand(this.commitChunkedOps(ops), 'reorder', `configurations/master/${key}`);
   }
 
-  /**
-   * Reads a workspace settings document, if it exists.
-   */
-  async getSettingsDoc<K extends SettingsDocKey>(key: K): Promise<SettingsDocs[K] | undefined> {
-    return this.handleCommand(
-      getDoc(doc(db, 'configurations', 'master', 'settings', key)).then((d) =>
-        d.exists() ? (d.data() as SettingsDocs[K]) : undefined,
-      ),
-      'get',
-      `configurations/master/settings/${key}`,
-    );
-  }
-
-  /**
-   * Overwrites a workspace settings document.
-   */
-  async saveSettingsDoc<K extends SettingsDocKey>(key: K, value: SettingsDocs[K]): Promise<void> {
-    await this.handleCommand(
-      setDoc(doc(db, 'configurations', 'master', 'settings', key), this.sanitizeRecord(value)),
-      'save',
-      `configurations/master/settings/${key}`,
-    );
-  }
-
   // --- Roles ---
 
   /**
@@ -1661,22 +1595,7 @@ export class FirebaseDataProvider implements IDataProvider {
     addSimpleCollection('engagements', data.ENGAGEMENTS);
     addSimpleCollection('stakeholders', data.STAKEHOLDERS);
 
-    for (const entry of data.STAGE_HISTORY ?? []) {
-      ops.push({
-        type: 'set',
-        ref: doc(db, 'stakeholders', entry.stakeholderId, 'stageHistory', entry.id),
-        data: this.sanitizeRecord(entry),
-      });
-    }
-
-    for (const score of data.SCORES ?? []) {
-      const coll = this.scoreCollection(score.subject);
-      ops.push({
-        type: 'set',
-        ref: doc(db, coll, score.subjectId, 'scores', score.snapshot.id),
-        data: this.sanitizeRecord(score.snapshot),
-      });
-    }
+    addSimpleCollection('levelHistory', data.LEVEL_HISTORY);
     addSimpleCollection('projects', data.PROJECTS);
     addSimpleCollection('allocations', data.ALLOCATIONS);
     addSimpleCollection('quoteTemplates', data.QUOTE_TEMPLATES);
@@ -1747,15 +1666,6 @@ export class FirebaseDataProvider implements IDataProvider {
           data: this.sanitizeRecord(item),
         });
       }
-    }
-
-    for (const [key, value] of Object.entries(data.SETTINGS ?? {})) {
-      if (!value) continue;
-      ops.push({
-        type: 'set',
-        ref: doc(db, 'configurations', 'master', 'settings', key),
-        data: this.sanitizeRecord(value),
-      });
     }
 
     if (data.QUOTES) {

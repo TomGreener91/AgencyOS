@@ -1,10 +1,9 @@
-import { DEFAULT_CRM_SETTINGS } from '../config/defaults';
 import {
   EXTRA_ENGAGEMENTS,
   EXTRA_PURSUITS,
   EXTRA_ORGANISATIONS,
-  EXTRA_SCORE_INPUTS,
-  EXTRA_STAGE_HISTORY,
+  EXTRA_IMPORTANCE,
+  EXTRA_RELATIONSHIP_HISTORY,
   EXTRA_STAKEHOLDERS,
   ORGANISATION_DETAILS,
 } from './crmSampleExtra';
@@ -13,16 +12,19 @@ import type {
   ConfigItem,
   ConfigListKey,
   Engagement,
+  LevelHistoryEntry,
   Project,
-  ScoreSnapshot,
-  ScoreSubject,
-  ScoringModel,
-  SettingsDocs,
-  StageHistoryEntry,
   Stakeholder,
 } from '../types';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
-import { buildScoreSnapshot } from '../utils/scoring';
+import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
+import {
+  importanceHistory,
+  latestLevels,
+  STEP_LEVEL,
+  type SeedImportance,
+  type SeedStep,
+} from './seedLevels';
 import { pursuitProject, pursuitRelationship, type SeedPursuit } from './seedPursuits';
 
 // Fictional example data only. Every organisation and person below is invented.
@@ -45,14 +47,6 @@ const item = (
 });
 
 export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
-  organisationUnitTypes: [
-    item('ut_group', 'Group', 1, { icon: 'network' }),
-    item('ut_company', 'Company', 2, { icon: 'building-2' }),
-    item('ut_public', 'Public body', 3, { icon: 'landmark' }),
-    item('ut_division', 'Division', 4, { icon: 'layers' }),
-    item('ut_department', 'Department', 5, { icon: 'building' }),
-    item('ut_team', 'Team', 6, { icon: 'users' }),
-  ],
   markets: [
     item('mkt_uk', 'United Kingdom', 1),
     item('mkt_ie', 'Ireland', 2),
@@ -99,18 +93,25 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     item('tpt_email', 'Email', 5, { icon: 'mail', color: 'gray' }),
     item('tpt_followup', 'Follow-up', 6, { icon: 'message-square', color: 'amber' }),
   ],
-  journeyStages: [
-    item('js_identified', 'Identified', 1, { color: 'gray', description: 'We know who they are.' }),
-    item('js_contacted', 'Contacted', 2, { color: 'blue', description: 'First contact made.' }),
-    item('js_met', 'Met', 3, { color: 'cyan', description: 'We have met at least once.' }),
-    item('js_engaged', 'Engaged', 4, {
-      color: 'indigo',
-      description: 'More than one meaningful conversation.',
-    }),
-    item('js_advocate', 'Advocate', 5, {
-      color: 'emerald',
-      description: 'Introduces us or brings work.',
-    }),
+  relationshipLevels: [
+    item('rl_0', 'None', 0),
+    item('rl_1', 'Limited', 1),
+    item('rl_2', 'Reasonable', 2),
+    item('rl_3', 'Good', 3),
+    item('rl_4', 'Excellent', 4),
+    item('rl_5', 'Trusted Advisor', 5),
+  ],
+  importanceLevels: [
+    item('il_0', 'None', 0),
+    item('il_1', 'Little', 1),
+    item('il_2', 'Some', 2),
+    item('il_3', 'Significant', 3),
+    item('il_4', 'High', 4),
+    item('il_5', 'Crucial', 5),
+  ],
+  leadTypes: [
+    item('lt_lead', 'Lead', 1, { description: 'Came to us, or identified but not yet chased.' }),
+    item('lt_pursuit', 'Pursuit', 2, { description: 'Actively chased through our relationships.' }),
   ],
   playbookSections: [
     item('pb_background', 'Background', 1, {
@@ -210,106 +211,6 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
   ],
 };
 
-// --- SCORING MODEL ---
-
-const ZERO_TO_FIVE = { min: 0, max: 5 };
-
-export const SCORING_MODEL: ScoringModel = {
-  dimensions: [
-    {
-      id: 'dim_relationship',
-      kind: 'rating',
-      name: 'Relationship level',
-      appliesTo: ['stakeholder'],
-      scale: {
-        ...ZERO_TO_FIVE,
-        labels: {
-          0: 'None',
-          1: 'Limited',
-          2: 'Reasonable',
-          3: 'Good',
-          4: 'Excellent',
-          5: 'Trusted advisor',
-        },
-      },
-      color: 'green',
-    },
-    {
-      id: 'dim_importance',
-      kind: 'rating',
-      name: 'Importance',
-      appliesTo: ['stakeholder'],
-      scale: {
-        ...ZERO_TO_FIVE,
-        labels: { 0: 'None', 1: 'Little', 2: 'Some', 3: 'Significant', 4: 'High', 5: 'Crucial' },
-      },
-      color: 'blue',
-    },
-    {
-      id: 'dim_influence',
-      kind: 'composite',
-      name: 'Influence',
-      description: 'Scored by the relationship owner and reviewed monthly.',
-      appliesTo: ['stakeholder'],
-      factors: [
-        {
-          id: 'f_decision',
-          name: 'Decision power',
-          lowLabel: 'No say in budgets or bids',
-          highLabel: 'Signs off work or chooses partners',
-        },
-        {
-          id: 'f_reach',
-          name: 'Reach',
-          lowLabel: 'Works within one team',
-          highLabel: 'Connects sectors, markets or the C-suite',
-        },
-        {
-          id: 'f_pipeline',
-          name: 'Pipeline access',
-          lowLabel: 'No linked opportunities',
-          highLabel: 'Linked to high-value live or future bids',
-        },
-        {
-          id: 'f_advocacy',
-          name: 'Advocacy',
-          lowLabel: 'Unaware of us',
-          highLabel: 'Brings us in unprompted',
-        },
-      ],
-      factorScale: { min: 1, max: 5, labels: { 1: 'Low', 3: 'Medium', 5: 'High' } },
-      tiers: [
-        { id: 'tier_1', name: 'Tier 1', minTotal: 16, color: 'indigo' },
-        { id: 'tier_2', name: 'Tier 2', minTotal: 11, color: 'amber' },
-        { id: 'tier_3', name: 'Tier 3', minTotal: 4, color: 'cyan' },
-      ],
-      color: 'purple',
-    },
-    {
-      id: 'dim_account',
-      kind: 'rating',
-      name: 'Account importance',
-      appliesTo: ['organisation'],
-      scale: {
-        ...ZERO_TO_FIVE,
-        labels: { 0: 'None', 1: 'Low', 2: 'Some', 3: 'Significant', 4: 'High', 5: 'Strategic' },
-      },
-      color: 'indigo',
-    },
-  ],
-  map: {
-    xDimensionId: 'dim_relationship',
-    yDimensionId: 'dim_influence',
-    quadrantLabels: ['Develop', 'Prioritise', 'Monitor', 'Maintain'],
-  },
-  opportunityValueScale: { ...ZERO_TO_FIVE, labels: { 0: 'None', 3: 'Medium', 5: 'Exceptional' } },
-};
-
-export const SETTINGS: Partial<SettingsDocs> = {
-  crm: { ...DEFAULT_CRM_SETTINGS },
-  scoringModel: SCORING_MODEL,
-};
-
 // --- ORGANISATION TREE ---
 
 const unit = (id: string, name: string, extra: Partial<Client>): Client => ({
@@ -329,41 +230,34 @@ const CORE_ORGANISATIONS: Client[] = [
   // Internal group
   unit('cl_acme', 'Acme Group', {
     relationship: 'internal',
-    unitTypeId: 'ut_group',
     ownerIds: ['st_10'],
   }),
   unit('cl_acme_uk', 'Acme UK', {
     parentId: 'cl_acme',
-    unitTypeId: 'ut_company',
     marketId: 'mkt_uk',
     regionId: 'reg_uk',
     ownerIds: ['st_10'],
   }),
-  unit('cl_acme_uk_water', 'Water', { parentId: 'cl_acme_uk', unitTypeId: 'ut_division' }),
+  unit('cl_acme_uk_water', 'Water', { parentId: 'cl_acme_uk' }),
   unit('cl_acme_uk_flood', 'Flood Resilience', {
     parentId: 'cl_acme_uk_water',
-    unitTypeId: 'ut_department',
   }),
-  unit('cl_acme_uk_wfin', 'Finance', { parentId: 'cl_acme_uk_water', unitTypeId: 'ut_department' }),
-  unit('cl_acme_uk_transport', 'Transport', { parentId: 'cl_acme_uk', unitTypeId: 'ut_division' }),
+  unit('cl_acme_uk_wfin', 'Finance', { parentId: 'cl_acme_uk_water' }),
+  unit('cl_acme_uk_transport', 'Transport', { parentId: 'cl_acme_uk' }),
   unit('cl_acme_uk_rail', 'Rail', {
     parentId: 'cl_acme_uk_transport',
-    unitTypeId: 'ut_department',
   }),
-  unit('cl_acme_uk_finance', 'Finance', { parentId: 'cl_acme_uk', unitTypeId: 'ut_department' }),
+  unit('cl_acme_uk_finance', 'Finance', { parentId: 'cl_acme_uk' }),
   unit('cl_acme_eu', 'Acme Europe', {
     parentId: 'cl_acme',
-    unitTypeId: 'ut_company',
     marketId: 'mkt_eu',
   }),
   unit('cl_acme_eu_energy', 'Energy Transition', {
     parentId: 'cl_acme_eu',
-    unitTypeId: 'ut_division',
   }),
   // External organisations
   unit('cl_riverside', 'Riverside Water Authority', {
     relationship: 'external',
-    unitTypeId: 'ut_public',
     marketId: 'mkt_uk',
     regionId: 'reg_uk',
     contactEmail: 'enquiries@riverside.example',
@@ -371,15 +265,12 @@ const CORE_ORGANISATIONS: Client[] = [
   }),
   unit('cl_riverside_flood', 'Flood & Coastal Risk', {
     parentId: 'cl_riverside',
-    unitTypeId: 'ut_department',
   }),
   unit('cl_riverside_thames', 'Thames Area', {
     parentId: 'cl_riverside_flood',
-    unitTypeId: 'ut_team',
   }),
   unit('cl_riverside_corp', 'Corporate Services', {
     parentId: 'cl_riverside',
-    unitTypeId: 'ut_department',
     tagIds: ['tag_restricted'],
   }),
 ];
@@ -420,7 +311,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     email: 'alex.morgan@techcorp.example',
     isMainContact: true,
     ownerId: 'st_9',
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'monthly',
     archetypeId: 'arc_csuite',
     leadershipLevelId: 'lvl_exec',
@@ -432,7 +323,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     email: 'jordan.blake@retailgiant.example',
     isMainContact: true,
     ownerId: 'st_10',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'quarterly',
     leadershipLevelId: 'lvl_exec',
     sectorIds: ['sec_retail'],
@@ -442,7 +333,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     email: 'priya.shah@medicare.example',
     isMainContact: true,
     ownerId: 'st_1',
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'bimonthly',
     leadershipLevelId: 'lvl_head',
     sectorIds: ['sec_health'],
@@ -450,7 +341,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_vel_1', 'Sam Carter', 'cl_auto', {
     jobTitle: 'Chief Marketing Officer',
     ownerId: 'st_9',
-    journeyStageId: 'js_contacted',
+    relationshipLevel: 1,
     cadence: 'monthly',
     leadershipLevelId: 'lvl_exec',
   }),
@@ -459,7 +350,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     isMainContact: true,
     ownerId: 'st_9',
     supportingOwnerIds: ['st_1'],
-    journeyStageId: 'js_advocate',
+    relationshipLevel: 4,
     cadence: 'monthly',
     archetypeId: 'arc_sponsor',
     leadershipLevelId: 'lvl_director',
@@ -474,7 +365,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_riv_2', 'Chris Patel', 'cl_riverside_thames', {
     jobTitle: 'Area Manager',
     ownerId: 'st_1',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'quarterly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_manager',
@@ -483,7 +374,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_riv_3', 'Taylor Nguyen', 'cl_riverside_corp', {
     jobTitle: 'Head of Procurement',
     ownerId: 'st_10',
-    journeyStageId: 'js_identified',
+    relationshipLevel: 0,
     leadershipLevelId: 'lvl_head',
     tagIds: ['tag_detractor'],
   }),
@@ -491,7 +382,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     jobTitle: 'Managing Director',
     isMainContact: true,
     ownerId: 'st_10',
-    journeyStageId: 'js_advocate',
+    relationshipLevel: 4,
     cadence: 'monthly',
     archetypeId: 'arc_internal',
     leadershipLevelId: 'lvl_exec',
@@ -500,7 +391,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_acme_2', 'Robin Hale', 'cl_acme_uk_flood', {
     jobTitle: 'Head of Flood Resilience',
     ownerId: 'st_9',
-    journeyStageId: 'js_engaged',
+    relationshipLevel: 3,
     cadence: 'quarterly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_head',
@@ -509,13 +400,13 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_acme_3', 'Casey Ward', 'cl_acme_uk_wfin', {
     jobTitle: 'Finance Business Partner',
     ownerId: 'st_1',
-    journeyStageId: 'js_contacted',
+    relationshipLevel: 1,
     leadershipLevelId: 'lvl_specialist',
   }),
   person('pp_acme_4', 'Drew Kim', 'cl_acme_uk_rail', {
     jobTitle: 'Rail Programme Lead',
     ownerId: 'st_9',
-    journeyStageId: 'js_met',
+    relationshipLevel: 2,
     cadence: 'bimonthly',
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_manager',
@@ -523,7 +414,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   person('pp_acme_5', 'Avery Stone', 'cl_acme_eu_energy', {
     jobTitle: 'Energy Transition Director',
     ownerId: 'st_10',
-    journeyStageId: 'js_identified',
+    relationshipLevel: 0,
     leadershipLevelId: 'lvl_director',
     marketId: 'mkt_eu',
   }),
@@ -563,7 +454,7 @@ const touchpoint = (
   externalAttendeeNames: [],
   stakeholderIds: [],
   projectIds: [],
-  stageChanges: [],
+  levelChanges: [],
   links: [],
   createdAt: at(date),
   createdBy: extra.internalAttendeeIds?.[0] ?? 'st_10',
@@ -592,9 +483,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
     notes: 'Prospecting for the EV launch campaign.',
     internalAttendeeIds: ['st_9'],
     stakeholderIds: ['pp_vel_1'],
-    stageChanges: [
-      { stakeholderId: 'pp_vel_1', fromStageId: 'js_identified', toStageId: 'js_contacted' },
-    ],
+    levelChanges: [{ stakeholderId: 'pp_vel_1', from: 0, to: 1 }],
   }),
   touchpoint('eng_retail_1', '2026-06-11', 'tpt_meeting', 'cl_retail', 'Loyalty programme review', {
     internalAttendeeIds: ['st_10'],
@@ -614,15 +503,13 @@ const CORE_ENGAGEMENTS: Engagement[] = [
     {
       internalAttendeeIds: ['st_9'],
       stakeholderIds: ['pp_riv_1'],
-      stageChanges: [
-        { stakeholderId: 'pp_riv_1', fromStageId: 'js_identified', toStageId: 'js_contacted' },
-      ],
+      levelChanges: [{ stakeholderId: 'pp_riv_1', from: 0, to: 1 }],
     },
   ),
   touchpoint('eng_riv_2', '2026-09-24', 'tpt_meeting', 'cl_riverside_flood', 'First meeting', {
     internalAttendeeIds: ['st_9', 'st_1'],
     stakeholderIds: ['pp_riv_1'],
-    stageChanges: [{ stakeholderId: 'pp_riv_1', fromStageId: 'js_contacted', toStageId: 'js_met' }],
+    levelChanges: [{ stakeholderId: 'pp_riv_1', from: 1, to: 2 }],
   }),
   touchpoint('eng_acme_1', '2026-10-02', 'tpt_meeting', 'cl_acme_uk', 'Quarterly catch-up', {
     internalAttendeeIds: ['st_10'],
@@ -637,9 +524,9 @@ const CORE_ENGAGEMENTS: Engagement[] = [
     {
       internalAttendeeIds: ['st_9', 'st_1'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
-      stageChanges: [
-        { stakeholderId: 'pp_riv_1', fromStageId: 'js_met', toStageId: 'js_engaged' },
-        { stakeholderId: 'pp_riv_2', fromStageId: 'js_identified', toStageId: 'js_met' },
+      levelChanges: [
+        { stakeholderId: 'pp_riv_1', from: 2, to: 3 },
+        { stakeholderId: 'pp_riv_2', from: 0, to: 2 },
       ],
     },
   ),
@@ -664,9 +551,7 @@ const CORE_ENGAGEMENTS: Engagement[] = [
       internalAttendeeIds: ['st_9'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
       projectIds: ['opp_riv_resilience'],
-      stageChanges: [
-        { stakeholderId: 'pp_riv_1', fromStageId: 'js_engaged', toStageId: 'js_advocate' },
-      ],
+      levelChanges: [{ stakeholderId: 'pp_riv_1', from: 3, to: 4 }],
       nextStep: {
         text: 'Send the flood resilience case study',
         dueDate: '2026-11-20',
@@ -684,195 +569,157 @@ const CORE_ENGAGEMENTS: Engagement[] = [
 
 export const ENGAGEMENTS: Engagement[] = [...CORE_ENGAGEMENTS, ...EXTRA_ENGAGEMENTS];
 
-// --- STAGE HISTORY ---
+// --- LEVEL HISTORY ---
 
 const manualStage = (
   stakeholderId: string,
   date: string,
-  toStageId: string,
-  fromStageId?: string,
-): StageHistoryEntry => ({
-  id: `stg_${stakeholderId}_${toStageId}`,
-  stakeholderId,
-  ...(fromStageId ? { fromStageId } : {}),
-  toStageId,
+  to: SeedStep,
+  from?: SeedStep,
+): LevelHistoryEntry => ({
+  id: `lvl_${stakeholderId}_${to}`,
+  subjectType: 'stakeholder',
+  subjectId: stakeholderId,
+  level: 'relationship',
+  ...(from ? { from: STEP_LEVEL[from] } : {}),
+  to: STEP_LEVEL[to],
   changedAt: at(date),
   changedBy: 'st_10',
 });
 
-const fromTouchpoints: StageHistoryEntry[] = ENGAGEMENTS.flatMap((e) =>
-  (e.stageChanges ?? []).map((change) => ({
-    id: `stg_${e.id}_${change.stakeholderId}`,
-    stakeholderId: change.stakeholderId,
-    ...(change.fromStageId ? { fromStageId: change.fromStageId } : {}),
-    toStageId: change.toStageId,
+const fromTouchpoints: LevelHistoryEntry[] = ENGAGEMENTS.flatMap((e) =>
+  (e.levelChanges ?? []).map((change) => ({
+    id: `lvl_${e.id}_${change.stakeholderId}`,
+    subjectType: 'stakeholder' as const,
+    subjectId: change.stakeholderId,
+    level: 'relationship' as const,
+    ...(change.from !== undefined ? { from: change.from } : {}),
+    to: change.to,
     changedAt: at(e.date),
     changedBy: e.createdBy ?? 'st_10',
     touchpointId: e.id,
   })),
 );
 
-export const STAGE_HISTORY: StageHistoryEntry[] = [
-  ...CORE_STAKEHOLDERS.filter((s) => s.journeyStageId).map((s) =>
-    manualStage(s.id, '2026-01-05', 'js_identified'),
+const RELATIONSHIP_HISTORY: LevelHistoryEntry[] = [
+  ...CORE_STAKEHOLDERS.filter((s) => s.relationshipLevel !== undefined).map((s) =>
+    manualStage(s.id, '2026-01-05', 'identified'),
   ),
-  manualStage('pp_cc_1', '2026-03-01', 'js_met', 'js_identified'),
-  manualStage('pp_cc_1', '2026-04-14', 'js_engaged', 'js_met'),
-  manualStage('pp_cc_2', '2026-06-11', 'js_met', 'js_identified'),
-  manualStage('pp_cc_3', '2026-03-15', 'js_met', 'js_identified'),
-  manualStage('pp_cc_3', '2026-04-28', 'js_engaged', 'js_met'),
-  manualStage('pp_acme_1', '2026-02-10', 'js_engaged', 'js_identified'),
-  manualStage('pp_acme_1', '2026-10-02', 'js_advocate', 'js_engaged'),
-  manualStage('pp_acme_2', '2026-11-18', 'js_engaged', 'js_identified'),
-  manualStage('pp_acme_3', '2026-07-01', 'js_contacted', 'js_identified'),
-  manualStage('pp_acme_4', '2026-08-20', 'js_met', 'js_identified'),
-  ...EXTRA_STAGE_HISTORY,
+  manualStage('pp_cc_1', '2026-03-01', 'met', 'identified'),
+  manualStage('pp_cc_1', '2026-04-14', 'engaged', 'met'),
+  manualStage('pp_cc_2', '2026-06-11', 'met', 'identified'),
+  manualStage('pp_cc_3', '2026-03-15', 'met', 'identified'),
+  manualStage('pp_cc_3', '2026-04-28', 'engaged', 'met'),
+  manualStage('pp_acme_1', '2026-02-10', 'engaged', 'identified'),
+  manualStage('pp_acme_1', '2026-10-02', 'advocate', 'engaged'),
+  manualStage('pp_acme_2', '2026-11-18', 'engaged', 'identified'),
+  manualStage('pp_acme_3', '2026-07-01', 'contacted', 'identified'),
+  manualStage('pp_acme_4', '2026-08-20', 'met', 'identified'),
+  ...EXTRA_RELATIONSHIP_HISTORY,
   ...fromTouchpoints,
 ];
 
-// --- SCORES ---
+// --- IMPORTANCE RATINGS ---
 
-type ScoreInput = { values: Record<string, number>; factorValues: Record<string, number> };
-
-const influence = (d: number, r: number, p: number, a: number): Record<string, number> => ({
-  f_decision: d,
-  f_reach: r,
-  f_pipeline: p,
-  f_advocacy: a,
-});
-
-const scoreInputs: Array<{
-  subject: ScoreSubject;
-  subjectId: string;
-  date: string;
-  input: ScoreInput;
-}> = [
+const CORE_IMPORTANCE: SeedImportance[] = [
   {
     subject: 'stakeholder',
     subjectId: 'pp_riv_1',
     date: '2026-09-25',
-    input: {
-      values: { dim_relationship: 2, dim_importance: 4 },
-      factorValues: influence(4, 3, 3, 3),
-    },
+    importance: 4,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_riv_1',
     date: '2026-11-13',
-    input: {
-      values: { dim_relationship: 4, dim_importance: 5 },
-      factorValues: influence(5, 4, 4, 5),
-    },
+    importance: 5,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_riv_2',
     date: '2026-10-16',
-    input: {
-      values: { dim_relationship: 3, dim_importance: 3 },
-      factorValues: influence(3, 3, 4, 2),
-    },
+    importance: 3,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_cc_1',
     date: '2026-11-02',
-    input: {
-      values: { dim_relationship: 4, dim_importance: 4 },
-      factorValues: influence(5, 4, 4, 4),
-    },
+    importance: 4,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_cc_2',
     date: '2026-06-12',
-    input: {
-      values: { dim_relationship: 2, dim_importance: 3 },
-      factorValues: influence(3, 3, 2, 2),
-    },
+    importance: 3,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_cc_3',
     date: '2026-10-20',
-    input: {
-      values: { dim_relationship: 3, dim_importance: 3 },
-      factorValues: influence(3, 2, 3, 3),
-    },
+    importance: 3,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_acme_1',
     date: '2026-11-03',
-    input: {
-      values: { dim_relationship: 5, dim_importance: 5 },
-      factorValues: influence(5, 5, 5, 4),
-    },
+    importance: 5,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_acme_2',
     date: '2026-11-19',
-    input: {
-      values: { dim_relationship: 3, dim_importance: 4 },
-      factorValues: influence(3, 3, 4, 3),
-    },
+    importance: 4,
   },
   {
     subject: 'stakeholder',
     subjectId: 'pp_acme_4',
     date: '2026-08-21',
-    input: {
-      values: { dim_relationship: 2, dim_importance: 2 },
-      factorValues: influence(2, 2, 2, 2),
-    },
+    importance: 2,
   },
   {
     subject: 'organisation',
     subjectId: 'cl_riverside',
     date: '2026-11-13',
-    input: { values: { dim_account: 4 }, factorValues: {} },
+    importance: 4,
   },
   {
     subject: 'organisation',
     subjectId: 'cl_acme_uk',
     date: '2026-11-03',
-    input: { values: { dim_account: 5 }, factorValues: {} },
+    importance: 5,
   },
 ];
 
-export const SCORES: { subject: ScoreSubject; subjectId: string; snapshot: ScoreSnapshot }[] = [
-  ...scoreInputs,
-  ...EXTRA_SCORE_INPUTS,
-].map(({ subject, subjectId, date, input }, index) => ({
-  subject,
-  subjectId,
-  snapshot: buildScoreSnapshot(SCORING_MODEL, subject, input, {
-    id: `scr_seed_${index + 1}`,
-    scoredAt: at(date),
-    scoredBy: 'st_9',
-  }),
+export const LEVEL_HISTORY: LevelHistoryEntry[] = [
+  ...RELATIONSHIP_HISTORY,
+  ...importanceHistory([...CORE_IMPORTANCE, ...EXTRA_IMPORTANCE]),
+];
+
+const latestImportance = latestLevels(LEVEL_HISTORY, 'importance');
+
+export const STAKEHOLDERS: Stakeholder[] = BASE_STAKEHOLDERS.map((s) => ({
+  ...s,
+  ...deriveStakeholderActivity(s.id, ENGAGEMENTS),
+  relationshipLevel: s.relationshipLevel ?? 1,
+  importanceLevel: latestImportance.get(`stakeholder:${s.id}`) ?? (s.isMainContact ? 3 : 2),
 }));
 
-const latestScoreFor = (subject: ScoreSubject, subjectId: string): ScoreSnapshot | undefined =>
-  SCORES.filter((s) => s.subject === subject && s.subjectId === subjectId)
-    .map((s) => s.snapshot)
-    .sort((a, b) => b.scoredAt.localeCompare(a.scoredAt))[0];
+const ORG_INDEX = buildOrgIndex(ORGANISATIONS);
 
-export const STAKEHOLDERS: Stakeholder[] = BASE_STAKEHOLDERS.map((s) => {
-  const latestScore = latestScoreFor('stakeholder', s.id);
-  return {
-    ...s,
-    ...deriveStakeholderActivity(s.id, ENGAGEMENTS),
-    ...(latestScore ? { latestScore } : {}),
-  };
-});
+/** Seeds an organisation's relationship level from the best relationship we hold anywhere inside it. */
+const bestRelationshipIn = (clientId: string): number => {
+  const units = descendantIdsOf(clientId, ORG_INDEX, { includeArchived: true });
+  const levels = STAKEHOLDERS.filter((s) => units.has(s.clientId)).map(
+    (s) => s.relationshipLevel ?? 0,
+  );
+  return levels.length ? Math.max(...levels) : 1;
+};
 
-export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => {
-  const latestScore = latestScoreFor('organisation', c.id);
-  return latestScore ? { ...c, latestScore } : c;
-});
+export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => ({
+  ...c,
+  relationshipLevel: c.relationshipLevel ?? bestRelationshipIn(c.id),
+  importanceLevel: latestImportance.get(`organisation:${c.id}`) ?? (c.parentId ? 2 : 3),
+}));
 
 // --- PURSUITS (seeded as projects) ---
 
@@ -896,7 +743,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_riverside_flood',
     stageId: 'os_active',
     strategicValue: 'high',
-    valueScore: 4,
     estimatedValue: 250000,
     stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
     involvedAt: '2026-11-12',
@@ -908,7 +754,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
   opportunity('opp_riv_thames', 'Thames Area flood mapping', {
     clientId: 'cl_riverside_thames',
     stageId: 'os_emerging',
-    valueScore: 3,
     estimatedValue: 60000,
     stakeholderIds: ['pp_riv_2'],
     leadStaffId: 'st_1',
@@ -918,7 +763,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_acme_uk_water',
     stageId: 'os_pursued',
     strategicValue: 'high',
-    valueScore: 5,
     estimatedValue: 400000,
     stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
     involvedAt: '2026-11-18',
@@ -928,7 +772,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
   opportunity('opp_tech_ai', 'AI discovery phase', {
     clientId: 'cl_tech',
     stageId: 'os_won',
-    valueScore: 3,
     estimatedValue: 85000,
     stakeholderIds: ['pp_cc_1'],
     involvedAt: '2026-04-20',
@@ -938,7 +781,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
   opportunity('opp_auto_ev', 'EV launch campaign', {
     clientId: 'cl_auto',
     stageId: 'os_target',
-    valueScore: 2,
     stakeholderIds: ['pp_vel_1'],
     leadStaffId: 'st_9',
     nextStep: { text: 'Share EV launch case studies', dueDate: '2026-11-10', ownerId: 'st_9' },
@@ -948,7 +790,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_retail',
     stageId: 'os_lost',
     strategicValue: 'low',
-    valueScore: 1,
     estimatedValue: 40000,
     stakeholderIds: ['pp_cc_2'],
     leadStaffId: 'st_10',
@@ -958,7 +799,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
     clientId: 'cl_acme_uk_rail',
     stageId: 'os_target',
     strategicValue: 'low',
-    valueScore: 2,
     leadStaffId: 'st_9',
     createdAt: at('2026-08-21'),
   }),
