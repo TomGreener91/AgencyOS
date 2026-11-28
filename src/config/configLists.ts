@@ -113,12 +113,6 @@ export const CONFIG_LISTS: Record<SystemListKey, ConfigListDefinition> = {
     parent: { list: 'tagGroups', label: 'Group', required: true },
     attrs: [
       {
-        key: 'featured',
-        label: 'Featured (show as icon in lists)',
-        type: 'boolean',
-        default: false,
-      },
-      {
         key: 'alertLevel',
         label: 'Alert',
         type: 'select',

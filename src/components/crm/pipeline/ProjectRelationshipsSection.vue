@@ -53,6 +53,7 @@
             <dt class="text-slate-600">{{ row.label }}</dt>
             <dd class="text-end font-medium text-slate-900">{{ row.value || '—' }}</dd>
           </div>
+          <CustomFieldList entity="project" :values="project.fields" :unit-id="project.clientId" />
         </dl>
         <NextStepItem
           v-if="project.nextStep"
@@ -96,6 +97,7 @@
   import { Edit2, MessageSquarePlus, TriangleAlert } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, toRef, watch } from 'vue';
+  import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import PersonCard from '@/components/crm/organisations/PersonCard.vue';
   import ProjectRelationshipFormModal from '@/components/crm/pipeline/ProjectRelationshipFormModal.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
@@ -119,6 +121,7 @@
     'leadStaffId',
     'externalRef',
     'tagIds',
+    'fields',
     'nextStep',
   ] as const satisfies readonly (keyof Project)[];
 

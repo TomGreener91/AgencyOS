@@ -92,6 +92,10 @@
       </fieldset>
 
       <div class="md:col-span-2">
+        <CustomFieldsEditor v-model="draft.fields" entity="project" />
+      </div>
+
+      <div class="md:col-span-2">
         <AppTagPicker v-model="draft.tagIds" entity="project" />
       </div>
     </form>
@@ -113,6 +117,7 @@
 <script setup lang="ts">
   import { storeToRefs } from 'pinia';
   import { computed, useId, watch } from 'vue';
+  import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';

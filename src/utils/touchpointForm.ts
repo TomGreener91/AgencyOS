@@ -1,4 +1,4 @@
-import type { Engagement, ResourceLink, Stakeholder } from '@/types';
+import type { CustomFieldValues, Engagement, ResourceLink, Stakeholder } from '@/types';
 import { lowestCommonAncestor, type OrgIndex } from '@/utils/orgTree';
 import { hasDangerAlert, type TagAlert } from '@/utils/tags';
 
@@ -25,6 +25,8 @@ export type TouchpointDraft = {
   nextStepOwnerId: string;
   levelChanges: Record<string, number | undefined>;
   links: ResourceLink[];
+  tagIds: string[];
+  fields: CustomFieldValues;
   alertAcknowledged: boolean;
 };
 
@@ -52,6 +54,8 @@ export const emptyDraft = (
   nextStepOwnerId: currentStaffId,
   levelChanges: {},
   links: [],
+  tagIds: [],
+  fields: {},
   alertAcknowledged: false,
 });
 
@@ -75,6 +79,8 @@ export const draftFromEngagement = (e: Engagement): TouchpointDraft => ({
   nextStepOwnerId: e.nextStep?.ownerId ?? '',
   levelChanges: Object.fromEntries((e.levelChanges ?? []).map((c) => [c.stakeholderId, c.to])),
   links: [...(e.links ?? [])],
+  tagIds: [...(e.tagIds ?? [])],
+  fields: { ...(e.fields ?? {}) },
   alertAcknowledged: Boolean(e.alertAcknowledged),
 });
 
@@ -168,6 +174,8 @@ export const draftToEngagement = (
       : {}),
     levelChanges,
     links: d.links,
+    ...(d.tagIds.length ? { tagIds: d.tagIds } : {}),
+    ...(Object.keys(d.fields).length ? { fields: d.fields } : {}),
     ...(d.alertAcknowledged ? { alertAcknowledged: true } : {}),
     createdAt: prev?.createdAt ?? meta.now,
     createdBy: prev?.createdBy ?? meta.createdBy,

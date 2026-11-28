@@ -147,20 +147,19 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
       parentId: 'tg_markers',
       icon: 'star',
       color: 'purple',
-      attrs: { featured: true },
+      attrs: {},
     }),
-    item('tag_key_opp', 'Key external opportunity', 2, {
+    item('tag_key_opp', 'Key opportunity', 2, {
       parentId: 'tg_markers',
       icon: 'star',
       color: 'emerald',
-      attrs: { featured: true },
+      attrs: {},
     }),
     item('tag_dnp', 'Do not pursue', 1, {
       parentId: 'tg_risk',
       icon: 'ban',
       color: 'red',
       attrs: {
-        featured: true,
         alertLevel: 'danger',
         alertMessage: 'We have decided not to pursue this.',
       },
@@ -169,14 +168,13 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
       parentId: 'tg_risk',
       icon: 'ban',
       color: 'red',
-      attrs: { featured: true, alertLevel: 'danger', alertMessage: 'Engagement is not permitted.' },
+      attrs: { alertLevel: 'danger', alertMessage: 'Engagement is not permitted.' },
     }),
     item('tag_restricted', 'Restricted', 3, {
       parentId: 'tg_risk',
       icon: 'lock',
       color: 'amber',
       attrs: {
-        featured: true,
         alertLevel: 'warning',
         alertMessage: 'Approval needed before engaging.',
       },

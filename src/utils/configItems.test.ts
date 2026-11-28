@@ -71,7 +71,7 @@ describe('nextOrder', () => {
 describe('readAttr', () => {
   const def = CONFIG_LISTS.tags;
   it('falls back to the declared default', () =>
-    expect(readAttr<boolean>({ id: 't', name: 'T', order: 1 }, def, 'featured')).toBe(false));
+    expect(readAttr<string>({ id: 't', name: 'T', order: 1 }, def, 'alertLevel')).toBe('none'));
   it('reads a stored value', () =>
     expect(
       readAttr<string>(

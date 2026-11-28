@@ -17,3 +17,4 @@ Steps:
 1 docs  2 levels+journey+settings removal  3 unit types removal  4 custom fields + Admin Fields
 5 projects pipeline + lead type  6 insights sub-pages  7 tag icons + 20 chars  8 verify/review/docs
 Step 2+3 done: levels/history, journey+scoring+unit types+settings removed — commit 216afad, tests 233/233, build ok
+Step 4+6 done: custom fields + Admin Fields + Insights sub-pages — 733a310, tests 255/255

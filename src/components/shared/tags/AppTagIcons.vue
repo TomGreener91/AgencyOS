@@ -1,7 +1,7 @@
 <template>
-  <ul v-if="featured.length" class="inline-flex items-center gap-1" aria-label="Featured tags">
+  <ul v-if="visible.length" class="inline-flex flex-wrap items-center gap-1" aria-label="Tags">
     <li
-      v-for="tag in featured"
+      v-for="tag in visible"
       :key="tag.id"
       class="group flex items-center justify-center rounded-full"
       :class="[
@@ -10,6 +10,7 @@
         UI_COLOR_MAP[tag.color ?? 'gray'].text,
       ]"
       :title="tag.name"
+      tabindex="0"
     >
       <component
         :is="getIcon(tag.icon)"
@@ -28,7 +29,7 @@
   import { useTagContext } from '@/composables/useTagContext';
   import { getIcon } from '@/constants/icons';
   import type { ConfigItem } from '@/types/config';
-  import { featuredTagIds } from '@/utils/tags';
+  import { visibleTagIds } from '@/utils/tags';
 
   const props = withDefaults(defineProps<{ tagIds: string[]; size?: 'sm' | 'md' }>(), {
     size: 'sm',
@@ -36,8 +37,8 @@
 
   const ctx = useTagContext();
 
-  const featured = computed<ConfigItem[]>(() =>
-    featuredTagIds(props.tagIds, ctx.value)
+  const visible = computed<ConfigItem[]>(() =>
+    visibleTagIds(props.tagIds, ctx.value)
       .map((id) => ctx.value.tags.get(id))
       .filter((tag): tag is ConfigItem => Boolean(tag && !tag.archived)),
   );

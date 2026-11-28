@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ConfigItem } from '@/types/config';
 import {
   collectTagAlerts,
-  featuredTagIds,
+  visibleTagIds,
   hasDangerAlert,
   tagsApplicableTo,
   toggleTag,
@@ -73,9 +73,9 @@ describe('toggleTag', () => {
   it('removes an already selected tag', () => expect(toggleTag(['key'], 'key', ctx)).toEqual([]));
 });
 
-describe('featuredTagIds', () => {
-  it('returns featured only', () =>
-    expect(featuredTagIds(['restricted', 'key', 'missing'], ctx)).toEqual(['key']));
+describe('visibleTagIds', () => {
+  it('keeps every known, active tag and drops unknown ones', () =>
+    expect(visibleTagIds(['restricted', 'key', 'missing'], ctx)).toEqual(['restricted', 'key']));
 });
 
 describe('collectTagAlerts', () => {

@@ -35,6 +35,11 @@
     >
       in {{ parentPath }}
     </p>
+    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <LevelDots kind="relationship" :value="unit.relationshipLevel" />
+      <LevelDots kind="importance" :value="unit.importanceLevel" />
+    </div>
+    <CustomFieldChips class="mt-2" entity="organisation" :values="unit.fields" :unit-id="unit.id" />
 
     <div class="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
       <span class="flex items-center gap-1.5" :title="'People, including sub-units'">
@@ -62,6 +67,8 @@
   import { storeToRefs } from 'pinia';
   import { computed } from 'vue';
   import { useRouter } from 'vue-router';
+  import CustomFieldChips from '@/components/crm/fields/CustomFieldChips.vue';
+  import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';

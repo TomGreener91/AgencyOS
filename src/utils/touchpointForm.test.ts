@@ -150,6 +150,8 @@ describe('draftToEngagement', () => {
       },
       levelChanges: [{ stakeholderId: 'p1', from: 0, to: 1 }],
       links: [{ id: 'l1', label: 'Deck', url: 'https://example.org/deck' }],
+      tagIds: ['tag_key'],
+      fields: { channel: ['in_person'] },
       createdAt: '2026-11-20T10:00:00.000Z',
       createdBy: 'st_2',
     };

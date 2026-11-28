@@ -16,6 +16,7 @@
           {{ type?.name ?? 'Touchpoint' }}
         </span>
         <span>{{ formatDate(engagement.date) }}</span>
+        <AppTagIcons :tag-ids="engagement.tagIds ?? []" />
         <template v-if="engagement.clientId">
           <span aria-hidden="true">•</span>
           <RouterLink
@@ -70,6 +71,7 @@
             >
           </dd>
         </div>
+        <CustomFieldList entity="touchpoint" :values="engagement.fields" />
         <div v-if="engagement.createdBy">
           <dt class="label-base">Logged by</dt>
           <dd class="text-slate-800">{{ staffName(engagement.createdBy) ?? 'Unknown' }}</dd>
@@ -138,7 +140,9 @@
   import { Edit2, MessageSquarePlus } from 'lucide-vue-next';
   import { computed, useId } from 'vue';
   import { RouterLink } from 'vue-router';
+  import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useTouchpointView } from '@/composables/useTouchpointView';

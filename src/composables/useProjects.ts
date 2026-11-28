@@ -1,11 +1,17 @@
+import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref } from 'vue';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
+import { useConfigListsStore } from '@/stores/configLists.store';
+import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Client, Project, ProjectStatus, Quote } from '@/types';
 import { parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
+import { buildOrgIndex, pathOf } from '@/utils/orgTree';
+import { filterPipeline, type PipelineFilters } from '@/utils/pipelineFilters';
 import { calculateApprovedProjectBudget } from '@/utils/project';
+import { normaliseSearchText } from '@/utils/text';
 
 const STATUS_PRIORITY: Record<ProjectStatus, number> = {
   Active: 1,
@@ -16,7 +22,7 @@ const STATUS_PRIORITY: Record<ProjectStatus, number> = {
 };
 
 /**
- * Manages project portfolio listing, status filtering, sorting, and new project creation.
+ * Manages project portfolio listing, status and relationship (pipeline) filtering, sorting, and new project creation.
  */
 export const useProjects = () => {
   const authStore = useAuthStore();
@@ -28,6 +34,11 @@ export const useProjects = () => {
   const loading = ref(true);
   const searchTerm = ref('');
   const statusFilter = ref<'All' | ProjectStatus>('All');
+  const pipelineFilters = ref<Partial<PipelineFilters>>({});
+  const crmStore = useCrmStore();
+  const configLists = useConfigListsStore();
+  const { stakeholderLookup, engagements } = storeToRefs(crmStore);
+  const canSeeRelationships = computed(() => authStore.hasAccess('crm', 'view'));
 
   const canCreateProject = computed(
     () =>
@@ -57,24 +68,30 @@ export const useProjects = () => {
     return { value: project.estimatedBudgetValue ?? 0, isEstimated: true };
   };
 
+  const orgIndex = computed(() => buildOrgIndex(clients.value));
+
   const filteredProjects = computed(() => {
-    const q = searchTerm.value.trim().toLowerCase();
-    return projects.value
-      .filter((project) => {
-        if (statusFilter.value !== 'All' && project.status !== statusFilter.value) {
-          return false;
-        }
-        if (!q) return true;
-        const clientName = clientLookup.value.get(project.clientId)?.name ?? '';
-        return project.name.toLowerCase().includes(q) || clientName.toLowerCase().includes(q);
-      })
-      .sort((a, b) => {
-        const pDiff = (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99);
-        if (pDiff !== 0) return pDiff;
-        const aTime = parseLocalDate(a.startDate).getTime() || 0;
-        const bTime = parseLocalDate(b.startDate).getTime() || 0;
-        return bTime - aTime;
-      });
+    const q = normaliseSearchText(searchTerm.value);
+    const byStatus = projects.value.filter((project) => {
+      if (statusFilter.value !== 'All' && project.status !== statusFilter.value) return false;
+      if (!q) return true;
+      const haystack = normaliseSearchText(
+        `${project.name} ${pathOf(project.clientId, orgIndex.value)}`,
+      );
+      return q.split(' ').every((token) => haystack.includes(token));
+    });
+    return filterPipeline(byStatus, pipelineFilters.value, {
+      index: orgIndex.value,
+      stakeholders: stakeholderLookup.value,
+      engagements: engagements.value,
+      fieldDefs: configLists.customFields,
+    }).sort((a, b) => {
+      const pDiff = (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99);
+      if (pDiff !== 0) return pDiff;
+      const aTime = parseLocalDate(a.startDate).getTime() || 0;
+      const bTime = parseLocalDate(b.startDate).getTime() || 0;
+      return bTime - aTime;
+    });
   });
 
   const loadData = async (): Promise<void> => {
@@ -98,6 +115,8 @@ export const useProjects = () => {
 
   onMounted(() => {
     void loadData();
+    void configLists.ensureLoaded();
+    if (canSeeRelationships.value) void crmStore.ensureLoaded();
   });
 
   /**
@@ -110,7 +129,15 @@ export const useProjects = () => {
   const clearFilters = (): void => {
     searchTerm.value = '';
     statusFilter.value = 'All';
+    pipelineFilters.value = {};
   };
+
+  /** Number of relationship (pipeline) filters in use, for the Filters button badge. */
+  const pipelineFilterCount = computed(
+    () =>
+      Object.values(pipelineFilters.value).filter((v) => (Array.isArray(v) ? v.length : Boolean(v)))
+        .length,
+  );
 
   return {
     clients,
@@ -119,6 +146,10 @@ export const useProjects = () => {
     loading,
     searchTerm,
     statusFilter,
+    pipelineFilters,
+    pipelineFilterCount,
+    canSeeRelationships,
+    orgIndex,
     canCreateProject,
     getProjectBudget,
     addProject,

@@ -1,6 +1,8 @@
 import { ref } from 'vue';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Project, StrategicValue } from '@/types';
+import type { CustomFieldValues, Project, StrategicValue } from '@/types';
+import { missingRequiredFields } from '@/utils/customFields';
+import { useConfigListsStore } from '@/stores/configLists.store';
 
 export type ProjectRelationshipDraft = {
   stakeholderIds: string[];
@@ -10,6 +12,7 @@ export type ProjectRelationshipDraft = {
   involvedAt: string;
   externalRef: string;
   tagIds: string[];
+  fields: CustomFieldValues;
   nextStepText: string;
   nextStepDueDate: string;
   nextStepOwnerId: string;
@@ -23,6 +26,7 @@ const draftFrom = (p: Project): ProjectRelationshipDraft => ({
   involvedAt: p.involvedAt ?? '',
   externalRef: p.externalRef ?? '',
   tagIds: [...(p.tagIds ?? [])],
+  fields: { ...(p.fields ?? {}) },
   nextStepText: p.nextStep?.text ?? '',
   nextStepDueDate: p.nextStep?.dueDate ?? '',
   nextStepOwnerId: p.nextStep?.ownerId ?? '',
@@ -51,6 +55,11 @@ export const useProjectRelationshipForm = () => {
     const prev = project.value;
     if (!d || !prev) return null;
     const text = d.nextStepText.trim();
+    const missing = missingRequiredFields('project', useConfigListsStore().customFields, d.fields);
+    if (missing.length) {
+      error.value = `Fill in: ${missing.join(', ')}.`;
+      return null;
+    }
     if (text && (!d.nextStepDueDate || !d.nextStepOwnerId)) {
       error.value = 'A next step needs a due date and an owner.';
       return null;
@@ -66,6 +75,7 @@ export const useProjectRelationshipForm = () => {
       involvedAt: d.involvedAt || undefined,
       externalRef: d.externalRef.trim() || undefined,
       tagIds: d.tagIds,
+      fields: d.fields,
       nextStep: text
         ? {
             text,

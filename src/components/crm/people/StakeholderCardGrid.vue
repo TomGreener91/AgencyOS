@@ -41,6 +41,7 @@
       <p class="mt-0.5 truncate text-xs text-slate-500" :title="unitPath(person)">
         {{ unitPath(person) }}
       </p>
+      <CustomFieldChips class="mt-2" entity="stakeholder" :values="person.fields" />
 
       <div
         class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600"
@@ -70,6 +71,7 @@
 <script setup lang="ts">
   import { Star, UserRound } from 'lucide-vue-next';
   import { useRouter } from 'vue-router';
+  import CustomFieldChips from '@/components/crm/fields/CustomFieldChips.vue';
   import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';

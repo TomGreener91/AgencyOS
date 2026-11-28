@@ -59,12 +59,12 @@ export const toggleTag = (currentIds: string[], tagId: string, ctx: TagContext):
 };
 
 /**
- * Returns the subset of tag ids flagged as featured (shown as icons in compact views).
+ * Keeps the tags that exist and are active, in the order given, for icon rows on cards and lists.
  */
-export const featuredTagIds = (ids: string[], ctx: TagContext): string[] =>
+export const visibleTagIds = (ids: string[], ctx: TagContext): string[] =>
   ids.filter((id) => {
     const tag = ctx.tags.get(id);
-    return Boolean(tag && readAttr<boolean>(tag, CONFIG_LISTS.tags, 'featured'));
+    return Boolean(tag && !tag.archived);
   });
 
 /**

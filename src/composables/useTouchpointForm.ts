@@ -6,6 +6,7 @@ import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
 import type { SelectOption, Stakeholder } from '@/types';
+import { missingRequiredFields } from '@/utils/customFields';
 import { formatDateKey } from '@/utils/date';
 import { createEntityId } from '@/utils/id';
 import { ancestorsOf, pathOf } from '@/utils/orgTree';
@@ -130,7 +131,15 @@ export const useTouchpointForm = () => {
    * Validates and saves the touchpoint; resolves true when the modal can close.
    */
   const save = async (): Promise<boolean> => {
-    errors.value = validateTouchpointDraft(draft.value, alerts.value);
+    const missing = missingRequiredFields(
+      'touchpoint',
+      configLists.customFields,
+      draft.value.fields,
+    );
+    errors.value = [
+      ...validateTouchpointDraft(draft.value, alerts.value),
+      ...(missing.length ? [`Fill in: ${missing.join(', ')}.`] : []),
+    ];
     if (errors.value.length) return false;
     const prev = editingId.value ? engagementLookup.value.get(editingId.value) : undefined;
     const engagement = draftToEngagement(draft.value, {

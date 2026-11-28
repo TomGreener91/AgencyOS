@@ -114,6 +114,11 @@ describe('seed data integrity', () => {
     }
   });
 
+  it('keeps tag names within 20 characters', () =>
+    (CONFIG_LISTS.tags ?? []).forEach((t) =>
+      expect(t.name.length, t.name).toBeLessThanOrEqual(20),
+    ));
+
   it('names six fixed levels (0–5) for relationship and importance', () => {
     expect(CONFIG_LISTS.relationshipLevels?.map((l) => l.order)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(CONFIG_LISTS.importanceLevels?.map((l) => l.order)).toEqual([0, 1, 2, 3, 4, 5]);

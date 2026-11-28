@@ -178,6 +178,9 @@
         <ResourceLinksEditor v-model="draft.links" editable />
       </div>
 
+      <CustomFieldsEditor v-model="draft.fields" entity="touchpoint" />
+      <AppTagPicker v-model="draft.tagIds" entity="touchpoint" />
+
       <div v-if="alerts.length" class="space-y-2">
         <div
           v-for="alert in alerts"
@@ -229,7 +232,9 @@
   import { UserPlus } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId, watch } from 'vue';
+  import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import QuickAddPersonForm from '@/components/crm/touchpoints/QuickAddPersonForm.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
