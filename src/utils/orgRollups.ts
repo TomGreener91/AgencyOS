@@ -1,4 +1,4 @@
-import type { Engagement, Project, Quote, Stakeholder } from '@/types';
+import type { ActionItem, Engagement, Project, Quote, Stakeholder } from '@/types';
 import { isOverdue } from '@/utils/cadence';
 import { parseLocalDate } from '@/utils/date';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
@@ -10,6 +10,7 @@ export type RollupData = {
   index: OrgIndex;
   stakeholders: Stakeholder[];
   engagements: Engagement[];
+  actions: ActionItem[];
   projects: Project[];
   quotes: Quote[];
 };
@@ -92,13 +93,13 @@ export const computeOrgRollup = (
     people.reduce<string | undefined>((acc, p) => latest(acc, p.lastTouchpointAt), undefined),
   );
 
-  const overdueNextSteps =
-    touchpoints.filter(
-      (e) => e.nextStep && !e.nextStep.completedAt && isOverdue(e.nextStep.dueDate, opts.now),
-    ).length +
-    projects.filter(
-      (p) => p.nextStep && !p.nextStep.completedAt && isOverdue(p.nextStep.dueDate, opts.now),
-    ).length;
+  const overdueNextSteps = data.actions.filter(
+    (a) =>
+      !a.completedAt &&
+      isOverdue(a.dueDate, opts.now) &&
+      ((a.clientId !== undefined && unitIds.has(a.clientId)) ||
+        a.stakeholderIds.some((id) => personIds.has(id))),
+  ).length;
 
   return {
     unitIds,

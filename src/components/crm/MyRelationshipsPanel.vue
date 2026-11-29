@@ -14,23 +14,23 @@
     <ul v-else class="divide-y divide-slate-100">
       <li v-for="item in visible" :key="keyOf(item)" class="group flex items-start gap-3 py-2.5">
         <component
-          :is="item.kind === 'next_step' ? AlarmClock : UserRoundX"
+          :is="item.kind === 'action' ? AlarmClock : UserRoundX"
           class="mt-0.5 h-4 w-4 shrink-0"
-          :class="item.kind === 'next_step' ? 'text-red-600' : 'text-amber-600'"
+          :class="item.kind === 'action' ? 'text-red-600' : 'text-amber-600'"
           aria-hidden="true"
         />
-        <div v-if="item.kind === 'next_step'" class="min-w-0 text-sm">
-          <component
-            :is="item.source === 'project' ? RouterLink : 'button'"
-            v-bind="
-              item.source === 'project'
-                ? { to: { name: 'project-detail', params: { projectId: item.id } } }
-                : { type: 'button', onClick: () => touchpointLog.openView(item.id) }
-            "
+        <div v-if="item.kind === 'action'" class="min-w-0 text-sm">
+          <button
+            v-if="item.touchpointId"
+            type="button"
             class="crumb-link text-start font-semibold text-slate-900"
+            @click="touchpointLog.openView(item.touchpointId)"
           >
             {{ item.text }}
-          </component>
+          </button>
+          <RouterLink v-else :to="myActions" class="crumb-link font-semibold text-slate-900">
+            {{ item.text }}
+          </RouterLink>
           <p class="text-xs text-red-700">Overdue since {{ formatDate(item.dueDate) }}</p>
         </div>
         <div v-else class="min-w-0 text-sm">
@@ -50,9 +50,12 @@
         </div>
       </li>
     </ul>
-    <p v-if="items.length > limit" class="mt-2 text-xs text-slate-500">
-      + {{ items.length - limit }} more
-    </p>
+    <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span v-if="items.length > limit">+ {{ items.length - limit }} more</span>
+      <RouterLink :to="myActions" class="crumb-link ms-auto font-semibold"
+        >All my actions</RouterLink
+      >
+    </div>
   </AppCard>
 </template>
 
@@ -76,5 +79,6 @@
 
   const visible = computed(() => items.value.slice(0, props.limit));
   const keyOf = (item: ReminderItem): string =>
-    item.kind === 'next_step' ? `${item.source}-${item.id}` : `inactive-${item.stakeholderId}`;
+    item.kind === 'action' ? `action-${item.id}` : `inactive-${item.stakeholderId}`;
+  const myActions = { name: 'crm-actions', query: { mine: '1' } };
 </script>

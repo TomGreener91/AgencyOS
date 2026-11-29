@@ -20,7 +20,7 @@ import {
 export const useTouchpointList = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { engagements, orgIndex, stakeholderLookup } = storeToRefs(crmStore);
+  const { engagements, actions, orgIndex, stakeholderLookup } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     TOUCHPOINT_FILTER_SCHEMA,
@@ -32,7 +32,10 @@ export const useTouchpointList = () => {
   });
 
   const results = computed(() =>
-    filterTouchpoints(engagements.value, filters.value, { index: orgIndex.value }),
+    filterTouchpoints(engagements.value, filters.value, {
+      index: orgIndex.value,
+      actions: actions.value,
+    }),
   );
 
   const chips = computed<FilterChip[]>(() => {
@@ -72,7 +75,7 @@ export const useTouchpointList = () => {
     }
     if (f.from) out.push({ id: 'from', key: 'from', label: `From ${formatDate(f.from)}` });
     if (f.to) out.push({ id: 'to', key: 'to', label: `To ${formatDate(f.to)}` });
-    if (f.openNextStep) out.push({ id: 'open', key: 'openNextStep', label: 'Open next step' });
+    if (f.openActions) out.push({ id: 'open', key: 'openActions', label: 'Open actions' });
     return out;
   });
 

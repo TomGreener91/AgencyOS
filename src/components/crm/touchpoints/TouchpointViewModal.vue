@@ -78,20 +78,7 @@
         </div>
       </dl>
 
-      <NextStepItem
-        v-if="engagement.nextStep"
-        :step="engagement.nextStep"
-        :target="{ kind: 'touchpoint', id: engagement.id }"
-        :can-complete="canEdit"
-      />
-      <p
-        v-for="change in engagement.levelChanges ?? []"
-        :key="change.stakeholderId"
-        class="text-xs text-emerald-700"
-      >
-        Relationship with {{ personName(change.stakeholderId) }} now
-        <strong>{{ levelName(change.to) }}</strong>
-      </p>
+      <TouchpointActions :touchpoint-id="engagement.id" :can-complete="canEdit" />
       <ul v-if="engagement.links?.length" class="flex flex-wrap gap-3">
         <li v-for="link in engagement.links" :key="link.id">
           <a
@@ -141,7 +128,7 @@
   import { computed, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
-  import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
@@ -160,8 +147,6 @@
     canEdit,
     update,
     saving,
-    personName,
-    levelName,
     staffName,
     addUpdate,
     edit,

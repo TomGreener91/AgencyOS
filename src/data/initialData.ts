@@ -835,7 +835,14 @@ export const PROJECTS: Project[] = [
 ].map((p) => (PROJECT_FIELDS[p.id] ? { ...p, fields: PROJECT_FIELDS[p.id] } : p));
 
 // --- CRM (organisation tree, people, touchpoints, config) ---
-export { CONFIG_LISTS, CUSTOM_FIELDS, ENGAGEMENTS, LEVEL_HISTORY, STAKEHOLDERS } from './crmSeed';
+export {
+  ACTIONS,
+  CONFIG_LISTS,
+  CUSTOM_FIELDS,
+  ENGAGEMENTS,
+  LEVEL_HISTORY,
+  STAKEHOLDERS,
+} from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [

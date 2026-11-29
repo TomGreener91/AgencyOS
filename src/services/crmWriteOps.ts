@@ -29,7 +29,6 @@ const CLIENT_FIELDS = [
 const STAKEHOLDER_ACTIVITY_FIELDS = [
   'lastTouchpointAt',
   'nextStepDueAt',
-  'relationshipLevel',
 ] as const satisfies readonly (keyof Stakeholder)[];
 
 const STAKEHOLDER_PROFILE_FIELDS = [
@@ -66,7 +65,6 @@ const PROJECT_RELATIONSHIP_FIELDS = [
   'externalRef',
   'tagIds',
   'fields',
-  'nextStep',
 ] as const satisfies readonly (keyof Project)[];
 
 type StakeholderProfileField = (typeof STAKEHOLDER_PROFILE_FIELDS)[number];
@@ -87,7 +85,7 @@ export const clientUpdate = (client: Client): UpdatePayload<Client> =>
   pickForUpdate(client, CLIENT_FIELDS);
 
 /**
- * Builds the touchpoint-derived fields of a person (activity and relationship level), so touchpoint saves never overwrite their profile.
+ * Builds the activity-derived fields of a person (last touchpoint, next action due), so touchpoint saves never overwrite their profile.
  */
 export const stakeholderActivityUpdate = (stakeholder: Stakeholder): UpdatePayload<Stakeholder> =>
   pickForUpdate(stakeholder, STAKEHOLDER_ACTIVITY_FIELDS);

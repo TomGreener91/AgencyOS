@@ -34,17 +34,25 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <MyRelationshipsPanel />
       <AppCard
-        :title="`Overdue Next Steps (${insights.overdue.value.length})`"
+        :title="`Overdue Actions (${insights.overdue.value.length})`"
         no-padding
         class="overflow-hidden xl:col-span-2"
       >
+        <template #action>
+          <RouterLink
+            :to="{ name: 'crm-actions', query: { mine: '0', status: 'overdue' } }"
+            class="crumb-link text-sm font-semibold"
+          >
+            Open in Actions
+          </RouterLink>
+        </template>
         <div class="overflow-x-auto">
           <table class="w-full text-start text-sm">
             <thead
               class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase"
             >
               <tr>
-                <th scope="col" class="px-6 py-3.5 text-start">Next step</th>
+                <th scope="col" class="px-6 py-3.5 text-start">Action</th>
                 <th scope="col" class="px-6 py-3.5 text-start">From</th>
                 <th scope="col" class="px-6 py-3.5 text-start">Owner</th>
                 <th scope="col" class="px-6 py-3.5 text-end">Due</th>
@@ -59,21 +67,15 @@
               <tr v-for="item in insights.overdue.value" :key="item.id" class="hover:bg-slate-50">
                 <td class="px-6 py-3 font-semibold text-slate-900">{{ item.text }}</td>
                 <td class="px-6 py-3">
-                  <RouterLink
-                    v-if="item.source === 'project'"
-                    :to="{ name: 'project-detail', params: { projectId: item.sourceId } }"
-                    class="crumb-link text-slate-700"
-                  >
-                    {{ item.sourceLabel }}
-                  </RouterLink>
                   <button
-                    v-else
+                    v-if="item.touchpointId"
                     type="button"
                     class="crumb-link text-start text-slate-700"
-                    @click="touchpointLog.openView(item.sourceId)"
+                    @click="touchpointLog.openView(item.touchpointId)"
                   >
                     {{ item.sourceLabel }}
                   </button>
+                  <span v-else class="text-slate-700">{{ item.sourceLabel }}</span>
                 </td>
                 <td class="px-6 py-3 text-slate-700">{{ staffName(item.ownerId) ?? '—' }}</td>
                 <td class="px-6 py-3 text-end font-semibold text-red-700">

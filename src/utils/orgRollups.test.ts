@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { approvedQuote, proj } from '@/test/crmFixtures';
-import type { Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -54,7 +54,6 @@ const engagements: Engagement[] = [
     internalAttendeeIds: [],
     externalAttendeeNames: [],
     stakeholderIds: ['p2'],
-    nextStep: { text: 'Chase', dueDate: '2026-11-01', ownerId: 'st_1' },
   },
   {
     id: 't2',
@@ -82,7 +81,6 @@ const pipeline: Project[] = [
     status: 'Quoting',
     estimatedBudgetValue: 30000,
     stakeholderIds: [],
-    nextStep: { text: 'Later', dueDate: '2026-12-30', ownerId: 'st_1' },
   }),
   proj({
     id: 'o3',
@@ -94,7 +92,24 @@ const pipeline: Project[] = [
   proj({ id: 'o4', clientId: 'riv', estimatedBudgetValue: 7 }),
 ];
 
+const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): ActionItem => ({
+  id,
+  text: id,
+  dueDate,
+  ownerId: 'st_1',
+  stakeholderIds: [],
+  createdAt: '',
+  createdBy: '',
+  ...extra,
+});
+
 const data: RollupData = {
+  actions: [
+    action('chase', '2026-11-01', { clientId: 'flood', stakeholderIds: ['p2'] }),
+    action('later', '2026-12-30', { clientId: 'uk' }),
+    action('done', '2026-11-02', { clientId: 'uk', completedAt: '2026-11-02T10:00:00.000Z' }),
+    action('elsewhere', '2026-11-01', { clientId: 'riv' }),
+  ],
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
     unit('uk', { parentId: 'grp' }),

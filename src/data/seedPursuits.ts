@@ -1,4 +1,5 @@
-import type { NextStep, Project, ProjectStatus, StrategicValue } from '../types';
+import type { Project, ProjectStatus, StrategicValue } from '../types';
+import type { SeedAction } from './seedActions';
 
 /** A sample pursuit written in pipeline terms; converted to a project for the seed. */
 export type SeedPursuit = {
@@ -13,7 +14,7 @@ export type SeedPursuit = {
   leadStaffId?: string;
   externalRef?: string;
   tagIds: string[];
-  nextStep?: NextStep;
+  actions?: SeedAction[];
   notes?: string;
   createdAt: string;
 };
@@ -35,7 +36,6 @@ export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
   ...(p.involvedAt ? { involvedAt: p.involvedAt } : {}),
   ...(p.leadStaffId ? { leadStaffId: p.leadStaffId } : {}),
   ...(p.externalRef ? { externalRef: p.externalRef } : {}),
-  ...(p.nextStep ? { nextStep: p.nextStep } : {}),
 });
 
 /** Converts a sample pursuit into a project at the matching status. */

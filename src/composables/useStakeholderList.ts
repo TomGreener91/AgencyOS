@@ -20,7 +20,7 @@ import {
 
 const FLAG_LABELS: Partial<Record<keyof StakeholderFilters, string>> = {
   mainOnly: 'Main contacts',
-  overdue: 'Overdue next step',
+  overdue: 'Overdue action',
   inactive: 'Inactive',
   archived: 'Including archived',
 };

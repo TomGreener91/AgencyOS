@@ -5,8 +5,16 @@ import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useToastStore } from '@/stores/toast.store';
-import type { Client, Engagement, Project, Quote, LevelHistoryEntry, Stakeholder } from '@/types';
-import type { CrmWriteSet } from '@/utils/crmWrites';
+import type {
+  ActionItem,
+  Client,
+  Engagement,
+  Project,
+  Quote,
+  LevelHistoryEntry,
+  Stakeholder,
+} from '@/types';
+import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { buildOrgIndex } from '@/utils/orgTree';
@@ -24,12 +32,13 @@ const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
 };
 
 /**
- * Holds every CRM record (organisation tree, people, touchpoints, projects) and their write actions.
+ * Holds every CRM record (organisation tree, people, touchpoints, actions, projects) and their writes.
  */
 export const useCrmStore = defineStore('crm', () => {
   const clients = ref<Client[]>([]);
   const stakeholders = ref<Stakeholder[]>([]);
   const engagements = ref<Engagement[]>([]);
+  const actions = ref<ActionItem[]>([]);
   const levelHistory = ref<LevelHistoryEntry[]>([]);
   const projects = ref<Project[]>([]);
   const quotes = ref<Quote[]>([]);
@@ -43,6 +52,18 @@ export const useCrmStore = defineStore('crm', () => {
   const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
   const projectLookup = computed(() => new Map(projects.value.map((p) => [p.id, p])));
   const engagementLookup = computed(() => new Map(engagements.value.map((e) => [e.id, e])));
+  const actionLookup = computed(() => new Map(actions.value.map((a) => [a.id, a])));
+  const actionsByTouchpoint = computed(() => {
+    const byTouchpoint = new Map<string, ActionItem[]>();
+    for (const action of [...actions.value].sort((a, b) => a.dueDate.localeCompare(b.dueDate))) {
+      if (!action.touchpointId) continue;
+      byTouchpoint.set(action.touchpointId, [
+        ...(byTouchpoint.get(action.touchpointId) ?? []),
+        action,
+      ]);
+    }
+    return byTouchpoint;
+  });
 
   const fail = (message: string, err: unknown): CrmActionResult => {
     logger.error(message, err);
@@ -55,6 +76,7 @@ export const useCrmStore = defineStore('crm', () => {
     if (!staffId) return null;
     return {
       engagements: engagements.value,
+      actions: actions.value,
       stakeholders: stakeholderLookup.value,
       currentStaffId: staffId,
       now: () => new Date(),
@@ -71,6 +93,11 @@ export const useCrmStore = defineStore('crm', () => {
       engagements.value.filter((e) => !deleted.has(e.id)),
       set.engagements,
     );
+    const deletedActions = new Set(set.deleteActionIds);
+    actions.value = upsert(
+      actions.value.filter((a) => !deletedActions.has(a.id)),
+      set.actions,
+    );
     stakeholders.value = upsert(stakeholders.value, set.stakeholders);
     levelHistory.value = [...levelHistory.value, ...set.levelHistory];
   };
@@ -81,10 +108,11 @@ export const useCrmStore = defineStore('crm', () => {
   const refresh = async (): Promise<void> => {
     isLoading.value = true;
     try {
-      const [c, s, e, h, p, q] = await Promise.all([
+      const [c, s, e, a, h, p, q] = await Promise.all([
         dataService.getClients(),
         dataService.getStakeholders(),
         dataService.getAllEngagements(),
+        dataService.getActions(),
         dataService.getLevelHistory(),
         dataService.getProjects(),
         dataService.getQuotesByProject('all'),
@@ -93,6 +121,7 @@ export const useCrmStore = defineStore('crm', () => {
       clients.value = c;
       stakeholders.value = s;
       engagements.value = e;
+      actions.value = a;
       levelHistory.value = h;
       projects.value = p;
       quotes.value = q;
@@ -169,13 +198,16 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Logs or edits a touchpoint and refreshes the people it affects.
+   * Logs or edits a touchpoint (and its actions, when given) and refreshes the people it affects.
    */
-  const saveTouchpoint = async (next: Engagement): Promise<CrmActionResult> => {
+  const saveTouchpoint = async (
+    next: Engagement,
+    actionDrafts?: ActionDraft[],
+  ): Promise<CrmActionResult> => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      applyWriteSet(await crmService.saveTouchpoint(next, ctx));
+      applyWriteSet(await crmService.saveTouchpoint(next, ctx, actionDrafts));
       return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail('Unable to save the touchpoint.', err);
@@ -197,7 +229,7 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Saves a project's relationship fields (people, pursuit details, next step) without touching delivery data.
+   * Saves a project's relationship fields (people, pursuit details, tags) without touching delivery data.
    */
   const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
     try {
@@ -210,27 +242,48 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Marks the next step on a touchpoint or project as done.
+   * Creates or edits a follow-up action and refreshes the people it involves.
    */
-  const completeNextStep = async (target: {
-    kind: 'touchpoint' | 'project';
-    id: string;
-  }): Promise<CrmActionResult> => {
-    const completedAt = new Date().toISOString();
-    if (target.kind === 'touchpoint') {
-      const engagement = engagementLookup.value.get(target.id);
-      if (!engagement?.nextStep) return { ok: false, error: 'No next step to complete.' };
-      return saveTouchpoint({ ...engagement, nextStep: { ...engagement.nextStep, completedAt } });
+  const saveAction = async (next: ActionItem): Promise<CrmActionResult> => {
+    const ctx = context();
+    if (!ctx) return notSignedIn();
+    try {
+      applyWriteSet(await crmService.saveAction(next, ctx));
+      return { ok: true, id: next.id };
+    } catch (err: unknown) {
+      return fail('Unable to save the action.', err);
     }
-    const project = projectLookup.value.get(target.id);
-    if (!project?.nextStep) return { ok: false, error: 'No next step to complete.' };
-    return saveProjectRelationship({ ...project, nextStep: { ...project.nextStep, completedAt } });
+  };
+
+  /**
+   * Marks an action done, or reopens it.
+   */
+  const setActionDone = async (id: string, done: boolean): Promise<CrmActionResult> => {
+    const action = actionLookup.value.get(id);
+    if (!action) return { ok: false, error: 'That action no longer exists.' };
+    const { completedAt: _completedAt, ...open } = action;
+    return saveAction(done ? { ...open, completedAt: new Date().toISOString() } : open);
+  };
+
+  /**
+   * Deletes a follow-up action and refreshes the people it involved.
+   */
+  const deleteAction = async (id: string): Promise<CrmActionResult> => {
+    const ctx = context();
+    if (!ctx) return notSignedIn();
+    try {
+      applyWriteSet(await crmService.deleteAction(id, ctx));
+      return { ok: true, id };
+    } catch (err: unknown) {
+      return fail('Unable to delete the action.', err);
+    }
   };
 
   return {
     clients,
     stakeholders,
     engagements,
+    actions,
     levelHistory,
     projects,
     quotes,
@@ -240,6 +293,8 @@ export const useCrmStore = defineStore('crm', () => {
     stakeholderLookup,
     projectLookup,
     engagementLookup,
+    actionLookup,
+    actionsByTouchpoint,
     ensureLoaded,
     invalidate,
     refresh,
@@ -247,7 +302,9 @@ export const useCrmStore = defineStore('crm', () => {
     saveStakeholder,
     saveTouchpoint,
     deleteTouchpoint,
-    completeNextStep,
+    saveAction,
+    setActionDone,
+    deleteAction,
     saveProjectRelationship,
   };
 });

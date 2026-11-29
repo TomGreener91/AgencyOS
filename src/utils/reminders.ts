@@ -1,65 +1,34 @@
-import type { CrmSettings, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, CrmSettings, Stakeholder } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 
 export type ReminderItem =
   | {
-      kind: 'next_step';
-      source: 'touchpoint' | 'project';
+      kind: 'action';
       id: string;
       text: string;
       dueDate: string;
+      touchpointId?: string;
     }
   | { kind: 'inactive'; stakeholderId: string; lastTouchpointAt?: string };
 
 /**
- * Builds a staff member's to-do list: their overdue next steps, then the people they own that need contact.
+ * Builds a staff member's to-do list: their overdue actions, then the people they own that need contact.
  */
 export const myReminders = (
   staffId: string,
-  data: {
-    stakeholders: Stakeholder[];
-    engagements: Engagement[];
-    projects: Project[];
-    settings: CrmSettings;
-  },
+  data: { stakeholders: Stakeholder[]; actions: ActionItem[]; settings: CrmSettings },
   now: Date,
 ): ReminderItem[] => {
-  const steps: ReminderItem[] = [
-    ...data.engagements.flatMap((e) =>
-      e.nextStep &&
-      !e.nextStep.completedAt &&
-      e.nextStep.ownerId === staffId &&
-      isOverdue(e.nextStep.dueDate, now)
-        ? [
-            {
-              kind: 'next_step' as const,
-              source: 'touchpoint' as const,
-              id: e.id,
-              text: e.nextStep.text,
-              dueDate: e.nextStep.dueDate,
-            },
-          ]
-        : [],
-    ),
-    ...data.projects.flatMap((o) =>
-      o.nextStep &&
-      !o.nextStep.completedAt &&
-      o.nextStep.ownerId === staffId &&
-      isOverdue(o.nextStep.dueDate, now)
-        ? [
-            {
-              kind: 'next_step' as const,
-              source: 'project' as const,
-              id: o.id,
-              text: o.nextStep.text,
-              dueDate: o.nextStep.dueDate,
-            },
-          ]
-        : [],
-    ),
-  ].sort((a, b) =>
-    a.kind === 'next_step' && b.kind === 'next_step' ? a.dueDate.localeCompare(b.dueDate) : 0,
-  );
+  const overdue: ReminderItem[] = data.actions
+    .filter((a) => !a.completedAt && a.ownerId === staffId && isOverdue(a.dueDate, now))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map((a) => ({
+      kind: 'action' as const,
+      id: a.id,
+      text: a.text,
+      dueDate: a.dueDate,
+      ...(a.touchpointId ? { touchpointId: a.touchpointId } : {}),
+    }));
 
   const inactive: ReminderItem[] = data.stakeholders
     .filter((s) => !s.archived && s.ownerId === staffId && isInactive(s, data.settings, now))
@@ -70,5 +39,5 @@ export const myReminders = (
       lastTouchpointAt: s.lastTouchpointAt,
     }));
 
-  return [...steps, ...inactive];
+  return [...overdue, ...inactive];
 };

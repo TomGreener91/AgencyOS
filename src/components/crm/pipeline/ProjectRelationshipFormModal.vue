@@ -1,7 +1,7 @@
 <template>
   <AppModal
     :is-open="isOpen"
-    title="Edit Relationships"
+    title="Where It Came From"
     max-width="max-w-2xl"
     :close-on-backdrop="!saving"
     @close="emit('close')"
@@ -23,9 +23,9 @@
       <div class="md:col-span-2">
         <AppSearchableSelect
           v-model="draft.stakeholderIds"
-          label="People involved"
+          label="Came from"
           :options="peopleOptions"
-          placeholder="Who do we know on this?"
+          placeholder="Who did this project come through?"
         />
       </div>
 
@@ -64,32 +64,6 @@
         <span class="label-base">{{ crm.externalRefLabel }}</span>
         <input :id="`${id}-ref`" v-model="draft.externalRef" type="text" class="input-base" />
       </label>
-
-      <fieldset class="space-y-3 rounded-xl border border-slate-200 p-3 md:col-span-2">
-        <legend class="px-1 text-sm font-semibold text-slate-800">Next step (optional)</legend>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-[2fr_1fr_1fr]">
-          <label :for="`${id}-ns`" class="block">
-            <span class="label-base">What</span>
-            <input :id="`${id}-ns`" v-model="draft.nextStepText" type="text" class="input-base" />
-          </label>
-          <label :for="`${id}-nsd`" class="block">
-            <span class="label-base">Due</span>
-            <input
-              :id="`${id}-nsd`"
-              v-model="draft.nextStepDueDate"
-              type="date"
-              class="input-base"
-            />
-          </label>
-          <label :for="`${id}-nso`" class="block">
-            <span class="label-base">Owner</span>
-            <select :id="`${id}-nso`" v-model="draft.nextStepOwnerId" class="input-base">
-              <option value="">—</option>
-              <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
-            </select>
-          </label>
-        </div>
-      </fieldset>
 
       <div class="md:col-span-2">
         <CustomFieldsEditor v-model="draft.fields" entity="project" />

@@ -88,6 +88,10 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     projects: data.projects.filter(
       (p) => (units ? units.has(p.clientId) : false) || involvesKept(p.stakeholderIds),
     ),
+    actions: data.actions.filter(
+      (a) =>
+        (units && a.clientId ? units.has(a.clientId) : false) || involvesKept(a.stakeholderIds),
+    ),
     levelHistory: data.levelHistory.filter((h) =>
       h.subjectType === 'stakeholder' ? kept.has(h.subjectId) : !units || units.has(h.subjectId),
     ),
@@ -103,12 +107,9 @@ export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
   const influenced = projects.filter(
     (p) => inRange(p.involvedAt, range) && isInfluenced(p, data.engagements),
   );
-  const steps = [
-    ...data.engagements.map((e) => e.nextStep),
-    ...projects.map((p) => p.nextStep),
-  ].filter((step) => step && inRange(step.dueDate, range));
+  const steps = data.actions.filter((a) => inRange(a.dueDate, range));
   const completedOnTime = steps.filter(
-    (step) => step?.completedAt && step.completedAt.slice(0, 10) <= step.dueDate,
+    (a) => a.completedAt && a.completedAt.slice(0, 10) <= a.dueDate,
   ).length;
   return {
     activeStakeholders: people.length,

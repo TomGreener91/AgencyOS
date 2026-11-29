@@ -1,4 +1,5 @@
-import type { CustomFieldValues, Engagement, ResourceLink, Stakeholder } from '@/types';
+import type { ActionItem, CustomFieldValues, Engagement, ResourceLink, Stakeholder } from '@/types';
+import type { ActionDraft } from '@/utils/crmWrites';
 import { lowestCommonAncestor, type OrgIndex } from '@/utils/orgTree';
 import { hasDangerAlert, type TagAlert } from '@/utils/tags';
 
@@ -20,10 +21,7 @@ export type TouchpointDraft = {
   clientId?: string;
   clientIdTouched: boolean;
   projectIds: string[];
-  nextStepText: string;
-  nextStepDueDate: string;
-  nextStepOwnerId: string;
-  levelChanges: Record<string, number | undefined>;
+  actions: ActionDraft[];
   links: ResourceLink[];
   tagIds: string[];
   fields: CustomFieldValues;
@@ -49,10 +47,7 @@ export const emptyDraft = (
   clientId: prefill.clientId,
   clientIdTouched: Boolean(prefill.clientId),
   projectIds: [...(prefill.projectIds ?? [])],
-  nextStepText: '',
-  nextStepDueDate: '',
-  nextStepOwnerId: currentStaffId,
-  levelChanges: {},
+  actions: [],
   links: [],
   tagIds: [],
   fields: {},
@@ -62,7 +57,10 @@ export const emptyDraft = (
 /**
  * Turns a saved touchpoint back into an editable draft.
  */
-export const draftFromEngagement = (e: Engagement): TouchpointDraft => ({
+export const draftFromEngagement = (
+  e: Engagement,
+  actions: ActionItem[] = [],
+): TouchpointDraft => ({
   id: e.id,
   date: e.date,
   typeId: e.typeId ?? '',
@@ -74,10 +72,16 @@ export const draftFromEngagement = (e: Engagement): TouchpointDraft => ({
   clientId: e.clientId || undefined,
   clientIdTouched: true,
   projectIds: [...(e.projectIds ?? [])],
-  nextStepText: e.nextStep?.text ?? '',
-  nextStepDueDate: e.nextStep?.dueDate ?? '',
-  nextStepOwnerId: e.nextStep?.ownerId ?? '',
-  levelChanges: Object.fromEntries((e.levelChanges ?? []).map((c) => [c.stakeholderId, c.to])),
+  actions: actions
+    .filter((a) => a.touchpointId === e.id)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map((a) => ({
+      id: a.id,
+      text: a.text,
+      dueDate: a.dueDate,
+      ownerId: a.ownerId,
+      ...(a.completedAt ? { completedAt: a.completedAt } : {}),
+    })),
   links: [...(e.links ?? [])],
   tagIds: [...(e.tagIds ?? [])],
   fields: { ...(e.fields ?? {}) },
@@ -114,8 +118,8 @@ export const validateTouchpointDraft = (d: TouchpointDraft, alerts: TagAlert[]):
     errors.push('Add at least one person.');
   }
   if (!d.notes.trim()) errors.push('Notes are required.');
-  if (d.nextStepText.trim() && (!d.nextStepDueDate || !d.nextStepOwnerId)) {
-    errors.push('A next step needs a due date and an owner.');
+  if (d.actions.some((a) => a.text.trim() && (!a.dueDate || !a.ownerId))) {
+    errors.push('Each action needs a due date and an owner.');
   }
   if (hasDangerAlert(alerts) && !d.alertAcknowledged) {
     errors.push('Confirm you have approval to engage despite the alert.');
@@ -133,24 +137,9 @@ export const draftToEngagement = (
     createdBy: string;
     now: string;
     prev?: Engagement;
-    stakeholders: Map<string, Stakeholder>;
   },
 ): Engagement => {
   const { prev } = meta;
-  const levelChanges = Object.entries(d.levelChanges).flatMap(([stakeholderId, to]) => {
-    if (to === undefined || !d.stakeholderIds.includes(stakeholderId)) return [];
-    const earlier = prev?.levelChanges?.find(
-      (c) => c.stakeholderId === stakeholderId && c.to === to,
-    );
-    const from = earlier ? earlier.from : meta.stakeholders.get(stakeholderId)?.relationshipLevel;
-    if (!earlier && from === to) return [];
-    return [{ stakeholderId, ...(from !== undefined ? { from } : {}), to }];
-  });
-  const text = d.nextStepText.trim();
-  const keepCompletion =
-    prev?.nextStep?.completedAt &&
-    prev.nextStep.text === text &&
-    prev.nextStep.dueDate === d.nextStepDueDate;
   return {
     id: prev?.id ?? meta.id,
     clientId: d.clientId ?? '',
@@ -162,17 +151,6 @@ export const draftToEngagement = (
     externalAttendeeNames: d.externalAttendeeNames,
     stakeholderIds: d.stakeholderIds,
     projectIds: d.projectIds,
-    ...(text
-      ? {
-          nextStep: {
-            text,
-            dueDate: d.nextStepDueDate,
-            ownerId: d.nextStepOwnerId,
-            ...(keepCompletion ? { completedAt: prev?.nextStep?.completedAt } : {}),
-          },
-        }
-      : {}),
-    levelChanges,
     links: d.links,
     ...(d.tagIds.length ? { tagIds: d.tagIds } : {}),
     ...(Object.keys(d.fields).length ? { fields: d.fields } : {}),

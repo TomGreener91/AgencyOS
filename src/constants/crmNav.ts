@@ -19,4 +19,5 @@ export const CRM_NAV: CrmNavItem[] = [
     icon: 'message-square',
     permission: 'engagements',
   },
+  { routeName: 'crm-actions', label: 'Actions', icon: 'circle-check', permission: 'engagements' },
 ];

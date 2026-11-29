@@ -41,7 +41,6 @@ export const planLevelHistory = (
     changedBy: string;
     now: string;
     newId: () => string;
-    touchpointId?: string;
   },
 ): LevelHistoryEntry[] =>
   (['relationship', 'importance'] as const).flatMap((level) => {
@@ -59,7 +58,6 @@ export const planLevelHistory = (
         to,
         changedAt: meta.now,
         changedBy: meta.changedBy,
-        ...(meta.touchpointId ? { touchpointId: meta.touchpointId } : {}),
       },
     ];
   });

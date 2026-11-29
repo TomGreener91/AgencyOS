@@ -109,68 +109,13 @@
         </div>
       </div>
 
-      <fieldset class="space-y-3 rounded-xl border border-slate-200 p-3">
-        <legend class="px-1 text-sm font-semibold text-slate-800">Next step (optional)</legend>
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-[2fr_1fr_1fr]">
-          <label :for="`${id}-ns`" class="block">
-            <span class="label-base">What</span>
-            <input
-              :id="`${id}-ns`"
-              v-model="draft.nextStepText"
-              type="text"
-              class="input-base"
-              placeholder="e.g. Send case study"
-            />
-          </label>
-          <label :for="`${id}-nsd`" class="block">
-            <span class="label-base">Due</span>
-            <input
-              :id="`${id}-nsd`"
-              v-model="draft.nextStepDueDate"
-              type="date"
-              class="input-base"
-            />
-          </label>
-          <label :for="`${id}-nso`" class="block">
-            <span class="label-base">Owner</span>
-            <select :id="`${id}-nso`" v-model="draft.nextStepOwnerId" class="input-base">
-              <option value="">—</option>
-              <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
-            </select>
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset
-        v-if="selectedPeople.length"
-        class="space-y-2 rounded-xl border border-slate-200 p-3"
-      >
-        <legend class="px-1 text-sm font-semibold text-slate-800">
-          Did a relationship change? (optional)
-        </legend>
-        <label
-          v-for="person in selectedPeople"
-          :key="person.id"
-          :for="`${id}-level-${person.id}`"
-          class="flex flex-wrap items-center justify-between gap-2 text-sm"
-        >
-          <span class="font-medium text-slate-800">
-            {{ person.fullName }}
-            <span class="text-xs font-normal text-slate-500"
-              >(now: {{ levelName(person.relationshipLevel) }})</span
-            >
-          </span>
-          <select
-            :id="`${id}-level-${person.id}`"
-            v-model.number="draft.levelChanges[person.id]"
-            class="input-base w-auto py-1.5"
-          >
-            <option :value="undefined">No change</option>
-            <option v-for="o in levelChoices" :key="o.value" :value="o.value">
-              {{ o.label }}
-            </option>
-          </select>
-        </label>
+      <fieldset class="space-y-2 rounded-xl border border-slate-200 p-3">
+        <legend class="px-1 text-sm font-semibold text-slate-800">Actions (optional)</legend>
+        <ActionDraftsEditor
+          v-model="draft.actions"
+          :staff-options="options.staff"
+          :default-owner-id="currentStaffId"
+        />
       </fieldset>
 
       <div class="space-y-2">
@@ -232,6 +177,7 @@
   import { UserPlus } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId, watch } from 'vue';
+  import ActionDraftsEditor from '@/components/crm/actions/ActionDraftsEditor.vue';
   import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppTagPicker from '@/components/shared/tags/AppTagPicker.vue';
@@ -244,7 +190,6 @@
   import { useTouchpointForm } from '@/composables/useTouchpointForm';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { levelLabel, levelOptions } from '@/utils/levels';
   import { hasDangerAlert } from '@/utils/tags';
 
   const id = useId();
@@ -263,7 +208,7 @@
     alerts,
     peopleOptions,
     projectOptions,
-    selectedPeople,
+    currentStaffId,
     setUnit,
     save,
   } = useTouchpointForm();
@@ -271,10 +216,7 @@
   const typeOptions = computed(() =>
     configLists.items('touchpointTypes', { keepId: draft.value.typeId }),
   );
-  const levelChoices = computed(() => levelOptions(configLists.items('relationshipLevels')));
   const hasDanger = computed(() => hasDangerAlert(alerts.value));
-  const levelName = (level?: number): string =>
-    levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
 
   watch(isOpen, (open) => {
     if (open) addingPerson.value = false;

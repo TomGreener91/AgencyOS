@@ -1,4 +1,5 @@
 import type {
+  ActionItem,
   CustomFieldDefinition,
   Allocation,
   Client,
@@ -61,6 +62,7 @@ export interface SeedDataset {
   CUSTOM_FIELDS?: CustomFieldDefinition[];
   STAKEHOLDERS?: Stakeholder[];
   LEVEL_HISTORY?: LevelHistoryEntry[];
+  ACTIONS?: ActionItem[];
 }
 
 export interface IDataProvider {
@@ -84,6 +86,7 @@ export interface IDataProvider {
   ): Promise<Stakeholder>;
   updateProjectRelationship(project: Project): Promise<void>;
   getLevelHistory(): Promise<LevelHistoryEntry[]>;
+  getActions(): Promise<ActionItem[]>;
   getCustomFields(): Promise<CustomFieldDefinition[]>;
   saveCustomField(field: CustomFieldDefinition): Promise<void>;
   deleteCustomField(fieldId: string): Promise<void>;

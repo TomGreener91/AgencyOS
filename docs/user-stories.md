@@ -68,16 +68,21 @@ As an owner, I want to log a meeting or call in under 30 seconds from anywhere, 
 - Opens from the sidebar, or prefilled from any person, organisation or project page.
 - Someone new can be added inline.
 
-**T2. Update a relationship from a touchpoint.** _Next._
-As an owner, I want to raise or lower an attendee's level of relationship while logging the touchpoint that changed it.
-
-- The change appears in the person's level history, linked to the touchpoint.
+**T2. Update a relationship from a touchpoint.** _Dropped._
+Levels are changed on the person or organisation itself, which keeps the touchpoint form short. Every change is still recorded in the level history.
 
 **T3. Read a touchpoint without editing it.** _Built._
 As anyone, I want to open a touchpoint to read it in full, and add a dated update without opening the edit form.
 
 **T4. Follow up.** _Built._
-As an owner, I want a next step with a due date and an owner, and to be reminded when it's overdue.
+As an owner, I want to add several actions to a touchpoint, each with a due date and an owner, and to be reminded when mine are overdue.
+
+**T5. See my actions and everyone's.** _Built._
+As an owner, I want one place to see my open actions, and as a lead, everyone's, so that nothing agreed in a meeting is forgotten.
+
+- My actions is the default; All actions can be filtered by owner, organisation and status.
+- Actions are grouped by overdue, next 7 days, later and done, and can be completed, edited or deleted in place.
+- An action can be added on its own, against an organisation or people, without a touchpoint.
 
 ## Projects and pipeline
 
@@ -87,9 +92,10 @@ As an account lead, I want a pursuit to be a project from the start (Lead → Qu
 **J2. Mark a Lead as Lead or Pursuit.** _Next._
 As an account lead, I want to say whether a Lead came in, or is one we're actively chasing through relationships.
 
-**J3. Link people to a project.** _Built._
-As an account lead, I want to record who we know on a project, when we got involved, its strategic value and our lead, so that we can tell whether relationships influenced the win.
+**J3. Record where a project came from.** _Built._
+As an account lead, I want to record which people a project came through, when we got involved, its strategic value and our lead, so that we can tell whether relationships influenced the win.
 
+- One compact card on the project; no touchpoint history there, since that lives on the people.
 - Influenced and single-threaded flags appear on the project.
 
 **J4. Find at-risk pursuits in the Projects list.** _Next._
@@ -138,6 +144,6 @@ As an admin, I want tag names capped at 20 characters, so that they fit as hover
 
 **F4. Permissions.** As an admin, I want to control who can see and edit CRM records, enforced in Firestore rules.
 
-**F5. Email digests.** As an owner, I want a weekly email of overdue next steps and lapsed relationships.
+**F5. Email digests.** As an owner, I want a weekly email of overdue actions and lapsed relationships.
 
 **F6. Richer custom fields.** As an admin, I want number, date and text fields, and stage fields with history if we need a journey again.

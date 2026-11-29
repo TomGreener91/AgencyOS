@@ -30,33 +30,36 @@ Status: **Built** (in the app), **Next** (this round), **Future** (wanted, not s
 
 ## CRM: touchpoints
 
-| Feature                                                      | Status | Notes                  |
-| ------------------------------------------------------------ | ------ | ---------------------- |
-| Quick log from the sidebar or any record, someone-new inline | Built  |                        |
-| Next steps with owner and due date; reminders                | Built  |                        |
-| Read-only touchpoint view with "Add an update"               | Built  |                        |
-| Touchpoints list with filters                                | Built  |                        |
-| Relationship level changes from a touchpoint                 | Built  | Replaces stage changes |
-| Tags and custom fields on touchpoints                        | Built  |                        |
+| Feature                                                       | Status  | Notes                                       |
+| ------------------------------------------------------------- | ------- | ------------------------------------------- |
+| Quick log from the sidebar or any record, someone-new inline  | Built   |                                             |
+| Several actions per touchpoint, each with owner and due date  | Built   | Replaces the single next step               |
+| Actions page: My actions / All actions, by status and urgency | Built   | Actions are their own records               |
+| Stand-alone actions on an organisation or people              | Built   |                                             |
+| Reminders of my overdue actions                               | Built   |                                             |
+| Read-only touchpoint view with "Add an update"                | Built   |                                             |
+| Touchpoints list with filters                                 | Built   |                                             |
+| Relationship level changes from a touchpoint                  | Removed | Change levels on the person or organisation |
+| Tags and custom fields on touchpoints                         | Built   |                                             |
 
 ## Projects and pipeline
 
-| Feature                                                                                                                                      | Status  | Notes                             |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------------- |
-| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                                             | Built   |                                   |
-| Relationships section on each project: people, involved date, strategic value, lead, external reference, tags, next step, touchpoint history | Built   |                                   |
-| Influenced and single-threaded flags                                                                                                         | Built   |                                   |
-| Opportunities as a separate record                                                                                                           | Removed | Merged into projects              |
-| CRM Pipeline tab                                                                                                                             | Removed | Replaced by Projects page filters |
-| Projects page relationship filters and flags                                                                                                 | Built   |                                   |
-| Lead type (Lead / Pursuit) at Lead status                                                                                                    | Built   | Renamable system field            |
-| Project value score                                                                                                                          | Removed | Use a custom field if needed      |
+| Feature                                                                                                                               | Status  | Notes                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------ |
+| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                                      | Built   |                                                        |
+| "Where it came from" card on each project: the people it came through, involved date, strategic value, lead, external reference, tags | Built   | Touchpoint history and next step removed from projects |
+| Influenced and single-threaded flags                                                                                                  | Built   |                                                        |
+| Opportunities as a separate record                                                                                                    | Removed | Merged into projects                                   |
+| CRM Pipeline tab                                                                                                                      | Removed | Replaced by Projects page filters                      |
+| Projects page relationship filters and flags                                                                                          | Built   |                                                        |
+| Lead type (Lead / Pursuit) at Lead status                                                                                             | Built   | Renamable system field                                 |
+| Project value score                                                                                                                   | Removed | Use a custom field if needed                           |
 
 ## Insights
 
 | Feature                                                                   | Status | Notes                            |
 | ------------------------------------------------------------------------- | ------ | -------------------------------- |
-| KPIs, activity by team member, overdue next steps, top organisations      | Built  |                                  |
+| KPIs, activity by team member, overdue actions, top organisations         | Built  |                                  |
 | Relationship cover for people and organisations, with overdue-only switch | Built  |                                  |
 | Sub-pages: Overview, Relationships, Activity, Pipeline                    | Built  | Filters kept across sub-pages    |
 | Influence map: importance × relationship                                  | Built  | Replaces scoring-model axes      |
@@ -96,7 +99,7 @@ From the CRM code review. None of these block the pilot.
 
 - Archived settings values (e.g. a touchpoint type) show their name with no "(archived)" mark.
 - The organisation picker's search isn't accent-insensitive, and can't match a unit's name together with its parent's.
-- The on-time next-step KPI compares a UTC completion date with a local due date.
+- The on-time action KPI compares a UTC completion date with a local due date.
 - Touchpoint edit and delete use the create/edit permission; there's no separate delete permission. This belongs with the permissions work.
 - Archived sub-units are counted differently on cards, roll-ups and timelines.
 - The organisation page's touchpoint count includes touchpoints about its people that were logged against other units.

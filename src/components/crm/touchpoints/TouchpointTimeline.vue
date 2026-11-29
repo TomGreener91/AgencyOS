@@ -75,12 +75,7 @@
           <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
             {{ eng.notes }}
           </p>
-          <NextStepItem
-            v-if="eng.nextStep"
-            :step="eng.nextStep"
-            :target="{ kind: 'touchpoint', id: eng.id }"
-            :can-complete="editable"
-          />
+          <TouchpointActions :touchpoint-id="eng.id" :can-complete="editable" />
           <p v-if="peopleFor(eng).length" class="text-xs font-medium text-slate-600">
             With:
             <template v-for="(person, i) in peopleFor(eng)" :key="person.id">
@@ -93,14 +88,6 @@
               <span v-else>{{ person.name }}</span>
               <span v-if="i < peopleFor(eng).length - 1">, </span>
             </template>
-          </p>
-          <p
-            v-for="change in eng.levelChanges ?? []"
-            :key="change.stakeholderId"
-            class="text-xs text-emerald-700"
-          >
-            Relationship with {{ personName(change.stakeholderId) }} now
-            <strong>{{ levelName(change.to) }}</strong>
           </p>
           <ul v-if="eng.links?.length" class="flex flex-wrap gap-2">
             <li v-for="link in eng.links" :key="link.id">
@@ -162,7 +149,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref, watch } from 'vue';
   import { RouterLink } from 'vue-router';
-  import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
@@ -172,7 +159,6 @@
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ConfigItem, Engagement } from '@/types';
   import { formatDate } from '@/utils/format';
-  import { levelLabel } from '@/utils/levels';
 
   const props = withDefaults(
     defineProps<{
@@ -215,8 +201,6 @@
   };
   const unitName = (id: string): string => orgIndex.value.byId.get(id)?.name ?? 'Unknown';
   const personName = (id: string): string => stakeholderLookup.value.get(id)?.fullName ?? 'Someone';
-  const levelName = (level: number): string =>
-    levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
   const peopleFor = (eng: Engagement): Array<{ id?: string; name: string }> => [
     ...(eng.stakeholderIds ?? []).map((id) => ({ id, name: personName(id) })),
     ...eng.externalAttendeeNames.map((name) => ({ name })),

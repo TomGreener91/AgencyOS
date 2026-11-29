@@ -13,9 +13,6 @@ export type ProjectRelationshipDraft = {
   externalRef: string;
   tagIds: string[];
   fields: CustomFieldValues;
-  nextStepText: string;
-  nextStepDueDate: string;
-  nextStepOwnerId: string;
 };
 
 const draftFrom = (p: Project): ProjectRelationshipDraft => ({
@@ -27,13 +24,10 @@ const draftFrom = (p: Project): ProjectRelationshipDraft => ({
   externalRef: p.externalRef ?? '',
   tagIds: [...(p.tagIds ?? [])],
   fields: { ...(p.fields ?? {}) },
-  nextStepText: p.nextStep?.text ?? '',
-  nextStepDueDate: p.nextStep?.dueDate ?? '',
-  nextStepOwnerId: p.nextStep?.ownerId ?? '',
 });
 
 /**
- * Validates and saves a project's relationship fields (people, pursuit details, next step) from the form.
+ * Validates and saves a project's relationship fields (who it came from, pursuit details, tags) from the form.
  */
 export const useProjectRelationshipForm = () => {
   const crmStore = useCrmStore();
@@ -54,18 +48,11 @@ export const useProjectRelationshipForm = () => {
     const d = draft.value;
     const prev = project.value;
     if (!d || !prev) return null;
-    const text = d.nextStepText.trim();
     const missing = missingRequiredFields('project', useConfigListsStore().customFields, d.fields);
     if (missing.length) {
       error.value = `Fill in: ${missing.join(', ')}.`;
       return null;
     }
-    if (text && (!d.nextStepDueDate || !d.nextStepOwnerId)) {
-      error.value = 'A next step needs a due date and an owner.';
-      return null;
-    }
-    const unchangedStep =
-      prev.nextStep?.text === text && prev.nextStep.dueDate === d.nextStepDueDate;
     const record: Project = {
       ...prev,
       stakeholderIds: d.stakeholderIds,
@@ -76,16 +63,6 @@ export const useProjectRelationshipForm = () => {
       externalRef: d.externalRef.trim() || undefined,
       tagIds: d.tagIds,
       fields: d.fields,
-      nextStep: text
-        ? {
-            text,
-            dueDate: d.nextStepDueDate,
-            ownerId: d.nextStepOwnerId,
-            ...(unchangedStep && prev.nextStep?.completedAt
-              ? { completedAt: prev.nextStep.completedAt }
-              : {}),
-          }
-        : undefined,
     };
     saving.value = true;
     const result = await crmStore.saveProjectRelationship(record);

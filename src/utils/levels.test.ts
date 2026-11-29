@@ -71,15 +71,4 @@ describe('planLevelHistory', () => {
     ]));
   it('ignores levels left unset or unchanged', () =>
     expect(planLevelHistory({ relationshipLevel: 2 }, { relationshipLevel: 2 }, meta)).toEqual([]));
-  it('links the touchpoint that caused the change', () =>
-    expect(
-      planLevelHistory(
-        { relationshipLevel: 1 },
-        { relationshipLevel: 2 },
-        {
-          ...meta,
-          touchpointId: 'tp9',
-        },
-      )[0]?.touchpointId,
-    ).toBe('tp9'));
 });

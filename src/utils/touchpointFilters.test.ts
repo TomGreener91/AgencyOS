@@ -31,20 +31,36 @@ const tp = (id: string, date: string, extra: Partial<Engagement> = {}): Engageme
 
 const ctx = {
   index: buildOrgIndex([unit('grp'), unit('uk', 'grp'), unit('flood', 'uk'), unit('riv')]),
+  actions: [
+    {
+      id: 'a1',
+      text: 'Send',
+      dueDate: '2026-11-30',
+      ownerId: 'st_1',
+      touchpointId: 't3',
+      stakeholderIds: [],
+      createdAt: '',
+      createdBy: '',
+    },
+    {
+      id: 'a2',
+      text: 'Done',
+      dueDate: '2026-11-25',
+      ownerId: 'st_1',
+      touchpointId: 't4',
+      completedAt: '2026-11-24',
+      stakeholderIds: [],
+      createdAt: '',
+      createdBy: '',
+    },
+  ],
 };
 
 const list: Engagement[] = [
   tp('t1', '2026-11-01', { internalAttendeeIds: ['st_2'], stakeholderIds: ['p1'] }),
   tp('t2', '2026-11-10', { clientId: 'riv', createdBy: 'st_2', typeId: 'call' }),
-  tp('t3', '2026-11-20', {
-    clientId: 'flood',
-    nextStep: { text: 'Send', dueDate: '2026-11-30', ownerId: 'st_1' },
-  }),
-  tp('t4', '2026-11-20', {
-    clientId: 'flood',
-    nextStep: { text: 'Done', dueDate: '2026-11-25', ownerId: 'st_1', completedAt: '2026-11-24' },
-    createdAt: '2026-11-20T08:00:00.000Z',
-  }),
+  tp('t3', '2026-11-20', { clientId: 'flood' }),
+  tp('t4', '2026-11-20', { clientId: 'flood', createdAt: '2026-11-20T08:00:00.000Z' }),
 ];
 
 const ids = (items: Engagement[]): string[] => items.map((e) => e.id);
@@ -71,7 +87,7 @@ describe('filterTouchpoints', () => {
     expect(ids(filterTouchpoints(list, { stakeholderIds: ['p1'] }, ctx))).toEqual(['t1']);
   });
   it('filters open next steps', () =>
-    expect(ids(filterTouchpoints(list, { openNextStep: true }, ctx))).toEqual(['t3']));
+    expect(ids(filterTouchpoints(list, { openActions: true }, ctx))).toEqual(['t3']));
   it('searches subject text', () =>
     expect(ids(filterTouchpoints(list, { q: 'subject t2' }, ctx))).toEqual(['t2']));
 });

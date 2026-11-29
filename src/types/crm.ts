@@ -10,7 +10,20 @@ export type StakeholderConnectionType =
 
 export type ResourceLink = { id: string; label: string; url: string };
 
-export type NextStep = { text: string; dueDate: string; ownerId: string; completedAt?: string };
+/** A follow-up with its own identity: an owner, a due date, and links to the touchpoint, unit and people it concerns. */
+export type ActionItem = {
+  id: string;
+  text: string;
+  dueDate: string;
+  ownerId: string;
+  completedAt?: string;
+  touchpointId?: string;
+  clientId?: string;
+  stakeholderIds: string[];
+  createdAt: string;
+  createdBy: string;
+  updatedAt?: string;
+};
 
 export type RoleHistoryEntry = { clientId: string; jobTitle?: string; until: string };
 
@@ -65,10 +78,6 @@ export type LevelHistoryEntry = {
   to: number;
   changedAt: string;
   changedBy: string;
-  touchpointId?: string;
 };
-
-/** A relationship level change recorded as part of a touchpoint. */
-export type LevelChange = { stakeholderId: string; from?: number; to: number };
 
 export type StrategicValue = 'low' | 'medium' | 'high';

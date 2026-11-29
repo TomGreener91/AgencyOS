@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import { approvedQuote, proj } from '@/test/crmFixtures';
 import type {
+  ActionItem,
   Client,
   ConfigItem,
   Engagement,
@@ -105,7 +106,26 @@ const project = (id: string, clientId: string): Project => ({
   defaultUpliftMultiplier: 1,
 });
 
+const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): ActionItem => ({
+  id,
+  text: id,
+  dueDate,
+  ownerId: 'st_1',
+  stakeholderIds: [],
+  createdAt: '',
+  createdBy: '',
+  ...extra,
+});
+
 const data: InsightsData = {
+  actions: [
+    action('x', '2026-11-20', {
+      clientId: 'uk',
+      stakeholderIds: ['p1'],
+      completedAt: '2026-11-19T10:00:00.000Z',
+    }),
+    action('y', '2026-11-25', { clientId: 'uk', stakeholderIds: ['p2'], ownerId: 'st_2' }),
+  ],
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
     unit('uk', { parentId: 'grp', fields: { market: ['mkt_uk'] } }),
@@ -136,17 +156,10 @@ const data: InsightsData = {
     tp('e2', '2026-11-17', 'meeting', 'uk', {
       stakeholderIds: ['p1'],
       internalAttendeeIds: ['st_1', 'st_2'],
-      nextStep: {
-        text: 'x',
-        dueDate: '2026-11-20',
-        ownerId: 'st_1',
-        completedAt: '2026-11-19T10:00:00.000Z',
-      },
     }),
     tp('e3', '2026-11-05', 'intro', 'uk', {
       stakeholderIds: ['p2'],
       internalAttendeeIds: ['st_2'],
-      nextStep: { text: 'y', dueDate: '2026-11-25', ownerId: 'st_2' },
     }),
     tp('e4', '2026-10-10', 'call', 'riv', { stakeholderIds: ['p3'] }),
     tp('e5', '2026-11-12', 'call', 'riv', { stakeholderIds: ['p3'] }),
@@ -206,9 +219,7 @@ describe('computeKpis', () => {
   it('sums the estimated value of influenced projects', () =>
     expect(kpis.valueInfluenced).toBe(50000));
   it('returns null completion when nothing was due', () =>
-    expect(
-      computeKpis({ ...data, engagements: [], projects: [] }, nov, now).nextStepCompletion,
-    ).toBeNull());
+    expect(computeKpis({ ...data, actions: [] }, nov, now).nextStepCompletion).toBeNull());
 });
 
 describe('relationshipSpread', () => {

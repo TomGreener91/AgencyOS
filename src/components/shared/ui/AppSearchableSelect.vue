@@ -13,6 +13,12 @@
         :key="option.id"
         class="bg-primary inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold text-white shadow-sm"
       >
+        <component
+          :is="getIcon(option.icon)"
+          v-if="option.icon"
+          class="h-3.5 w-3.5"
+          aria-hidden="true"
+        />
         <span>{{ option.label }}</span>
         <button
           v-if="multi"
@@ -98,39 +104,54 @@
           :class="maxHeight"
         >
           <template v-if="filteredOptions.length > 0">
-            <li v-for="(option, index) in filteredOptions" :key="option.id" role="none">
-              <button
-                :id="getOptionDomId(index)"
-                type="button"
-                role="option"
-                :aria-selected="selectedIds.includes(option.id)"
-                class="flex w-full items-center justify-between rounded-xl p-3 text-start transition-colors focus-visible:outline-none"
-                :class="[
-                  selectedIds.includes(option.id)
-                    ? 'bg-blue-50 text-blue-800'
-                    : 'text-slate-700 hover:bg-slate-50',
-                  highlightedIndex === index ? 'ring-primary bg-slate-100 ring-1' : '',
-                ]"
-                @click="toggleOption(option.id)"
-                @mouseenter="highlightedIndex = index"
-                @focus="highlightedIndex = index"
+            <template v-for="(option, index) in filteredOptions" :key="option.id">
+              <li
+                v-if="option.group && option.group !== filteredOptions[index - 1]?.group"
+                role="presentation"
+                class="px-3 pt-3 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase first:pt-1"
               >
-                <div class="flex min-w-0 flex-col">
-                  <span class="truncate text-sm font-semibold">{{ option.label }}</span>
-                  <span
-                    v-if="option.subLabel"
-                    class="text-xs font-medium tracking-wide text-slate-600 uppercase"
-                  >
-                    {{ option.subLabel }}
-                  </span>
-                </div>
-                <Check
-                  v-if="selectedIds.includes(option.id)"
-                  class="text-primary h-4 w-4 shrink-0"
-                  aria-hidden="true"
-                />
-              </button>
-            </li>
+                {{ option.group }}
+              </li>
+              <li role="none">
+                <button
+                  :id="getOptionDomId(index)"
+                  type="button"
+                  role="option"
+                  :aria-selected="selectedIds.includes(option.id)"
+                  class="flex w-full items-center justify-between rounded-xl p-3 text-start transition-colors focus-visible:outline-none"
+                  :class="[
+                    selectedIds.includes(option.id)
+                      ? 'bg-blue-50 text-blue-800'
+                      : 'text-slate-700 hover:bg-slate-50',
+                    highlightedIndex === index ? 'ring-primary bg-slate-100 ring-1' : '',
+                  ]"
+                  @click="toggleOption(option.id)"
+                  @mouseenter="highlightedIndex = index"
+                  @focus="highlightedIndex = index"
+                >
+                  <component
+                    :is="getIcon(option.icon)"
+                    v-if="option.icon"
+                    class="me-2.5 h-4 w-4 shrink-0 text-slate-500"
+                    aria-hidden="true"
+                  />
+                  <div class="flex min-w-0 flex-1 flex-col">
+                    <span class="truncate text-sm font-semibold">{{ option.label }}</span>
+                    <span
+                      v-if="option.subLabel"
+                      class="text-xs font-medium tracking-wide text-slate-600 uppercase"
+                    >
+                      {{ option.subLabel }}
+                    </span>
+                  </div>
+                  <Check
+                    v-if="selectedIds.includes(option.id)"
+                    class="text-primary h-4 w-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                </button>
+              </li>
+            </template>
           </template>
           <li v-else class="p-6 text-center text-slate-600" role="status">
             <Search class="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden="true" />
@@ -145,6 +166,7 @@
 <script setup lang="ts">
   import { Check, ChevronDown, Search, X } from 'lucide-vue-next';
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+  import { getIcon } from '@/constants/icons';
   import type { SelectOption } from '@/types';
 
   const props = withDefaults(
@@ -197,7 +219,8 @@
     return props.options.filter(
       (option) =>
         option.label.toLowerCase().includes(q) ||
-        (option.subLabel && option.subLabel.toLowerCase().includes(q)),
+        (option.subLabel && option.subLabel.toLowerCase().includes(q)) ||
+        (option.group && option.group.toLowerCase().includes(q)),
     );
   });
 

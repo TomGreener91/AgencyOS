@@ -3,6 +3,7 @@ import {
   CLIENTS,
   CONFIG_LISTS,
   CUSTOM_FIELDS,
+  ACTIONS,
   ENGAGEMENTS,
   LEVEL_HISTORY,
   PROJECTS,
@@ -52,6 +53,14 @@ describe('seed data integrity', () => {
       e.internalAttendeeIds.forEach((id) => expect(staff.has(id), e.id).toBe(true));
       expect(touchpointTypes.has(e.typeId ?? ''), e.id).toBe(true);
     }
+    const touchpoints = ids(ENGAGEMENTS);
+    for (const a of ACTIONS) {
+      expect(staff.has(a.ownerId), a.id).toBe(true);
+      if (a.clientId) expect(units.has(a.clientId), a.id).toBe(true);
+      if (a.touchpointId) expect(touchpoints.has(a.touchpointId), a.id).toBe(true);
+      a.stakeholderIds.forEach((id) => expect(people.has(id), a.id).toBe(true));
+    }
+    expect(new Set(ACTIONS.map((a) => a.id)).size).toBe(ACTIONS.length);
     for (const p of PROJECTS) {
       expect(units.has(p.clientId), p.id).toBe(true);
       p.stakeholderIds?.forEach((id) => expect(people.has(id), p.id).toBe(true));
@@ -128,9 +137,10 @@ describe('seed data integrity', () => {
     expect(
       STAKEHOLDERS.filter((s) => s.isMainContact && !s.archived).length,
     ).toBeGreaterThanOrEqual(2);
-    expect(LEVEL_HISTORY.some((h) => h.touchpointId)).toBe(true);
     expect(STAKEHOLDERS.some((s) => s.archived)).toBe(true);
-    expect(ENGAGEMENTS.some((e) => e.nextStep && !e.nextStep.completedAt)).toBe(true);
+    expect(ACTIONS.some((a) => a.touchpointId && !a.completedAt)).toBe(true);
+    expect(ACTIONS.some((a) => !a.touchpointId)).toBe(true);
+    expect(ACTIONS.some((a) => a.completedAt)).toBe(true);
     expect(CLIENTS.some((c) => c.tagIds?.includes('tag_restricted'))).toBe(true);
     expect(PROJECTS.filter((p) => p.stakeholderIds?.length).length).toBeGreaterThanOrEqual(6);
     expect(PROJECTS.some((p) => p.status === 'Closed' && p.closureType === 'Lost')).toBe(true);

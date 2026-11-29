@@ -125,12 +125,12 @@
               :id="`${id}-open`"
               type="checkbox"
               class="h-4 w-4 rounded border-slate-300"
-              :checked="Boolean(filters.openNextStep)"
+              :checked="Boolean(filters.openActions)"
               @change="
-                setFilter('openNextStep', ($event.target as HTMLInputElement).checked || undefined)
+                setFilter('openActions', ($event.target as HTMLInputElement).checked || undefined)
               "
             />
-            Only with an open next step
+            Only with open actions
           </label>
         </div>
       </div>
@@ -197,13 +197,7 @@
                     {{ eng.subject }}
                   </button>
                   <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
-                  <NextStepItem
-                    v-if="eng.nextStep"
-                    class="mt-2"
-                    :step="eng.nextStep"
-                    :target="{ kind: 'touchpoint', id: eng.id }"
-                    :can-complete="canLog"
-                  />
+                  <TouchpointActions class="mt-2" :touchpoint-id="eng.id" :can-complete="canLog" />
                 </td>
                 <td class="px-6 py-4 align-top text-xs text-slate-700">
                   <template v-for="(person, i) in eng.stakeholderIds ?? []" :key="person">
@@ -259,7 +253,7 @@
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
-  import NextStepItem from '@/components/crm/touchpoints/NextStepItem.vue';
+  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';

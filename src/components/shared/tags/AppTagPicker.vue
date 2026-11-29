@@ -1,58 +1,26 @@
 <template>
-  <fieldset>
-    <legend class="label-base">{{ label }}</legend>
-    <p v-if="sections.length === 0" class="muted">
-      No tags set up yet — add some in Admin › Lists.
-    </p>
-    <div v-for="section in sections" :key="section.group.id" class="mb-3 last:mb-0">
-      <p class="mb-1.5 text-xs font-semibold text-slate-600">
-        {{ section.group.name }}
-        <span class="font-normal text-slate-500"
-          >· {{ section.single ? 'pick one' : 'pick any' }}</span
-        >
-      </p>
-      <div
-        class="flex flex-wrap gap-1.5"
-        :role="section.single ? 'radiogroup' : 'group'"
-        :aria-label="section.group.name"
-      >
-        <button
-          v-for="tag in section.tags"
-          :key="tag.id"
-          type="button"
-          :role="section.single ? 'radio' : 'checkbox'"
-          :aria-checked="modelValue.includes(tag.id)"
-          class="tag-chip group focus-visible:ring-primary border transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          :class="
-            modelValue.includes(tag.id)
-              ? [
-                  UI_COLOR_MAP[tag.color ?? 'gray'].bg,
-                  UI_COLOR_MAP[tag.color ?? 'gray'].text,
-                  'border-current',
-                ]
-              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-          "
-          @click="emit('update:modelValue', toggleTag(modelValue, tag.id, tagContext))"
-        >
-          <component
-            :is="getIcon(tag.icon)"
-            class="motion-icon-pop h-3.5 w-3.5"
-            aria-hidden="true"
-          />
-          <span>{{ tag.name }}</span>
-        </button>
-      </div>
-    </div>
-  </fieldset>
+  <div>
+    <AppSearchableSelect
+      v-if="options.length"
+      :label="label"
+      :options="options"
+      :model-value="modelValue"
+      placeholder="Add tags…"
+      @update:model-value="update"
+    />
+    <template v-else>
+      <span class="label-base">{{ label }}</span>
+      <p class="muted">No tags set up yet — add some in Admin › Fields › Tags.</p>
+    </template>
+  </div>
 </template>
 
 <script setup lang="ts">
   import { computed } from 'vue';
-  import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
+  import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { CONFIG_LISTS } from '@/config/configLists';
   import { useTagContext } from '@/composables/useTagContext';
-  import { getIcon } from '@/constants/icons';
-  import type { ConfigItem, TaggableEntity } from '@/types/config';
+  import type { ConfigItem, SelectOption, TaggableEntity } from '@/types';
   import { readAttr } from '@/utils/configItems';
   import { tagsApplicableTo, toggleTag } from '@/utils/tags';
 
@@ -65,7 +33,8 @@
 
   const tagContext = useTagContext();
 
-  const sections = computed(() => {
+  /** Every applicable tag in one searchable list, grouped under its tag group's name. */
+  const options = computed<SelectOption[]>(() => {
     const current = tagContext.value;
     const byGroup = new Map<string, ConfigItem[]>();
     for (const tag of tagsApplicableTo(props.entity, current, props.modelValue)) {
@@ -76,7 +45,23 @@
       const group = current.groups.get(groupId);
       if (!group) return [];
       const single = readAttr<string>(group, CONFIG_LISTS.tagGroups, 'selection') === 'single';
-      return [{ group, tags, single }];
+      const heading = `${group.name} · ${single ? 'pick one' : 'pick any'}`;
+      return tags.map((tag) => ({
+        id: tag.id,
+        label: tag.archived ? `${tag.name} (archived)` : tag.name,
+        subLabel: tag.description,
+        icon: tag.icon,
+        group: heading,
+      }));
     });
   });
+
+  /** Applies the change tag by tag, so choosing in a pick-one group replaces that group's tag. */
+  const update = (values: string[]): void => {
+    const removed = props.modelValue.filter((id) => !values.includes(id));
+    const added = values.filter((id) => !props.modelValue.includes(id));
+    let next = props.modelValue.filter((id) => !removed.includes(id));
+    for (const id of added) next = toggleTag(next, id, tagContext.value);
+    emit('update:modelValue', next);
+  };
 </script>

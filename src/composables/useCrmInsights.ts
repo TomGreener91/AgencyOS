@@ -65,8 +65,7 @@ export type OverdueAction = {
   text: string;
   dueDate: string;
   ownerId: string;
-  source: 'touchpoint' | 'project';
-  sourceId: string;
+  touchpointId?: string;
   sourceLabel: string;
 };
 
@@ -140,30 +139,20 @@ export const useCrmInsights = () => {
     topOrganisations(data.value, { depth, metric, limit: 8, now });
 
   const overdue = computed<OverdueAction[]>(() =>
-    [
-      ...data.value.engagements
-        .filter((e) => e.nextStep && !e.nextStep.completedAt && isOverdue(e.nextStep.dueDate, now))
-        .map((e) => ({
-          id: `t-${e.id}`,
-          text: e.nextStep?.text ?? '',
-          dueDate: e.nextStep?.dueDate ?? '',
-          ownerId: e.nextStep?.ownerId ?? '',
-          source: 'touchpoint' as const,
-          sourceId: e.id,
-          sourceLabel: e.subject,
-        })),
-      ...data.value.projects
-        .filter((o) => o.nextStep && !o.nextStep.completedAt && isOverdue(o.nextStep.dueDate, now))
-        .map((o) => ({
-          id: `o-${o.id}`,
-          text: o.nextStep?.text ?? '',
-          dueDate: o.nextStep?.dueDate ?? '',
-          ownerId: o.nextStep?.ownerId ?? '',
-          source: 'project' as const,
-          sourceId: o.id,
-          sourceLabel: o.name,
-        })),
-    ].sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+    data.value.actions
+      .filter((a) => !a.completedAt && isOverdue(a.dueDate, now))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .map((a) => ({
+        id: a.id,
+        text: a.text,
+        dueDate: a.dueDate,
+        ownerId: a.ownerId,
+        ...(a.touchpointId ? { touchpointId: a.touchpointId } : {}),
+        sourceLabel:
+          (a.touchpointId && crmStore.engagementLookup.get(a.touchpointId)?.subject) ||
+          (a.clientId && rollupData.value.index.byId.get(a.clientId)?.name) ||
+          '—',
+      })),
   );
 
   const coverPeople = computed(() =>

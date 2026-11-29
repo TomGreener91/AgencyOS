@@ -44,7 +44,7 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 - **Organisation tree (built).** An unlimited-depth tree of units: group → company → division → department → team. The level is shown by position in the tree; there are no unit types to manage. A unit is **internal** (our own group) or **external**, set at the top level and inherited below.
 - **Unit details (built).** Name, status, owners, sector, region, phone, website, headquarters, links and tags. Sector and region are inherited down the tree unless set.
 - **Relationship and importance levels (built).** Each organisation has its own **Level of relationship (0–5)** and **Level of importance (0–5)**, both required. They are set directly, not calculated from its people, so a critical organisation shows as critical even before we know anyone there.
-- **Roll-ups (built).** Revenue from approved quotes, pipeline value, people, main contacts, touchpoints in the period, last touched, and overdue next steps. All include sub-units when asked.
+- **Roll-ups (built).** Revenue from approved quotes, pipeline value, people, main contacts, touchpoints in the period, last touched, and overdue actions. All include sub-units when asked.
 - **Archive and restore (built).** Archived units disappear from pickers; existing links stay.
 
 ### 4.2 CRM: people
@@ -57,8 +57,10 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 ### 4.3 CRM: touchpoints
 
-- **Log a touchpoint (built).** Log from the sidebar, or from any person, organisation or project. Record the date, type, people, our team, related projects, notes, links and a next step.
-- **Relationship changes from a touchpoint (built).** Logging a touchpoint can update an attendee's level of relationship, and the change is added to their level history.
+- **Log a touchpoint (built).** Log from the sidebar, or from any person, organisation or project. Record the date, type, people, our team, related projects, notes, links, and any number of actions.
+- **Actions (built).** Each action has its own record: what, a due date, an owner and a done date. Actions logged on a touchpoint are linked to it and follow its organisation and people. Actions can also be added on their own against an organisation or people. A person's next due date comes from their earliest open action.
+- **Actions page (built).** A CRM tab with **My actions** (the default) and **All actions**, filtered by status (open, overdue, done, all), owner, organisation and search, and grouped by urgency (overdue, next 7 days, later, done). Actions can be completed, reopened, edited and deleted there or wherever they appear.
+- **Relationship changes are not part of a touchpoint.** Levels are changed on the person or organisation itself, and every change is still recorded in its level history.
 - **Read view (built).** Click a touchpoint to read it in full. You can add a dated, attributed update without editing the record.
 - **Touchpoints list (built).** Search and filter by organisation, type, people, team member, date and tags.
 
@@ -66,7 +68,7 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 - **Projects (built).** A project runs Lead → Quoting → With Client → Active → Closed (Won / Lost / Cancelled). The same project carries the work from first conversation to delivery.
 - **Lead type (built).** While a project is at Lead, it can be marked **Lead** (inbound or identified) or **Pursuit** (actively chased through relationships). The two values can be renamed.
-- **Relationships on a project (built).** People involved, the date we got involved, strategic value, our lead, an external reference, tags, a next step, and a touchpoint history. A project is **influenced** when we had a touchpoint with one of its people on or before getting involved. It is **single-threaded** when it is still being pursued and relies on one relationship or none.
+- **Where a project came from (built).** One compact card on the project: the people it came through, the date we got involved, strategic value, our lead, an external reference, tags and custom fields. A project is a project, so it has no touchpoint history or next step of its own; those live on the people and in Actions. A project is **influenced** when we had a touchpoint with one of its people on or before getting involved. It is **single-threaded** when it is still being pursued and relies on one relationship or none.
 - **Pipeline in the Projects page (built).** The separate CRM Pipeline tab is removed. The Projects page gains relationship filters (being pursued / won / lost, lead type, influenced, single-threaded, our lead, tags, custom fields) and shows those flags on each project. Pipeline summaries live in Insights → Pipeline, and later on the central dashboard.
 - **Quotes, budgets, expenses, resourcing (built).** Unchanged by the CRM work.
 
@@ -74,12 +76,12 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 Insights is split into four sub-pages (**built**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
 
-| Sub-page          | Contents                                                                                                                                           |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**      | KPIs (people, active relationships, projects identified and influenced, introductions, next-step completion), my relationships, overdue next steps |
-| **Relationships** | Influence map (importance × relationship), people by relationship level, relationships that moved up or down in the period, relationship cover     |
-| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                                          |
-| **Pipeline**      | Pipeline value, Lead vs Pursuit, influenced projects, single-threaded projects, top organisations by revenue, pipeline, people or importance       |
+| Sub-page          | Contents                                                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**      | KPIs (people, active relationships, projects identified and influenced, introductions, on-time action completion), my relationships, overdue actions |
+| **Relationships** | Influence map (importance × relationship), people by relationship level, relationships that moved up or down in the period, relationship cover       |
+| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                                            |
+| **Pipeline**      | Pipeline value, Lead vs Pursuit, influenced projects, single-threaded projects, top organisations by revenue, pipeline, people or importance         |
 
 **Relationship cover (built)** lists every owned person or organisation, longest since contact first. It has an "overdue only" switch, so relationships don't lapse when an owner is away.
 
@@ -103,9 +105,10 @@ My Data, the Agency dashboard, Resources, Hardware and Leave.
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Organisation unit (`clients`)                       | parentId, relationship (top level), status, ownerIds, sectorId, regionId, relationshipLevel, importanceLevel, tagIds, fields, links, archived                                                                |
 | Person (`stakeholders`)                             | clientId, fullName, jobTitle, ownerId, supportingOwnerIds, cadence, relationshipLevel, importanceLevel, tagIds, fields, playbook, connections, links, roleHistory, lastTouchpointAt, nextStepDueAt, archived |
-| Level change (`levelHistory`)                       | subjectType, subjectId, level (relationship / importance), from, to, changedAt, changedBy, touchpointId                                                                                                      |
-| Touchpoint (`engagements`)                          | clientId, date, typeId, stakeholderIds, internalAttendeeIds, projectIds, notes, nextStep, levelChanges, links, tagIds, fields                                                                                |
-| Project (`projects`)                                | clientId, status, closureType, leadTypeId, estimatedBudgetValue, stakeholderIds, involvedAt, strategicValue, leadStaffId, externalRef, tagIds, fields, nextStep                                              |
+| Level change (`levelHistory`)                       | subjectType, subjectId, level (relationship / importance), from, to, changedAt, changedBy                                                                                                                    |
+| Touchpoint (`engagements`)                          | clientId, date, typeId, stakeholderIds, internalAttendeeIds, projectIds, notes, links, tagIds, fields                                                                                                        |
+| Action (`actions`)                                  | text, dueDate, ownerId, completedAt, touchpointId (optional), clientId, stakeholderIds, createdAt, createdBy                                                                                                 |
+| Project (`projects`)                                | clientId, status, closureType, leadTypeId, estimatedBudgetValue, stakeholderIds, involvedAt, strategicValue, leadStaffId, externalRef, tagIds, fields                                                        |
 | Custom field (`configurations/master/customFields`) | name, kind (single / multi), appliesTo, required, filterable, showOnCards, reportable, inheritInTree, archived. Its values are stored in their own list                                                      |
 | System lists (`configurations/master/{list}`)       | tags, tagGroups, touchpointTypes, relationshipLevels, importanceLevels, leadTypes, playbookSections                                                                                                          |
 

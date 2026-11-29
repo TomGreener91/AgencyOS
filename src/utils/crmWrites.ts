@@ -1,29 +1,49 @@
-import type { Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
-import { planLevelHistory } from '@/utils/levels';
+import type { ActionItem, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
 
 export type CrmWriteSet = {
   engagements: Engagement[];
   deleteEngagementIds: string[];
+  actions: ActionItem[];
+  deleteActionIds: string[];
   stakeholders: Stakeholder[];
   levelHistory: LevelHistoryEntry[];
 };
 
+/** An action as edited in a form; an id means it already exists. */
+export type ActionDraft = {
+  id?: string;
+  text: string;
+  dueDate: string;
+  ownerId: string;
+  completedAt?: string;
+};
+
+const EMPTY: CrmWriteSet = {
+  engagements: [],
+  deleteEngagementIds: [],
+  actions: [],
+  deleteActionIds: [],
+  stakeholders: [],
+  levelHistory: [],
+};
+
 /**
- * Derives a person's last-touched date and earliest open next-step due date from their touchpoints.
+ * Derives a person's last-touched date (from touchpoints) and earliest open action due date (from actions).
  */
 export const deriveStakeholderActivity = (
   stakeholderId: string,
   engagements: Engagement[],
+  actions: ActionItem[],
 ): { lastTouchpointAt?: string; nextStepDueAt?: string } => {
   let lastTouchpointAt: string | undefined;
   let nextStepDueAt: string | undefined;
   for (const engagement of engagements) {
     if (!engagement.stakeholderIds?.includes(stakeholderId)) continue;
     if (!lastTouchpointAt || engagement.date > lastTouchpointAt) lastTouchpointAt = engagement.date;
-    const step = engagement.nextStep;
-    if (step && !step.completedAt && (!nextStepDueAt || step.dueDate < nextStepDueAt)) {
-      nextStepDueAt = step.dueDate;
-    }
+  }
+  for (const action of actions) {
+    if (action.completedAt || !action.stakeholderIds.includes(stakeholderId)) continue;
+    if (!nextStepDueAt || action.dueDate < nextStepDueAt) nextStepDueAt = action.dueDate;
   }
   return {
     ...(lastTouchpointAt ? { lastTouchpointAt } : {}),
@@ -34,115 +54,171 @@ export const deriveStakeholderActivity = (
 const refreshActivity = (
   ids: Iterable<string>,
   engagements: Engagement[],
-  working: Map<string, Stakeholder>,
+  actions: ActionItem[],
   original: Map<string, Stakeholder>,
-  forceIds: Set<string>,
 ): Stakeholder[] => {
   const result: Stakeholder[] = [];
-  for (const id of ids) {
-    const base = working.get(id) ?? original.get(id);
-    if (!base) continue;
-    const activity = deriveStakeholderActivity(id, engagements);
+  for (const id of new Set(ids)) {
     const before = original.get(id);
-    const changed =
-      forceIds.has(id) ||
-      activity.lastTouchpointAt !== before?.lastTouchpointAt ||
-      activity.nextStepDueAt !== before?.nextStepDueAt;
-    if (!changed) continue;
-    const { lastTouchpointAt: _last, nextStepDueAt: _next, ...rest } = base;
+    if (!before) continue;
+    const activity = deriveStakeholderActivity(id, engagements, actions);
+    if (
+      activity.lastTouchpointAt === before.lastTouchpointAt &&
+      activity.nextStepDueAt === before.nextStepDueAt
+    ) {
+      continue;
+    }
+    const { lastTouchpointAt: _last, nextStepDueAt: _next, ...rest } = before;
     result.push({ ...rest, ...activity });
   }
   return result;
 };
 
+/** Replaces some actions in a list and removes others, returning the list as it will be saved. */
+const applyActions = (all: ActionItem[], upserts: ActionItem[], deleteIds: string[]) => {
+  const gone = new Set([...deleteIds, ...upserts.map((a) => a.id)]);
+  return [...all.filter((a) => !gone.has(a.id)), ...upserts];
+};
+
 /**
- * Plans every write for creating or editing a touchpoint: the touchpoint, relationship level changes, and affected people.
+ * Plans every write for creating or editing a touchpoint: the touchpoint, its actions, and affected people.
  */
 export const planTouchpointSave = (input: {
   prev?: Engagement;
   next: Engagement;
   engagements: Engagement[];
+  actions: ActionItem[];
+  /** The touchpoint's actions as edited; omit to keep its existing actions as they are. */
+  actionDrafts?: ActionDraft[];
   stakeholders: Map<string, Stakeholder>;
   changedBy: string;
   now: string;
   newId: () => string;
 }): CrmWriteSet => {
-  const { prev, stakeholders, changedBy, now, newId } = input;
-  const attendees = new Set(input.next.stakeholderIds ?? []);
-  const next: Engagement = input.next.levelChanges
-    ? {
-        ...input.next,
-        levelChanges: input.next.levelChanges.filter((c) => attendees.has(c.stakeholderId)),
-      }
-    : input.next;
+  const { prev, next, changedBy, now, newId } = input;
   const saved: Engagement = prev
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
-  const postList = [...input.engagements.filter((e) => e.id !== next.id), saved];
+  const postEngagements = [...input.engagements.filter((e) => e.id !== next.id), saved];
 
-  const working = new Map<string, Stakeholder>();
-  const levelHistory: LevelHistoryEntry[] = [];
-  const levelChanged = new Set<string>();
-  const appliedBefore = new Set(
-    (prev?.levelChanges ?? []).map((c) => `${c.stakeholderId}:${c.to}`),
-  );
-  for (const change of next.levelChanges ?? []) {
-    if (appliedBefore.has(`${change.stakeholderId}:${change.to}`)) continue;
-    const current = working.get(change.stakeholderId) ?? stakeholders.get(change.stakeholderId);
-    if (!current || current.relationshipLevel === change.to) continue;
-    levelHistory.push(
-      ...planLevelHistory(
-        current,
-        { relationshipLevel: change.to },
-        {
-          subjectType: 'stakeholder',
-          subjectId: current.id,
-          changedBy,
-          now,
-          newId,
-          touchpointId: next.id,
-        },
-      ),
-    );
-    working.set(current.id, { ...current, relationshipLevel: change.to });
-    levelChanged.add(current.id);
-  }
+  const existing = input.actions.filter((a) => a.touchpointId === next.id);
+  const byId = new Map(existing.map((a) => [a.id, a]));
+  const people = next.stakeholderIds ?? [];
+  const link = { touchpointId: next.id, clientId: next.clientId, stakeholderIds: [...people] };
+  const upserts = input.actionDrafts
+    ? input.actionDrafts
+        .filter((d) => d.text.trim())
+        .map<ActionItem>((d) => {
+          const before = d.id ? byId.get(d.id) : undefined;
+          return {
+            id: before?.id ?? newId(),
+            text: d.text.trim(),
+            dueDate: d.dueDate,
+            ownerId: d.ownerId,
+            ...(d.completedAt ? { completedAt: d.completedAt } : {}),
+            ...link,
+            createdAt: before?.createdAt ?? now,
+            createdBy: before?.createdBy ?? changedBy,
+            ...(before ? { updatedAt: now } : {}),
+          };
+        })
+    : existing
+        .filter(
+          (a) =>
+            a.clientId !== next.clientId ||
+            a.stakeholderIds.length !== people.length ||
+            a.stakeholderIds.some((id) => !people.includes(id)),
+        )
+        .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
+  const kept = new Set(upserts.map((a) => a.id));
+  const deleteActionIds = input.actionDrafts
+    ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
+    : [];
+  const postActions = applyActions(input.actions, upserts, deleteActionIds);
 
-  const affected = new Set([
+  const affected = [
     ...(prev?.stakeholderIds ?? []),
-    ...(next.stakeholderIds ?? []),
-    ...levelChanged,
-  ]);
+    ...people,
+    ...existing.flatMap((a) => a.stakeholderIds),
+  ];
   return {
+    ...EMPTY,
     engagements: [saved],
-    deleteEngagementIds: [],
-    stakeholders: refreshActivity(affected, postList, working, stakeholders, levelChanged),
-    levelHistory,
+    actions: upserts,
+    deleteActionIds,
+    stakeholders: refreshActivity(affected, postEngagements, postActions, input.stakeholders),
   };
 };
 
 /**
- * Plans the writes for deleting a touchpoint, recomputing the people it involved.
+ * Plans the writes for deleting a touchpoint and its actions, recomputing the people involved.
  */
 export const planTouchpointDelete = (input: {
   prev: Engagement;
   engagements: Engagement[];
+  actions: ActionItem[];
   stakeholders: Map<string, Stakeholder>;
 }): CrmWriteSet => {
-  const postList = input.engagements.filter((e) => e.id !== input.prev.id);
+  const own = input.actions.filter((a) => a.touchpointId === input.prev.id);
+  const deleteActionIds = own.map((a) => a.id);
+  const postEngagements = input.engagements.filter((e) => e.id !== input.prev.id);
+  const postActions = applyActions(input.actions, [], deleteActionIds);
   return {
-    engagements: [],
+    ...EMPTY,
     deleteEngagementIds: [input.prev.id],
+    deleteActionIds,
     stakeholders: refreshActivity(
-      input.prev.stakeholderIds ?? [],
-      postList,
-      new Map(),
+      [...(input.prev.stakeholderIds ?? []), ...own.flatMap((a) => a.stakeholderIds)],
+      postEngagements,
+      postActions,
       input.stakeholders,
-      new Set(),
     ),
-    levelHistory: [],
   };
 };
+
+/**
+ * Plans saving one action on its own (new, edited or completed), refreshing the people it involves.
+ */
+export const planActionSave = (input: {
+  prev?: ActionItem;
+  next: ActionItem;
+  actions: ActionItem[];
+  engagements: Engagement[];
+  stakeholders: Map<string, Stakeholder>;
+  now: string;
+}): CrmWriteSet => {
+  const saved: ActionItem = input.prev ? { ...input.next, updatedAt: input.now } : input.next;
+  const postActions = applyActions(input.actions, [saved], []);
+  return {
+    ...EMPTY,
+    actions: [saved],
+    stakeholders: refreshActivity(
+      [...(input.prev?.stakeholderIds ?? []), ...saved.stakeholderIds],
+      input.engagements,
+      postActions,
+      input.stakeholders,
+    ),
+  };
+};
+
+/**
+ * Plans deleting one action, refreshing the people it involved.
+ */
+export const planActionDelete = (input: {
+  prev: ActionItem;
+  actions: ActionItem[];
+  engagements: Engagement[];
+  stakeholders: Map<string, Stakeholder>;
+}): CrmWriteSet => ({
+  ...EMPTY,
+  deleteActionIds: [input.prev.id],
+  stakeholders: refreshActivity(
+    input.prev.stakeholderIds,
+    input.engagements,
+    applyActions(input.actions, [], [input.prev.id]),
+    input.stakeholders,
+  ),
+});
 
 /**
  * Stamps a person save, appending role history when their unit or job title changes.

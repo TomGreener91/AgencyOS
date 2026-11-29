@@ -1,11 +1,5 @@
 import type { CustomFieldValues } from './config';
-import type {
-  NextStep,
-  OrganisationRelationship,
-  ResourceLink,
-  LevelChange,
-  StrategicValue,
-} from './crm';
+import type { OrganisationRelationship, ResourceLink, StrategicValue } from './crm';
 
 export * from './config';
 export * from './crm';
@@ -50,8 +44,6 @@ export type Engagement = {
   typeId?: string;
   stakeholderIds?: string[];
   projectIds?: string[];
-  nextStep?: NextStep;
-  levelChanges?: LevelChange[];
   tagIds?: string[];
   fields?: CustomFieldValues;
   links?: ResourceLink[];
@@ -205,7 +197,6 @@ export type Project = {
   externalRef?: string;
   tagIds?: string[];
   fields?: CustomFieldValues;
-  nextStep?: NextStep;
 };
 
 // Actual Project Expenses (distinct from Quote estimates)
@@ -344,4 +335,8 @@ export interface SelectOption {
   label: string;
   description?: string;
   subLabel?: string;
+  /** Optional icon key (see constants/icons) shown beside the option and its chip. */
+  icon?: string;
+  /** Optional heading; consecutive options with the same group are listed under it. */
+  group?: string;
 }

@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-import type { SelectOption, Stakeholder } from '@/types';
+import type { SelectOption } from '@/types';
 import { missingRequiredFields } from '@/utils/customFields';
 import { formatDateKey } from '@/utils/date';
 import { createEntityId } from '@/utils/id';
@@ -30,7 +30,7 @@ export const useTouchpointForm = () => {
   const authStore = useAuthStore();
   const tagContext = useTagContext();
   const { isOpen, prefill, editingId } = storeToRefs(log);
-  const { stakeholders, stakeholderLookup, orgIndex, projects, engagementLookup } =
+  const { stakeholders, stakeholderLookup, orgIndex, projects, engagementLookup, actions } =
     storeToRefs(crmStore);
 
   const draft = ref<TouchpointDraft>(emptyDraft({}, formatDateKey(new Date()), ''));
@@ -48,7 +48,7 @@ export const useTouchpointForm = () => {
     const existing = editingId.value ? engagementLookup.value.get(editingId.value) : undefined;
     const defaultType = configLists.items('touchpointTypes')[0]?.id;
     draft.value = existing
-      ? draftFromEngagement(existing)
+      ? draftFromEngagement(existing, actions.value)
       : emptyDraft(prefill.value, formatDateKey(new Date()), staffId.value, defaultType);
     if (!existing && !draft.value.clientIdTouched) {
       draft.value.clientId = defaultUnitFor(
@@ -121,12 +121,6 @@ export const useTouchpointForm = () => {
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
-  const selectedPeople = computed(() =>
-    draft.value.stakeholderIds
-      .map((id) => stakeholderLookup.value.get(id))
-      .filter((s): s is Stakeholder => Boolean(s)),
-  );
-
   /**
    * Validates and saves the touchpoint; resolves true when the modal can close.
    */
@@ -147,10 +141,9 @@ export const useTouchpointForm = () => {
       createdBy: staffId.value,
       now: new Date().toISOString(),
       prev,
-      stakeholders: stakeholderLookup.value,
     });
     saving.value = true;
-    const result = await crmStore.saveTouchpoint(engagement);
+    const result = await crmStore.saveTouchpoint(engagement, draft.value.actions);
     saving.value = false;
     if (!result.ok) {
       errors.value = [result.error ?? 'Unable to save the touchpoint.'];
@@ -168,7 +161,7 @@ export const useTouchpointForm = () => {
     alerts,
     peopleOptions,
     projectOptions,
-    selectedPeople,
+    currentStaffId: staffId,
     setUnit,
     save,
   };

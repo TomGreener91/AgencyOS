@@ -39,6 +39,7 @@ import type {
   CustomFieldDefinition,
   Engagement,
   LevelHistoryEntry,
+  ActionItem,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -155,6 +156,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'engagements',
       'stakeholders',
       'levelHistory',
+      'actions',
       'opportunities',
       'staff',
       'projects',
@@ -387,7 +389,7 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Updates only a project's relationship fields (people, pursuit details, next step).
+   * Updates only a project's relationship fields (people, pursuit details, tags, custom fields).
    */
   async updateProjectRelationship(project: Project): Promise<void> {
     await this.handleCommand(
@@ -414,7 +416,18 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Writes a planned CRM change (touchpoints, deletions, people, level history) in one batch.
+   * Lists every follow-up action across touchpoints, organisations and people.
+   */
+  async getActions(): Promise<ActionItem[]> {
+    return this.handleCommand(
+      getDocs(collection(db, 'actions')).then((s) => s.docs.map((d) => d.data() as ActionItem)),
+      'list',
+      'actions',
+    );
+  }
+
+  /**
+   * Writes a planned CRM change (touchpoints, actions, deletions, people, level history) in one batch.
    */
   async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
     const ops: BatchOp[] = [
@@ -426,6 +439,15 @@ export class FirebaseDataProvider implements IDataProvider {
       ...set.deleteEngagementIds.map<BatchOp>((id) => ({
         type: 'delete',
         ref: doc(db, 'engagements', id),
+      })),
+      ...set.actions.map<BatchOp>((a) => ({
+        type: 'set',
+        ref: doc(db, 'actions', a.id),
+        data: this.sanitizeRecord(a),
+      })),
+      ...set.deleteActionIds.map<BatchOp>((id) => ({
+        type: 'delete',
+        ref: doc(db, 'actions', id),
       })),
       ...set.stakeholders.map<BatchOp>((s) => ({
         type: 'update',
@@ -1648,6 +1670,7 @@ export class FirebaseDataProvider implements IDataProvider {
     addSimpleCollection('stakeholders', data.STAKEHOLDERS);
 
     addSimpleCollection('levelHistory', data.LEVEL_HISTORY);
+    addSimpleCollection('actions', data.ACTIONS);
     addSimpleCollection('projects', data.PROJECTS);
     addSimpleCollection('allocations', data.ALLOCATIONS);
     addSimpleCollection('quoteTemplates', data.QUOTE_TEMPLATES);

@@ -8,6 +8,7 @@ import {
   ORGANISATION_DETAILS,
 } from './crmSampleExtra';
 import type {
+  ActionItem,
   Client,
   ConfigItem,
   ConfigListKey,
@@ -17,6 +18,7 @@ import type {
   Stakeholder,
 } from '../types';
 import { type SeedFieldProps, withSeedFields } from './seedFields';
+import { seedActionsFrom, storedTouchpoint, type SeedTouchpoint } from './seedActions';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
 import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
 import {
@@ -449,8 +451,8 @@ const touchpoint = (
   typeId: string,
   clientId: string,
   subject: string,
-  extra: Partial<Engagement>,
-): Engagement => ({
+  extra: Partial<SeedTouchpoint>,
+): SeedTouchpoint => ({
   id,
   clientId,
   date,
@@ -461,25 +463,26 @@ const touchpoint = (
   externalAttendeeNames: [],
   stakeholderIds: [],
   projectIds: [],
-  levelChanges: [],
   links: [],
   createdAt: at(date),
   createdBy: extra.internalAttendeeIds?.[0] ?? 'st_10',
   ...extra,
 });
 
-const CORE_ENGAGEMENTS: Engagement[] = [
+const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
   touchpoint('eng_1', '2026-04-14', 'tpt_meeting', 'cl_tech', 'AI strategy session', {
     notes: 'Defined the core approach for the AI sprint.',
     internalAttendeeIds: ['st_4', 'st_9'],
     stakeholderIds: ['pp_cc_1'],
     projectIds: ['prj_new_1'],
-    nextStep: {
-      text: 'Set up the discovery repository',
-      dueDate: '2026-04-28',
-      ownerId: 'st_4',
-      completedAt: '2026-04-25T16:00:00.000Z',
-    },
+    actions: [
+      {
+        text: 'Set up the discovery repository',
+        dueDate: '2026-04-28',
+        ownerId: 'st_4',
+        completedAt: '2026-04-25T16:00:00.000Z',
+      },
+    ],
   }),
   touchpoint('eng_new_1', '2026-04-28', 'tpt_call', 'cl_health', 'Accessibility check', {
     notes: 'Reviewed the initial wireframes together.',
@@ -559,22 +562,120 @@ const CORE_ENGAGEMENTS: Engagement[] = [
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
       projectIds: ['opp_riv_resilience'],
       levelChanges: [{ stakeholderId: 'pp_riv_1', from: 3, to: 4 }],
-      nextStep: {
-        text: 'Send the flood resilience case study',
-        dueDate: '2026-11-20',
-        ownerId: 'st_9',
-      },
+      actions: [
+        {
+          text: 'Send the flood resilience case study',
+          dueDate: '2026-11-20',
+          ownerId: 'st_9',
+        },
+      ],
     },
   ),
   touchpoint('eng_acme_2', '2026-11-18', 'tpt_workshop', 'cl_acme_uk_water', 'Joint bid planning', {
     internalAttendeeIds: ['st_10', 'st_9'],
     stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
     projectIds: ['opp_acme_bid'],
-    nextStep: { text: 'Draft the joint bid outline', dueDate: '2026-12-05', ownerId: 'st_10' },
+    actions: [{ text: 'Draft the joint bid outline', dueDate: '2026-12-05', ownerId: 'st_10' }],
   }),
 ];
 
-export const ENGAGEMENTS: Engagement[] = [...CORE_ENGAGEMENTS, ...EXTRA_ENGAGEMENTS];
+const SEED_TOUCHPOINTS: SeedTouchpoint[] = [...CORE_ENGAGEMENTS, ...EXTRA_ENGAGEMENTS];
+
+export const ENGAGEMENTS: Engagement[] = SEED_TOUCHPOINTS.map(storedTouchpoint);
+
+// --- PURSUITS (seeded as projects) ---
+
+const opportunity = (
+  id: string,
+  name: string,
+  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
+): SeedPursuit => ({
+  id,
+  name,
+  stageId: 'os_target',
+  strategicValue: 'medium',
+  stakeholderIds: [],
+  tagIds: [],
+  createdAt: SEED_TIME,
+  ...extra,
+});
+
+const CORE_PURSUITS: SeedPursuit[] = [
+  opportunity('opp_riv_resilience', 'Catchment resilience programme', {
+    clientId: 'cl_riverside_flood',
+    stageId: 'os_active',
+    strategicValue: 'high',
+    estimatedValue: 250000,
+    stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
+    involvedAt: '2026-11-12',
+    leadStaffId: 'st_9',
+    externalRef: 'CRM-10482',
+    tagIds: ['tag_key_opp'],
+    createdAt: at('2026-11-12'),
+  }),
+  opportunity('opp_riv_thames', 'Thames Area flood mapping', {
+    clientId: 'cl_riverside_thames',
+    stageId: 'os_emerging',
+    estimatedValue: 60000,
+    stakeholderIds: ['pp_riv_2'],
+    leadStaffId: 'st_1',
+    createdAt: at('2026-11-14'),
+  }),
+  opportunity('opp_acme_bid', 'Joint water framework bid', {
+    clientId: 'cl_acme_uk_water',
+    stageId: 'os_pursued',
+    strategicValue: 'high',
+    estimatedValue: 400000,
+    stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
+    involvedAt: '2026-11-18',
+    leadStaffId: 'st_10',
+    createdAt: at('2026-11-18'),
+  }),
+  opportunity('opp_tech_ai', 'AI discovery phase', {
+    clientId: 'cl_tech',
+    stageId: 'os_won',
+    estimatedValue: 85000,
+    stakeholderIds: ['pp_cc_1'],
+    involvedAt: '2026-04-20',
+    leadStaffId: 'st_9',
+    createdAt: at('2026-04-01'),
+  }),
+  opportunity('opp_auto_ev', 'EV launch campaign', {
+    clientId: 'cl_auto',
+    stageId: 'os_target',
+    stakeholderIds: ['pp_vel_1'],
+    leadStaffId: 'st_9',
+    actions: [{ text: 'Share EV launch case studies', dueDate: '2026-11-10', ownerId: 'st_9' }],
+    createdAt: at('2026-05-02'),
+  }),
+  opportunity('opp_retail_loyalty', 'Loyalty experience redesign', {
+    clientId: 'cl_retail',
+    stageId: 'os_lost',
+    strategicValue: 'low',
+    estimatedValue: 40000,
+    stakeholderIds: ['pp_cc_2'],
+    leadStaffId: 'st_10',
+    createdAt: at('2026-06-01'),
+  }),
+  opportunity('opp_acme_rail', 'Rail digital twin', {
+    clientId: 'cl_acme_uk_rail',
+    stageId: 'os_target',
+    strategicValue: 'low',
+    leadStaffId: 'st_9',
+    createdAt: at('2026-08-21'),
+  }),
+];
+
+/** Pursuits that describe an existing seeded project rather than a new one. */
+const MERGED_INTO: Record<string, string> = { opp_tech_ai: 'prj_new_1', opp_auto_ev: 'prj_lead_1' };
+const ALL_PURSUITS = [...CORE_PURSUITS, ...EXTRA_PURSUITS];
+
+// --- ACTIONS ---
+
+export const ACTIONS: ActionItem[] = [
+  ...seedActionsFrom(SEED_TOUCHPOINTS, (e) => ({ touchpointId: e.id })),
+  ...seedActionsFrom(ALL_PURSUITS),
+];
 
 // --- LEVEL HISTORY ---
 
@@ -594,7 +695,7 @@ const manualStage = (
   changedBy: 'st_10',
 });
 
-const fromTouchpoints: LevelHistoryEntry[] = ENGAGEMENTS.flatMap((e) =>
+const fromTouchpoints: LevelHistoryEntry[] = SEED_TOUCHPOINTS.flatMap((e) =>
   (e.levelChanges ?? []).map((change) => ({
     id: `lvl_${e.id}_${change.stakeholderId}`,
     subjectType: 'stakeholder' as const,
@@ -604,7 +705,6 @@ const fromTouchpoints: LevelHistoryEntry[] = ENGAGEMENTS.flatMap((e) =>
     to: change.to,
     changedAt: at(e.date),
     changedBy: e.createdBy ?? 'st_10',
-    touchpointId: e.id,
   })),
 );
 
@@ -708,7 +808,7 @@ const latestImportance = latestLevels(LEVEL_HISTORY, 'importance');
 
 export const STAKEHOLDERS: Stakeholder[] = BASE_STAKEHOLDERS.map((s) => ({
   ...s,
-  ...deriveStakeholderActivity(s.id, ENGAGEMENTS),
+  ...deriveStakeholderActivity(s.id, ENGAGEMENTS, ACTIONS),
   relationshipLevel: s.relationshipLevel ?? 1,
   importanceLevel: latestImportance.get(`stakeholder:${s.id}`) ?? (s.isMainContact ? 3 : 2),
 }));
@@ -729,93 +829,6 @@ export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => ({
   relationshipLevel: c.relationshipLevel ?? bestRelationshipIn(c.id),
   importanceLevel: latestImportance.get(`organisation:${c.id}`) ?? (c.parentId ? 2 : 3),
 }));
-
-// --- PURSUITS (seeded as projects) ---
-
-const opportunity = (
-  id: string,
-  name: string,
-  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
-): SeedPursuit => ({
-  id,
-  name,
-  stageId: 'os_target',
-  strategicValue: 'medium',
-  stakeholderIds: [],
-  tagIds: [],
-  createdAt: SEED_TIME,
-  ...extra,
-});
-
-const CORE_PURSUITS: SeedPursuit[] = [
-  opportunity('opp_riv_resilience', 'Catchment resilience programme', {
-    clientId: 'cl_riverside_flood',
-    stageId: 'os_active',
-    strategicValue: 'high',
-    estimatedValue: 250000,
-    stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
-    involvedAt: '2026-11-12',
-    leadStaffId: 'st_9',
-    externalRef: 'CRM-10482',
-    tagIds: ['tag_key_opp'],
-    createdAt: at('2026-11-12'),
-  }),
-  opportunity('opp_riv_thames', 'Thames Area flood mapping', {
-    clientId: 'cl_riverside_thames',
-    stageId: 'os_emerging',
-    estimatedValue: 60000,
-    stakeholderIds: ['pp_riv_2'],
-    leadStaffId: 'st_1',
-    createdAt: at('2026-11-14'),
-  }),
-  opportunity('opp_acme_bid', 'Joint water framework bid', {
-    clientId: 'cl_acme_uk_water',
-    stageId: 'os_pursued',
-    strategicValue: 'high',
-    estimatedValue: 400000,
-    stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
-    involvedAt: '2026-11-18',
-    leadStaffId: 'st_10',
-    createdAt: at('2026-11-18'),
-  }),
-  opportunity('opp_tech_ai', 'AI discovery phase', {
-    clientId: 'cl_tech',
-    stageId: 'os_won',
-    estimatedValue: 85000,
-    stakeholderIds: ['pp_cc_1'],
-    involvedAt: '2026-04-20',
-    leadStaffId: 'st_9',
-    createdAt: at('2026-04-01'),
-  }),
-  opportunity('opp_auto_ev', 'EV launch campaign', {
-    clientId: 'cl_auto',
-    stageId: 'os_target',
-    stakeholderIds: ['pp_vel_1'],
-    leadStaffId: 'st_9',
-    nextStep: { text: 'Share EV launch case studies', dueDate: '2026-11-10', ownerId: 'st_9' },
-    createdAt: at('2026-05-02'),
-  }),
-  opportunity('opp_retail_loyalty', 'Loyalty experience redesign', {
-    clientId: 'cl_retail',
-    stageId: 'os_lost',
-    strategicValue: 'low',
-    estimatedValue: 40000,
-    stakeholderIds: ['pp_cc_2'],
-    leadStaffId: 'st_10',
-    createdAt: at('2026-06-01'),
-  }),
-  opportunity('opp_acme_rail', 'Rail digital twin', {
-    clientId: 'cl_acme_uk_rail',
-    stageId: 'os_target',
-    strategicValue: 'low',
-    leadStaffId: 'st_9',
-    createdAt: at('2026-08-21'),
-  }),
-];
-
-/** Pursuits that describe an existing seeded project rather than a new one. */
-const MERGED_INTO: Record<string, string> = { opp_tech_ai: 'prj_new_1', opp_auto_ev: 'prj_lead_1' };
-const ALL_PURSUITS = [...CORE_PURSUITS, ...EXTRA_PURSUITS];
 
 /** Relationship fields to add to existing seeded projects, by project id. */
 export const PROJECT_RELATIONSHIPS: Record<string, Partial<Project>> = Object.fromEntries(

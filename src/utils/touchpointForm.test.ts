@@ -52,7 +52,6 @@ const meta = {
   id: 'eng_new',
   createdBy: 'st_1',
   now: '2026-11-27T12:00:00.000Z',
-  stakeholders: people,
 };
 
 const danger: TagAlert = { tagId: 'nogo', tagName: 'No-go', level: 'danger', message: 'No-go' };
@@ -75,7 +74,7 @@ describe('emptyDraft', () => {
       clientId: 'flood',
       clientIdTouched: true,
       internalAttendeeIds: ['st_1'],
-      nextStepOwnerId: 'st_1',
+      actions: [],
     });
   });
 });
@@ -99,10 +98,22 @@ describe('validateTouchpointDraft', () => {
         [],
       ),
     ).toEqual([]));
-  it('requires due date and owner with a next step', () =>
+  it('requires a due date and an owner for every action', () =>
     expect(
-      validateTouchpointDraft(valid({ nextStepText: 'Send deck', nextStepDueDate: '' }), []),
-    ).toContain('A next step needs a due date and an owner.'));
+      validateTouchpointDraft(
+        valid({
+          actions: [
+            { text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' },
+            { text: 'Book workshop', dueDate: '', ownerId: 'st_1' },
+          ],
+        }),
+        [],
+      ),
+    ).toContain('Each action needs a due date and an owner.'));
+  it('ignores blank action rows', () =>
+    expect(
+      validateTouchpointDraft(valid({ actions: [{ text: ' ', dueDate: '', ownerId: '' }] }), []),
+    ).toEqual([]));
   it('requires acknowledgement for danger alerts', () => {
     expect(validateTouchpointDraft(valid(), [danger])).toContain(
       'Confirm you have approval to engage despite the alert.',
@@ -111,25 +122,65 @@ describe('validateTouchpointDraft', () => {
   });
 });
 
+describe('draftFromEngagement', () => {
+  it('loads the touchpoint’s own actions, soonest first', () =>
+    expect(
+      draftFromEngagement(
+        {
+          ...valid(),
+          id: 'tp',
+          date: '2026-11-20',
+          externalAttendeeNames: [],
+          internalAttendeeIds: [],
+          clientId: 'flood',
+        },
+        [
+          {
+            id: 'a2',
+            text: 'Later',
+            dueDate: '2026-12-09',
+            ownerId: 'st_1',
+            touchpointId: 'tp',
+            stakeholderIds: [],
+            createdAt: '',
+            createdBy: '',
+          },
+          {
+            id: 'a1',
+            text: 'Sooner',
+            dueDate: '2026-12-01',
+            ownerId: 'st_2',
+            touchpointId: 'tp',
+            stakeholderIds: [],
+            createdAt: '',
+            createdBy: '',
+            completedAt: 'x',
+          },
+          {
+            id: 'a9',
+            text: 'Other',
+            dueDate: '2026-11-01',
+            ownerId: 'st_1',
+            touchpointId: 'other',
+            stakeholderIds: [],
+            createdAt: '',
+            createdBy: '',
+          },
+        ],
+      ).actions,
+    ).toEqual([
+      { id: 'a1', text: 'Sooner', dueDate: '2026-12-01', ownerId: 'st_2', completedAt: 'x' },
+      { id: 'a2', text: 'Later', dueDate: '2026-12-09', ownerId: 'st_1' },
+    ]));
+});
+
 describe('draftToEngagement', () => {
-  it('maps next steps and relationship level changes', () => {
-    const e = draftToEngagement(
-      valid({
-        nextStepText: 'Send deck',
-        nextStepDueDate: '2026-12-01',
-        nextStepOwnerId: 'st_1',
-        levelChanges: { p1: 3 },
-      }),
-      meta,
-    );
-    expect(e.nextStep).toEqual({ text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' });
-    expect(e.levelChanges).toEqual([{ stakeholderId: 'p1', from: 1, to: 3 }]);
-    expect(e).toMatchObject({ id: 'eng_new', createdAt: meta.now, createdBy: 'st_1' });
-  });
-  it('drops level changes to the current level, or for people not on the touchpoint', () => {
-    expect(draftToEngagement(valid({ levelChanges: { p1: 1 } }), meta).levelChanges).toEqual([]);
-    expect(draftToEngagement(valid({ levelChanges: { p9: 4 } }), meta).levelChanges).toEqual([]);
-  });
+  it('stamps creation fields on a new touchpoint', () =>
+    expect(draftToEngagement(valid(), meta)).toMatchObject({
+      id: 'eng_new',
+      createdAt: meta.now,
+      createdBy: 'st_1',
+    }));
   it('round-trips an existing engagement', () => {
     const existing: Engagement = {
       id: 'eng_1',
@@ -142,13 +193,6 @@ describe('draftToEngagement', () => {
       externalAttendeeNames: ['A. Guest'],
       stakeholderIds: ['p1'],
       projectIds: ['o1'],
-      nextStep: {
-        text: 'Follow up',
-        dueDate: '2026-11-30',
-        ownerId: 'st_1',
-        completedAt: '2026-11-25T10:00:00.000Z',
-      },
-      levelChanges: [{ stakeholderId: 'p1', from: 0, to: 1 }],
       links: [{ id: 'l1', label: 'Deck', url: 'https://example.org/deck' }],
       tagIds: ['tag_key'],
       fields: { channel: ['in_person'] },

@@ -56,11 +56,10 @@ describe('clientUpdate', () => {
 });
 
 describe('stakeholderActivityUpdate', () => {
-  it('writes only touchpoint-derived fields and clears missing ones', () =>
+  it('writes only activity-derived fields and clears missing ones', () =>
     expect(stakeholderActivityUpdate(person)).toEqual({
       lastTouchpointAt: '2026-11-20',
       nextStepDueAt: DELETE_FIELD,
-      relationshipLevel: 3,
     }));
 });
 
@@ -97,6 +96,5 @@ describe('projectRelationshipUpdate', () => {
       externalRef: DELETE_FIELD,
       tagIds: DELETE_FIELD,
       fields: DELETE_FIELD,
-      nextStep: DELETE_FIELD,
     }));
 });

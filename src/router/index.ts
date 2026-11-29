@@ -100,6 +100,12 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'engagements', navKey: 'crm', title: 'Touchpoints' },
   },
   {
+    path: '/crm/actions',
+    name: 'crm-actions',
+    component: () => import('@/views/crm/ActionsView.vue'),
+    meta: { permission: 'engagements', navKey: 'crm', title: 'Actions' },
+  },
+  {
     path: '/crm/:clientId(cl[^/]*)',
     redirect: (to) => ({ name: 'client-detail', params: { clientId: to.params.clientId } }),
   },

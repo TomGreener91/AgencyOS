@@ -1,4 +1,5 @@
-import type { Client, Engagement, NextStep, LevelHistoryEntry, Stakeholder } from '../types';
+import type { Client, LevelHistoryEntry, Stakeholder } from '../types';
+import type { SeedAction, SeedTouchpoint } from './seedActions';
 import { type SeedFieldProps, withSeedFields } from './seedFields';
 import { relationshipPath, type SeedImportance, type SeedStep } from './seedLevels';
 import type { SeedPursuit } from './seedPursuits';
@@ -357,7 +358,12 @@ export const EXTRA_RELATIONSHIP_HISTORY: LevelHistoryEntry[] = Object.entries(ST
 
 // --- TOUCHPOINTS ---
 
-const step = (text: string, dueDate: string, ownerId: string, completedOn?: string): NextStep => ({
+const step = (
+  text: string,
+  dueDate: string,
+  ownerId: string,
+  completedOn?: string,
+): SeedAction => ({
   text,
   dueDate,
   ownerId,
@@ -372,8 +378,8 @@ const tp = (
   subject: string,
   stakeholderIds: string[],
   internalAttendeeIds: string[],
-  extra: Partial<Engagement> = {},
-): Engagement => ({
+  extra: Partial<SeedTouchpoint> = {},
+): SeedTouchpoint => ({
   id,
   clientId,
   date,
@@ -384,14 +390,13 @@ const tp = (
   externalAttendeeNames: [],
   stakeholderIds,
   projectIds: [],
-  levelChanges: [],
   links: [],
   createdAt: at(date),
   createdBy: internalAttendeeIds[0] ?? 'st_10',
   ...extra,
 });
 
-export const EXTRA_ENGAGEMENTS: Engagement[] = [
+export const EXTRA_ENGAGEMENTS: SeedTouchpoint[] = [
   tp(
     'tp_x1',
     '2026-09-15',
@@ -410,7 +415,9 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_ng_1'],
     ['st_10', 'st_3'],
     {
-      nextStep: step('Share the junction redesign case study', '2026-10-20', 'st_10', '2026-10-18'),
+      actions: [
+        step('Share the junction redesign case study', '2026-10-20', 'st_10', '2026-10-18'),
+      ],
     },
   ),
   tp(
@@ -423,7 +430,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['st_10', 'st_1'],
     {
       projectIds: ['opp_ng_corridor'],
-      nextStep: step('Draft the scope for the corridor study', '2026-11-21', 'st_10'),
+      actions: [step('Draft the scope for the corridor study', '2026-11-21', 'st_10')],
     },
   ),
   tp(
@@ -444,7 +451,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_ng_2'],
     ['st_1'],
     {
-      nextStep: step('Send the workshop agenda', '2026-11-14', 'st_1', '2026-11-17'),
+      actions: [step('Send the workshop agenda', '2026-11-14', 'st_1', '2026-11-17')],
     },
   ),
   tp(
@@ -456,7 +463,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_ng_3', 'pp_ng_1'],
     ['st_10'],
     {
-      nextStep: step('Book a follow-up with the CEO office', '2026-12-05', 'st_10'),
+      actions: [step('Book a follow-up with the CEO office', '2026-12-05', 'st_10')],
     },
   ),
   tp(
@@ -526,7 +533,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['st_9', 'st_2'],
     {
       projectIds: ['opp_hr_stations'],
-      nextStep: step('Circulate the win themes', '2026-11-26', 'st_2'),
+      actions: [step('Circulate the win themes', '2026-11-26', 'st_2')],
     },
   ),
   tp(
@@ -547,7 +554,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_me_1'],
     ['st_3'],
     {
-      nextStep: step('Send the consenting programme note', '2026-11-12', 'st_3', '2026-11-11'),
+      actions: [step('Send the consenting programme note', '2026-11-12', 'st_3', '2026-11-11')],
     },
   ),
   tp(
@@ -586,7 +593,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_acme_7', 'pp_acme_10'],
     ['st_9', 'st_2'],
     {
-      nextStep: step('Write the joint data offer one-pager', '2026-11-15', 'st_9'),
+      actions: [step('Write the joint data offer one-pager', '2026-11-15', 'st_9')],
     },
   ),
   tp(
@@ -610,7 +617,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_acme_8', 'pp_acme_1'],
     ['st_10'],
     {
-      nextStep: step('Confirm the bid team', '2026-12-03', 'st_10'),
+      actions: [step('Confirm the bid team', '2026-12-03', 'st_10')],
     },
   ),
   tp(
@@ -658,7 +665,7 @@ export const EXTRA_ENGAGEMENTS: Engagement[] = [
     ['pp_acme_2'],
     ['st_9'],
     {
-      nextStep: step('Share the bid outline with Robin', '2026-12-10', 'st_9'),
+      actions: [step('Share the bid outline with Robin', '2026-12-10', 'st_9')],
     },
   ),
 ];
@@ -741,7 +748,7 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
     estimatedValue: 45000,
     stakeholderIds: ['pp_ng_2'],
     leadStaffId: 'st_1',
-    nextStep: { text: 'Confirm the brief with Omar', dueDate: '2026-11-20', ownerId: 'st_1' },
+    actions: [{ text: 'Confirm the brief with Omar', dueDate: '2026-11-20', ownerId: 'st_1' }],
     createdAt: at('2026-11-11'),
   }),
   opportunity('opp_hr_stations', 'Station accessibility programme', {

@@ -181,7 +181,7 @@
     label: string;
   }> = [
     { key: 'mainOnly', label: 'Main contacts' },
-    { key: 'overdue', label: 'Overdue next step' },
+    { key: 'overdue', label: 'Overdue action' },
     { key: 'inactive', label: 'Not contacted recently' },
     { key: 'archived', label: 'Include archived' },
   ];

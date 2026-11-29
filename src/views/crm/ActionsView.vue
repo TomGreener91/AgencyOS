@@ -1,0 +1,222 @@
+<template>
+  <AppPageLayout>
+    <template #header>
+      <AppPageHeader
+        title="CRM"
+        description="Follow-ups agreed in touchpoints, and anything else someone has committed to."
+      >
+        <template #actions>
+          <button v-if="canEdit" type="button" class="btn-primary group" @click="openForm()">
+            <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>New Action</span>
+          </button>
+        </template>
+      </AppPageHeader>
+      <CrmTabs />
+
+      <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
+          <AppSegmented
+            label="Whose actions"
+            :model-value="filters.mine === false ? 'all' : 'mine'"
+            :options="[
+              { value: 'mine', label: 'My actions', count: mineOpen },
+              { value: 'all', label: 'All actions' },
+            ]"
+            @update:model-value="(v) => setFilter('mine', v === 'mine')"
+          />
+          <label :for="`${id}-q`" class="relative block flex-1">
+            <span class="sr-only">Search actions</span>
+            <Search
+              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              aria-hidden="true"
+            />
+            <input
+              :id="`${id}-q`"
+              type="text"
+              placeholder="Search actions, touchpoints, people..."
+              class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+              :value="filters.q ?? ''"
+              @input="setFilter('q', ($event.target as HTMLInputElement).value || undefined)"
+            />
+          </label>
+          <AppSegmented
+            label="Status"
+            :model-value="filters.status ?? 'open'"
+            :options="STATUS_OPTIONS"
+            @update:model-value="(v) => setFilter('status', v)"
+          />
+          <button
+            type="button"
+            class="btn-secondary group"
+            :aria-expanded="panelOpen"
+            :aria-controls="`${id}-panel`"
+            @click="panelOpen = !panelOpen"
+          >
+            <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+            <span>Filters</span>
+            <span
+              v-if="chips.length"
+              class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+              >{{ chips.length }}</span
+            >
+          </button>
+        </div>
+        <div
+          v-if="panelOpen"
+          :id="`${id}-panel`"
+          class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2"
+        >
+          <div class="space-y-1">
+            <OrgUnitPicker
+              :model-value="filters.scope"
+              label="Within organisation"
+              placeholder="Any organisation"
+              @update:model-value="(v) => setFilter('scope', v)"
+            />
+            <label
+              v-if="filters.scope"
+              :for="`${id}-sub`"
+              class="flex items-center gap-2 text-xs text-slate-600"
+            >
+              <input
+                :id="`${id}-sub`"
+                type="checkbox"
+                class="h-3.5 w-3.5 rounded border-slate-300"
+                :checked="filters.subUnits !== false"
+                @change="setFilter('subUnits', ($event.target as HTMLInputElement).checked)"
+              />
+              Include sub-units
+            </label>
+          </div>
+          <AppSearchableSelect
+            v-if="filters.mine === false"
+            label="Owner"
+            :options="options.staff"
+            :model-value="filters.ownerIds ?? []"
+            placeholder="Anyone"
+            @update:model-value="(v) => setFilter('ownerIds', v)"
+          />
+        </div>
+      </div>
+    </template>
+
+    <AppLoadingScreen v-if="!isLoaded" message="Loading actions..." />
+    <template v-else>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm font-medium text-slate-600">
+          {{ results.length }} action{{ results.length === 1 ? '' : 's' }}
+          <span v-if="filters.mine !== false && mineOverdue" class="font-semibold text-red-700">
+            · {{ mineOverdue }} of yours overdue
+          </span>
+        </p>
+        <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
+      </div>
+      <AppCard v-if="results.length === 0">
+        <p class="flex items-center gap-2 text-sm text-slate-600">
+          <PartyPopper class="motion-icon-wiggle h-4 w-4 text-emerald-600" aria-hidden="true" />
+          {{ emptyMessage }}
+        </p>
+      </AppCard>
+      <AppCard
+        v-for="group in groups"
+        :key="group.key"
+        :title="`${ACTION_GROUP_LABELS[group.key]} (${group.items.length})`"
+        no-padding
+        class="overflow-hidden"
+      >
+        <ul class="divide-y divide-slate-100">
+          <ActionListItem
+            v-for="action in group.items"
+            :key="action.id"
+            :action="action"
+            :can-edit="canEdit"
+            @edit="openForm"
+            @delete="deleteTarget = $event"
+          />
+        </ul>
+      </AppCard>
+    </template>
+
+    <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
+    <AppConfirmModal
+      :is-open="Boolean(deleteTarget)"
+      title="Delete action"
+      :message="`Delete “${deleteTarget?.text}”? This can't be undone.`"
+      confirm-label="Delete"
+      variant="danger"
+      @confirm="confirmDelete"
+      @cancel="deleteTarget = null"
+    />
+  </AppPageLayout>
+</template>
+
+<script setup lang="ts">
+  import { PartyPopper, Plus, Search, SlidersHorizontal } from 'lucide-vue-next';
+  import { computed, ref, useId } from 'vue';
+  import ActionFormModal from '@/components/crm/actions/ActionFormModal.vue';
+  import ActionListItem from '@/components/crm/actions/ActionListItem.vue';
+  import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
+  import CrmTabs from '@/components/crm/CrmTabs.vue';
+  import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
+  import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
+  import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
+  import { useActionList } from '@/composables/useActionList';
+  import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
+  import { useAuthStore } from '@/stores/auth.store';
+  import { useCrmStore } from '@/stores/crm.store';
+  import type { ActionItem } from '@/types';
+  import { ACTION_GROUP_LABELS, type ActionStatus } from '@/utils/actionFilters';
+
+  const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
+    { value: 'open', label: 'Open' },
+    { value: 'overdue', label: 'Overdue' },
+    { value: 'done', label: 'Done' },
+    { value: 'all', label: 'All' },
+  ];
+
+  const id = useId();
+  const crmStore = useCrmStore();
+  const authStore = useAuthStore();
+  const options = useCrmFilterOptions('touchpoint');
+  const {
+    filters,
+    setFilter,
+    clearAll,
+    results,
+    groups,
+    chips,
+    removeChip,
+    mineOpen,
+    mineOverdue,
+    isLoaded,
+  } = useActionList();
+  const panelOpen = ref(false);
+  const formOpen = ref(false);
+  const editingId = ref<string>();
+  const deleteTarget = ref<ActionItem | null>(null);
+
+  const canEdit = computed(
+    () =>
+      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+  );
+  const emptyMessage = computed(() =>
+    filters.value.status === 'done' ? 'Nothing completed yet.' : 'Nothing to do here — nice.',
+  );
+
+  const openForm = (actionId?: string): void => {
+    editingId.value = actionId;
+    formOpen.value = true;
+  };
+
+  const confirmDelete = async (): Promise<void> => {
+    if (!deleteTarget.value) return;
+    await crmStore.deleteAction(deleteTarget.value.id);
+    deleteTarget.value = null;
+  };
+</script>
