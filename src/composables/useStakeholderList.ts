@@ -1,6 +1,7 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 import { useFieldFilterChips } from '@/composables/useFieldFilterChips';
+import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
@@ -64,6 +65,12 @@ export const useStakeholderList = () => {
       now: new Date(),
     }).sort((a, b) => a.fullName.localeCompare(b.fullName)),
   );
+
+  const { page, setPage } = usePagination(results, {
+    pageSize: PAGE_SIZE.cards,
+    queryKey: 'page',
+    resetOn: () => JSON.stringify(filters.value),
+  });
 
   const labelFor = (source: (typeof LIST_FIELDS)[number][2], id: string): string => {
     if (source === 'staff') return staffList.value.find((s) => s.id === id)?.fullName ?? id;
@@ -132,5 +139,16 @@ export const useStakeholderList = () => {
     setFilter(key, undefined);
   };
 
-  return { filters, setFilter, setFilters, clearAll, activeCount, results, chips, removeChip };
+  return {
+    filters,
+    setFilter,
+    setFilters,
+    clearAll,
+    activeCount,
+    results,
+    page,
+    setPage,
+    chips,
+    removeChip,
+  };
 };

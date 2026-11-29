@@ -1,5 +1,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
+import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
 import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useAuthStore } from '@/stores/auth.store';
@@ -54,7 +55,12 @@ export const useActionList = () => {
       describe,
     }),
   );
-  const groups = computed(() => groupActionsByDue(results.value, now));
+  const { page, setPage } = usePagination(results, {
+    pageSize: PAGE_SIZE.rows,
+    queryKey: 'page',
+    resetOn: () => JSON.stringify(filters.value),
+  });
+  const groups = computed(() => groupActionsByDue(page.value.items, now));
 
   const mineOpen = computed(
     () => actions.value.filter((a) => !a.completedAt && a.ownerId === staffId.value).length,
@@ -113,6 +119,8 @@ export const useActionList = () => {
     setFilter,
     clearAll,
     results,
+    page,
+    setPage,
     groups,
     chips,
     removeChip,

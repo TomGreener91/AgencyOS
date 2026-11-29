@@ -103,7 +103,7 @@
 
     <AppLoadingScreen v-if="!isLoaded" message="Loading actions..." />
     <template v-else>
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
         <p class="text-sm font-medium text-slate-600">
           {{ results.length }} action{{ results.length === 1 ? '' : 's' }}
           <span v-if="filters.mine !== false && mineOverdue" class="font-semibold text-red-700">
@@ -136,6 +136,7 @@
           />
         </ul>
       </AppCard>
+      <AppPagination :page="page" noun="actions" :anchor-id="listId" @change="setPage" />
     </template>
 
     <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
@@ -164,6 +165,7 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import { useActionList } from '@/composables/useActionList';
@@ -189,6 +191,8 @@
     setFilter,
     clearAll,
     results,
+    page,
+    setPage,
     groups,
     chips,
     removeChip,
@@ -197,6 +201,7 @@
     isLoaded,
   } = useActionList();
   const panelOpen = ref(false);
+  const listId = `${id}-list`;
   const formOpen = ref(false);
   const editingId = ref<string>();
   const deleteTarget = ref<ActionItem | null>(null);

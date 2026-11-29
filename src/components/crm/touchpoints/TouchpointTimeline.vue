@@ -6,7 +6,7 @@
 
     <div v-else class="space-y-6">
       <div class="space-y-6 border-s-2 border-slate-200 ps-5">
-        <div v-for="eng in paged" :key="eng.id" class="group relative space-y-2">
+        <div v-for="eng in page.items" :key="eng.id" class="group relative space-y-2">
           <div
             class="absolute -start-[33px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow-sm"
             :class="typeClasses(eng.typeId)"
@@ -104,32 +104,14 @@
         </div>
       </div>
 
-      <div
-        v-if="totalPages > 1"
-        class="flex items-center justify-between border-t border-slate-100 pt-4"
-      >
-        <button
-          type="button"
-          :disabled="page <= 1"
-          class="btn-secondary px-3 py-1.5 text-xs"
-          @click="page -= 1"
-        >
-          <ChevronLeft class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-          <span>Previous</span>
-        </button>
-        <span class="text-xs font-semibold text-slate-600"
-          >Page {{ page }} of {{ totalPages }}</span
-        >
-        <button
-          type="button"
-          :disabled="page >= totalPages"
-          class="btn-secondary px-3 py-1.5 text-xs"
-          @click="page += 1"
-        >
-          <span>Next</span>
-          <ChevronRight class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-        </button>
-      </div>
+      <AppPagination
+        v-if="page.totalPages > 1"
+        class="border-t border-slate-100 pt-4"
+        :page="page"
+        label="Touchpoint pages"
+        noun="touchpoints"
+        @change="setPage"
+      />
     </div>
 
     <AppConfirmModal
@@ -145,13 +127,15 @@
 </template>
 
 <script setup lang="ts">
-  import { ChevronLeft, ChevronRight, Edit2, Trash2 } from 'lucide-vue-next';
+  import { Edit2, Trash2 } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { computed, ref, watch } from 'vue';
+  import { ref, toRef } from 'vue';
   import { RouterLink } from 'vue-router';
   import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
+  import { usePagination } from '@/composables/usePagination';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { getIcon } from '@/constants/icons';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -176,22 +160,10 @@
   const touchpointLog = useTouchpointLogStore();
   const { stakeholderLookup, orgIndex } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
-  const page = ref(1);
   const deleteTarget = ref<Engagement | null>(null);
-
-  watch(
-    () => props.engagements.length,
-    () => {
-      page.value = Math.min(page.value, Math.max(1, totalPages.value));
-    },
-  );
-
-  const totalPages = computed(() =>
-    Math.max(1, Math.ceil(props.engagements.length / props.pageSize)),
-  );
-  const paged = computed(() =>
-    props.engagements.slice((page.value - 1) * props.pageSize, page.value * props.pageSize),
-  );
+  const { page, setPage } = usePagination(toRef(props, 'engagements'), {
+    pageSize: props.pageSize,
+  });
 
   const typeOf = (typeId?: string): ConfigItem | undefined =>
     typeId ? configLists.lookup('touchpointTypes').get(typeId) : undefined;

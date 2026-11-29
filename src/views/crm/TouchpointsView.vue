@@ -145,7 +145,7 @@
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading touchpoints..." />
     <template v-else>
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
         <p class="text-sm font-medium text-slate-600">
           {{ results.length }} touchpoint{{ results.length === 1 ? '' : 's' }}
         </p>
@@ -175,7 +175,7 @@
                   No touchpoints found.
                 </td>
               </tr>
-              <tr v-for="eng in results" :key="eng.id" class="group hover:bg-slate-50">
+              <tr v-for="eng in page.items" :key="eng.id" class="group hover:bg-slate-50">
                 <td class="px-6 py-4 align-top whitespace-nowrap text-slate-700">
                   <div class="flex items-center gap-1.5">
                     <Calendar class="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
@@ -248,6 +248,7 @@
           </table>
         </div>
       </AppCard>
+      <AppPagination :page="page" noun="touchpoints" :anchor-id="listId" @change="setPage" />
     </template>
   </AppPageLayout>
 </template>
@@ -266,6 +267,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
@@ -285,7 +287,9 @@
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
   const { staffName } = useStakeholderLabels();
-  const { filters, setFilter, clearAll, results, chips, removeChip } = useTouchpointList();
+  const { filters, setFilter, clearAll, results, page, setPage, chips, removeChip } =
+    useTouchpointList();
+  const listId = `${id}-list`;
   const panelOpen = ref(false);
 
   const canLog = computed(
