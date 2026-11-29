@@ -1,5 +1,5 @@
 <template>
-  <AppLoadingScreen v-if="!authReady" full-page message="Initialising AgencyOS..." />
+  <AppLoadingScreen v-if="!routeReady" full-page message="Initialising AgencyOS..." />
 
   <div
     v-else-if="capturedError"
@@ -33,7 +33,7 @@
 <script setup lang="ts">
   import { AlertTriangle } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { onErrorCaptured, onMounted, ref, watch } from 'vue';
+  import { computed, onErrorCaptured, onMounted, ref, watch } from 'vue';
   import { RouterView, useRoute, useRouter } from 'vue-router';
   import AppShell from '@/components/shared/layout/AppShell.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
@@ -46,6 +46,10 @@
   const router = useRouter();
   const authStore = useAuthStore();
   const { authReady } = storeToRefs(authStore);
+
+  // Until the first navigation resolves the route has no matches; rendering the shell then would
+  // load data for a signed-out visitor before the guard redirects them to the login page.
+  const routeReady = computed(() => authReady.value && route.matched.length > 0);
 
   const capturedError = ref<string | null>(null);
 
