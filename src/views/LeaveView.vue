@@ -5,18 +5,17 @@
     <template #header>
       <AppPageHeader title="Leave Dashboard" description="Manage your holidays and team absence.">
         <template #actions>
-          <label :for="yearSelectId" class="flex items-center gap-2">
+          <div class="flex items-center gap-2">
             <span class="text-xs font-bold tracking-wider text-slate-600 uppercase">Year</span>
-            <select
+            <AppSelect
               :id="yearSelectId"
-              v-model.number="selectedYear"
-              class="input-base w-auto bg-white py-2 font-semibold"
-            >
-              <option v-for="yearOption in yearOptions" :key="yearOption" :value="yearOption">
-                {{ yearOption }}
-              </option>
-            </select>
-          </label>
+              aria-label="Year"
+              select-class="min-w-[96px] font-semibold"
+              :options="yearSelectOptions"
+              :model-value="String(selectedYear)"
+              @update:model-value="(v) => (selectedYear = Number(v))"
+            />
+          </div>
         </template>
       </AppPageHeader>
 
@@ -89,23 +88,21 @@
       v-if="activeTab === 'all_leave' || activeTab === 'balances'"
       class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
     >
-      <label :for="teamFilterId" class="flex items-center gap-2">
-        <span class="sr-only">Filter by team</span>
-        <select :id="teamFilterId" v-model="filterTeam" class="input-base w-auto py-2">
-          <option value="all">All Teams</option>
-          <option v-for="team in teams" :key="team.id" :value="team.id">{{ team.name }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="teamFilterId"
+        v-model="filterTeam"
+        aria-label="Filter by team"
+        select-class="min-w-[140px]"
+        :options="teamFilterOptions"
+      />
 
-      <label :for="officeFilterId" class="flex items-center gap-2">
-        <span class="sr-only">Filter by office</span>
-        <select :id="officeFilterId" v-model="filterOffice" class="input-base w-auto py-2">
-          <option value="all">All Offices</option>
-          <option v-for="office in offices" :key="office.id" :value="office.id">
-            {{ office.name }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        :id="officeFilterId"
+        v-model="filterOffice"
+        aria-label="Filter by office"
+        select-class="min-w-[140px]"
+        :options="officeFilterOptions"
+      />
     </div>
 
     <!-- Tab 1: My Leave -->
@@ -365,7 +362,7 @@
     User,
     X,
   } from 'lucide-vue-next';
-  import { ref, useId, type Component } from 'vue';
+  import { computed, ref, useId, type Component } from 'vue';
   import LeaveDonutChart from '@/components/leave/LeaveDonutChart.vue';
   import LeaveRequestModal from '@/components/leave/LeaveRequestModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
@@ -373,6 +370,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import { useLeave, type LeaveTabId } from '@/composables/useLeave';
   import type { LeaveRequest, LeaveType } from '@/types';
@@ -410,6 +408,18 @@
   const yearSelectId = useId();
   const teamFilterId = useId();
   const officeFilterId = useId();
+
+  const yearSelectOptions = computed<AppSelectOption[]>(() =>
+    yearOptions.value.map((y) => ({ value: String(y), label: String(y) })),
+  );
+  const teamFilterOptions = computed<AppSelectOption[]>(() => [
+    { value: 'all', label: 'All Teams' },
+    ...teams.value.map((team) => ({ value: team.id, label: team.name })),
+  ]);
+  const officeFilterOptions = computed<AppSelectOption[]>(() => [
+    { value: 'all', label: 'All Offices' },
+    ...offices.value.map((office) => ({ value: office.id, label: office.name })),
+  ]);
 
   const isRequestModalOpen = ref(false);
   const editingLeave = ref<LeaveRequest | null>(null);

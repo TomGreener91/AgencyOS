@@ -30,24 +30,24 @@
         </span>
       </label>
 
-      <label v-if="definition.parent" :for="`${formId}-parent`" class="block">
-        <span class="label-base">{{ definition.parent.label }}</span>
-        <select :id="`${formId}-parent`" v-model="draft.parentId" class="input-base">
-          <option :value="undefined" disabled>Select…</option>
-          <option v-for="parent in parentOptions" :key="parent.id" :value="parent.id">
-            {{ parent.name }}{{ parent.archived ? ' (archived)' : '' }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        v-if="definition.parent"
+        :id="`${formId}-parent`"
+        :label="definition.parent.label"
+        placeholder="Select…"
+        :options="parentSelectOptions"
+        :model-value="draft.parentId ?? ''"
+        @update:model-value="(v) => (draft.parentId = v || undefined)"
+      />
 
-      <label v-if="definition.categories" :for="`${formId}-category`" class="block">
-        <span class="label-base">Category</span>
-        <select :id="`${formId}-category`" v-model="draft.category" class="input-base">
-          <option v-for="cat in definition.categories" :key="cat.value" :value="cat.value">
-            {{ cat.label }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        v-if="definition.categories"
+        :id="`${formId}-category`"
+        label="Category"
+        :options="categoryOptions"
+        :model-value="draft.category ?? ''"
+        @update:model-value="(v) => (draft.category = v)"
+      />
 
       <label v-if="definition.fields.description" :for="`${formId}-desc`" class="block">
         <span class="label-base">Description</span>
@@ -92,21 +92,17 @@
             </label>
           </div>
         </fieldset>
+        <AppSelect
+          v-else-if="attr.type === 'select'"
+          :id="`${formId}-${attr.key}`"
+          :label="attr.label"
+          :options="attr.options ?? []"
+          :model-value="String(attrValue(attr.key) ?? '')"
+          @update:model-value="(v) => setAttr(attr.key, v)"
+        />
         <label v-else :for="`${formId}-${attr.key}`" class="block">
           <span class="label-base">{{ attr.label }}</span>
-          <select
-            v-if="attr.type === 'select'"
-            :id="`${formId}-${attr.key}`"
-            class="input-base"
-            :value="attrValue(attr.key)"
-            @change="setAttr(attr.key, ($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="opt in attr.options" :key="opt.value" :value="opt.value">
-              {{ opt.label }}
-            </option>
-          </select>
           <input
-            v-else
             :id="`${formId}-${attr.key}`"
             :type="attr.type === 'number' ? 'number' : 'text'"
             class="input-base"
@@ -132,11 +128,12 @@
 </template>
 
 <script setup lang="ts">
-  import { ref, toRaw, useId, watch } from 'vue';
+  import { computed, ref, toRaw, useId, watch } from 'vue';
   import AppColorPicker from '@/components/shared/ui/AppColorPicker.vue';
   import AppIconPicker from '@/components/shared/ui/AppIconPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { ConfigAttrValue, ConfigItem, ConfigListDefinition } from '@/types/config';
   import { readAttr } from '@/utils/configItems';
 
@@ -153,6 +150,15 @@
 
   const formId = useId();
   const draft = ref<ConfigItem>({ id: '', name: '', order: 0 });
+  const parentSelectOptions = computed<AppSelectOption[]>(() =>
+    props.parentOptions.map((parent) => ({
+      value: parent.id,
+      label: `${parent.name}${parent.archived ? ' (archived)' : ''}`,
+    })),
+  );
+  const categoryOptions = computed<AppSelectOption[]>(
+    () => props.definition.categories?.map((c) => ({ value: c.value, label: c.label })) ?? [],
+  );
 
   const blankDraft = (): ConfigItem => ({
     id: '',

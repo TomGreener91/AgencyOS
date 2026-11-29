@@ -16,20 +16,19 @@
     <AppCard title="Breakdown" description="Split by any custom field marked “Report in Insights”.">
       <template #action>
         <div v-if="insights.reportableFields.value.length" class="flex flex-wrap gap-2">
-          <select
+          <AppSelect
             v-model="fieldId"
             aria-label="Break down by field"
-            class="input-base w-auto py-1.5 text-xs"
-          >
-            <option v-for="f in insights.reportableFields.value" :key="f.id" :value="f.id">
-              By {{ f.name.toLowerCase() }}
-            </option>
-          </select>
-          <select v-model="measure" aria-label="Measure" class="input-base w-auto py-1.5 text-xs">
-            <option value="touchpoints">Touchpoints {{ insights.periodLabel.value }}</option>
-            <option value="people">People</option>
-            <option value="pipeline">Pipeline value</option>
-          </select>
+            select-class="min-h-[34px] text-xs"
+            :options="fieldSelectOptions"
+          />
+          <AppSelect
+            :model-value="measure"
+            aria-label="Measure"
+            select-class="min-h-[34px] text-xs"
+            :options="measureSelectOptions"
+            @update:model-value="(v) => (measure = v as BreakdownMeasure)"
+          />
         </div>
       </template>
       <p
@@ -55,6 +54,7 @@
   import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
   import type { BarItem } from '@/components/crm/insights/types';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { BreakdownMeasure, CrmInsights } from '@/composables/useCrmInsights';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -67,6 +67,17 @@
   const { staffName } = useStakeholderLabels();
   const fieldId = ref('');
   const measure = ref<BreakdownMeasure>('touchpoints');
+  const fieldSelectOptions = computed<AppSelectOption[]>(() =>
+    props.insights.reportableFields.value.map((f) => ({
+      value: f.id,
+      label: `By ${f.name.toLowerCase()}`,
+    })),
+  );
+  const measureSelectOptions = computed<AppSelectOption[]>(() => [
+    { value: 'touchpoints', label: `Touchpoints ${props.insights.periodLabel.value}` },
+    { value: 'people', label: 'People' },
+    { value: 'pipeline', label: 'Pipeline value' },
+  ]);
 
   watch(
     () => props.insights.reportableFields.value,

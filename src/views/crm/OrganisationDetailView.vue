@@ -64,20 +64,16 @@
           </div>
 
           <div class="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
-            <label :for="periodId" class="flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <Filter class="h-4 w-4 text-slate-500" aria-hidden="true" />
-              <span class="sr-only">Period for activity figures</span>
-              <select
+              <AppSelect
                 :id="periodId"
                 v-model="period"
-                class="input-base w-auto bg-slate-50 py-2 font-medium"
-              >
-                <option value="week">This Week</option>
-                <option value="month">This Month</option>
-                <option value="quarter">This Quarter</option>
-                <option value="year">This Year</option>
-              </select>
-            </label>
+                aria-label="Period for activity figures"
+                select-class="min-h-[38px] font-medium"
+                :options="PERIOD_OPTIONS"
+              />
+            </div>
             <label
               v-if="children.length"
               :for="subUnitsId"
@@ -291,6 +287,7 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useOrganisationDetail } from '@/composables/useOrganisationDetail';
   import { useOrganisationHeader } from '@/composables/useOrganisationHeader';
   import { useProjectCreate } from '@/composables/useProjectCreate';
@@ -305,6 +302,13 @@
   import { filterTouchpoints } from '@/utils/touchpointFilters';
 
   const props = defineProps<{ clientId: string }>();
+
+  const PERIOD_OPTIONS: AppSelectOption[] = [
+    { value: 'week', label: 'This Week' },
+    { value: 'month', label: 'This Month' },
+    { value: 'quarter', label: 'This Quarter' },
+    { value: 'year', label: 'This Year' },
+  ];
 
   const PERIOD_LABELS: Record<CrmPeriod, string> = {
     week: 'this week',

@@ -39,25 +39,23 @@
           />
         </label>
 
-        <label :for="typeId" class="block">
-          <span class="label-base">Category</span>
-          <select :id="typeId" v-model="form.type" class="input-base">
-            <option v-for="option in HARDWARE_TYPES" :key="option" :value="option">
-              {{ option }}
-            </option>
-          </select>
-        </label>
+        <AppSelect
+          :id="typeId"
+          label="Category"
+          :options="typeOptions"
+          :model-value="form.type"
+          @update:model-value="(v) => (form.type = v as HardwareType)"
+        />
       </div>
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label :for="conditionId" class="block">
-          <span class="label-base">Condition</span>
-          <select :id="conditionId" v-model="form.condition" class="input-base">
-            <option v-for="option in HARDWARE_CONDITIONS" :key="option" :value="option">
-              {{ option }}
-            </option>
-          </select>
-        </label>
+        <AppSelect
+          :id="conditionId"
+          label="Condition"
+          :options="conditionOptions"
+          :model-value="form.condition"
+          @update:model-value="(v) => (form.condition = v as HardwareCondition)"
+        />
 
         <label :for="purchaseDateId" class="block">
           <span class="label-base">Purchase Date</span>
@@ -65,28 +63,25 @@
         </label>
       </div>
 
-      <label :for="officeId" class="block">
-        <span class="label-base">Home Office</span>
-        <select :id="officeId" v-model="form.officeId" required class="input-base">
-          <option v-for="office in offices" :key="office.id" :value="office.id">
-            {{ office.name }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        :id="officeId"
+        v-model="form.officeId"
+        label="Home Office"
+        required
+        :options="officeOptions"
+      />
 
       <div
         v-if="canOverrideAssignee"
         class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
       >
-        <label :for="assigneeId" class="block">
-          <span class="label-base">Assigned To (Admin Override)</span>
-          <select :id="assigneeId" v-model="form.assignedUserId" class="input-base bg-white">
-            <option value="">-- Unassigned (In Office) --</option>
-            <option v-for="member in activeStaff" :key="member.id" :value="member.id">
-              {{ member.fullName }}
-            </option>
-          </select>
-        </label>
+        <AppSelect
+          :id="assigneeId"
+          v-model="form.assignedUserId"
+          label="Assigned To (Admin Override)"
+          placeholder="-- Unassigned (In Office) --"
+          :options="staffOptions"
+        />
       </div>
     </form>
 
@@ -131,6 +126,7 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { HardwareFormPayload } from '@/composables/useHardware';
   import type { HardwareCondition, HardwareItem, HardwareType, Office, Staff } from '@/types';
   import { formatDateKey } from '@/utils/date';
@@ -162,6 +158,11 @@
     'Other',
   ];
   const HARDWARE_CONDITIONS: HardwareCondition[] = ['New', 'Good', 'Fair', 'Poor', 'Broken'];
+  const typeOptions: AppSelectOption[] = HARDWARE_TYPES.map((o) => ({ value: o, label: o }));
+  const conditionOptions: AppSelectOption[] = HARDWARE_CONDITIONS.map((o) => ({
+    value: o,
+    label: o,
+  }));
 
   const formId = useId();
   const nameId = useId();
@@ -184,8 +185,14 @@
   const formError = ref<string | null>(null);
   const archivedMatch = ref<HardwareItem | null>(null);
 
-  const activeStaff = computed(() =>
-    props.staffList.filter((s) => !s.archived).sort((a, b) => a.fullName.localeCompare(b.fullName)),
+  const officeOptions = computed<AppSelectOption[]>(() =>
+    props.offices.map((office) => ({ value: office.id, label: office.name })),
+  );
+  const staffOptions = computed<AppSelectOption[]>(() =>
+    props.staffList
+      .filter((s) => !s.archived)
+      .sort((a, b) => a.fullName.localeCompare(b.fullName))
+      .map((member) => ({ value: member.id, label: member.fullName })),
   );
 
   watch(

@@ -30,20 +30,17 @@
             </RouterLink>
           </nav>
           <div class="flex items-center gap-2">
-            <label :for="`${id}-period`" class="flex items-center gap-2">
+            <div class="flex items-center gap-2">
               <span class="text-sm font-medium text-slate-600">Period</span>
-              <select
+              <AppSelect
                 :id="`${id}-period`"
-                class="input-base w-auto bg-slate-50 py-1.5 font-medium"
-                :value="insights.period.value"
-                @change="insights.setFilter('period', ($event.target as HTMLSelectElement).value)"
-              >
-                <option value="week">This Week</option>
-                <option value="month">This Month</option>
-                <option value="quarter">This Quarter</option>
-                <option value="year">This Year</option>
-              </select>
-            </label>
+                aria-label="Period"
+                select-class="min-h-[34px] font-medium"
+                :options="PERIOD_OPTIONS"
+                :model-value="insights.period.value"
+                @update:model-value="(v) => insights.setFilter('period', v)"
+              />
+            </div>
             <button
               type="button"
               class="btn-secondary group"
@@ -91,24 +88,14 @@
               Include sub-units
             </label>
           </div>
-          <label :for="`${id}-relationship`" class="block">
-            <span class="label-base">Internal / external</span>
-            <select
-              :id="`${id}-relationship`"
-              class="input-base"
-              :value="filters.relationship ?? ''"
-              @change="
-                insights.setFilter(
-                  'relationship',
-                  ($event.target as HTMLSelectElement).value || undefined,
-                )
-              "
-            >
-              <option value="">Both</option>
-              <option value="external">External only</option>
-              <option value="internal">Internal only</option>
-            </select>
-          </label>
+          <AppSelect
+            :id="`${id}-relationship`"
+            label="Internal / external"
+            placeholder="Both"
+            :options="RELATIONSHIP_OPTIONS"
+            :model-value="filters.relationship ?? ''"
+            @update:model-value="(v) => insights.setFilter('relationship', v || undefined)"
+          />
           <AppSearchableSelect
             label="Primary owner"
             :options="options.staff"
@@ -152,12 +139,24 @@
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useCrmInsights } from '@/composables/useCrmInsights';
   import { useCrmStore } from '@/stores/crm.store';
   import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
 
   const props = withDefaults(defineProps<{ section?: string }>(), { section: 'overview' });
+
+  const PERIOD_OPTIONS: AppSelectOption[] = [
+    { value: 'week', label: 'This Week' },
+    { value: 'month', label: 'This Month' },
+    { value: 'quarter', label: 'This Quarter' },
+    { value: 'year', label: 'This Year' },
+  ];
+  const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
+    { value: 'external', label: 'External only' },
+    { value: 'internal', label: 'Internal only' },
+  ];
 
   const SECTIONS = [
     { value: 'overview', label: 'Overview', icon: LayoutDashboard, component: InsightsOverview },

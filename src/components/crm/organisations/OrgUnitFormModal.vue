@@ -47,38 +47,39 @@
         required
       />
 
-      <label v-if="isTopLevel" :for="`${formId}-rel`" class="block">
-        <span class="label-base">Relationship</span>
-        <select :id="`${formId}-rel`" v-model="draft.relationship" class="input-base">
-          <option value="external">External organisation</option>
-          <option value="internal">Internal (our own group)</option>
-        </select>
-      </label>
+      <AppSelect
+        v-if="isTopLevel"
+        :id="`${formId}-rel`"
+        v-model="draft.relationship"
+        label="Relationship"
+        :options="RELATIONSHIP_OPTIONS"
+      />
       <p v-else class="muted self-end">Internal/external is inherited from the top-level unit.</p>
 
-      <label :for="`${formId}-sector`" class="block">
-        <span class="label-base">Sector</span>
-        <select :id="`${formId}-sector`" v-model="draft.sectorId" class="input-base">
-          <option value="">{{ inheritHint('sectorId') }}</option>
-          <option v-for="s in activeSectors" :key="s.id" :value="s.id">{{ s.name }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${formId}-sector`"
+        label="Sector"
+        :placeholder="inheritHint('sectorId')"
+        :options="sectorOptions"
+        :model-value="draft.sectorId ?? ''"
+        @update:model-value="(v) => (draft.sectorId = v)"
+      />
 
-      <label :for="`${formId}-region`" class="block">
-        <span class="label-base">Region</span>
-        <select :id="`${formId}-region`" v-model="draft.regionId" class="input-base">
-          <option :value="undefined">{{ inheritHint('regionId') }}</option>
-          <option v-for="r in activeRegions" :key="r.id" :value="r.id">{{ r.name }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${formId}-region`"
+        label="Region"
+        :placeholder="inheritHint('regionId')"
+        :options="regionOptions"
+        :model-value="draft.regionId ?? ''"
+        @update:model-value="(v) => (draft.regionId = v || undefined)"
+      />
 
-      <label :for="`${formId}-status`" class="block">
-        <span class="label-base">Status</span>
-        <select :id="`${formId}-status`" v-model="draft.status" class="input-base">
-          <option value="Active">Active</option>
-          <option value="Prospect">Prospect</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${formId}-status`"
+        v-model="draft.status"
+        label="Status"
+        :options="STATUS_OPTIONS"
+      />
 
       <label :for="`${formId}-email`" class="block">
         <span class="label-base">General contact email</span>
@@ -157,6 +158,7 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useOrgUnitForm } from '@/composables/useOrgUnitForm';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
@@ -178,12 +180,25 @@
   const { draft, error, saving, isTopLevel, reset, inheritedLabel, inheritedFieldHints, save } =
     useOrgUnitForm();
 
+  const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
+    { value: 'external', label: 'External organisation' },
+    { value: 'internal', label: 'Internal (our own group)' },
+  ];
+  const STATUS_OPTIONS: AppSelectOption[] = [
+    { value: 'Active', label: 'Active' },
+    { value: 'Prospect', label: 'Prospect' },
+  ];
+
   const organisationLabel = computed(() => crm.value.organisationLabel);
-  const activeSectors = computed(() =>
-    sectors.value.filter((s) => !s.archived || s.id === draft.value.sectorId),
+  const sectorOptions = computed<AppSelectOption[]>(() =>
+    sectors.value
+      .filter((s) => !s.archived || s.id === draft.value.sectorId)
+      .map((s) => ({ value: s.id, label: s.name })),
   );
-  const activeRegions = computed(() =>
-    regions.value.filter((r) => !r.archived || r.id === draft.value.regionId),
+  const regionOptions = computed<AppSelectOption[]>(() =>
+    regions.value
+      .filter((r) => !r.archived || r.id === draft.value.regionId)
+      .map((r) => ({ value: r.id, label: r.name })),
   );
   const staffOptions = computed(() =>
     staffList.value

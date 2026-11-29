@@ -2,7 +2,14 @@
   <component
     :is="linkable ? RouterLink : 'div'"
     v-bind="linkable ? { to: { name: 'crm-person', params: { stakeholderId: person.id } } } : {}"
-    class="group motion-lift block rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+    class="card-surface group motion-lift block border-s-4 p-3"
+    :style="{
+      borderInlineStartColor: person.archived
+        ? '#94a3b8'
+        : person.isMainContact
+          ? '#f59e0b'
+          : '#3b82f6',
+    }"
   >
     <div class="flex items-start justify-between gap-2">
       <p class="truncate font-semibold text-slate-900">{{ person.fullName }}</p>

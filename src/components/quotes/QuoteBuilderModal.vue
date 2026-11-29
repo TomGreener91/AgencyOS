@@ -148,38 +148,23 @@
                 </tr>
                 <tr v-for="item in getSectionItems(section.id)" :key="item.id">
                   <td class="px-4 py-2.5">
-                    <label :for="`${itemPrefixId}_role_${item.id}`" class="block">
-                      <span class="sr-only">Select role for line item</span>
-                      <select
-                        :id="`${itemPrefixId}_role_${item.id}`"
-                        :value="item.roleId"
-                        class="input-base py-1.5"
-                        @change="updateStandardItemRole(item, $event)"
-                      >
-                        <option v-for="role in roles" :key="role.id" :value="role.id">
-                          {{ role.roleName }} — {{ role.band }}
-                        </option>
-                      </select>
-                    </label>
+                    <AppSelect
+                      :id="`${itemPrefixId}_role_${item.id}`"
+                      aria-label="Select role for line item"
+                      :model-value="item.roleId"
+                      :options="roleSelectOptions"
+                      @update:model-value="(v) => updateStandardItemRole(item, v)"
+                    />
                   </td>
                   <td class="px-4 py-2.5">
-                    <label :for="`${itemPrefixId}_staff_${item.id}`" class="block">
-                      <span class="sr-only">Optional staff assignment</span>
-                      <select
-                        :id="`${itemPrefixId}_staff_${item.id}`"
-                        v-model="item.staffId"
-                        class="input-base py-1.5"
-                      >
-                        <option value="">N/A</option>
-                        <option
-                          v-for="member in getStaffForRole(item.roleName)"
-                          :key="member.id"
-                          :value="member.id"
-                        >
-                          {{ member.fullName }}
-                        </option>
-                      </select>
-                    </label>
+                    <AppSelect
+                      :id="`${itemPrefixId}_staff_${item.id}`"
+                      aria-label="Optional staff assignment"
+                      placeholder="N/A"
+                      :model-value="item.staffId ?? ''"
+                      :options="staffOptionsForRole(item.roleName)"
+                      @update:model-value="(v) => (item.staffId = v)"
+                    />
                   </td>
                   <td class="px-4 py-2.5">
                     <label :for="`${itemPrefixId}_hrs_${item.id}`" class="block">
@@ -298,52 +283,32 @@
                 </tr>
                 <tr v-for="pItem in percentageItems" :key="pItem.id">
                   <td class="px-4 py-2.5">
-                    <label :for="`${pctPrefixId}_role_${pItem.id}`" class="block">
-                      <span class="sr-only">Select percentage role</span>
-                      <select
-                        :id="`${pctPrefixId}_role_${pItem.id}`"
-                        :value="pItem.roleId"
-                        class="input-base py-1.5"
-                        @change="updatePercentageItemRole(pItem, $event)"
-                      >
-                        <option v-for="role in roles" :key="role.id" :value="role.id">
-                          {{ role.roleName }} — {{ role.band }}
-                        </option>
-                      </select>
-                    </label>
+                    <AppSelect
+                      :id="`${pctPrefixId}_role_${pItem.id}`"
+                      aria-label="Select percentage role"
+                      :model-value="pItem.roleId"
+                      :options="roleSelectOptions"
+                      @update:model-value="(v) => updatePercentageItemRole(pItem, v)"
+                    />
                   </td>
                   <td class="px-4 py-2.5">
-                    <label :for="`${pctPrefixId}_staff_${pItem.id}`" class="block">
-                      <span class="sr-only">Optional staff assignment</span>
-                      <select
-                        :id="`${pctPrefixId}_staff_${pItem.id}`"
-                        v-model="pItem.staffId"
-                        class="input-base py-1.5"
-                      >
-                        <option value="">N/A</option>
-                        <option
-                          v-for="member in getStaffForRole(pItem.roleName)"
-                          :key="member.id"
-                          :value="member.id"
-                        >
-                          {{ member.fullName }}
-                        </option>
-                      </select>
-                    </label>
+                    <AppSelect
+                      :id="`${pctPrefixId}_staff_${pItem.id}`"
+                      aria-label="Optional staff assignment"
+                      placeholder="N/A"
+                      :model-value="pItem.staffId ?? ''"
+                      :options="staffOptionsForRole(pItem.roleName)"
+                      @update:model-value="(v) => (pItem.staffId = v)"
+                    />
                   </td>
                   <td class="px-4 py-2.5">
-                    <label :for="`${pctPrefixId}_pct_${pItem.id}`" class="block">
-                      <span class="sr-only">Allocation percentage</span>
-                      <select
-                        :id="`${pctPrefixId}_pct_${pItem.id}`"
-                        v-model.number="pItem.percentage"
-                        class="input-base py-1.5 text-end"
-                      >
-                        <option v-for="pct in PERCENTAGE_OPTIONS" :key="pct" :value="pct">
-                          {{ pct }}%
-                        </option>
-                      </select>
-                    </label>
+                    <AppSelect
+                      :id="`${pctPrefixId}_pct_${pItem.id}`"
+                      aria-label="Allocation percentage"
+                      :model-value="String(pItem.percentage)"
+                      :options="percentageSelectOptions"
+                      @update:model-value="(v) => (pItem.percentage = Number(v))"
+                    />
                   </td>
                   <td class="px-4 py-2.5 text-end font-medium text-slate-700">
                     {{ calcPercentageHours(pItem.percentage) }}h
@@ -544,6 +509,7 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { dataService } from '@/services/data.service';
   import { useToastStore } from '@/stores/toast.store';
   import type {
@@ -778,8 +744,17 @@
   const getSectionItems = (sectionId: string): QuoteLineItem[] =>
     items.value.filter((item) => item.sectionId === sectionId);
 
-  const getStaffForRole = (roleName: string): Staff[] =>
-    staff.value.filter((s) => s.jobTitle === roleName);
+  const roleSelectOptions = computed<AppSelectOption[]>(() =>
+    roles.value.map((role) => ({ value: role.id, label: `${role.roleName} — ${role.band}` })),
+  );
+  const percentageSelectOptions: AppSelectOption[] = PERCENTAGE_OPTIONS.map((pct) => ({
+    value: String(pct),
+    label: `${pct}%`,
+  }));
+  const staffOptionsForRole = (roleName: string): AppSelectOption[] =>
+    staff.value
+      .filter((s) => s.jobTitle === roleName)
+      .map((member) => ({ value: member.id, label: member.fullName }));
 
   const calcPercentageHours = (pct: number): number =>
     roundToQuarter(baseStandardLaborHours.value * ((Number(pct) || 0) / 100));
@@ -821,8 +796,7 @@
     ];
   };
 
-  const updateStandardItemRole = (item: QuoteLineItem, event: Event): void => {
-    const nextRoleId = (event.target as HTMLSelectElement).value;
+  const updateStandardItemRole = (item: QuoteLineItem, nextRoleId: string): void => {
     const role = roles.value.find((r) => r.id === nextRoleId);
     if (!role) return;
     item.roleId = role.id;
@@ -879,8 +853,7 @@
     ];
   };
 
-  const updatePercentageItemRole = (item: QuotePercentageItem, event: Event): void => {
-    const nextRoleId = (event.target as HTMLSelectElement).value;
+  const updatePercentageItemRole = (item: QuotePercentageItem, nextRoleId: string): void => {
     const role = roles.value.find((r) => r.id === nextRoleId);
     if (!role) return;
     item.roleId = role.id;

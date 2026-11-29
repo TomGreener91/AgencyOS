@@ -69,13 +69,14 @@
         Main contact for their organisation
       </label>
 
-      <label :for="`${id}-owner`" class="block">
-        <span class="label-base">Primary owner</span>
-        <select :id="`${id}-owner`" v-model="draft.ownerId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-owner`"
+        label="Primary owner"
+        placeholder="—"
+        :options="staffSelectOptions"
+        :model-value="draft.ownerId ?? ''"
+        @update:model-value="(v) => (draft.ownerId = v || undefined)"
+      />
       <AppSearchableSelect
         v-model="draft.supportingOwnerIds"
         label="Secondary owners"
@@ -95,15 +96,14 @@
         label="Level of importance"
         required
       />
-      <label :for="`${id}-cadence`" class="block">
-        <span class="label-base">Contact frequency</span>
-        <select :id="`${id}-cadence`" v-model="draft.cadence" class="input-base">
-          <option :value="undefined">Workspace default</option>
-          <option v-for="(label, value) in CADENCE_LABELS" :key="value" :value="value">
-            {{ label }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-cadence`"
+        label="Contact frequency"
+        placeholder="Workspace default"
+        :options="cadenceOptions"
+        :model-value="draft.cadence ?? ''"
+        @update:model-value="(v) => (draft.cadence = (v as ContactCadence) || undefined)"
+      />
 
       <AppSearchableSelect
         v-model="draft.sectorIds"
@@ -111,13 +111,14 @@
         :options="options.sectors"
         placeholder="Any…"
       />
-      <label :for="`${id}-region`" class="block">
-        <span class="label-base">Region</span>
-        <select :id="`${id}-region`" v-model="draft.regionId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="r in options.regions" :key="r.id" :value="r.id">{{ r.label }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-region`"
+        label="Region"
+        placeholder="—"
+        :options="regionSelectOptions"
+        :model-value="draft.regionId ?? ''"
+        @update:model-value="(v) => (draft.regionId = v || undefined)"
+      />
 
       <div class="md:col-span-2">
         <CustomFieldsEditor v-model="draft.fields" entity="stakeholder" />
@@ -143,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-  import { useId, watch } from 'vue';
+  import { computed, useId, watch } from 'vue';
   import CustomFieldsEditor from '@/components/crm/fields/CustomFieldsEditor.vue';
   import LevelSelect from '@/components/crm/levels/LevelSelect.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
@@ -151,9 +152,10 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useStakeholderForm } from '@/composables/useStakeholderForm';
-  import type { Stakeholder } from '@/types';
+  import type { ContactCadence, Stakeholder } from '@/types';
   import { CADENCE_LABELS } from '@/utils/cadence';
 
   const props = withDefaults(
@@ -165,6 +167,16 @@
   const id = useId();
   const options = useCrmFilterOptions('stakeholder');
   const { draft, error, saving, reset, save } = useStakeholderForm();
+
+  const staffSelectOptions = computed<AppSelectOption[]>(() =>
+    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+  );
+  const regionSelectOptions = computed<AppSelectOption[]>(() =>
+    options.value.regions.map((r) => ({ value: r.id, label: r.label })),
+  );
+  const cadenceOptions: AppSelectOption[] = Object.entries(CADENCE_LABELS).map(
+    ([value, label]) => ({ value, label }),
+  );
 
   watch(
     () => props.isOpen,

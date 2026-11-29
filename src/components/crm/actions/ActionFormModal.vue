@@ -37,13 +37,14 @@
             class="input-base"
           />
         </label>
-        <label :for="`${id}-owner`" class="block">
-          <span class="label-base">Owner *</span>
-          <select :id="`${id}-owner`" v-model="draft.ownerId" required class="input-base">
-            <option value="" disabled>Choose…</option>
-            <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
-          </select>
-        </label>
+        <AppSelect
+          :id="`${id}-owner`"
+          v-model="draft.ownerId"
+          label="Owner *"
+          placeholder="Choose…"
+          required
+          :options="staffSelectOptions"
+        />
       </div>
 
       <p v-if="touchpoint" class="muted">
@@ -94,11 +95,12 @@
 </template>
 
 <script setup lang="ts">
-  import { toRef, useId } from 'vue';
+  import { computed, toRef, useId } from 'vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useActionForm } from '@/composables/useActionForm';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
 
@@ -107,6 +109,9 @@
 
   const id = useId();
   const options = useCrmFilterOptions('touchpoint');
+  const staffSelectOptions = computed<AppSelectOption[]>(() =>
+    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+  );
   const { draft, errors, saving, editing, touchpoint, peopleOptions, save } = useActionForm(
     toRef(props, 'isOpen'),
     toRef(props, 'actionId'),

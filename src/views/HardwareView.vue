@@ -51,33 +51,22 @@
         </label>
 
         <div class="flex flex-wrap gap-2">
-          <label :for="officeFilterId" class="block">
-            <span class="sr-only">Filter by office</span>
-            <select
-              :id="officeFilterId"
-              v-model="filterOffice"
-              class="input-base border-none bg-slate-50 py-2"
-            >
-              <option value="All">All Offices</option>
-              <option v-for="office in offices" :key="office.id" :value="office.id">
-                {{ office.name }}
-              </option>
-            </select>
-          </label>
+          <AppSelect
+            :id="officeFilterId"
+            v-model="filterOffice"
+            aria-label="Filter by office"
+            select-class="min-w-[140px]"
+            :options="officeFilterOptions"
+          />
 
-          <label :for="typeFilterId" class="block">
-            <span class="sr-only">Filter by hardware type</span>
-            <select
-              :id="typeFilterId"
-              v-model="filterType"
-              class="input-base border-none bg-slate-50 py-2"
-            >
-              <option value="All">All Types</option>
-              <option v-for="typeOption in HARDWARE_TYPES" :key="typeOption" :value="typeOption">
-                {{ typeOption }}
-              </option>
-            </select>
-          </label>
+          <AppSelect
+            :id="typeFilterId"
+            :model-value="filterType"
+            aria-label="Filter by hardware type"
+            select-class="min-w-[130px]"
+            :options="typeFilterOptions"
+            @update:model-value="(v) => (filterType = v as HardwareType | 'All')"
+          />
         </div>
       </div>
     </template>
@@ -290,7 +279,7 @@
     Tablet,
     User,
   } from 'lucide-vue-next';
-  import { ref, useId, type Component } from 'vue';
+  import { computed, ref, useId, type Component } from 'vue';
   import HardwareFormModal from '@/components/hardware/HardwareFormModal.vue';
   import HardwareTransferModals from '@/components/hardware/HardwareTransferModals.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
@@ -299,6 +288,7 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import { useHardware } from '@/composables/useHardware';
   import type { HardwareItem, HardwareType } from '@/types';
@@ -335,6 +325,15 @@
     confirmCheckIn,
     toggleArchiveHardware,
   } = useHardware();
+
+  const officeFilterOptions = computed<AppSelectOption[]>(() => [
+    { value: 'All', label: 'All Offices' },
+    ...offices.value.map((office) => ({ value: office.id, label: office.name })),
+  ]);
+  const typeFilterOptions: AppSelectOption[] = [
+    { value: 'All', label: 'All Types' },
+    ...HARDWARE_TYPES.map((typeOption) => ({ value: typeOption, label: typeOption })),
+  ];
 
   const archivedLabelId = useId();
   const searchInputId = useId();

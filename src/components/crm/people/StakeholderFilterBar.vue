@@ -1,37 +1,38 @@
 <template>
-  <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+  <div class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
     <div class="flex flex-col gap-2 md:flex-row md:items-center">
       <label :for="`${id}-q`" class="relative block flex-1">
         <span class="sr-only">Search people</span>
         <Search
-          class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+          class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
           aria-hidden="true"
         />
         <input
           :id="`${id}-q`"
           type="text"
           placeholder="Search by name, job title, email or organisation..."
-          class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+          class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
           :value="filters.q ?? ''"
           @input="emit('update', 'q', ($event.target as HTMLInputElement).value || undefined)"
         />
       </label>
-      <button
-        type="button"
-        class="btn-secondary group"
+      <AppButton
+        variant="secondary"
+        size="sm"
+        class="group"
         :aria-expanded="open"
         :aria-controls="`${id}-panel`"
         @click="open = !open"
       >
-        <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+        <SlidersHorizontal class="motion-icon-wiggle h-3.5 w-3.5" aria-hidden="true" />
         <span>Filters</span>
         <span
           v-if="activeCount"
-          class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+          class="rounded-full bg-blue-100 px-1.5 text-xs font-bold text-blue-800"
         >
           {{ activeCount }}
         </span>
-      </button>
+      </AppButton>
     </div>
 
     <div v-if="open" :id="`${id}-panel`" class="mt-3 space-y-4 border-t border-slate-100 pt-3">
@@ -72,25 +73,14 @@
           placeholder="Anyone"
           @update:model-value="(v) => emit('update', 'ownerIds', v)"
         />
-        <label :for="`${id}-rel`" class="block">
-          <span class="label-base">Internal / external</span>
-          <select
-            :id="`${id}-rel`"
-            class="input-base"
-            :value="filters.relationship ?? ''"
-            @change="
-              emit(
-                'update',
-                'relationship',
-                ($event.target as HTMLSelectElement).value || undefined,
-              )
-            "
-          >
-            <option value="">Both</option>
-            <option value="internal">Internal</option>
-            <option value="external">External</option>
-          </select>
-        </label>
+        <AppSelect
+          :id="`${id}-rel`"
+          label="Internal / external"
+          placeholder="Both"
+          :options="RELATIONSHIP_OPTIONS"
+          :model-value="filters.relationship ?? ''"
+          @update:model-value="(v) => emit('update', 'relationship', v || undefined)"
+        />
         <AppSearchableSelect
           label="Level of importance"
           :options="options.importanceLevels"
@@ -154,7 +144,9 @@
   import { computed, ref, useId } from 'vue';
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
   import { countActiveFilters } from '@/utils/filters';
@@ -175,6 +167,11 @@
       value: StakeholderFilters[keyof StakeholderFilters] | undefined,
     ];
   }>();
+
+  const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
+    { value: 'internal', label: 'Internal' },
+    { value: 'external', label: 'External' },
+  ];
 
   const FLAGS: Array<{
     key: 'mainOnly' | 'overdue' | 'inactive' | 'archived';

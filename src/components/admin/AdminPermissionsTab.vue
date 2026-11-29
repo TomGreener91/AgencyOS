@@ -123,14 +123,13 @@
           />
         </label>
 
-        <label :for="moduleSelectId" class="block">
-          <span class="label-base">Module</span>
-          <select :id="moduleSelectId" v-model="selectedModuleId" class="input-base">
-            <option v-for="mod in SYSTEM_MODULES" :key="mod.id" :value="mod.id">
-              {{ mod.label }}
-            </option>
-          </select>
-        </label>
+        <AppSelect
+          :id="moduleSelectId"
+          label="Module"
+          :options="moduleSelectOptions"
+          :model-value="selectedModuleId"
+          @update:model-value="(v) => (selectedModuleId = v as PermissionId)"
+        />
 
         <div v-if="selectedModule" class="space-y-2 rounded-2xl border border-slate-200 p-4">
           <div class="mb-2 flex items-center justify-between">
@@ -219,6 +218,7 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { ACTION_LABELS, SYSTEM_MODULES } from '@/constants/permissions';
   import { dataService } from '@/services/data.service';
   import { useConfigStore } from '@/stores/config.store';
@@ -233,6 +233,11 @@
     canManage: boolean;
     onRefresh: () => Promise<void>;
   }>();
+
+  const moduleSelectOptions: AppSelectOption[] = SYSTEM_MODULES.map((mod) => ({
+    value: mod.id,
+    label: mod.label,
+  }));
 
   const configStore = useConfigStore();
   const staffStore = useStaffStore();

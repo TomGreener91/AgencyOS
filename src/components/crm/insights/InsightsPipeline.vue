@@ -31,25 +31,22 @@
       <AppCard title="Top Organisations">
         <template #action>
           <div class="flex gap-2">
-            <select
-              v-model="orgMetric"
+            <AppSelect
+              :model-value="orgMetric"
               aria-label="Rank organisations by"
-              class="input-base w-auto py-1.5 text-xs"
-            >
-              <option value="revenue">By revenue</option>
-              <option value="pipeline">By open pipeline</option>
-              <option value="people">By people</option>
-              <option value="importance">By importance</option>
-            </select>
-            <select
-              v-model.number="orgDepth"
+              select-class="min-h-[34px] text-xs"
+              :options="ORG_METRIC_OPTIONS"
+              @update:model-value="
+                (v) => (orgMetric = v as 'revenue' | 'pipeline' | 'people' | 'importance')
+              "
+            />
+            <AppSelect
+              :model-value="String(orgDepth)"
               aria-label="Organisation level"
-              class="input-base w-auto py-1.5 text-xs"
-            >
-              <option :value="0">Top level</option>
-              <option :value="1">Second level</option>
-              <option :value="2">Third level</option>
-            </select>
+              select-class="min-h-[34px] text-xs"
+              :options="ORG_DEPTH_OPTIONS"
+              @update:model-value="(v) => (orgDepth = Number(v))"
+            />
           </div>
         </template>
         <HorizontalBars
@@ -83,6 +80,7 @@
   import type { BarItem } from '@/components/crm/insights/types';
   import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -91,6 +89,18 @@
   import { levelLabel } from '@/utils/levels';
 
   const props = defineProps<{ insights: CrmInsights }>();
+
+  const ORG_METRIC_OPTIONS: AppSelectOption[] = [
+    { value: 'revenue', label: 'By revenue' },
+    { value: 'pipeline', label: 'By open pipeline' },
+    { value: 'people', label: 'By people' },
+    { value: 'importance', label: 'By importance' },
+  ];
+  const ORG_DEPTH_OPTIONS: AppSelectOption[] = [
+    { value: '0', label: 'Top level' },
+    { value: '1', label: 'Second level' },
+    { value: '2', label: 'Third level' },
+  ];
 
   const configLists = useConfigListsStore();
   const { orgIndex } = storeToRefs(useCrmStore());

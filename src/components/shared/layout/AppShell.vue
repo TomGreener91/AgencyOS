@@ -34,12 +34,10 @@
 
     <main
       ref="mainRef"
-      class="h-[calc(100vh-64px)] flex-1 overflow-y-auto p-4 transition-all duration-300 md:ms-64 md:h-screen md:p-8"
+      class="h-[calc(100vh-64px)] flex-1 overflow-y-auto transition-all duration-300 md:ms-64 md:h-screen"
       @scroll.passive="handleMainScroll"
     >
-      <div class="mx-auto h-full max-w-7xl">
-        <slot />
-      </div>
+      <slot />
     </main>
   </div>
 </template>

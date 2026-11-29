@@ -1,8 +1,14 @@
 <template>
-  <AppCard interactive class="group motion-lift" @select="open">
-    <div class="mb-4 flex items-start justify-between gap-3">
+  <AppCard
+    interactive
+    padding="sm"
+    :accent-color="unit.archived ? '#94a3b8' : relationship === 'internal' ? '#6366f1' : '#3b82f6'"
+    class="group motion-lift"
+    @select="open"
+  >
+    <div class="flex items-start gap-3">
       <div
-        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
         :class="
           relationship === 'internal' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'
         "
@@ -10,55 +16,65 @@
       >
         <component
           :is="getIcon(unit.parentId ? 'building' : 'building-2')"
-          class="motion-icon-wiggle h-5 w-5"
+          class="motion-icon-wiggle h-4 w-4"
         />
       </div>
-      <div class="flex items-center gap-1.5">
-        <AppTagIcons :tag-ids="unit.tagIds ?? []" />
-        <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
-        <AppBadge v-else :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
-          unit.status
-        }}</AppBadge>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-2">
+          <h2 class="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-700">
+            {{ unit.name }}
+          </h2>
+          <div class="flex shrink-0 items-center gap-1">
+            <AppTagIcons :tag-ids="unit.tagIds ?? []" />
+            <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
+            <AppBadge v-else :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
+              unit.status
+            }}</AppBadge>
+          </div>
+        </div>
+        <p class="truncate text-xs text-slate-600">
+          {{ sectorName ?? (unit.parentId ? 'Department or team' : 'Organisation') }}
+        </p>
+        <p
+          v-if="showPath && parentPath"
+          class="truncate text-xs text-slate-500"
+          :title="parentPath"
+        >
+          in {{ parentPath }}
+        </p>
       </div>
     </div>
 
-    <h2 class="truncate text-lg font-bold text-slate-900 group-hover:text-blue-700">
-      {{ unit.name }}
-    </h2>
-    <p class="mt-1 truncate text-xs font-medium text-slate-600">
-      {{ sectorName ?? (unit.parentId ? 'Department or team' : 'Organisation') }}
-    </p>
-    <p
-      v-if="showPath && parentPath"
-      class="mt-0.5 truncate text-xs text-slate-500"
-      :title="parentPath"
-    >
-      in {{ parentPath }}
-    </p>
-    <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
       <LevelDots kind="relationship" :value="unit.relationshipLevel" />
       <LevelDots kind="importance" :value="unit.importanceLevel" />
     </div>
     <CustomFieldChips class="mt-2" entity="organisation" :values="unit.fields" :unit-id="unit.id" />
 
-    <div class="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-      <span class="flex items-center gap-1.5" :title="'People, including sub-units'">
-        <Users class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-        {{ counts.people }} people
-      </span>
-      <span class="flex items-center gap-1.5">
-        <Building class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-        {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }}
-      </span>
-      <span class="flex items-center gap-1.5" :title="'Projects being pursued'">
-        <Target class="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-        {{ counts.openPipeline }} open
-      </span>
+    <div class="mt-auto pt-3">
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500"
+      >
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1" title="People, including sub-units">
+            <Users class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            {{ counts.people }} {{ counts.people === 1 ? 'person' : 'people' }}
+          </span>
+          <span class="flex items-center gap-1">
+            <Building class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }}
+          </span>
+          <span class="flex items-center gap-1" title="Projects being pursued">
+            <Target class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            {{ counts.openPipeline }} open
+          </span>
+        </div>
+        <span class="flex shrink-0 items-center gap-1" title="Last touched">
+          <Clock class="h-3 w-3 shrink-0" aria-hidden="true" />
+          {{ formatRelativeDays(counts.lastTouchedAt, now) }}
+        </span>
+      </div>
     </div>
-    <p class="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
-      <Clock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      Last touched: {{ formatRelativeDays(counts.lastTouchedAt, now) }}
-    </p>
   </AppCard>
 </template>
 

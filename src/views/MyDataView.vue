@@ -154,13 +154,15 @@
                   v-for="item in thisWeekVisibleProjects"
                   :key="item.project.id"
                   interactive
-                  class="group hover:border-blue-200"
+                  padding="sm"
+                  :accent-color="item.project.color || '#3b82f6'"
+                  class="group motion-lift hover:border-blue-200"
                   @select="navigateToProject(item.project.id)"
                 >
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
                       <div
-                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
                         :style="{ backgroundColor: item.project.color || '#3b82f6' }"
                         aria-hidden="true"
                       >
@@ -218,13 +220,15 @@
                   v-for="item in nextWeekVisibleProjects"
                   :key="item.project.id"
                   interactive
-                  class="group hover:border-indigo-200"
+                  padding="sm"
+                  :accent-color="item.project.color || '#6366f1'"
+                  class="group motion-lift hover:border-indigo-200"
                   @select="navigateToProject(item.project.id)"
                 >
                   <div class="flex items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
                       <div
-                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white"
                         :style="{ backgroundColor: item.project.color || '#6366f1' }"
                         aria-hidden="true"
                       >

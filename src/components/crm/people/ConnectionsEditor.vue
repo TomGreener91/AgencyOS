@@ -45,14 +45,13 @@
           placeholder="Choose someone…"
         />
       </div>
-      <label :for="`${id}-type`" class="block">
-        <span class="label-base">Relationship</span>
-        <select :id="`${id}-type`" v-model="type" class="input-base">
-          <option v-for="(labels, value) in CONNECTION_LABELS" :key="value" :value="value">
-            {{ labels.outgoing }}
-          </option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-type`"
+        label="Relationship"
+        :options="connectionTypeOptions"
+        :model-value="type"
+        @update:model-value="(v) => (type = v as StakeholderConnectionType)"
+      />
       <label :for="`${id}-note`" class="block">
         <span class="label-base">Note</span>
         <input
@@ -81,6 +80,7 @@
   import { computed, ref, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmStore } from '@/stores/crm.store';
   import type { StakeholderConnectionType } from '@/types';
   import { CONNECTION_LABELS, connectionsFor } from '@/utils/connections';
@@ -94,6 +94,9 @@
   const targetIds = ref<string[]>([]);
   const type = ref<StakeholderConnectionType>('works_with');
   const note = ref('');
+  const connectionTypeOptions: AppSelectOption[] = Object.entries(CONNECTION_LABELS).map(
+    ([value, labels]) => ({ value, label: labels.outgoing }),
+  );
 
   const connections = computed(() => connectionsFor(props.stakeholderId, stakeholders.value));
   const nameOf = (personId: string): string =>

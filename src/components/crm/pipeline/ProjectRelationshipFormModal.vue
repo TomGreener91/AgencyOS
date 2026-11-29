@@ -29,22 +29,22 @@
         />
       </div>
 
-      <label :for="`${id}-sv`" class="block">
-        <span class="label-base">Strategic value</span>
-        <select :id="`${id}-sv`" v-model="draft.strategicValue" class="input-base">
-          <option :value="undefined">—</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-        </select>
-      </label>
-      <label :for="`${id}-lead`" class="block">
-        <span class="label-base">Our lead</span>
-        <select :id="`${id}-lead`" v-model="draft.leadStaffId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="s in options.staff" :key="s.id" :value="s.id">{{ s.label }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-sv`"
+        label="Strategic value"
+        placeholder="—"
+        :options="STRATEGIC_VALUE_OPTIONS"
+        :model-value="draft.strategicValue ?? ''"
+        @update:model-value="(v) => (draft.strategicValue = (v as StrategicValue) || undefined)"
+      />
+      <AppSelect
+        :id="`${id}-lead`"
+        label="Our lead"
+        placeholder="—"
+        :options="staffSelectOptions"
+        :model-value="draft.leadStaffId ?? ''"
+        @update:model-value="(v) => (draft.leadStaffId = v || undefined)"
+      />
 
       <label :for="`${id}-inv`" class="block">
         <span class="label-base">Date we got involved</span>
@@ -83,10 +83,11 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useProjectRelationshipForm } from '@/composables/useProjectRelationshipForm';
   import { useCrmStore } from '@/stores/crm.store';
-  import type { Project } from '@/types';
+  import type { Project, StrategicValue } from '@/types';
   import { pathOf } from '@/utils/orgTree';
 
   const props = defineProps<{ isOpen: boolean; project: Project }>();
@@ -96,6 +97,15 @@
   const { stakeholders, orgIndex } = storeToRefs(useCrmStore());
   const options = useCrmFilterOptions('project');
   const { draft, error, saving, reset, save } = useProjectRelationshipForm();
+
+  const STRATEGIC_VALUE_OPTIONS: AppSelectOption[] = [
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+  ];
+  const staffSelectOptions = computed<AppSelectOption[]>(() =>
+    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+  );
 
   const peopleOptions = computed(() =>
     stakeholders.value

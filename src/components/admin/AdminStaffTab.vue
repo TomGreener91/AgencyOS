@@ -18,12 +18,14 @@
       <AppCard
         v-for="member in filteredStaff"
         :key="member.id"
-        class="group relative transition-shadow hover:shadow-md"
+        padding="sm"
+        :accent-color="member.archived ? '#94a3b8' : '#3b82f6'"
+        class="group motion-lift relative"
         :class="member.archived ? 'bg-slate-50/70 opacity-75' : ''"
       >
         <div
           v-if="canManage"
-          class="absolute end-4 top-4 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          class="absolute end-3 top-3 flex items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
         >
           <button
             type="button"
@@ -49,45 +51,47 @@
           </button>
         </div>
 
-        <div class="flex items-start gap-4">
+        <div class="flex items-start gap-3">
           <div
-            class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-700"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700"
             aria-hidden="true"
           >
             {{ getInitials(member.fullName) }}
           </div>
           <div class="min-w-0 flex-1 pe-12">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="truncate text-base font-bold text-slate-900">{{ member.fullName }}</h2>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <h2 class="truncate text-sm font-semibold text-slate-900">{{ member.fullName }}</h2>
               <AppBadge v-if="member.archived" variant="neutral">Archived</AppBadge>
             </div>
             <p class="truncate text-xs font-medium text-slate-600">{{ member.jobTitle }}</p>
-            <p class="mt-0.5 truncate text-xs text-slate-500">{{ member.email }}</p>
+            <p class="truncate text-xs text-slate-500">{{ member.email }}</p>
           </div>
         </div>
 
-        <dl class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 text-xs">
-          <div>
-            <dt class="font-medium text-slate-500">Team</dt>
-            <dd class="font-semibold text-slate-800">
-              {{ teamLookup.get(member.teamId)?.name ?? 'Unassigned' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="font-medium text-slate-500">Office</dt>
-            <dd class="font-semibold text-slate-800">
-              {{ officeLookup.get(member.officeId)?.name ?? 'Unknown' }}
-            </dd>
-          </div>
-          <div>
-            <dt class="font-medium text-slate-500">Start Date</dt>
-            <dd class="font-semibold text-slate-800">{{ member.startDate }}</dd>
-          </div>
-          <div v-if="member.endDate">
-            <dt class="font-medium text-red-700">End Date</dt>
-            <dd class="font-semibold text-red-700">{{ member.endDate }}</dd>
-          </div>
-        </dl>
+        <div class="mt-auto pt-3">
+          <dl class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs">
+            <div>
+              <dt class="font-medium text-slate-500">Team</dt>
+              <dd class="font-semibold text-slate-800">
+                {{ teamLookup.get(member.teamId)?.name ?? 'Unassigned' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="font-medium text-slate-500">Office</dt>
+              <dd class="font-semibold text-slate-800">
+                {{ officeLookup.get(member.officeId)?.name ?? 'Unknown' }}
+              </dd>
+            </div>
+            <div>
+              <dt class="font-medium text-slate-500">Start Date</dt>
+              <dd class="font-semibold text-slate-800">{{ member.startDate }}</dd>
+            </div>
+            <div v-if="member.endDate">
+              <dt class="font-medium text-red-700">End Date</dt>
+              <dd class="font-semibold text-red-700">{{ member.endDate }}</dd>
+            </div>
+          </dl>
+        </div>
       </AppCard>
     </div>
 
@@ -347,16 +351,13 @@
               :key="`allow_${entry.index}`"
               class="grid grid-cols-2 items-end gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-7"
             >
-              <label :for="`${allowancePrefixId}_yr_${entry.index}`" class="block">
-                <span class="label-base">Year</span>
-                <select
-                  :id="`${allowancePrefixId}_yr_${entry.index}`"
-                  v-model.number="entry.allowance.year"
-                  class="input-base bg-white py-2"
-                >
-                  <option v-for="yr in ALLOWANCE_YEARS" :key="yr" :value="yr">{{ yr }}</option>
-                </select>
-              </label>
+              <AppSelect
+                :id="`${allowancePrefixId}_yr_${entry.index}`"
+                label="Year"
+                :options="allowanceYearOptions"
+                :model-value="String(entry.allowance.year)"
+                @update:model-value="(v) => (entry.allowance.year = Number(v))"
+              />
 
               <label :for="`${allowancePrefixId}_base_${entry.index}`" class="block">
                 <span class="label-base">Base</span>
@@ -476,6 +477,7 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { createUserWithEmailAndPassword, getAdminAuth } from '@/lib/firebase';
   import { dataService } from '@/services/data.service';
   import type { StaffFinancialConfig } from '@/services/types';
@@ -503,6 +505,10 @@
   ];
 
   const ALLOWANCE_YEARS = Array.from({ length: 21 }, (_, idx) => 2020 + idx);
+  const allowanceYearOptions: AppSelectOption[] = ALLOWANCE_YEARS.map((yr) => ({
+    value: String(yr),
+    label: String(yr),
+  }));
 
   const configStore = useConfigStore();
   const staffStore = useStaffStore();

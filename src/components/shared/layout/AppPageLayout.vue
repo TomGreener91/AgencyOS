@@ -1,13 +1,23 @@
 <template>
-  <div class="motion-safe:animate-in motion-safe:fade-in space-y-6 pb-20" :class="className">
+  <div class="motion-safe:animate-in motion-safe:fade-in min-h-full">
     <div
       v-if="$slots.header"
-      class="bg-bg-base sticky -top-4 z-20 -mx-4 -mt-4 border-b px-4 pt-4 pb-4 transition-all duration-200 md:-top-8 md:-mx-8 md:-mt-8 md:px-8 md:pt-8"
-      :class="[isScrolled ? 'border-slate-200 shadow-sm' : 'border-transparent', headerClassName]"
+      class="bg-bg-base/95 sticky top-0 z-20 border-b backdrop-blur-sm transition-[border-color,box-shadow] duration-200"
+      :class="[
+        isScrolled ? 'border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]' : 'border-transparent',
+        headerClassName,
+      ]"
     >
-      <slot name="header" />
+      <div class="mx-auto max-w-7xl px-4 pt-4 pb-3 md:px-8 md:pt-6 md:pb-4">
+        <slot name="header" />
+      </div>
     </div>
-    <slot />
+    <div
+      class="mx-auto max-w-7xl space-y-6 px-4 pb-20 md:px-8"
+      :class="[$slots.header ? 'pt-5' : 'pt-4 md:pt-8', className]"
+    >
+      <slot />
+    </div>
   </div>
 </template>
 

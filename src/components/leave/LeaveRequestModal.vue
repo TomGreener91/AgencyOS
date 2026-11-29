@@ -15,16 +15,13 @@
         {{ formError }}
       </div>
 
-      <label :for="typeId" class="block">
-        <span class="label-base">Leave Type</span>
-        <select :id="typeId" v-model="form.leaveType" class="input-base">
-          <option value="Annual">Annual Leave (Deducts from Allowance)</option>
-          <option value="Sick">Sick Leave</option>
-          <option value="Compassionate">Compassionate</option>
-          <option value="Bank Holiday">Bank Holiday</option>
-          <option value="Unpaid">Unpaid Leave</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="typeId"
+        label="Leave Type"
+        :options="LEAVE_TYPE_OPTIONS"
+        :model-value="form.leaveType"
+        @update:model-value="(v) => (form.leaveType = v as LeaveType)"
+      />
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label :for="startId" class="block">
@@ -134,8 +131,17 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { LeaveFormPayload } from '@/composables/useLeave';
-  import type { LeaveRequest } from '@/types';
+  import type { LeaveRequest, LeaveType } from '@/types';
+
+  const LEAVE_TYPE_OPTIONS: AppSelectOption[] = [
+    { value: 'Annual', label: 'Annual Leave (Deducts from Allowance)' },
+    { value: 'Sick', label: 'Sick Leave' },
+    { value: 'Compassionate', label: 'Compassionate' },
+    { value: 'Bank Holiday', label: 'Bank Holiday' },
+    { value: 'Unpaid', label: 'Unpaid Leave' },
+  ];
 
   const props = defineProps<{
     isOpen: boolean;

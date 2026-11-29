@@ -247,28 +247,15 @@
                 <span>Review</span>
               </RouterLink>
 
-              <label :for="`${quoteStatusPrefixId}_${group.latest.id}`" class="block">
-                <span class="sr-only">Quote status for {{ group.latest.description }}</span>
-                <select
-                  :id="`${quoteStatusPrefixId}_${group.latest.id}`"
-                  :value="group.latest.status"
-                  :disabled="!canApproveQuote || processing"
-                  class="rounded-lg border px-2.5 py-1.5 text-xs font-bold outline-none disabled:opacity-60"
-                  :class="
-                    group.latest.status === 'Approved'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                      : group.latest.status === 'Sent'
-                        ? 'border-blue-200 bg-blue-50 text-blue-800'
-                        : 'border-slate-200 bg-white text-slate-700'
-                  "
-                  @change="handleQuoteStatusChange(group.latest, $event)"
-                >
-                  <option value="Draft">Draft</option>
-                  <option value="Sent">Sent</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Rejected">Rejected</option>
-                </select>
-              </label>
+              <AppSelect
+                :id="`${quoteStatusPrefixId}_${group.latest.id}`"
+                :aria-label="`Quote status for ${group.latest.description}`"
+                :model-value="group.latest.status"
+                :disabled="!canApproveQuote || processing"
+                :options="QUOTE_STATUS_OPTIONS"
+                :select-class="quoteStatusSelectClass(group.latest.status)"
+                @update:model-value="(v) => handleQuoteStatusChange(group.latest, v)"
+              />
 
               <div class="flex items-center gap-1 border-s border-slate-200 ps-2">
                 <button
@@ -646,12 +633,19 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useProjectDetail, type OptimizationSuggestion } from '@/composables/useProjectDetail';
   import type { ProjectExpense, ProjectStatus, Quote, QuoteTemplate } from '@/types';
   import { parseLocalDate } from '@/utils/date';
   import { calculateQuoteValues } from '@/utils/project';
 
   const STAGES: ProjectStatus[] = ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'];
+  const QUOTE_STATUS_OPTIONS: AppSelectOption[] = [
+    { value: 'Draft', label: 'Draft' },
+    { value: 'Sent', label: 'Sent' },
+    { value: 'Approved', label: 'Approved' },
+    { value: 'Rejected', label: 'Rejected' },
+  ];
 
   const route = useRoute();
   const projectId = computed(() => String(route.params.projectId ?? ''));
@@ -746,9 +740,15 @@
     };
   };
 
-  const handleQuoteStatusChange = (quote: Quote, event: Event): void => {
-    const nextStatus = (event.target as HTMLSelectElement).value as Quote['status'];
-    void updateQuoteStatus(quote, nextStatus);
+  const quoteStatusSelectClass = (status: Quote['status']): string => {
+    const base = 'min-h-[32px] min-w-[110px] py-1 text-xs font-bold';
+    if (status === 'Approved') return `${base} border-emerald-200 bg-emerald-50 text-emerald-800`;
+    if (status === 'Sent') return `${base} border-blue-200 bg-blue-50 text-blue-800`;
+    return `${base} text-slate-700`;
+  };
+
+  const handleQuoteStatusChange = (quote: Quote, nextStatus: string): void => {
+    void updateQuoteStatus(quote, nextStatus as Quote['status']);
   };
 
   const handleTemplateSelected = (tpl: QuoteTemplate | null): void => {

@@ -6,21 +6,21 @@
         description="Organisations, departments and teams — internal and external."
       >
         <template #actions>
-          <button v-if="tree.canEdit.value" type="button" class="btn-primary" @click="openCreate()">
+          <AppButton v-if="tree.canEdit.value" variant="primary" @click="openCreate()">
             <Plus class="h-4 w-4" aria-hidden="true" />
             <span>Add {{ organisationLabel }}</span>
-          </button>
+          </AppButton>
         </template>
       </AppPageHeader>
       <CrmTabs />
 
       <div
-        class="mt-4 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row md:items-center"
+        class="mt-4 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs md:flex-row md:items-center"
       >
         <label :for="searchId" class="relative block flex-1">
           <span class="sr-only">Search organisations and departments</span>
           <Search
-            class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+            class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
           />
           <input
@@ -28,32 +28,10 @@
             v-model="tree.query.value"
             type="text"
             placeholder="Search organisations and departments..."
-            class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+            class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
           />
         </label>
-        <div
-          role="radiogroup"
-          aria-label="Layout"
-          class="inline-flex rounded-xl border border-slate-200 p-1"
-        >
-          <button
-            v-for="option in VIEWS"
-            :key="option.value"
-            type="button"
-            role="radio"
-            :aria-checked="view === option.value"
-            class="focus-visible:ring-primary flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
-            :class="
-              view === option.value
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100'
-            "
-            @click="view = option.value"
-          >
-            <component :is="option.icon" class="h-4 w-4" aria-hidden="true" />
-            {{ option.label }}
-          </button>
-        </div>
+        <AppSegmented v-model="view" :options="VIEWS" label="Layout" />
         <label
           :for="archivedId"
           class="flex items-center gap-2 px-2 text-sm font-medium text-slate-700"
@@ -85,7 +63,7 @@
         >
           {{ section.empty }}
         </div>
-        <div v-else class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <OrgCard
             v-for="unit in section.units"
             :key="unit.id"
@@ -138,10 +116,12 @@
   import OrgTreeNode from '@/components/crm/organisations/OrgTreeNode.vue';
   import OrgUnitFormModal from '@/components/crm/organisations/OrgUnitFormModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import { ORGANISATION_TREE_KEY, useOrganisationTree } from '@/composables/useOrganisationTree';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';

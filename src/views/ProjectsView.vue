@@ -8,19 +8,19 @@
         description="Everything from first lead to delivered work, with the relationships behind it."
       >
         <template #actions>
-          <button v-if="canCreateProject" type="button" class="btn-primary" @click="openModal">
+          <AppButton v-if="canCreateProject" variant="primary" @click="openModal">
             <Plus class="h-4 w-4" aria-hidden="true" />
             <span>New Project</span>
-          </button>
+          </AppButton>
         </template>
       </AppPageHeader>
 
-      <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div class="flex flex-col gap-3 md:flex-row">
+      <div class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
+        <div class="flex flex-col gap-2 md:flex-row md:items-center">
           <label :for="searchInputId" class="relative block flex-1">
             <span class="sr-only">Search projects or clients</span>
             <Search
-              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
@@ -28,41 +28,35 @@
               v-model="searchTerm"
               type="text"
               placeholder="Search projects or clients..."
-              class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+              class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
             />
           </label>
 
-          <label :for="statusFilterId" class="block">
-            <span class="sr-only">Filter projects by status</span>
-            <select
-              :id="statusFilterId"
-              v-model="statusFilter"
-              class="input-base border-none bg-slate-50 py-2"
-            >
-              <option value="All">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="With Client">With Client</option>
-              <option value="Quoting">Quoting</option>
-              <option value="Lead">Lead</option>
-              <option value="Closed">Closed</option>
-            </select>
-          </label>
-          <button
+          <AppSelect
+            :id="statusFilterId"
+            :model-value="statusFilter"
+            aria-label="Filter projects by status"
+            select-class="min-w-[140px]"
+            :options="STATUS_FILTER_OPTIONS"
+            @update:model-value="(v) => (statusFilter = v as ProjectStatus | 'All')"
+          />
+          <AppButton
             v-if="canSeeRelationships"
-            type="button"
-            class="btn-secondary group"
+            variant="secondary"
+            size="sm"
+            class="group"
             :aria-expanded="panelOpen"
             :aria-controls="panelId"
             @click="panelOpen = !panelOpen"
           >
-            <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+            <SlidersHorizontal class="motion-icon-wiggle h-3.5 w-3.5" aria-hidden="true" />
             <span>Filters</span>
             <span
               v-if="pipelineFilterCount"
-              class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+              class="rounded-full bg-blue-100 px-1.5 text-xs font-bold text-blue-800"
               >{{ pipelineFilterCount }}</span
             >
-          </button>
+          </AppButton>
         </div>
         <ProjectPipelineFilters
           v-if="panelOpen && canSeeRelationships"
@@ -78,39 +72,47 @@
       class="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center"
     >
       <p class="text-sm font-medium text-slate-600">No projects found matching your criteria.</p>
-      <button
+      <AppButton
         v-if="searchTerm || statusFilter !== 'All' || pipelineFilterCount"
-        type="button"
-        class="btn-secondary mt-4"
+        variant="secondary"
+        class="mt-4"
         @click="clearFilters"
       >
         Clear filters
-      </button>
+      </AppButton>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+    <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <AppCard
         v-for="project in filteredProjects"
         :key="project.id"
         interactive
-        class="border-s-4"
-        :style="{ borderInlineStartColor: project.color || '#3b82f6' }"
+        padding="sm"
+        :accent-color="project.color || '#3b82f6'"
+        class="group motion-lift"
         @select="openProject(project.id)"
       >
-        <div class="mb-3 flex items-center justify-between gap-2">
-          <span class="truncate text-xs font-bold tracking-wider text-slate-600 uppercase">
-            {{ pathOf(project.clientId, orgIndex) || 'Unknown organisation' }}
-          </span>
-          <AppBadge :variant="getStatusVariant(project.status)">{{
-            statusLabel(project)
-          }}</AppBadge>
-        </div>
-
         <div class="flex items-start justify-between gap-2">
-          <h2 class="line-clamp-2 text-base font-bold text-slate-900">{{ project.name }}</h2>
-          <AppTagIcons :tag-ids="project.tagIds ?? []" />
+          <h2
+            class="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-blue-700"
+          >
+            {{ project.name }}
+          </h2>
+          <div class="flex shrink-0 items-center gap-1">
+            <AppTagIcons :tag-ids="project.tagIds ?? []" />
+            <AppBadge :variant="getStatusVariant(project.status)">{{
+              statusLabel(project)
+            }}</AppBadge>
+          </div>
         </div>
-        <div v-if="canSeeRelationships" class="mt-1.5 flex flex-wrap gap-1">
+        <p class="mt-0.5 truncate text-xs text-slate-500">
+          {{ pathOf(project.clientId, orgIndex) || 'Unknown organisation' }}
+        </p>
+
+        <p class="mt-2 line-clamp-2 text-xs text-slate-600">
+          {{ project.description || 'No description provided.' }}
+        </p>
+        <div v-if="canSeeRelationships" class="mt-2.5 flex flex-wrap items-center gap-1">
           <span
             v-if="isInfluenced(project, engagements)"
             class="tag-chip bg-emerald-50 text-emerald-700"
@@ -127,27 +129,26 @@
           </span>
           <CustomFieldChips entity="project" :values="project.fields" :unit-id="project.clientId" />
         </div>
-        <p class="mt-1.5 line-clamp-2 flex-1 text-xs text-slate-600">
-          {{ project.description || 'No description provided.' }}
-        </p>
 
-        <div
-          class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-600"
-        >
-          <span class="flex items-center gap-1">
-            <Calendar class="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-            <span>{{ formatShortDueDate(project.dueDate) }}</span>
-          </span>
-
-          <span class="font-bold text-slate-900">
-            {{ formatCompactBudget(getProjectBudget(project).value) }}
-            <span
-              v-if="getProjectBudget(project).isEstimated && getProjectBudget(project).value > 0"
-              class="ms-0.5 text-[11px] font-medium text-slate-600"
-            >
-              Est
+        <div class="mt-auto pt-3">
+          <div
+            class="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600"
+          >
+            <span class="flex items-center gap-1">
+              <Calendar class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              <span>{{ formatShortDueDate(project.dueDate) }}</span>
             </span>
-          </span>
+
+            <span class="font-bold text-slate-900">
+              {{ formatCompactBudget(getProjectBudget(project).value) }}
+              <span
+                v-if="getProjectBudget(project).isEstimated && getProjectBudget(project).value > 0"
+                class="ms-0.5 text-[11px] font-medium text-slate-600"
+              >
+                Est
+              </span>
+            </span>
+          </div>
         </div>
       </AppCard>
     </div>
@@ -166,9 +167,11 @@
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge, { type BadgeVariant } from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import { useProjects } from '@/composables/useProjects';
   import { useCrmStore } from '@/stores/crm.store';
@@ -176,6 +179,15 @@
   import { parseLocalDate } from '@/utils/date';
   import { pathOf } from '@/utils/orgTree';
   import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
+
+  const STATUS_FILTER_OPTIONS: AppSelectOption[] = [
+    { value: 'All', label: 'All Statuses' },
+    { value: 'Active', label: 'Active' },
+    { value: 'With Client', label: 'With Client' },
+    { value: 'Quoting', label: 'Quoting' },
+    { value: 'Lead', label: 'Lead' },
+    { value: 'Closed', label: 'Closed' },
+  ];
 
   const router = useRouter();
   const {

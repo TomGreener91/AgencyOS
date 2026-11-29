@@ -59,17 +59,18 @@
         Returning <strong class="font-bold">{{ selectedItem.name }}</strong> to office inventory.
       </div>
 
-      <label :for="returnOfficeId" class="block">
-        <span class="label-base">Return Location</span>
-        <select :id="returnOfficeId" v-model="checkInLocationId" required class="input-base">
-          <option v-for="office in offices" :key="office.id" :value="office.id">
-            {{ office.name }}
-          </option>
-        </select>
+      <div>
+        <AppSelect
+          :id="returnOfficeId"
+          v-model="checkInLocationId"
+          label="Return Location"
+          required
+          :options="officeOptions"
+        />
         <span class="mt-1.5 block text-xs font-medium text-slate-600">
           Select the office where the asset was left.
         </span>
-      </label>
+      </div>
     </form>
 
     <template #footer>
@@ -99,9 +100,10 @@
 
 <script setup lang="ts">
   import { Check } from 'lucide-vue-next';
-  import { ref, useId, watch } from 'vue';
+  import { computed, ref, useId, watch } from 'vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { HardwareItem, Office } from '@/types';
 
   const props = defineProps<{
@@ -123,6 +125,9 @@
   const checkInFormId = useId();
   const returnOfficeId = useId();
   const checkInLocationId = ref('');
+  const officeOptions = computed<AppSelectOption[]>(() =>
+    props.offices.map((office) => ({ value: office.id, label: office.name })),
+  );
 
   watch(
     () => [props.isCheckInOpen, props.selectedItem] as const,

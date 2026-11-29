@@ -1,23 +1,18 @@
 <template>
-  <label :for="id" class="block">
-    <span class="label-base">{{ label }}<span v-if="required"> *</span></span>
-    <select
-      :id="id"
-      class="input-base"
-      :value="modelValue ?? ''"
-      :required="required"
-      @change="onChange"
-    >
-      <option value="" :disabled="required">{{ required ? 'Choose…' : '—' }}</option>
-      <option v-for="option in options" :key="option.value" :value="option.value">
-        {{ option.label }}
-      </option>
-    </select>
-  </label>
+  <AppSelect
+    :id="id"
+    :label="required ? `${label} *` : label"
+    :placeholder="required ? 'Choose…' : '—'"
+    :required="required"
+    :options="selectOptions"
+    :model-value="modelValue !== undefined ? String(modelValue) : ''"
+    @update:model-value="onUpdate"
+  />
 </template>
 
 <script setup lang="ts">
   import { computed, useId } from 'vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import type { LevelKind } from '@/types';
   import { levelOptions } from '@/utils/levels';
@@ -30,14 +25,13 @@
 
   const id = useId();
   const configLists = useConfigListsStore();
-  const options = computed(() =>
+  const selectOptions = computed<AppSelectOption[]>(() =>
     levelOptions(
       configLists.items(props.kind === 'relationship' ? 'relationshipLevels' : 'importanceLevels'),
-    ),
+    ).map((option) => ({ value: String(option.value), label: option.label })),
   );
 
-  const onChange = (event: Event): void => {
-    const raw = (event.target as HTMLSelectElement).value;
+  const onUpdate = (raw: string): void => {
     emit('update:modelValue', raw === '' ? undefined : Number(raw));
   };
 </script>

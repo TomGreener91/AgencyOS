@@ -44,18 +44,14 @@
           @input="patch(index, { dueDate: ($event.target as HTMLInputElement).value })"
         />
       </label>
-      <label :for="`${id}-owner-${index}`" class="block">
-        <span class="label-base">Owner</span>
-        <select
-          :id="`${id}-owner-${index}`"
-          :value="row.ownerId"
-          class="input-base"
-          @change="patch(index, { ownerId: ($event.target as HTMLSelectElement).value })"
-        >
-          <option value="">—</option>
-          <option v-for="s in staffOptions" :key="s.id" :value="s.id">{{ s.label }}</option>
-        </select>
-      </label>
+      <AppSelect
+        :id="`${id}-owner-${index}`"
+        label="Owner"
+        placeholder="—"
+        :options="staffSelectOptions"
+        :model-value="row.ownerId"
+        @update:model-value="(v) => patch(index, { ownerId: v })"
+      />
       <button
         type="button"
         class="btn-ghost mb-0.5 justify-self-end px-2 py-2 text-slate-500 hover:text-red-700"
@@ -74,7 +70,8 @@
 
 <script setup lang="ts">
   import { Plus, Trash2 } from 'lucide-vue-next';
-  import { useId } from 'vue';
+  import { computed, useId } from 'vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { SelectOption } from '@/types';
   import type { ActionDraft } from '@/utils/crmWrites';
 
@@ -87,6 +84,9 @@
   const emit = defineEmits<{ 'update:modelValue': [value: ActionDraft[]] }>();
 
   const id = useId();
+  const staffSelectOptions = computed<AppSelectOption[]>(() =>
+    props.staffOptions.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+  );
 
   const patch = (index: number, change: Partial<ActionDraft>): void =>
     emit(

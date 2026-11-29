@@ -20,13 +20,14 @@
           <span class="label-base">Date *</span>
           <input :id="`${id}-date`" v-model="draft.date" type="date" required class="input-base" />
         </label>
-        <label :for="`${id}-type`" class="block">
-          <span class="label-base">Type *</span>
-          <select :id="`${id}-type`" v-model="draft.typeId" class="input-base">
-            <option value="" disabled>Choose…</option>
-            <option v-for="t in typeOptions" :key="t.id" :value="t.id">{{ t.name }}</option>
-          </select>
-        </label>
+        <AppSelect
+          :id="`${id}-type`"
+          v-model="draft.typeId"
+          label="Type *"
+          placeholder="Choose…"
+          required
+          :options="typeSelectOptions"
+        />
 
         <div class="md:col-span-2">
           <AppSearchableSelect
@@ -190,6 +191,7 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useTouchpointForm } from '@/composables/useTouchpointForm';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -218,8 +220,10 @@
     save,
   } = useTouchpointForm();
 
-  const typeOptions = computed(() =>
-    configLists.items('touchpointTypes', { keepId: draft.value.typeId }),
+  const typeSelectOptions = computed<AppSelectOption[]>(() =>
+    configLists
+      .items('touchpointTypes', { keepId: draft.value.typeId })
+      .map((t) => ({ value: t.id, label: t.name })),
   );
   const hasDanger = computed(() => hasDangerAlert(alerts.value));
 
