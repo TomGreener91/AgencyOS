@@ -5,6 +5,7 @@
     </span>
 
     <div
+      ref="fieldRef"
       class="flex min-h-[48px] w-full flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 transition-all"
       :class="isOpen ? 'border-primary ring-primary/20 bg-white ring-2' : ''"
     >
@@ -75,7 +76,8 @@
     >
       <div
         v-if="isOpen"
-        class="absolute start-0 end-0 z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        class="z-[70] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+        :style="panelStyle"
       >
         <div class="border-b border-slate-100 p-2">
           <div class="relative">
@@ -100,7 +102,7 @@
           role="listbox"
           :aria-label="label ?? placeholder"
           :aria-multiselectable="multi ? 'true' : undefined"
-          class="no-scrollbar overflow-y-auto p-2"
+          class="no-scrollbar min-h-0 flex-1 overflow-y-auto p-2"
           :class="maxHeight"
         >
           <template v-if="filteredOptions.length > 0">
@@ -126,6 +128,7 @@
                     highlightedIndex === index ? 'ring-primary bg-slate-100 ring-1' : '',
                   ]"
                   @click="toggleOption(option.id)"
+                  @keydown.esc.stop.prevent="closeDropdown(true)"
                   @mouseenter="highlightedIndex = index"
                   @focus="highlightedIndex = index"
                 >
@@ -166,6 +169,7 @@
 <script setup lang="ts">
   import { Check, ChevronDown, Search, X } from 'lucide-vue-next';
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+  import { useFloatingPanel } from '@/composables/useFloatingPanel';
   import { getIcon } from '@/constants/icons';
   import type { SelectOption } from '@/types';
 
@@ -206,6 +210,8 @@
   const containerRef = ref<HTMLElement | null>(null);
   const triggerRef = ref<HTMLButtonElement | null>(null);
   const searchInputRef = ref<HTMLInputElement | null>(null);
+  const fieldRef = ref<HTMLElement | null>(null);
+  const { style: panelStyle, update: updatePanel } = useFloatingPanel(fieldRef, isOpen);
 
   const selectedIds = computed(() => props.modelValue ?? []);
 
@@ -293,6 +299,7 @@
       }
     } else if (event.key === 'Escape' && isOpen.value) {
       event.preventDefault();
+      event.stopPropagation();
       closeDropdown(true);
     }
   };
@@ -318,6 +325,7 @@
       }
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       closeDropdown(true);
     }
   };
@@ -330,6 +338,12 @@
 
   watch(filteredOptions, () => {
     highlightedIndex.value = 0;
+  });
+
+  watch(selectedIds, async () => {
+    if (!isOpen.value) return;
+    await nextTick();
+    updatePanel();
   });
 
   onMounted(() => {

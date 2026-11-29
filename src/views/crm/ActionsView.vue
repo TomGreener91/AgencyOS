@@ -15,7 +15,7 @@
       <CrmTabs />
 
       <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div class="flex flex-col gap-2 lg:flex-row lg:items-center">
+        <div class="flex flex-wrap items-center gap-2">
           <AppSegmented
             label="Whose actions"
             :model-value="filters.mine === false ? 'all' : 'mine'"
@@ -25,7 +25,7 @@
             ]"
             @update:model-value="(v) => setFilter('mine', v === 'mine')"
           />
-          <label :for="`${id}-q`" class="relative block flex-1">
+          <label :for="`${id}-q`" class="relative block min-w-48 flex-1">
             <span class="sr-only">Search actions</span>
             <Search
               class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
