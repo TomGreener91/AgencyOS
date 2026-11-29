@@ -61,7 +61,10 @@
   const { currentUser } = storeToRefs(authStore);
 
   const isDev = import.meta.env.DEV;
-  const isDevAdmin = computed(() => currentUser.value?.email === 'thomas.greener1991@gmail.com');
+  const DEV_ADMIN_EMAILS = ['thomas.greener1991@gmail.com', 'ron@agency.com'];
+  const isDevAdmin = computed(() =>
+    DEV_ADMIN_EMAILS.includes(currentUser.value?.email?.toLowerCase() ?? ''),
+  );
 
   const isSidebarOpen = ref(false);
   const isMobile = ref(false);
