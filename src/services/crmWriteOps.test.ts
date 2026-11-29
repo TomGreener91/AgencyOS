@@ -88,12 +88,10 @@ describe('projectRelationshipUpdate', () => {
         proj({ stakeholderIds: ['p1'], strategicValue: 'high', status: 'Active', name: 'X' }),
       ),
     ).toEqual({
-      leadTypeId: DELETE_FIELD,
       stakeholderIds: ['p1'],
       involvedAt: DELETE_FIELD,
       strategicValue: 'high',
       leadStaffId: DELETE_FIELD,
-      externalRef: DELETE_FIELD,
       tagIds: DELETE_FIELD,
       fields: DELETE_FIELD,
     }));

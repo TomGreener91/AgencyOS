@@ -174,7 +174,6 @@ const data: InsightsData = {
       involvedAt: '2026-11-10',
       stakeholderIds: ['p1'],
       estimatedBudgetValue: 50000,
-      leadTypeId: 'lt_pursuit',
     }),
     proj({
       id: 'o2',
@@ -336,14 +335,10 @@ describe('pipelineByField', () => {
 });
 
 describe('pipelineSummary', () => {
-  it('summarises projects being pursued, their value, single-threading and lead type', () =>
+  it('summarises projects being pursued, their value and single-threading', () =>
     expect(pipelineSummary(data)).toEqual({
       openCount: 3,
       openValue: 50000,
       singleThreaded: 3,
-      byLeadType: [
-        { leadTypeId: 'none', count: 2, value: 0 },
-        { leadTypeId: 'lt_pursuit', count: 1, value: 50000 },
-      ],
     }));
 });

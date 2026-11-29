@@ -83,7 +83,7 @@ export const searchCrm = (
         id: p.id,
         label: p.name,
         subLabel: path,
-        haystack: [p.name, p.externalRef, path].filter(Boolean).join(' '),
+        haystack: [p.name, path].filter(Boolean).join(' '),
       };
     }),
   ];

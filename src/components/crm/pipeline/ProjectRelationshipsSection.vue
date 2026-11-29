@@ -75,12 +75,10 @@
   const emit = defineEmits<{ updated: [project: Project] }>();
 
   const RELATIONSHIP_KEYS = [
-    'leadTypeId',
     'stakeholderIds',
     'involvedAt',
     'strategicValue',
     'leadStaffId',
-    'externalRef',
     'tagIds',
     'fields',
   ] as const satisfies readonly (keyof Project)[];

@@ -21,6 +21,7 @@ export type TouchpointDraft = {
   clientId?: string;
   clientIdTouched: boolean;
   projectIds: string[];
+  shownProjectIds: string[];
   actions: ActionDraft[];
   links: ResourceLink[];
   tagIds: string[];
@@ -47,6 +48,7 @@ export const emptyDraft = (
   clientId: prefill.clientId,
   clientIdTouched: Boolean(prefill.clientId),
   projectIds: [...(prefill.projectIds ?? [])],
+  shownProjectIds: [],
   actions: [],
   links: [],
   tagIds: [],
@@ -72,6 +74,7 @@ export const draftFromEngagement = (
   clientId: e.clientId || undefined,
   clientIdTouched: true,
   projectIds: [...(e.projectIds ?? [])],
+  shownProjectIds: [...(e.shownProjectIds ?? [])],
   actions: actions
     .filter((a) => a.touchpointId === e.id)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
@@ -151,6 +154,7 @@ export const draftToEngagement = (
     externalAttendeeNames: d.externalAttendeeNames,
     stakeholderIds: d.stakeholderIds,
     projectIds: d.projectIds,
+    ...(d.shownProjectIds.length ? { shownProjectIds: d.shownProjectIds } : {}),
     links: d.links,
     ...(d.tagIds.length ? { tagIds: d.tagIds } : {}),
     ...(Object.keys(d.fields).length ? { fields: d.fields } : {}),

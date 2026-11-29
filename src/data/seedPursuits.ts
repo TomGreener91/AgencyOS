@@ -12,7 +12,6 @@ export type SeedPursuit = {
   stakeholderIds: string[];
   involvedAt?: string;
   leadStaffId?: string;
-  externalRef?: string;
   tagIds: string[];
   actions?: SeedAction[];
   notes?: string;
@@ -35,7 +34,6 @@ export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
   tagIds: p.tagIds,
   ...(p.involvedAt ? { involvedAt: p.involvedAt } : {}),
   ...(p.leadStaffId ? { leadStaffId: p.leadStaffId } : {}),
-  ...(p.externalRef ? { externalRef: p.externalRef } : {}),
 });
 
 /** Converts a sample pursuit into a project at the matching status. */

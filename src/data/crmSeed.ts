@@ -96,12 +96,6 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     item('tpt_email', 'Email', 5, { icon: 'mail', color: 'gray' }),
     item('tpt_followup', 'Follow-up', 6, { icon: 'message-square', color: 'amber' }),
   ],
-  cf_procurement: [
-    item('pr_framework', 'Framework call-off', 1, { color: 'indigo' }),
-    item('pr_direct', 'Direct award', 2, { color: 'emerald' }),
-    item('pr_tender', 'Open tender', 3, { color: 'amber' }),
-    item('pr_negotiated', 'Negotiated', 4, { color: 'cyan' }),
-  ],
   relationshipLevels: [
     item('rl_0', 'None', 0),
     item('rl_1', 'Limited', 1),
@@ -117,10 +111,6 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     item('il_3', 'Significant', 3),
     item('il_4', 'High', 4),
     item('il_5', 'Crucial', 5),
-  ],
-  leadTypes: [
-    item('lt_lead', 'Lead', 1, { description: 'Came to us, or identified but not yet chased.' }),
-    item('lt_pursuit', 'Pursuit', 2, { description: 'Actively chased through our relationships.' }),
   ],
   playbookSections: [
     item('pb_background', 'Background', 1, {
@@ -534,6 +524,7 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     {
       internalAttendeeIds: ['st_9', 'st_1'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
+      shownProjectIds: ['prj_1', 'prj_new_1'],
       levelChanges: [
         { stakeholderId: 'pp_riv_1', from: 2, to: 3 },
         { stakeholderId: 'pp_riv_2', from: 0, to: 2 },
@@ -575,6 +566,7 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     internalAttendeeIds: ['st_10', 'st_9'],
     stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
     projectIds: ['opp_acme_bid'],
+    shownProjectIds: ['prj_2'],
     actions: [{ text: 'Draft the joint bid outline', dueDate: '2026-12-05', ownerId: 'st_10' }],
   }),
 ];
@@ -609,7 +601,6 @@ const CORE_PURSUITS: SeedPursuit[] = [
     stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
     involvedAt: '2026-11-12',
     leadStaffId: 'st_9',
-    externalRef: 'CRM-10482',
     tagIds: ['tag_key_opp'],
     createdAt: at('2026-11-12'),
   }),

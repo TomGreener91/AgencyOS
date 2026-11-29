@@ -111,6 +111,15 @@ export const useTouchpointForm = () => {
       .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
+  const shownProjectOptions = computed<SelectOption[]>(() =>
+    projects.value
+      .map((p) => ({
+        id: p.id,
+        label: p.name,
+        subLabel: `${p.closureType ?? p.status} · ${pathOf(p.clientId, orgIndex.value)}`,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
   const projectOptions = computed<SelectOption[]>(() =>
     projects.value
       .filter((p) => p.status !== 'Closed' || draft.value.projectIds.includes(p.id))
@@ -161,6 +170,7 @@ export const useTouchpointForm = () => {
     alerts,
     peopleOptions,
     projectOptions,
+    shownProjectOptions,
     currentStaffId: staffId,
     setUnit,
     save,

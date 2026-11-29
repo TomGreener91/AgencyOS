@@ -50,6 +50,7 @@ describe('seed data integrity', () => {
       expect(units.has(e.clientId), e.id).toBe(true);
       e.stakeholderIds?.forEach((id) => expect(people.has(id), e.id).toBe(true));
       e.projectIds?.forEach((id) => expect(projects.has(id), e.id).toBe(true));
+      e.shownProjectIds?.forEach((id) => expect(projects.has(id), e.id).toBe(true));
       e.internalAttendeeIds.forEach((id) => expect(staff.has(id), e.id).toBe(true));
       expect(touchpointTypes.has(e.typeId ?? ''), e.id).toBe(true);
     }
@@ -70,11 +71,9 @@ describe('seed data integrity', () => {
 
   it('only references existing config items', () => {
     const tagIds = ids(CONFIG_LISTS.tags);
-    const leadTypes = ids(CONFIG_LISTS.leadTypes);
     [...CLIENTS, ...STAKEHOLDERS, ...PROJECTS].forEach((r) =>
       (r.tagIds ?? []).forEach((t) => expect(tagIds.has(t), r.id).toBe(true)),
     );
-    PROJECTS.forEach((p) => p.leadTypeId && expect(leadTypes.has(p.leadTypeId), p.id).toBe(true));
   });
 
   it('answers only defined custom fields, with values from their lists', () => {

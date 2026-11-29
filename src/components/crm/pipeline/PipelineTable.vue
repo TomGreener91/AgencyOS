@@ -73,12 +73,10 @@
 <script setup lang="ts">
   import { TriangleAlert } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { computed } from 'vue';
   import { RouterLink } from 'vue-router';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge, { type BadgeVariant } from '@/components/shared/ui/AppBadge.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Project } from '@/types';
   import { formatCurrency } from '@/utils/format';
@@ -92,14 +90,10 @@
 
   const { orgIndex, quotes, engagements, stakeholderLookup } = storeToRefs(useCrmStore());
   const { staffName } = useStakeholderLabels();
-  const configLists = useConfigListsStore();
-  const leadTypes = computed(() => configLists.lookup('leadTypes'));
 
   const statusLabel = (p: Project): string => {
     if (p.status === 'Closed' && p.closureType) return `Closed · ${p.closureType}`;
-    const leadType =
-      p.status === 'Lead' && p.leadTypeId ? leadTypes.value.get(p.leadTypeId) : undefined;
-    return leadType ? leadType.name : p.status;
+    return p.status;
   };
   const statusVariant = (p: Project): BadgeVariant => {
     const outcome = projectOutcome(p);

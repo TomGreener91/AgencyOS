@@ -46,23 +46,10 @@
         </select>
       </label>
 
-      <label v-if="project.status === 'Lead'" :for="`${id}-lt`" class="block md:col-span-2">
-        <span class="label-base">Lead type</span>
-        <select :id="`${id}-lt`" v-model="draft.leadTypeId" class="input-base">
-          <option :value="undefined">—</option>
-          <option v-for="t in options.leadTypes" :key="t.id" :value="t.id">{{ t.label }}</option>
-        </select>
-        <span class="muted mt-1 block">Whether this came to us, or we are chasing it.</span>
-      </label>
-
       <label :for="`${id}-inv`" class="block">
         <span class="label-base">Date we got involved</span>
         <input :id="`${id}-inv`" v-model="draft.involvedAt" type="date" class="input-base" />
         <span class="muted mt-1 block">Used to tell whether our relationships influenced it.</span>
-      </label>
-      <label :for="`${id}-ref`" class="block">
-        <span class="label-base">{{ crm.externalRefLabel }}</span>
-        <input :id="`${id}-ref`" v-model="draft.externalRef" type="text" class="input-base" />
       </label>
 
       <div class="md:col-span-2">
@@ -99,7 +86,6 @@
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useProjectRelationshipForm } from '@/composables/useProjectRelationshipForm';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Project } from '@/types';
   import { pathOf } from '@/utils/orgTree';
 
@@ -108,7 +94,6 @@
 
   const id = useId();
   const { stakeholders, orgIndex } = storeToRefs(useCrmStore());
-  const { crm } = useCrmSettings();
   const options = useCrmFilterOptions('project');
   const { draft, error, saving, reset, save } = useProjectRelationshipForm();
 

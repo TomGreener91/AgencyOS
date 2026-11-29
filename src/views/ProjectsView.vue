@@ -171,7 +171,6 @@
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import { useProjects } from '@/composables/useProjects';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Project, ProjectStatus } from '@/types';
   import { parseLocalDate } from '@/utils/date';
@@ -199,18 +198,13 @@
   const isModalOpen = ref(false);
   const panelOpen = ref(false);
   const panelId = useId();
-  const configLists = useConfigListsStore();
   const { stakeholderLookup, engagements } = storeToRefs(useCrmStore());
 
-  /** Status, with the lead type for projects at Lead and the outcome for closed ones. */
+  /** Status, with the outcome for closed projects. */
   const statusLabel = (project: Project): string => {
     if (project.status === 'Closed' && project.closureType)
       return `Closed · ${project.closureType}`;
-    const leadType =
-      project.status === 'Lead' && project.leadTypeId
-        ? configLists.lookup('leadTypes').get(project.leadTypeId)?.name
-        : undefined;
-    return leadType ? `Lead · ${leadType}` : project.status;
+    return project.status;
   };
 
   const getStatusVariant = (status: ProjectStatus): BadgeVariant => {

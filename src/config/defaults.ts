@@ -3,7 +3,6 @@ import type { CrmSettings } from '@/types/config';
 /** CRM behaviour defaults; fixed for now (no Settings tab), kept in one place so they can become configurable later. */
 export const DEFAULT_CRM_SETTINGS: CrmSettings = {
   inactiveAfterDays: 60,
-  externalRefLabel: 'CRM ID',
   organisationLabel: 'Organisation',
 };
 

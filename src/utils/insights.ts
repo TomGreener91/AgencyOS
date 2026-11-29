@@ -265,26 +265,15 @@ export const pipelineByField = (data: InsightsData, field: CustomFieldDefinition
   );
 
 /**
- * Headline pipeline figures: projects being pursued, their value, single-threaded ones and the lead type split.
+ * Headline pipeline figures: projects being pursued, their value and single-threaded ones.
  */
 export const pipelineSummary = (data: InsightsData) => {
   const open = data.projects.filter((p) => projectOutcome(p) === 'open');
   const people = new Map(data.stakeholders.map((s) => [s.id, s]));
-  const byType = new Map<string, { leadTypeId: string; count: number; value: number }>();
-  for (const p of open) {
-    const key = p.leadTypeId ?? 'none';
-    const entry = byType.get(key) ?? { leadTypeId: key, count: 0, value: 0 };
-    entry.count += 1;
-    entry.value += p.estimatedBudgetValue ?? 0;
-    byType.set(key, entry);
-  }
   return {
     openCount: open.length,
     openValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
     singleThreaded: open.filter((p) => isSingleThreaded(p, people)).length,
-    byLeadType: [...byType.values()].sort(
-      (a, b) => b.count - a.count || a.leadTypeId.localeCompare(b.leadTypeId),
-    ),
   };
 };
 

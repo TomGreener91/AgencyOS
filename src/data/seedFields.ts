@@ -38,16 +38,6 @@ export const SEED_CUSTOM_FIELDS: CustomFieldDefinition[] = [
     reportable: true,
     order: 3,
   },
-  {
-    id: 'procurement',
-    name: 'Procurement route',
-    kind: 'single',
-    appliesTo: ['project'],
-    filterable: true,
-    showOnCards: true,
-    reportable: true,
-    order: 4,
-  },
 ];
 
 /** Moves the sample data's field shortcuts into the record's custom field answers. */

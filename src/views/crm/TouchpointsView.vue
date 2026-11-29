@@ -100,6 +100,13 @@
             placeholder="Anyone"
             @update:model-value="(v) => setFilter('stakeholderIds', v)"
           />
+          <AppSearchableSelect
+            label="Project shown"
+            :options="projectOptions"
+            :model-value="filters.shownProjectIds ?? []"
+            placeholder="Any project"
+            @update:model-value="(v) => setFilter('shownProjectIds', v)"
+          />
           <label :for="`${id}-from`" class="block">
             <span class="label-base">From</span>
             <input
@@ -272,7 +279,7 @@
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { orgIndex, stakeholderLookup, stakeholders } = storeToRefs(crmStore);
+  const { orgIndex, stakeholderLookup, stakeholders, projects } = storeToRefs(crmStore);
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
@@ -287,6 +294,11 @@
   );
   const typeName = (typeId?: string): string =>
     (typeId && configLists.lookup('touchpointTypes').get(typeId)?.name) || 'Touchpoint';
+  const projectOptions = computed(() =>
+    projects.value
+      .map((p) => ({ id: p.id, label: p.name, subLabel: pathOf(p.clientId, orgIndex.value) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  );
   const peopleOptions = computed(() =>
     stakeholders.value
       .filter((s) => !s.archived)

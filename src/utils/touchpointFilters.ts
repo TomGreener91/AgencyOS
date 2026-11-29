@@ -10,6 +10,7 @@ export type TouchpointFilters = {
   typeIds: string[];
   staffIds: string[];
   stakeholderIds: string[];
+  shownProjectIds: string[];
   from: string;
   to: string;
   openActions: boolean;
@@ -22,6 +23,7 @@ export const TOUCHPOINT_FILTER_SCHEMA: FilterSchema<TouchpointFilters> = {
   typeIds: 'string[]',
   staffIds: 'string[]',
   stakeholderIds: 'string[]',
+  shownProjectIds: 'string[]',
   from: 'string',
   to: 'string',
   openActions: 'boolean',
@@ -60,6 +62,12 @@ export const filterTouchpoints = (
       if (
         f.stakeholderIds?.length &&
         !f.stakeholderIds.some((id) => e.stakeholderIds?.includes(id))
+      ) {
+        return false;
+      }
+      if (
+        f.shownProjectIds?.length &&
+        !f.shownProjectIds.some((id) => e.shownProjectIds?.includes(id))
       ) {
         return false;
       }

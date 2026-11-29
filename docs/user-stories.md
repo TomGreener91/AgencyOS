@@ -89,8 +89,8 @@ As an owner, I want one place to see my open actions, and as a lead, everyone's,
 **J1. Pursue work as a project.** _Built._
 As an account lead, I want a pursuit to be a project from the start (Lead → Quoting → With Client → Active → Closed), so that pipeline and delivery are one record.
 
-**J2. Mark a Lead as Lead or Pursuit.** _Next._
-As an account lead, I want to say whether a Lead came in, or is one we're actively chasing through relationships.
+**J2. Mark a Lead as Lead or Pursuit.** _Dropped._
+A project is treated as a Lead until it is won, so there is no lead type for now.
 
 **J3. Record where a project came from.** _Built._
 As an account lead, I want to record which people a project came through, when we got involved, its strategic value and our lead, so that we can tell whether relationships influenced the win.
@@ -99,7 +99,7 @@ As an account lead, I want to record which people a project came through, when w
 - Influenced and single-threaded flags appear on the project.
 
 **J4. Find at-risk pursuits in the Projects list.** _Next._
-As an account lead, I want to filter projects by being pursued / won / lost, lead type, influenced, single-threaded, our lead, tags and custom fields.
+As an account lead, I want to filter projects by being pursued / won / lost, influenced, single-threaded, our lead, tags and custom fields.
 
 - The separate CRM Pipeline tab is removed.
 
@@ -123,10 +123,10 @@ As a team lead, I want to see every owned person or organisation that is overdue
 ## Admin
 
 **A1. Manage system fields.** _Next._
-As an admin, I want to edit the values of tags, touchpoint types, relationship and importance level names, lead types and playbook sections, knowing these fields can't be deleted by mistake.
+As an admin, I want to edit the values of tags, touchpoint types, relationship and importance level names and playbook sections, knowing these fields can't be deleted by mistake.
 
 **A2. Create custom fields.** _Next._
-As an admin, I want to create a field (e.g. "Procurement route"), define its values, and apply it to people, organisations, projects or touchpoints.
+As an admin, I want to create a field (e.g. "Framework"), define its values, and apply it to people, organisations, projects or touchpoints.
 
 - Options: single or multiple choice, required, filter, show on cards, report in Insights, inherit down the organisation tree.
 - Fields and values in use are archived, not deleted.

@@ -4,8 +4,8 @@ import { getIcon, ICONS } from '@/constants/icons';
 
 describe('config list registry', () => {
   it('defines every key exactly once', () => {
-    expect(CONFIG_LIST_KEYS).toHaveLength(7);
-    expect(new Set(CONFIG_LIST_KEYS).size).toBe(7);
+    expect(CONFIG_LIST_KEYS).toHaveLength(6);
+    expect(new Set(CONFIG_LIST_KEYS).size).toBe(6);
     for (const key of CONFIG_LIST_KEYS) expect(CONFIG_LISTS[key].key).toBe(key);
   });
 

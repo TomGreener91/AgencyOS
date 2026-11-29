@@ -12,7 +12,6 @@ export type PipelineFilters = {
   statuses: string[];
   outcomes: string[];
   strategicValues: string[];
-  leadTypeIds: string[];
   leadIds: string[];
   sectorIds: string[];
   regionIds: string[];
@@ -31,7 +30,6 @@ export const PIPELINE_FILTER_SCHEMA: FilterSchema<PipelineFilters> = {
   statuses: 'string[]',
   outcomes: 'string[]',
   strategicValues: 'string[]',
-  leadTypeIds: 'string[]',
   leadIds: 'string[]',
   sectorIds: 'string[]',
   regionIds: 'string[]',
@@ -94,7 +92,6 @@ export const filterPipeline = (
     if (!anyOf(f.statuses, p.status)) return false;
     if (!anyOf(f.outcomes, projectOutcome(p))) return false;
     if (!anyOf(f.strategicValues, p.strategicValue)) return false;
-    if (!anyOf(f.leadTypeIds, p.leadTypeId)) return false;
     if (!anyOf(f.leadIds, p.leadStaffId)) return false;
     if (!anyOf(f.sectorIds, inherited(p, 'sectorId'))) return false;
     if (fieldFilters && !matchesFieldFilters((id) => valuesOf(p, id), fieldFilters)) return false;
@@ -108,9 +105,7 @@ export const filterPipeline = (
       if (maxEstimated !== undefined && p.estimatedBudgetValue > maxEstimated) return false;
     }
     if (q) {
-      const haystack = normaliseSearchText(
-        [p.name, p.externalRef, pathOf(p.clientId, ctx.index)].join(' '),
-      );
+      const haystack = normaliseSearchText([p.name, pathOf(p.clientId, ctx.index)].join(' '));
       if (!q.split(' ').every((t) => haystack.includes(t))) return false;
     }
     return true;

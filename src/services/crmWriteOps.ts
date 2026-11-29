@@ -57,12 +57,10 @@ const STAKEHOLDER_PROFILE_FIELDS = [
 ] as const satisfies readonly (keyof Stakeholder)[];
 
 const PROJECT_RELATIONSHIP_FIELDS = [
-  'leadTypeId',
   'stakeholderIds',
   'involvedAt',
   'strategicValue',
   'leadStaffId',
-  'externalRef',
   'tagIds',
   'fields',
 ] as const satisfies readonly (keyof Project)[];

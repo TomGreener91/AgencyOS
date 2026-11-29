@@ -43,7 +43,10 @@ export type Engagement = {
   externalAttendeeNames: string[];
   typeId?: string;
   stakeholderIds?: string[];
+  /** Projects talked about in this touchpoint. */
   projectIds?: string[];
+  /** Past work or demos we showed, so we can track what gets shown to whom. */
+  shownProjectIds?: string[];
   tagIds?: string[];
   fields?: CustomFieldValues;
   links?: ResourceLink[];
@@ -189,12 +192,10 @@ export type Project = {
   closureReason?: string;
   createdAt?: string;
   // Relationship fields: who we know on it and how it is being pursued
-  leadTypeId?: string;
   stakeholderIds?: string[];
   involvedAt?: string;
   strategicValue?: StrategicValue;
   leadStaffId?: string;
-  externalRef?: string;
   tagIds?: string[];
   fields?: CustomFieldValues;
 };

@@ -6,7 +6,6 @@ export type SystemListKey =
   | 'touchpointTypes'
   | 'relationshipLevels'
   | 'importanceLevels'
-  | 'leadTypes'
   | 'playbookSections'
   | 'tagGroups'
   | 'tags';
@@ -83,6 +82,5 @@ export type TagAlertLevel = 'none' | 'info' | 'warning' | 'danger';
 
 export type CrmSettings = {
   inactiveAfterDays: number;
-  externalRefLabel: string;
   organisationLabel: string;
 };

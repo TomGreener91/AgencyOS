@@ -193,6 +193,7 @@ describe('draftToEngagement', () => {
       externalAttendeeNames: ['A. Guest'],
       stakeholderIds: ['p1'],
       projectIds: ['o1'],
+      shownProjectIds: ['o9'],
       links: [{ id: 'l1', label: 'Deck', url: 'https://example.org/deck' }],
       tagIds: ['tag_key'],
       fields: { channel: ['in_person'] },

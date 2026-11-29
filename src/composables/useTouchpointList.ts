@@ -20,7 +20,8 @@ import {
 export const useTouchpointList = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { engagements, actions, orgIndex, stakeholderLookup } = storeToRefs(crmStore);
+  const { engagements, actions, orgIndex, stakeholderLookup, projectLookup } =
+    storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     TOUCHPOINT_FILTER_SCHEMA,
@@ -71,6 +72,14 @@ export const useTouchpointList = () => {
         key: 'stakeholderIds',
         value: id,
         label: `With: ${stakeholderLookup.value.get(id)?.fullName ?? id}`,
+      });
+    }
+    for (const id of f.shownProjectIds ?? []) {
+      out.push({
+        id: `shown:${id}`,
+        key: 'shownProjectIds',
+        value: id,
+        label: `Shown: ${projectLookup.value.get(id)?.name ?? id}`,
       });
     }
     if (f.from) out.push({ id: 'from', key: 'from', label: `From ${formatDate(f.from)}` });

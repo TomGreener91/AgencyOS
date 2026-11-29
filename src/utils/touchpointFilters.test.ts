@@ -58,8 +58,13 @@ const ctx = {
 
 const list: Engagement[] = [
   tp('t1', '2026-11-01', { internalAttendeeIds: ['st_2'], stakeholderIds: ['p1'] }),
-  tp('t2', '2026-11-10', { clientId: 'riv', createdBy: 'st_2', typeId: 'call' }),
-  tp('t3', '2026-11-20', { clientId: 'flood' }),
+  tp('t2', '2026-11-10', {
+    clientId: 'riv',
+    createdBy: 'st_2',
+    typeId: 'call',
+    shownProjectIds: ['prj_a'],
+  }),
+  tp('t3', '2026-11-20', { clientId: 'flood', projectIds: ['prj_a'] }),
   tp('t4', '2026-11-20', { clientId: 'flood', createdAt: '2026-11-20T08:00:00.000Z' }),
 ];
 
@@ -88,6 +93,8 @@ describe('filterTouchpoints', () => {
   });
   it('filters open next steps', () =>
     expect(ids(filterTouchpoints(list, { openActions: true }, ctx))).toEqual(['t3']));
+  it('finds where a project was shown, not just discussed', () =>
+    expect(ids(filterTouchpoints(list, { shownProjectIds: ['prj_a'] }, ctx))).toEqual(['t2']));
   it('searches subject text', () =>
     expect(ids(filterTouchpoints(list, { q: 'subject t2' }, ctx))).toEqual(['t2']));
 });

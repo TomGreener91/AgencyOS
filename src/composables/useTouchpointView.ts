@@ -43,12 +43,13 @@ export const useTouchpointView = () => {
   const team = computed(() =>
     (engagement.value?.internalAttendeeIds ?? []).map((id) => staffName(id) ?? 'Unknown'),
   );
-  const projects = computed(() =>
-    (engagement.value?.projectIds ?? []).flatMap((id) => {
+  const projectsFrom = (ids: string[] | undefined) =>
+    (ids ?? []).flatMap((id) => {
       const p = projectLookup.value.get(id);
       return p ? [p] : [];
-    }),
-  );
+    });
+  const projects = computed(() => projectsFrom(engagement.value?.projectIds));
+  const shownProjects = computed(() => projectsFrom(engagement.value?.shownProjectIds));
   const canEdit = computed(
     () =>
       authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
@@ -78,6 +79,7 @@ export const useTouchpointView = () => {
     people,
     team,
     projects,
+    shownProjects,
     canEdit,
     update,
     saving,

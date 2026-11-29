@@ -54,6 +54,5 @@ export const useCrmFilterOptions = (tagEntity: TaggableEntity) => {
     ),
     relationshipLevels: computed(() => levelSelectOptions('relationshipLevels')),
     importanceLevels: computed(() => levelSelectOptions('importanceLevels')),
-    leadTypes: computed(() => fromList('leadTypes')),
   });
 };

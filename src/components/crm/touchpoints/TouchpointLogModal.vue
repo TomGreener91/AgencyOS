@@ -99,14 +99,18 @@
           />
         </label>
 
-        <div class="md:col-span-2">
-          <AppSearchableSelect
-            v-model="draft.projectIds"
-            label="Related projects"
-            :options="projectOptions"
-            placeholder="Optional"
-          />
-        </div>
+        <AppSearchableSelect
+          v-model="draft.projectIds"
+          label="Projects discussed"
+          :options="projectOptions"
+          placeholder="Optional"
+        />
+        <AppSearchableSelect
+          v-model="draft.shownProjectIds"
+          label="Projects shown"
+          :options="shownProjectOptions"
+          placeholder="Past work or demos (optional)"
+        />
       </div>
 
       <fieldset class="space-y-2 rounded-xl border border-slate-200 p-3">
@@ -208,6 +212,7 @@
     alerts,
     peopleOptions,
     projectOptions,
+    shownProjectOptions,
     currentStaffId,
     setUnit,
     save,

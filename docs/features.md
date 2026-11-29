@@ -44,40 +44,40 @@ Status: **Built** (in the app), **Next** (this round), **Future** (wanted, not s
 
 ## Projects and pipeline
 
-| Feature                                                                                                                               | Status  | Notes                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------ |
-| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                                      | Built   |                                                        |
-| "Where it came from" card on each project: the people it came through, involved date, strategic value, lead, external reference, tags | Built   | Touchpoint history and next step removed from projects |
-| Influenced and single-threaded flags                                                                                                  | Built   |                                                        |
-| Opportunities as a separate record                                                                                                    | Removed | Merged into projects                                   |
-| CRM Pipeline tab                                                                                                                      | Removed | Replaced by Projects page filters                      |
-| Projects page relationship filters and flags                                                                                          | Built   |                                                        |
-| Lead type (Lead / Pursuit) at Lead status                                                                                             | Built   | Renamable system field                                 |
-| Project value score                                                                                                                   | Removed | Use a custom field if needed                           |
+| Feature                                                                                                           | Status  | Notes                                                      |
+| ----------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------- |
+| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                  | Built   |                                                            |
+| "Where it came from" card on each project: the people it came through, involved date, strategic value, lead, tags | Built   | Touchpoint history and next step removed from projects     |
+| Influenced and single-threaded flags                                                                              | Built   |                                                            |
+| Opportunities as a separate record                                                                                | Removed | Merged into projects                                       |
+| CRM Pipeline tab                                                                                                  | Removed | Replaced by Projects page filters                          |
+| Projects page relationship filters and flags                                                                      | Built   |                                                            |
+| Lead type (Lead / Pursuit) and external reference (CRM ID)                                                        | Removed | A project stays a Lead until it is won; use the project ID |
+| Project value score                                                                                               | Removed | Use a custom field if needed                               |
 
 ## Insights
 
-| Feature                                                                   | Status | Notes                            |
-| ------------------------------------------------------------------------- | ------ | -------------------------------- |
-| KPIs, activity by team member, overdue actions, top organisations         | Built  |                                  |
-| Relationship cover for people and organisations, with overdue-only switch | Built  |                                  |
-| Sub-pages: Overview, Relationships, Activity, Pipeline                    | Built  | Filters kept across sub-pages    |
-| Influence map: importance × relationship                                  | Built  | Replaces scoring-model axes      |
-| People by relationship level, and movement in the period                  | Built  | Replaces the journey funnel      |
-| Breakdown by any reportable custom field                                  | Built  | Replaces "touchpoints by market" |
-| Lead vs Pursuit split                                                     | Built  |                                  |
-| Saved views                                                               | Future |                                  |
+| Feature                                                                   | Status  | Notes                            |
+| ------------------------------------------------------------------------- | ------- | -------------------------------- |
+| KPIs, activity by team member, overdue actions, top organisations         | Built   |                                  |
+| Relationship cover for people and organisations, with overdue-only switch | Built   |                                  |
+| Sub-pages: Overview, Relationships, Activity, Pipeline                    | Built   | Filters kept across sub-pages    |
+| Influence map: importance × relationship                                  | Built   | Replaces scoring-model axes      |
+| People by relationship level, and movement in the period                  | Built   | Replaces the journey funnel      |
+| Breakdown by any reportable custom field                                  | Built   | Replaces "touchpoints by market" |
+| Lead vs Pursuit split                                                     | Removed | Lead type removed                |
+| Saved views                                                               | Future  |                                  |
 
 ## Admin
 
-| Feature                                                                                              | Status  | Notes                                                                                         |
-| ---------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------- |
-| Teams, Staff, Roles, Locations, Sectors, Permissions                                                 | Built   | Roles next to Staff; Locations next to Sectors                                                |
-| Fields: system fields with editable values                                                           | Built   | Tags, touchpoint types, relationship levels, importance levels, lead types, playbook sections |
-| Fields: custom fields (single/multiple choice, applies to, required, filter, cards, report, inherit) | Built   | Market, Archetype, Leadership level seeded as examples                                        |
-| Tag names limited to 20 characters                                                                   | Built   |                                                                                               |
-| Tag icons on people, organisation and project cards, with names on hover                             | Built   |                                                                                               |
-| Lists tab, Scoring tab, Settings tab                                                                 | Removed | Settings use fixed defaults for now                                                           |
+| Feature                                                                                              | Status  | Notes                                                                             |
+| ---------------------------------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------- |
+| Teams, Staff, Roles, Locations, Sectors, Permissions                                                 | Built   | Roles next to Staff; Locations next to Sectors                                    |
+| Fields: system fields with editable values                                                           | Built   | Tags, touchpoint types, relationship levels, importance levels, playbook sections |
+| Fields: custom fields (single/multiple choice, applies to, required, filter, cards, report, inherit) | Built   | Market, Archetype, Leadership level seeded as examples                            |
+| Tag names limited to 20 characters                                                                   | Built   |                                                                                   |
+| Tag icons on people, organisation and project cards, with names on hover                             | Built   |                                                                                   |
+| Lists tab, Scoring tab, Settings tab                                                                 | Removed | Settings use fixed defaults for now                                               |
 
 ## Platform
 

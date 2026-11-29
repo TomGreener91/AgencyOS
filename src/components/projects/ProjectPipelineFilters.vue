@@ -8,13 +8,6 @@
       @update:model-value="(v) => set('outcomes', v)"
     />
     <AppSearchableSelect
-      label="Lead type"
-      :options="options.leadTypes"
-      :model-value="modelValue.leadTypeIds ?? []"
-      placeholder="Lead or Pursuit"
-      @update:model-value="(v) => set('leadTypeIds', v)"
-    />
-    <AppSearchableSelect
       label="Our lead"
       :options="options.staff"
       :model-value="modelValue.leadIds ?? []"

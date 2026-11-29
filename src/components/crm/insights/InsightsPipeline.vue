@@ -27,11 +27,7 @@
       />
     </div>
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <AppCard title="Lead vs Pursuit" description="Projects being pursued, by lead type.">
-        <HorizontalBars :items="leadTypeBars" label="Projects by lead type" color="#6366f1" />
-      </AppCard>
-
+    <div class="grid grid-cols-1 gap-6">
       <AppCard title="Top Organisations">
         <template #action>
           <div class="flex gap-2">
@@ -101,16 +97,6 @@
   const orgMetric = ref<'revenue' | 'pipeline' | 'people' | 'importance'>('revenue');
   const orgDepth = ref(0);
 
-  const leadTypeBars = computed<BarItem[]>(() => {
-    const types = configLists.lookup('leadTypes');
-    return props.insights.pipeline.value.byLeadType.map((row) => ({
-      id: row.leadTypeId,
-      label:
-        row.leadTypeId === 'none' ? 'Not marked' : (types.get(row.leadTypeId)?.name ?? 'Unknown'),
-      value: row.count,
-      note: row.value ? `· ${formatCurrency(row.value, { compact: true })}` : undefined,
-    }));
-  });
   const topOrgBars = computed<BarItem[]>(() =>
     props.insights.topOrgs(orgMetric.value, orgDepth.value).map((entry) => ({
       id: entry.clientId,

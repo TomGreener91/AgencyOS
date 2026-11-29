@@ -58,11 +58,11 @@
           <dt class="label-base">Our team</dt>
           <dd class="text-slate-800">{{ team.join(', ') || '—' }}</dd>
         </div>
-        <div v-if="projects.length">
-          <dt class="label-base">Projects</dt>
+        <div v-for="group in projectGroups" :key="group.label">
+          <dt class="label-base">{{ group.label }}</dt>
           <dd class="flex flex-wrap gap-x-2">
             <RouterLink
-              v-for="o in projects"
+              v-for="o in group.projects"
               :key="o.id"
               :to="{ name: 'project-detail', params: { projectId: o.id } }"
               class="crumb-link"
@@ -144,6 +144,7 @@
     people,
     team,
     projects,
+    shownProjects,
     canEdit,
     update,
     saving,
@@ -152,6 +153,13 @@
     edit,
     close,
   } = useTouchpointView();
+
+  const projectGroups = computed(() =>
+    [
+      { label: 'Projects discussed', projects: projects.value },
+      { label: 'Projects shown', projects: shownProjects.value },
+    ].filter((group) => group.projects.length),
+  );
 
   const typeClasses = computed(() => {
     const styles = UI_COLOR_MAP[type.value?.color ?? 'gray'];

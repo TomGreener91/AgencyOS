@@ -59,15 +59,6 @@ export const CONFIG_LISTS: Record<SystemListKey, ConfigListDefinition> = {
     fields: { description: true },
     attrs: [],
   }),
-  leadTypes: defineConfigList({
-    key: 'leadTypes',
-    label: 'Lead types',
-    area: 'System',
-    description: 'How a project at Lead status came about, for example Lead or Pursuit.',
-    ordered: true,
-    fields: { description: true },
-    attrs: [],
-  }),
   playbookSections: defineConfigList({
     key: 'playbookSections',
     label: 'Playbook sections',

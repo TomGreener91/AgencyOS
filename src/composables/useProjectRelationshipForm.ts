@@ -7,10 +7,8 @@ import { useConfigListsStore } from '@/stores/configLists.store';
 export type ProjectRelationshipDraft = {
   stakeholderIds: string[];
   strategicValue?: StrategicValue;
-  leadTypeId?: string;
   leadStaffId?: string;
   involvedAt: string;
-  externalRef: string;
   tagIds: string[];
   fields: CustomFieldValues;
 };
@@ -18,10 +16,8 @@ export type ProjectRelationshipDraft = {
 const draftFrom = (p: Project): ProjectRelationshipDraft => ({
   stakeholderIds: [...(p.stakeholderIds ?? [])],
   strategicValue: p.strategicValue,
-  leadTypeId: p.leadTypeId,
   leadStaffId: p.leadStaffId,
   involvedAt: p.involvedAt ?? '',
-  externalRef: p.externalRef ?? '',
   tagIds: [...(p.tagIds ?? [])],
   fields: { ...(p.fields ?? {}) },
 });
@@ -57,10 +53,8 @@ export const useProjectRelationshipForm = () => {
       ...prev,
       stakeholderIds: d.stakeholderIds,
       strategicValue: d.strategicValue,
-      leadTypeId: d.leadTypeId,
       leadStaffId: d.leadStaffId,
       involvedAt: d.involvedAt || undefined,
-      externalRef: d.externalRef.trim() || undefined,
       tagIds: d.tagIds,
       fields: d.fields,
     };
