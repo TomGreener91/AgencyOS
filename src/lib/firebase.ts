@@ -1,5 +1,6 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import {
+  connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
@@ -9,15 +10,49 @@ import {
   type Auth,
   type UserCredential,
 } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
+import firebaseTooling from '../../firebase.json';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+/** True when a dev build talks to the local Firebase emulators instead of the live project. */
+export const usingEmulators =
+  import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
+
+const EMULATOR_PROJECT_ID = 'demo-agencyos';
+const emulators = firebaseTooling.emulators;
+
+const appConfig = usingEmulators
+  ? {
+      ...firebaseConfig,
+      projectId: EMULATOR_PROJECT_ID,
+      storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
+    }
+  : firebaseConfig;
+
+const connectAuth = (instance: Auth): Auth => {
+  if (usingEmulators && !instance.emulatorConfig) {
+    connectAuthEmulator(instance, `http://${emulators.auth.host}:${emulators.auth.port}`, {
+      disableWarnings: true,
+    });
+  }
+  return instance;
+};
+
+const app = getApps().length ? getApp() : initializeApp(appConfig);
+export const auth = connectAuth(getAuth(app));
+export const db = usingEmulators
+  ? getFirestore(app)
+  : getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
 export const googleProvider = new GoogleAuthProvider();
+
+const connected = globalThis as { __agencyosEmulatorsConnected?: boolean };
+if (usingEmulators && !connected.__agencyosEmulatorsConnected) {
+  connectFirestoreEmulator(db, emulators.firestore.host, emulators.firestore.port);
+  connectStorageEmulator(storage, emulators.storage.host, emulators.storage.port);
+  connected.__agencyosEmulatorsConnected = true;
+}
 
 /**
  * Returns a secondary Firebase Auth instance so admins can provision accounts without signing out.
@@ -26,8 +61,8 @@ export const getAdminAuth = (): Auth => {
   const adminAppName = 'firebase-admin-app';
   const adminApp =
     getApps().find((existing) => existing.name === adminAppName) ??
-    initializeApp(firebaseConfig, adminAppName);
-  return getAuth(adminApp);
+    initializeApp(appConfig, adminAppName);
+  return connectAuth(getAuth(adminApp));
 };
 
 /**

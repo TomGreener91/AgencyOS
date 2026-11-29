@@ -30,6 +30,10 @@ dist-ssr
 health-report.md
 health-report.json
 
+# Local Firebase emulator data (npm run dev)
+.firebase-emulator-data/
+.firebase/
+
 # Environment files
 .env
 .env.*

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { auth, logOut } from '@/lib/firebase';
 import { dataService } from '@/services/data.service';
+import { seedEmptyEmulator } from '@/services/devSeed.service';
 import type { PageAccess, Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
@@ -145,6 +146,12 @@ export const useAuthStore = defineStore('auth', () => {
 
           permissions.value = roles;
           let member = foundMember;
+
+          if (!member && (await seedEmptyEmulator())) {
+            logger.info('Seeded the empty local emulator with sample data');
+            permissions.value = await dataService.getPermissions();
+            member = await dataService.getStaffByEmail(firebaseUser.email);
+          }
 
           if (!member && import.meta.env.DEV && firebaseUser.email === DEV_BOOTSTRAP_ADMIN_EMAIL) {
             const newAdmin: Staff = {

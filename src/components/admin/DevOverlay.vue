@@ -9,6 +9,14 @@
       <p class="text-xs font-bold text-slate-900">{{ status }}</p>
     </div>
 
+    <p
+      class="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow"
+      :class="usingEmulators ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'"
+    >
+      <component :is="usingEmulators ? HardDrive : Cloud" class="h-3.5 w-3.5" aria-hidden="true" />
+      {{ usingEmulators ? 'Local emulators' : 'Live Firebase project' }}
+    </p>
+
     <button
       type="button"
       :disabled="provisioning || loading"
@@ -25,7 +33,12 @@
 
     <button
       type="button"
-      :disabled="loading || provisioning"
+      :disabled="loading || provisioning || !usingEmulators"
+      :title="
+        usingEmulators
+          ? undefined
+          : 'Resetting only runs against the local emulators. Start the app with npm run dev.'
+      "
       class="focus-visible:ring-danger flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-2xl transition-colors hover:bg-rose-700 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
       @click="isConfirmOpen = true"
     >
@@ -40,7 +53,7 @@
     <AppConfirmModal
       :is-open="isConfirmOpen"
       title="Confirm Database Wipe & Re-seed"
-      message="This will permanently delete all current Firestore documents across collections and re-seed initial demo data. Continue?"
+      message="This deletes every document in the local emulator and reloads the sample data. Live data is not touched. Continue?"
       confirm-label="Wipe & Re-seed"
       variant="danger"
       :loading="loading"
@@ -52,13 +65,12 @@
 
 <script setup lang="ts">
   import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
-  import { RefreshCcw, ShieldCheck } from 'lucide-vue-next';
+  import { Cloud, HardDrive, RefreshCcw, ShieldCheck } from 'lucide-vue-next';
   import { onBeforeUnmount, ref } from 'vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import * as INITIAL_DATA from '@/data/initialData';
-  import { getAdminAuth } from '@/lib/firebase';
-  import { dataService } from '@/services/data.service';
-  import type { SeedDataset } from '@/services/types';
+  import { getAdminAuth, usingEmulators } from '@/lib/firebase';
+  import { seedSampleData } from '@/services/devSeed.service';
   import { useToastStore } from '@/stores/toast.store';
   import { logger } from '@/utils/logger';
 
@@ -84,35 +96,11 @@
   const performReset = async (): Promise<void> => {
     loading.value = true;
     try {
-      await dataService.wipeDatabase();
-
-      const templateData: SeedDataset = {
-        SECTORS: INITIAL_DATA.SECTORS,
-        REGIONS: INITIAL_DATA.REGIONS,
-        OFFICES: INITIAL_DATA.OFFICES,
-        TEAMS: INITIAL_DATA.TEAMS,
-        PERMISSIONS: INITIAL_DATA.PERMISSIONS,
-        ROLES: INITIAL_DATA.ROLES,
-        STAFF: INITIAL_DATA.STAFF,
-        CLIENTS: INITIAL_DATA.CLIENTS,
-        ENGAGEMENTS: INITIAL_DATA.ENGAGEMENTS,
-        ACTIONS: INITIAL_DATA.ACTIONS,
-        PROJECTS: INITIAL_DATA.PROJECTS,
-        ALLOCATIONS: INITIAL_DATA.ALLOCATIONS,
-        HARDWARE: INITIAL_DATA.HARDWARE,
-        QUOTES: INITIAL_DATA.QUOTES,
-        LEAVE_REQUESTS: INITIAL_DATA.LEAVE_REQUESTS,
-        QUOTE_TEMPLATES: INITIAL_DATA.QUOTE_TEMPLATES,
-        PROJECT_EXPENSES: INITIAL_DATA.PROJECT_EXPENSES,
-        TIMESHEETS: INITIAL_DATA.TIMESHEETS,
-        STAFF_HISTORY: INITIAL_DATA.STAFF_HISTORY,
-        CONFIG_LISTS: INITIAL_DATA.CONFIG_LISTS,
-        CUSTOM_FIELDS: INITIAL_DATA.CUSTOM_FIELDS,
-        STAKEHOLDERS: INITIAL_DATA.STAKEHOLDERS,
-        LEVEL_HISTORY: INITIAL_DATA.LEVEL_HISTORY,
-      };
-
-      await dataService.seedDatabase(templateData);
+      if (!usingEmulators) {
+        toastStore.error('Resetting only runs against the local emulators.');
+        return;
+      }
+      await seedSampleData({ wipe: true });
       logger.info('Database reset successfully with initial data');
       isConfirmOpen.value = false;
       window.location.reload();

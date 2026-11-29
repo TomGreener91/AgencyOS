@@ -97,6 +97,16 @@
           <p class="mt-3 text-center text-xs font-medium text-slate-600 italic">
             Note: Debug accounts are auto-created if they do not exist yet.
           </p>
+          <p
+            class="mt-2 text-center text-xs font-semibold"
+            :class="usingEmulators ? 'text-emerald-700' : 'text-amber-700'"
+          >
+            {{
+              usingEmulators
+                ? 'Local emulators: data stays on this machine, and a fresh one fills with sample data on first sign-in.'
+                : 'Connected to the live Firebase project.'
+            }}
+          </p>
         </div>
       </div>
 
@@ -217,6 +227,7 @@
     loginWithEmail,
     sendPasswordResetEmail,
     signInWithGoogle,
+    usingEmulators,
   } from '@/lib/firebase';
   import { useAuthStore } from '@/stores/auth.store';
   import { logger } from '@/utils/logger';
