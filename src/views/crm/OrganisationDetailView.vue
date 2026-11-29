@@ -44,9 +44,16 @@
               <h1>{{ unit.name }}</h1>
               <div class="mt-2 flex flex-wrap items-center gap-2.5">
                 <span class="text-sm font-medium text-slate-600">{{ contextLine }}</span>
-                <AppBadge :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
-                  unit.status
-                }}</AppBadge>
+                <AppBadge
+                  :variant="
+                    unit.status === 'Active'
+                      ? 'success'
+                      : unit.status === 'Priority'
+                        ? 'warning'
+                        : 'neutral'
+                  "
+                  >{{ unit.status }}</AppBadge
+                >
                 <AppBadge :variant="relationship === 'internal' ? 'info' : 'neutral'">
                   {{ relationship === 'internal' ? 'Internal' : 'External' }}
                 </AppBadge>
@@ -64,16 +71,11 @@
           </div>
 
           <div class="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
-            <div class="flex items-center gap-2">
-              <Filter class="h-4 w-4 text-slate-500" aria-hidden="true" />
-              <AppSelect
-                :id="periodId"
-                v-model="period"
-                aria-label="Period for activity figures"
-                select-class="min-h-[38px] font-medium"
-                :options="PERIOD_OPTIONS"
-              />
-            </div>
+            <AppDateRangePicker
+              :id="periodId"
+              v-model="dateRange"
+              aria-label="Period for activity figures"
+            />
             <label
               v-if="children.length"
               :for="subUnitsId"
@@ -126,7 +128,7 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
         <AppTagAlerts :tag-ids="alertTagIds" />
-        <OrgRollupCards v-if="rollup" :rollup="rollup" :period-label="PERIOD_LABELS[period]" />
+        <OrgRollupCards v-if="rollup" :rollup="rollup" :period-label="periodLabel" />
         <OrgProjectsCard
           :projects="projects"
           :can-create="canCreateProject"
@@ -260,7 +262,6 @@
     ArrowLeft,
     Clock,
     Edit2,
-    Filter,
     MessageSquarePlus,
     Plus,
     UserPlus,
@@ -286,8 +287,8 @@
   import AppTagChip from '@/components/shared/tags/AppTagChip.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
-  import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useOrganisationDetail } from '@/composables/useOrganisationDetail';
   import { useOrganisationHeader } from '@/composables/useOrganisationHeader';
   import { useProjectCreate } from '@/composables/useProjectCreate';
@@ -297,25 +298,10 @@
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Client } from '@/types';
-  import type { CrmPeriod } from '@/utils/date';
   import { formatDate } from '@/utils/format';
   import { filterTouchpoints } from '@/utils/touchpointFilters';
 
   const props = defineProps<{ clientId: string }>();
-
-  const PERIOD_OPTIONS: AppSelectOption[] = [
-    { value: 'week', label: 'This Week' },
-    { value: 'month', label: 'This Month' },
-    { value: 'quarter', label: 'This Quarter' },
-    { value: 'year', label: 'This Year' },
-  ];
-
-  const PERIOD_LABELS: Record<CrmPeriod, string> = {
-    week: 'this week',
-    month: 'this month',
-    quarter: 'this quarter',
-    year: 'this year',
-  };
 
   const crmStore = useCrmStore();
   const touchpointLog = useTouchpointLogStore();
@@ -334,7 +320,8 @@
     children,
     relationship,
     includeDescendants,
-    period,
+    dateRange,
+    periodLabel,
     rollup,
     alertTagIds,
     scopeIds,

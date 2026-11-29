@@ -5,53 +5,37 @@
     <template #header>
       <AppPageHeader
         title="Administration"
-        description="Manage teams, staff, locations, and rates."
-      >
-        <template #actions>
-          <div class="flex items-center gap-3">
-            <span :id="showArchivedLabelId" class="text-sm font-medium text-slate-600">
-              Show Archived
-            </span>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="showArchived"
-              :aria-labelledby="showArchivedLabelId"
-              class="focus-visible:ring-primary relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-              :class="showArchived ? 'bg-primary' : 'bg-slate-300'"
-              @click="showArchived = !showArchived"
-            >
-              <span
-                class="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
-                :class="showArchived ? 'translate-x-5 rtl:-translate-x-5' : 'translate-x-0'"
-              />
-            </button>
-          </div>
-        </template>
-      </AppPageHeader>
+        description="Manage teams, staff, locations, rates, permissions and fields."
+      />
 
       <div
-        role="tablist"
-        aria-label="Administration sections"
-        class="mt-4 flex flex-wrap gap-2 border-b border-slate-200"
+        class="mt-2 flex flex-col-reverse gap-3 border-b border-slate-200 md:flex-row md:items-end md:justify-between"
       >
-        <button
-          v-for="tab in ADMIN_TABS"
-          :key="tab.id"
-          type="button"
-          role="tab"
-          :aria-selected="activeTab === tab.id"
-          class="focus-visible:ring-primary flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          :class="
-            activeTab === tab.id
-              ? 'border-primary text-primary'
-              : 'border-transparent text-slate-600 hover:text-slate-900'
-          "
-          @click="activeTab = tab.id"
-        >
-          <component :is="tab.icon" class="h-4 w-4" aria-hidden="true" />
-          <span>{{ tab.label }}</span>
-        </button>
+        <AppTabs
+          v-model="activeTab"
+          :options="ADMIN_TABS"
+          aria-label="Administration sections"
+          class="border-b-0"
+        />
+        <div class="flex items-center gap-2.5 pb-2">
+          <span :id="showArchivedLabelId" class="text-xs font-semibold text-slate-600">
+            Show archived
+          </span>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="showArchived"
+            :aria-labelledby="showArchivedLabelId"
+            class="focus-visible:ring-primary relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            :class="showArchived ? 'bg-primary' : 'bg-slate-300'"
+            @click="showArchived = !showArchived"
+          >
+            <span
+              class="pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200"
+              :class="showArchived ? 'translate-x-4 rtl:-translate-x-4' : 'translate-x-0'"
+            />
+          </button>
+        </div>
       </div>
     </template>
 
@@ -109,7 +93,7 @@
 
 <script setup lang="ts">
   import { Briefcase, DollarSign, Layers, List, MapPin, Shield, Users } from 'lucide-vue-next';
-  import { useId, type Component } from 'vue';
+  import { useId } from 'vue';
   import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
   import AdminPermissionsTab from '@/components/admin/AdminPermissionsTab.vue';
@@ -120,16 +104,17 @@
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppTabs, { type AppTabOption } from '@/components/shared/ui/AppTabs.vue';
   import { useAdminData, type AdminTabId } from '@/composables/useAdminData';
 
-  const ADMIN_TABS: Array<{ id: AdminTabId; label: string; icon: Component }> = [
-    { id: 'teams', label: 'Teams', icon: Layers },
-    { id: 'staff', label: 'Staff', icon: Users },
-    { id: 'roles', label: 'Roles', icon: DollarSign },
-    { id: 'locations', label: 'Locations', icon: MapPin },
-    { id: 'sectors', label: 'Sectors', icon: Briefcase },
-    { id: 'permissions', label: 'Permissions', icon: Shield },
-    { id: 'lists', label: 'Fields', icon: List },
+  const ADMIN_TABS: AppTabOption<AdminTabId>[] = [
+    { value: 'teams', label: 'Teams', icon: Layers },
+    { value: 'staff', label: 'Staff', icon: Users },
+    { value: 'roles', label: 'Roles', icon: DollarSign },
+    { value: 'locations', label: 'Locations', icon: MapPin },
+    { value: 'sectors', label: 'Sectors', icon: Briefcase },
+    { value: 'permissions', label: 'Permissions', icon: Shield },
+    { value: 'lists', label: 'Fields', icon: List },
   ];
 
   const showArchivedLabelId = useId();

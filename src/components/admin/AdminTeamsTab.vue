@@ -1,10 +1,13 @@
 <template>
   <div class="space-y-4">
-    <div class="flex justify-end">
-      <button v-if="canManage" type="button" class="btn-primary" @click="openAddModal">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm font-medium text-slate-600">
+        {{ filteredTeams.length }} {{ filteredTeams.length === 1 ? 'team' : 'teams' }}
+      </p>
+      <AppButton v-if="canManage" variant="primary" size="sm" @click="openAddModal">
         <Plus class="h-4 w-4" aria-hidden="true" />
         <span>Add Team</span>
-      </button>
+      </AppButton>
     </div>
 
     <AppCard no-padding class="overflow-hidden">
@@ -187,6 +190,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';

@@ -8,7 +8,13 @@ import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import type { OrganisationRelationship } from '@/types';
 import { isOverdue } from '@/utils/cadence';
 import { organisationCover, peopleCover } from '@/utils/cover';
-import { periodRange, type CrmPeriod } from '@/utils/date';
+import {
+  CRM_PERIOD_PRESETS,
+  formatDateRangeLabel,
+  resolveDateRange,
+  type CrmPeriod,
+  type DateRangeValue,
+} from '@/utils/date';
 import type { FilterSchema } from '@/utils/filters';
 import { parseFieldFilters } from '@/utils/customFields';
 import {
@@ -32,6 +38,8 @@ import { countsByUnit } from '@/utils/orgRollups';
 
 type InsightsFilters = {
   period: string;
+  from: string;
+  to: string;
   scope: string;
   subUnits: boolean;
   relationship: string;
@@ -42,6 +50,8 @@ type InsightsFilters = {
 
 const SCHEMA: FilterSchema<InsightsFilters> = {
   period: 'string',
+  from: 'string',
+  to: 'string',
   scope: 'string',
   subUnits: 'boolean',
   relationship: 'string',
@@ -50,13 +60,7 @@ const SCHEMA: FilterSchema<InsightsFilters> = {
   fields: 'string',
 };
 const DEFAULTS: Partial<InsightsFilters> = { period: 'quarter', subUnits: true };
-const PERIODS: CrmPeriod[] = ['week', 'month', 'quarter', 'year'];
-const PERIOD_LABELS: Record<CrmPeriod, string> = {
-  week: 'this week',
-  month: 'this month',
-  quarter: 'this quarter',
-  year: 'this year',
-};
+const VALID_PRESETS = new Set<CrmPeriod>(CRM_PERIOD_PRESETS.map((item) => item.value));
 
 export type BreakdownMeasure = 'touchpoints' | 'people' | 'pipeline';
 
@@ -84,14 +88,28 @@ export const useCrmInsights = () => {
     void crmStore.ensureLoaded();
   });
 
-  const period = computed<CrmPeriod>(() =>
-    PERIODS.includes(filters.value.period as CrmPeriod)
-      ? (filters.value.period as CrmPeriod)
-      : 'quarter',
-  );
+  const dateRange = computed<DateRangeValue>(() => {
+    const rawPeriod = filters.value.period;
+    if (rawPeriod === 'custom' && filters.value.from && filters.value.to) {
+      return { preset: 'custom', from: filters.value.from, to: filters.value.to };
+    }
+    const preset: CrmPeriod = VALID_PRESETS.has(rawPeriod as CrmPeriod)
+      ? (rawPeriod as CrmPeriod)
+      : 'quarter';
+    return { preset };
+  });
+
+  const setDateRange = (next: DateRangeValue): void => {
+    setFilters({
+      period: next.preset,
+      from: next.preset === 'custom' ? next.from : undefined,
+      to: next.preset === 'custom' ? next.to : undefined,
+    });
+  };
+
   const now = new Date();
-  const range = computed(() => periodRange(period.value, now));
-  const periodLabel = computed(() => PERIOD_LABELS[period.value]);
+  const range = computed(() => resolveDateRange(dateRange.value, now));
+  const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
   const fieldFilters = computed(() => parseFieldFilters(filters.value.fields));
 
   const data = computed<InsightsData>(() =>
@@ -185,7 +203,8 @@ export const useCrmInsights = () => {
     setFilter,
     setFilters,
     clearAll,
-    period,
+    dateRange,
+    setDateRange,
     periodLabel,
     kpis,
     spread,

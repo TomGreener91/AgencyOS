@@ -45,15 +45,16 @@
         >
           {{ field.name }}
         </button>
-        <button
+        <AppButton
           v-if="canManage"
-          type="button"
-          class="btn-secondary group mt-2 w-full justify-center"
+          variant="secondary"
+          size="sm"
+          class="group mt-2 w-full justify-center"
           @click="openField(null)"
         >
-          <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+          <Plus class="motion-icon-pop h-3.5 w-3.5" aria-hidden="true" />
           <span>Add field</span>
-        </button>
+        </AppButton>
       </div>
     </nav>
 
@@ -261,6 +262,7 @@
   import AdminConfigItemModal from '@/components/admin/config/AdminConfigItemModal.vue';
   import CustomFieldModal from '@/components/admin/config/CustomFieldModal.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';

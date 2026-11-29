@@ -5,6 +5,7 @@
 | [Product requirements (PRD)](prd.md) | What AgencyOS is for, who uses it, the principles behind it, the data model, and the roadmap by phase |
 | [User stories](user-stories.md)      | What each kind of user needs to do, with acceptance criteria, grouped by area and phase               |
 | [Features](features.md)              | A catalogue of every feature and its status: built, next, or future                                   |
+| [UI components](ui-components.md)    | Shared UI primitives, layout wrappers, and reuse guidelines (`src/components/shared/`)                |
 
 Status markers used throughout:
 

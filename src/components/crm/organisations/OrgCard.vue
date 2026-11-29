@@ -2,7 +2,15 @@
   <AppCard
     interactive
     padding="sm"
-    :accent-color="unit.archived ? '#94a3b8' : relationship === 'internal' ? '#6366f1' : '#3b82f6'"
+    :accent-color="
+      unit.archived
+        ? '#94a3b8'
+        : unit.status === 'Priority'
+          ? '#f59e0b'
+          : relationship === 'internal'
+            ? '#6366f1'
+            : '#3b82f6'
+    "
     class="group motion-lift"
     @select="open"
   >
@@ -27,9 +35,17 @@
           <div class="flex shrink-0 items-center gap-1">
             <AppTagIcons :tag-ids="unit.tagIds ?? []" />
             <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
-            <AppBadge v-else :variant="unit.status === 'Active' ? 'success' : 'neutral'">{{
-              unit.status
-            }}</AppBadge>
+            <AppBadge
+              v-else
+              :variant="
+                unit.status === 'Active'
+                  ? 'success'
+                  : unit.status === 'Priority'
+                    ? 'warning'
+                    : 'neutral'
+              "
+              >{{ unit.status }}</AppBadge
+            >
           </div>
         </div>
         <p class="truncate text-xs text-slate-600">

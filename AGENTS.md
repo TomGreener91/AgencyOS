@@ -21,6 +21,7 @@
 - **Reactivity**: Prefer `ref()` over `reactive()` for all state.
 - **Props & Emits**: Pure type compiler macros (`defineProps<{ ... }>()`, `defineEmits<{ ... }>()`).
 - **Icons**: Lucide Icons. Base SVGs must use `currentColor` to allow color injection via Tailwind text classes.
+- **Core UI Primitives**: Do **not** install an off-the-shelf UI library or build one-off controls. Reuse and extend `src/components/shared/ui/` (`AppButton`, `AppInput`, `AppSelect`, `AppSearchableSelect`, `AppDateRangePicker`, `AppCard`, `AppBadge`, `AppSegmented`, `AppModal`, `AppConfirmModal`, `AppStatCard`) and `src/components/shared/layout/` (`AppPageLayout`, `AppPageHeader`) — never use raw `<select>` elements or hand-rolled view toggles. See `docs/ui-components.md` for the full catalogue.
 
 ## Styling (Tailwind CSS 4)
 

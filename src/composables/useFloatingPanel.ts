@@ -12,6 +12,7 @@ export const useFloatingPanel = (
   anchor: Ref<HTMLElement | null>,
   isOpen: Ref<boolean>,
   preferredHeightPx = 320,
+  preferredWidthPx = 200,
 ) => {
   const rect = ref<DOMRect | null>(null);
   const openUp = ref(false);
@@ -29,12 +30,17 @@ export const useFloatingPanel = (
     const r = rect.value;
     if (!r) return { visibility: 'hidden' };
     const viewport = window.innerHeight;
+    const viewportW = window.innerWidth;
     const { below, above } = spaceAround(r);
+    const fitsLeft = r.left + Math.max(r.width, preferredWidthPx) <= viewportW - VIEWPORT_MARGIN_PX;
     return {
       position: 'fixed',
-      left: `${r.left}px`,
-      width: `${r.width}px`,
+      minWidth: `${r.width}px`,
+      maxWidth: `${Math.max(r.width, viewportW - VIEWPORT_MARGIN_PX * 2)}px`,
       maxHeight: `${Math.max(160, openUp.value ? above : below)}px`,
+      ...(fitsLeft
+        ? { left: `${Math.max(VIEWPORT_MARGIN_PX, r.left)}px` }
+        : { right: `${Math.max(VIEWPORT_MARGIN_PX, viewportW - r.right)}px` }),
       ...(openUp.value
         ? { bottom: `${viewport - r.top + GAP_PX}px` }
         : { top: `${r.bottom + GAP_PX}px` }),

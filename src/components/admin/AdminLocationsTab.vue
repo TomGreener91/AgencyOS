@@ -1,19 +1,13 @@
 <template>
   <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
     <!-- Regions Panel -->
-    <AppCard no-padding class="overflow-hidden">
-      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-        <h2 class="text-lg font-bold text-slate-900">Regions</h2>
-        <button
-          v-if="canManage"
-          type="button"
-          class="btn-primary px-3 py-1.5 text-xs"
-          @click="openModal('region', null)"
-        >
+    <AppCard no-padding title="Regions" class="overflow-hidden">
+      <template v-if="canManage" #action>
+        <AppButton variant="primary" size="sm" @click="openModal('region', null)">
           <Plus class="h-3.5 w-3.5" aria-hidden="true" />
           <span>Add Region</span>
-        </button>
-      </div>
+        </AppButton>
+      </template>
 
       <div class="overflow-x-auto">
         <table class="w-full text-start text-sm">
@@ -77,19 +71,13 @@
     </AppCard>
 
     <!-- Offices Panel -->
-    <AppCard no-padding class="overflow-hidden">
-      <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-        <h2 class="text-lg font-bold text-slate-900">Offices</h2>
-        <button
-          v-if="canManage"
-          type="button"
-          class="btn-primary px-3 py-1.5 text-xs"
-          @click="openModal('office', null)"
-        >
+    <AppCard no-padding title="Offices" class="overflow-hidden">
+      <template v-if="canManage" #action>
+        <AppButton variant="primary" size="sm" @click="openModal('office', null)">
           <Plus class="h-3.5 w-3.5" aria-hidden="true" />
           <span>Add Office</span>
-        </button>
-      </div>
+        </AppButton>
+      </template>
 
       <div class="overflow-x-auto">
         <table class="w-full text-start text-sm">
@@ -240,6 +228,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';

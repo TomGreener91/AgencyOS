@@ -186,6 +186,7 @@
   ];
   const STATUS_OPTIONS: AppSelectOption[] = [
     { value: 'Active', label: 'Active' },
+    { value: 'Priority', label: 'Priority' },
     { value: 'Prospect', label: 'Prospect' },
   ];
 

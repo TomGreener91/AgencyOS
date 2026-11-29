@@ -111,10 +111,34 @@ export const getWorkingDaysCount = (start: Date, end: Date, workingDays?: number
   return count;
 };
 
-export type CrmPeriod = 'week' | 'month' | 'quarter' | 'year';
+export type CrmPeriod =
+  | 'week'
+  | 'month'
+  | 'quarter'
+  | 'last_quarter'
+  | 'year'
+  | 'last_year'
+  | 'last_12_months'
+  | 'all';
+
+export type DateRangeValue =
+  | { preset: CrmPeriod; from?: undefined; to?: undefined }
+  | { preset: 'custom'; from: string; to: string };
+
+export const CRM_PERIOD_PRESETS: ReadonlyArray<{ value: CrmPeriod; label: string; prose: string }> =
+  [
+    { value: 'week', label: 'This Week', prose: 'this week' },
+    { value: 'month', label: 'This Month', prose: 'this month' },
+    { value: 'quarter', label: 'This Quarter', prose: 'this quarter' },
+    { value: 'last_quarter', label: 'Last Quarter', prose: 'last quarter' },
+    { value: 'year', label: 'This Year', prose: 'this year' },
+    { value: 'last_year', label: 'Last Year', prose: 'last year' },
+    { value: 'last_12_months', label: 'Last 12 Months', prose: 'in the last 12 months' },
+    { value: 'all', label: 'All Time', prose: 'all time' },
+  ];
 
 /**
- * Returns the calendar week (Monday start), month, quarter or year containing `now`, end-inclusive.
+ * Returns the local calendar date range (end-inclusive) for a CRM preset period relative to `now`.
  */
 export const periodRange = (period: CrmPeriod, now: Date): { start: Date; end: Date } => {
   const y = now.getFullYear();
@@ -132,7 +156,61 @@ export const periodRange = (period: CrmPeriod, now: Date): { start: Date; end: D
       const first = m - (m % 3);
       return { start: new Date(y, first, 1), end: new Date(y, first + 3, 0, 23, 59, 59, 999) };
     }
+    case 'last_quarter': {
+      const first = m - (m % 3) - 3;
+      return { start: new Date(y, first, 1), end: new Date(y, first + 3, 0, 23, 59, 59, 999) };
+    }
     case 'year':
       return { start: new Date(y, 0, 1), end: new Date(y, 11, 31, 23, 59, 59, 999) };
+    case 'last_year':
+      return { start: new Date(y - 1, 0, 1), end: new Date(y - 1, 11, 31, 23, 59, 59, 999) };
+    case 'last_12_months':
+      return {
+        start: new Date(y - 1, m, now.getDate()),
+        end: new Date(y, m, now.getDate(), 23, 59, 59, 999),
+      };
+    case 'all':
+      return { start: new Date(2000, 0, 1), end: new Date(2100, 11, 31, 23, 59, 59, 999) };
   }
+};
+
+/**
+ * Resolves a preset or custom date range value into inclusive local Date bounds.
+ */
+export const resolveDateRange = (value: DateRangeValue, now: Date): { start: Date; end: Date } => {
+  if (value.preset !== 'custom') {
+    return periodRange(value.preset, now);
+  }
+  const parsedStart = parseLocalDate(value.from);
+  const parsedEnd = parseLocalDate(value.to);
+  if (Number.isNaN(parsedStart.getTime()) || Number.isNaN(parsedEnd.getTime())) {
+    return periodRange('quarter', now);
+  }
+  const start = parsedStart <= parsedEnd ? parsedStart : parsedEnd;
+  const end = parsedStart <= parsedEnd ? parsedEnd : parsedStart;
+  end.setHours(23, 59, 59, 999);
+  return { start, end };
+};
+
+const formatCustomBound = (dateStr: string): string => {
+  const parsed = parseLocalDate(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+/**
+ * Formats a preset or custom date range as a trigger title or lowercase prose phrase.
+ */
+export const formatDateRangeLabel = (
+  value: DateRangeValue,
+  style: 'title' | 'prose' = 'title',
+): string => {
+  if (value.preset !== 'custom') {
+    const preset = CRM_PERIOD_PRESETS.find((item) => item.value === value.preset);
+    if (preset) return style === 'prose' ? preset.prose : preset.label;
+    return style === 'prose' ? 'this quarter' : 'This Quarter';
+  }
+  const fromLabel = formatCustomBound(value.from);
+  const toLabel = formatCustomBound(value.to);
+  return `${fromLabel} – ${toLabel}`;
 };

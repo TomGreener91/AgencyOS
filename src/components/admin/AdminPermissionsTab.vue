@@ -1,23 +1,19 @@
 <template>
   <div class="space-y-4">
-    <div
-      class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50/70 p-4"
-    >
-      <div class="flex items-center gap-3">
-        <div class="rounded-xl bg-blue-100 p-2.5 text-blue-700" aria-hidden="true">
-          <ShieldCheck class="h-5 w-5" />
-        </div>
-        <div>
-          <h2 class="text-base font-bold text-slate-900">Permission Configuration</h2>
-          <p class="text-sm text-slate-600">
-            Define functional access sets for different staff levels.
-          </p>
-        </div>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="text-sm font-medium text-slate-600">
+          {{ filteredPermissions.length }}
+          {{ filteredPermissions.length === 1 ? 'permission set' : 'permission sets' }}
+        </p>
+        <p class="text-xs text-slate-500">
+          Define functional access sets for different staff levels.
+        </p>
       </div>
-      <button v-if="canManage" type="button" class="btn-primary" @click="openAddModal">
+      <AppButton v-if="canManage" variant="primary" size="sm" @click="openAddModal">
         <Plus class="h-4 w-4" aria-hidden="true" />
         <span>Add Permission Set</span>
-      </button>
+      </AppButton>
     </div>
 
     <AppCard no-padding class="overflow-hidden">
@@ -210,10 +206,11 @@
 </template>
 
 <script setup lang="ts">
-  import { Archive, ArchiveRestore, Edit2, Plus, ShieldCheck, Users } from 'lucide-vue-next';
+  import { Archive, ArchiveRestore, Edit2, Plus, Users } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';

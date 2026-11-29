@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-bg-base flex min-h-screen flex-col md:flex-row">
+  <div class="bg-bg-base flex h-dvh flex-col overflow-hidden md:flex-row">
     <header
-      class="sticky top-0 z-30 flex items-center justify-between bg-slate-900 p-4 text-white shadow-md md:hidden"
+      class="z-30 flex shrink-0 items-center justify-between bg-slate-900 p-4 text-white shadow-md md:hidden"
     >
       <div class="flex items-center gap-2 text-lg font-bold">
         <PieChart class="text-primary h-6 w-6" aria-hidden="true" />
@@ -34,7 +34,7 @@
 
     <main
       ref="mainRef"
-      class="h-[calc(100vh-64px)] flex-1 overflow-y-auto transition-all duration-300 md:ms-64 md:h-screen"
+      class="min-h-0 flex-1 overflow-y-auto transition-all duration-300 md:ms-64"
       @scroll.passive="handleMainScroll"
     >
       <slot />

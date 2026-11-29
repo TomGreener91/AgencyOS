@@ -32,13 +32,12 @@
           <div class="flex items-center gap-2">
             <div class="flex items-center gap-2">
               <span class="text-sm font-medium text-slate-600">Period</span>
-              <AppSelect
+              <AppDateRangePicker
                 :id="`${id}-period`"
+                :model-value="insights.dateRange.value"
                 aria-label="Period"
-                select-class="min-h-[34px] font-medium"
-                :options="PERIOD_OPTIONS"
-                :model-value="insights.period.value"
-                @update:model-value="(v) => insights.setFilter('period', v)"
+                trigger-class="min-h-[34px] font-medium"
+                @update:model-value="insights.setDateRange"
               />
             </div>
             <button
@@ -136,6 +135,7 @@
   import InsightsRelationships from '@/components/crm/insights/InsightsRelationships.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
+  import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
@@ -147,12 +147,6 @@
 
   const props = withDefaults(defineProps<{ section?: string }>(), { section: 'overview' });
 
-  const PERIOD_OPTIONS: AppSelectOption[] = [
-    { value: 'week', label: 'This Week' },
-    { value: 'month', label: 'This Month' },
-    { value: 'quarter', label: 'This Quarter' },
-    { value: 'year', label: 'This Year' },
-  ];
   const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
     { value: 'external', label: 'External only' },
     { value: 'internal', label: 'Internal only' },

@@ -13,7 +13,7 @@
       </div>
     </div>
     <div
-      class="mx-auto max-w-7xl space-y-6 px-4 pb-20 md:px-8"
+      class="mx-auto max-w-7xl space-y-6 px-4 pb-12 md:px-8"
       :class="[$slots.header ? 'pt-5' : 'pt-4 md:pt-8', className]"
     >
       <slot />

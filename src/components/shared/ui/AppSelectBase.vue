@@ -67,104 +67,109 @@
       </button>
     </div>
 
-    <Transition
-      enter-active-class="motion-safe:transition motion-safe:duration-150"
-      enter-from-class="opacity-0 -translate-y-1"
-      enter-to-class="opacity-100 translate-y-0"
-      leave-active-class="motion-safe:transition motion-safe:duration-100"
-      leave-from-class="opacity-100 translate-y-0"
-      leave-to-class="opacity-0 -translate-y-1"
-    >
-      <div
-        v-if="isOpen"
-        class="z-[70] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
-        :style="panelStyle"
+    <Teleport to="body">
+      <Transition
+        enter-active-class="motion-safe:transition motion-safe:duration-150"
+        enter-from-class="opacity-0 -translate-y-1"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="motion-safe:transition motion-safe:duration-100"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 -translate-y-1"
       >
-        <div v-if="searchable" class="border-b border-slate-100 p-2">
-          <div class="relative">
-            <Search
-              class="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-              aria-hidden="true"
-            />
-            <input
-              ref="searchInputRef"
-              v-model="searchTerm"
-              type="text"
-              :aria-label="`Search ${label ?? ariaLabel ?? 'options'}`"
-              placeholder="Search..."
-              class="focus:border-primary w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 ps-8 pe-2.5 text-sm text-slate-900 outline-none focus:bg-white"
-              @keydown="handleSearchKeydown"
-            />
-          </div>
-        </div>
-
-        <ul
-          :id="listboxId"
-          role="listbox"
-          :aria-label="label ?? ariaLabel ?? placeholder"
-          :aria-multiselectable="multi ? 'true' : undefined"
-          class="no-scrollbar min-h-0 flex-1 overflow-y-auto p-1.5"
-          :class="maxHeight"
+        <div
+          v-if="isOpen"
+          ref="panelRef"
+          class="z-[70] flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+          :style="panelStyle"
         >
-          <template v-if="filteredOptions.length > 0">
-            <template v-for="(option, index) in filteredOptions" :key="option.value">
-              <li
-                v-if="option.group && option.group !== filteredOptions[index - 1]?.group"
-                role="presentation"
-                class="px-2.5 pt-2.5 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase first:pt-1"
-              >
-                {{ option.group }}
-              </li>
-              <li role="none">
-                <button
-                  :id="getOptionDomId(index)"
-                  type="button"
-                  role="option"
-                  :disabled="option.disabled"
-                  :aria-selected="selectedValues.includes(option.value)"
-                  class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-start transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
-                  :class="[
-                    selectedValues.includes(option.value)
-                      ? 'bg-blue-50 text-blue-800'
-                      : 'text-slate-700 hover:bg-slate-50',
-                    highlightedIndex === index && !option.disabled ? 'bg-slate-100' : '',
-                  ]"
-                  @click="selectOption(option)"
-                  @keydown.esc.stop.prevent="closeDropdown(true)"
-                  @mouseenter="highlightedIndex = index"
-                  @focus="highlightedIndex = index"
+          <div v-if="searchable" class="border-b border-slate-100 p-2">
+            <div class="relative">
+              <Search
+                class="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                ref="searchInputRef"
+                v-model="searchTerm"
+                type="text"
+                :aria-label="`Search ${label ?? ariaLabel ?? 'options'}`"
+                placeholder="Search..."
+                class="focus:border-primary w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 ps-8 pe-2.5 text-sm text-slate-900 outline-none focus:bg-white"
+                @keydown="handleSearchKeydown"
+              />
+            </div>
+          </div>
+
+          <ul
+            :id="listboxId"
+            role="listbox"
+            :aria-label="label ?? ariaLabel ?? placeholder"
+            :aria-multiselectable="multi ? 'true' : undefined"
+            class="no-scrollbar min-h-0 flex-1 overflow-y-auto p-1.5"
+            :class="maxHeight"
+          >
+            <template v-if="filteredOptions.length > 0">
+              <template v-for="(option, index) in filteredOptions" :key="option.value">
+                <li
+                  v-if="option.group && option.group !== filteredOptions[index - 1]?.group"
+                  role="presentation"
+                  class="px-2.5 pt-2.5 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase first:pt-1"
                 >
-                  <component
-                    :is="getIcon(option.icon)"
-                    v-if="option.icon"
-                    class="me-2.5 h-4 w-4 shrink-0 text-slate-500"
-                    aria-hidden="true"
-                  />
-                  <div class="flex min-w-0 flex-1 flex-col">
-                    <span class="truncate text-sm font-medium">{{ option.label }}</span>
-                    <span
-                      v-if="option.subLabel"
-                      class="text-xs font-medium tracking-wide text-slate-500 uppercase"
-                    >
-                      {{ option.subLabel }}
-                    </span>
-                  </div>
-                  <Check
-                    v-if="selectedValues.includes(option.value)"
-                    class="text-primary ms-2 h-4 w-4 shrink-0"
-                    aria-hidden="true"
-                  />
-                </button>
-              </li>
+                  {{ option.group }}
+                </li>
+                <li role="none">
+                  <button
+                    :id="getOptionDomId(index)"
+                    type="button"
+                    role="option"
+                    :disabled="option.disabled"
+                    :aria-selected="selectedValues.includes(option.value)"
+                    class="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-start transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45"
+                    :class="[
+                      selectedValues.includes(option.value)
+                        ? 'bg-blue-50 text-blue-800'
+                        : 'text-slate-700 hover:bg-slate-50',
+                      highlightedIndex === index && !option.disabled ? 'bg-slate-100' : '',
+                    ]"
+                    @click="selectOption(option)"
+                    @keydown.esc.stop.prevent="closeDropdown(true)"
+                    @mouseenter="highlightedIndex = index"
+                    @focus="highlightedIndex = index"
+                  >
+                    <component
+                      :is="getIcon(option.icon)"
+                      v-if="option.icon"
+                      class="me-2.5 h-4 w-4 shrink-0 text-slate-500"
+                      aria-hidden="true"
+                    />
+                    <div class="flex min-w-0 flex-1 flex-col">
+                      <span class="truncate text-sm font-medium whitespace-nowrap">{{
+                        option.label
+                      }}</span>
+                      <span
+                        v-if="option.subLabel"
+                        class="text-xs font-medium tracking-wide text-slate-500 uppercase"
+                      >
+                        {{ option.subLabel }}
+                      </span>
+                    </div>
+                    <Check
+                      v-if="selectedValues.includes(option.value)"
+                      class="text-primary ms-2 h-4 w-4 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              </template>
             </template>
-          </template>
-          <li v-else class="p-6 text-center text-slate-600" role="status">
-            <Search class="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden="true" />
-            <p class="text-xs font-semibold tracking-wider uppercase">No matches found</p>
-          </li>
-        </ul>
-      </div>
-    </Transition>
+            <li v-else class="p-6 text-center text-slate-600" role="status">
+              <Search class="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden="true" />
+              <p class="text-xs font-semibold tracking-wider uppercase">No matches found</p>
+            </li>
+          </ul>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -227,6 +232,7 @@
   const searchTerm = ref('');
   const highlightedIndex = ref(0);
   const containerRef = ref<HTMLElement | null>(null);
+  const panelRef = ref<HTMLElement | null>(null);
   const triggerRef = ref<HTMLButtonElement | null>(null);
   const searchInputRef = ref<HTMLInputElement | null>(null);
   const fieldRef = ref<HTMLElement | null>(null);
@@ -391,7 +397,8 @@
   };
 
   const handleClickOutside = (event: MouseEvent): void => {
-    if (containerRef.value && !containerRef.value.contains(event.target as Node)) {
+    const target = event.target as Node;
+    if (!containerRef.value?.contains(target) && !panelRef.value?.contains(target)) {
       closeDropdown(false);
     }
   };

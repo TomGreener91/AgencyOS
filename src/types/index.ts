@@ -10,6 +10,8 @@ export type Sector = {
   archived?: boolean;
 };
 
+export type ClientStatus = 'Active' | 'Priority' | 'Prospect';
+
 export type Client = {
   id: string;
   name: string;
@@ -18,7 +20,7 @@ export type Client = {
   phone?: string;
   website?: string;
   headquarters?: string;
-  status: 'Active' | 'Prospect';
+  status: ClientStatus;
   ownerIds: string[]; // List of Staff IDs who manage this account
   parentId?: string;
   relationship?: OrganisationRelationship;

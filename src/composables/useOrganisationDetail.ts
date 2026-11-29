@@ -4,7 +4,11 @@ import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Project, ResourceLink, LevelKind } from '@/types';
-import { periodRange, type CrmPeriod } from '@/utils/date';
+import {
+  formatDateRangeLabel,
+  resolveDateRange,
+  type DateRangeValue,
+} from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
   ancestorsOf,
@@ -24,7 +28,8 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const rollupData = useCrmRollupData();
 
   const includeDescendants = ref(true);
-  const period = ref<CrmPeriod>('quarter');
+  const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
+  const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
 
   const unit = computed(() => orgIndex.value.byId.get(clientId.value));
   const ancestors = computed(() => ancestorsOf(clientId.value, orgIndex.value));
@@ -46,7 +51,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     unit.value
       ? computeOrgRollup(clientId.value, rollupData.value, {
           includeDescendants: includeDescendants.value,
-          period: periodRange(period.value, new Date()),
+          period: resolveDateRange(dateRange.value, new Date()),
           now: new Date(),
         })
       : null,
@@ -99,7 +104,8 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     children,
     relationship,
     includeDescendants,
-    period,
+    dateRange,
+    periodLabel,
     rollup,
     alertTagIds,
     scopeIds,
