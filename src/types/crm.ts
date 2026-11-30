@@ -23,6 +23,14 @@ export type ActionItem = {
   createdAt: string;
   createdBy: string;
   updatedAt?: string;
+  /** Derived by Cloud Functions: true while the action is not completed. */
+  open?: boolean;
+  /** Derived by Cloud Functions: scope ids inherited from the linked touchpoint. */
+  scopeIds?: string[];
+  /** Derived by Cloud Functions: unit ids inherited from the linked touchpoint. */
+  unitIds?: string[];
+  /** Derived by Cloud Functions: subject of the linked touchpoint. */
+  touchpointSubject?: string;
 };
 
 export type RoleHistoryEntry = { clientId: string; jobTitle?: string; until: string };
@@ -61,6 +69,12 @@ export type Stakeholder = {
   createdAt: string;
   createdBy: string;
   updatedAt: string;
+  /** Derived by Cloud Functions: date of the first touchpoint with this person. */
+  firstTouchpointAt?: string;
+  /** Derived by Cloud Functions: date of the first meeting with this person. */
+  firstMeetingAt?: string;
+  /** Derived-sync stamp in milliseconds; stored as a Firestore Timestamp. */
+  syncAt?: number;
 };
 
 /** The two required 0–5 ratings every person and organisation carries. */
