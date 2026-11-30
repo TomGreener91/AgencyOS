@@ -1,4 +1,5 @@
 import type { ActionItem, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
+import { derivePersonActivity } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
   engagements: Engagement[];
@@ -35,16 +36,12 @@ export const deriveStakeholderActivity = (
   engagements: Engagement[],
   actions: ActionItem[],
 ): { lastTouchpointAt?: string; nextStepDueAt?: string } => {
-  let lastTouchpointAt: string | undefined;
-  let nextStepDueAt: string | undefined;
-  for (const engagement of engagements) {
-    if (!engagement.stakeholderIds?.includes(stakeholderId)) continue;
-    if (!lastTouchpointAt || engagement.date > lastTouchpointAt) lastTouchpointAt = engagement.date;
-  }
-  for (const action of actions) {
-    if (action.completedAt || !action.stakeholderIds.includes(stakeholderId)) continue;
-    if (!nextStepDueAt || action.dueDate < nextStepDueAt) nextStepDueAt = action.dueDate;
-  }
+  const { lastTouchpointAt, nextStepDueAt } = derivePersonActivity(
+    stakeholderId,
+    engagements,
+    actions,
+    () => false,
+  );
   return {
     ...(lastTouchpointAt ? { lastTouchpointAt } : {}),
     ...(nextStepDueAt ? { nextStepDueAt } : {}),

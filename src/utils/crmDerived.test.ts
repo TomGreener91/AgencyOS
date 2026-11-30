@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ancestorIdsFrom,
+  derivePersonActivity,
   isDerivedOnlyChange,
+  meetingTypeIds,
   sameValue,
   scopeContextFromIndex,
   scopeFieldsFor,
@@ -139,5 +141,56 @@ describe('scope fields', () => {
     for (const id of ['uk', 'orphan', 'rail']) {
       expect(ancestorIdsFrom(parentMap, id)).toEqual(fromIndex.ancestorIds(id));
     }
+  });
+});
+
+describe('derivePersonActivity', () => {
+  const touchpoints = [
+    { date: '2026-03-01', typeId: 'call', stakeholderIds: ['p1'] },
+    { date: '2026-01-05', typeId: 'call', stakeholderIds: ['p1'] },
+    { date: '2026-02-10', typeId: 'meeting', stakeholderIds: ['p1'] },
+  ];
+  const actions = [
+    { dueDate: '2026-04-01', stakeholderIds: ['p1'] },
+    { dueDate: '2026-03-15', completedAt: '2026-03-10', stakeholderIds: ['p1'] },
+  ];
+  const isMeeting = (t?: string) => t === 'meeting';
+
+  it('derives first, last, first meeting and next step', () => {
+    expect(derivePersonActivity('p1', touchpoints, actions, isMeeting)).toEqual({
+      lastTouchpointAt: '2026-03-01',
+      firstTouchpointAt: '2026-01-05',
+      firstMeetingAt: '2026-02-10',
+      nextStepDueAt: '2026-04-01',
+    });
+  });
+
+  it('returns an empty object for a person with nothing', () => {
+    expect(derivePersonActivity('p9', touchpoints, actions, isMeeting)).toEqual({});
+  });
+
+  it('omits firstMeetingAt when no touchpoint is a meeting', () => {
+    expect(
+      derivePersonActivity(
+        'p1',
+        touchpoints.slice(0, 2).filter((x) => x.typeId === 'call'),
+        [],
+        isMeeting,
+      ),
+    ).toEqual({
+      lastTouchpointAt: '2026-03-01',
+      firstTouchpointAt: '2026-01-05',
+    });
+  });
+});
+
+describe('meetingTypeIds', () => {
+  it('returns only types whose countsAsMeeting attribute is true', () => {
+    const types = [
+      { id: 'a', name: 'A', order: 0, attrs: { countsAsMeeting: true } },
+      { id: 'b', name: 'B', order: 1, attrs: { countsAsMeeting: false } },
+      { id: 'c', name: 'C', order: 2 },
+    ];
+    expect([...meetingTypeIds(types)]).toEqual(['a']);
   });
 });

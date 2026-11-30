@@ -1,4 +1,7 @@
-import type { Stakeholder } from '@/types';
+import { CONFIG_LISTS } from '@/config/configLists';
+import type { ActionItem, Engagement, Stakeholder } from '@/types';
+import type { ConfigItem } from '@/types/config';
+import { readAttr } from '@/utils/configItems';
 import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
 
 /** The CRM collections whose documents carry values derived by Cloud Functions. */
@@ -122,4 +125,55 @@ export function scopeContextFromIndex(
     personUnit: (stakeholderId) => people.get(stakeholderId)?.clientId,
     ancestorIds: (unitId) => ancestorsOf(unitId, index).map((unit) => unit.id),
   };
+}
+
+/** The activity dates derived for one person from their touchpoints and actions. */
+export type PersonActivity = {
+  lastTouchpointAt?: string;
+  nextStepDueAt?: string;
+  firstTouchpointAt?: string;
+  firstMeetingAt?: string;
+};
+
+/** Derives a person's first/last touchpoint, first meeting and earliest open action due date. */
+export function derivePersonActivity(
+  stakeholderId: string,
+  touchpoints: ReadonlyArray<Pick<Engagement, 'date' | 'typeId' | 'stakeholderIds'>>,
+  actions: ReadonlyArray<Pick<ActionItem, 'dueDate' | 'completedAt' | 'stakeholderIds'>>,
+  isMeetingType: (typeId?: string) => boolean,
+): PersonActivity {
+  let lastTouchpointAt: string | undefined;
+  let firstTouchpointAt: string | undefined;
+  let firstMeetingAt: string | undefined;
+  let nextStepDueAt: string | undefined;
+  for (const touchpoint of touchpoints) {
+    if (!touchpoint.stakeholderIds?.includes(stakeholderId)) continue;
+    const { date } = touchpoint;
+    if (!lastTouchpointAt || date > lastTouchpointAt) lastTouchpointAt = date;
+    if (!firstTouchpointAt || date < firstTouchpointAt) firstTouchpointAt = date;
+    if (isMeetingType(touchpoint.typeId) && (!firstMeetingAt || date < firstMeetingAt)) {
+      firstMeetingAt = date;
+    }
+  }
+  for (const action of actions) {
+    if (action.completedAt || !action.stakeholderIds?.includes(stakeholderId)) continue;
+    if (!nextStepDueAt || action.dueDate < nextStepDueAt) nextStepDueAt = action.dueDate;
+  }
+  return {
+    ...(lastTouchpointAt ? { lastTouchpointAt } : {}),
+    ...(nextStepDueAt ? { nextStepDueAt } : {}),
+    ...(firstTouchpointAt ? { firstTouchpointAt } : {}),
+    ...(firstMeetingAt ? { firstMeetingAt } : {}),
+  };
+}
+
+/** Collects the touchpoint type ids whose countsAsMeeting attribute reads as true. */
+export function meetingTypeIds(types: readonly ConfigItem[]): Set<string> {
+  const ids = new Set<string>();
+  for (const type of types) {
+    if (readAttr<boolean>(type, CONFIG_LISTS.touchpointTypes, 'countsAsMeeting') === true) {
+      ids.add(type.id);
+    }
+  }
+  return ids;
 }
