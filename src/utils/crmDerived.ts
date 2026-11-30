@@ -25,13 +25,17 @@ const hasIsEqual = (value: unknown): value is Equatable =>
   value !== null &&
   typeof (value as { isEqual?: unknown }).isEqual === 'function';
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
 
 /** Deep-compares Firestore-shaped values so the loop guard can tell a real change from a rewrite. */
 export function sameValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (hasIsEqual(a) && hasIsEqual(b)) return a.isEqual(b);
+  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   if (Array.isArray(a) || Array.isArray(b)) {
     return (
       Array.isArray(a) &&
