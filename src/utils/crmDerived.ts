@@ -1,6 +1,13 @@
 import { CONFIG_LISTS } from '@/config/configLists';
-import type { ActionItem, Engagement, Stakeholder } from '@/types';
-import type { ConfigItem } from '@/types/config';
+import type {
+  ActionItem,
+  Client,
+  Engagement,
+  LevelHistoryEntry,
+  Project,
+  Stakeholder,
+} from '@/types';
+import type { ConfigItem, CustomFieldValues } from '@/types/config';
 import { readAttr } from '@/utils/configItems';
 import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
 
@@ -176,4 +183,156 @@ export function meetingTypeIds(types: readonly ConfigItem[]): Set<string> {
     }
   }
   return ids;
+}
+
+/** Cuts an ISO date or timestamp down to the day a digest document is keyed by. */
+export function dayKeyOf(value: string): string {
+  return value.slice(0, 10);
+}
+
+/** Which day-keyed digest document a row is written to and which it must leave. */
+export type DigestMove = { upsertDay?: string; removeDay?: string };
+
+/** Works out the digest document to upsert into and the stale one to remove from after a write. */
+export function digestMove(beforeDay?: string, afterDay?: string): DigestMove {
+  return {
+    ...(afterDay ? { upsertDay: afterDay } : {}),
+    ...(beforeDay && beforeDay !== afterDay ? { removeDay: beforeDay } : {}),
+  };
+}
+
+const nonEmptySorted = (...lists: Array<readonly (string | undefined)[]>): string[] =>
+  sortedUnique(lists.flat().filter((id): id is string => !!id));
+
+/** Lists the people, units and digest day a touchpoint write affects, so triggers recompute only those. */
+export function touchpointEffects(
+  before?: Engagement,
+  after?: Engagement,
+  afterUnitIds: readonly string[] = [],
+): { personIds: string[]; unitIds: string[]; subjectChanged: boolean; digest: DigestMove } {
+  const beforeUnits = before ? (before.unitIds ?? [before.clientId]) : [];
+  return {
+    personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
+    unitIds: nonEmptySorted(beforeUnits, afterUnitIds),
+    subjectChanged: !!before && !!after && before.subject !== after.subject,
+    digest: digestMove(
+      before ? dayKeyOf(before.date) : undefined,
+      after ? dayKeyOf(after.date) : undefined,
+    ),
+  };
+}
+
+/** Lists the people, linked touchpoints and digest day an action write affects. */
+export function actionEffects(
+  before?: ActionItem,
+  after?: ActionItem,
+): { personIds: string[]; touchpointIds: string[]; digest: DigestMove } {
+  return {
+    personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
+    touchpointIds: nonEmptySorted([before?.touchpointId, after?.touchpointId]),
+    digest: digestMove(
+      before ? dayKeyOf(before.dueDate) : undefined,
+      after ? dayKeyOf(after.dueDate) : undefined,
+    ),
+  };
+}
+
+/** The kinds of day-keyed digest document that Insights reads. */
+export type DigestKind = 'touchpoints' | 'actions' | 'levelHistory';
+
+/** Names the digest document for a kind and day. */
+export function digestDocId(kind: DigestKind, day: string): string {
+  return `${kind}_${day}`;
+}
+
+const withoutUndefined = <T extends Record<string, unknown>>(row: T): T =>
+  Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T;
+
+/** Slims a touchpoint to the fields Insights needs, leaving out free text and undefined values. */
+export function touchpointDigestRow(
+  e: Engagement,
+): Pick<
+  Engagement,
+  'id' | 'date' | 'clientId' | 'typeId' | 'stakeholderIds' | 'internalAttendeeIds'
+> {
+  return withoutUndefined({
+    id: e.id,
+    date: e.date,
+    clientId: e.clientId,
+    typeId: e.typeId,
+    stakeholderIds: e.stakeholderIds,
+    internalAttendeeIds: e.internalAttendeeIds,
+  });
+}
+
+/** Slims an action to the fields Insights needs, leaving out free text and undefined values. */
+export function actionDigestRow(
+  a: ActionItem,
+): Pick<ActionItem, 'id' | 'dueDate' | 'completedAt' | 'ownerId' | 'clientId' | 'stakeholderIds'> {
+  return withoutUndefined({
+    id: a.id,
+    dueDate: a.dueDate,
+    completedAt: a.completedAt,
+    ownerId: a.ownerId,
+    clientId: a.clientId,
+    stakeholderIds: a.stakeholderIds,
+  });
+}
+
+/** Keeps a level history entry whole for its digest, dropping undefined values Firestore rejects. */
+export function levelHistoryDigestRow(h: LevelHistoryEntry): LevelHistoryEntry {
+  return withoutUndefined({ ...h });
+}
+
+/** Lists which custom fields have an answer and which have several, for filtering without reading values. */
+export function fieldAnswerIds(fields?: CustomFieldValues): {
+  answeredFieldIds: string[];
+  multiValuedFieldIds: string[];
+} {
+  const entries = Object.entries(fields ?? {}).filter(([, values]) => values.length > 0);
+  return {
+    answeredFieldIds: sortedUnique(entries.map(([id]) => id)),
+    multiValuedFieldIds: sortedUnique(entries.filter(([, v]) => v.length > 1).map(([id]) => id)),
+  };
+}
+
+/** Detects a person moving to another unit, which changes both units' roll-ups. */
+export function movedUnit(
+  before?: Pick<Stakeholder, 'clientId'>,
+  after?: Pick<Stakeholder, 'clientId'>,
+): boolean {
+  return !!before && !!after && before.clientId !== after.clientId;
+}
+
+/** Detects a unit being re-parented, which changes its ancestors' scope. */
+export function movedParent(before?: Client, after?: Client): boolean {
+  return !!before && !!after && (before.parentId ?? undefined) !== (after.parentId ?? undefined);
+}
+
+/** Detects project edits that change whether it counts as influenced. */
+export function influenceInputsChanged(before?: Project, after?: Project): boolean {
+  if (!after) return false;
+  if (!before) return true;
+  if (before.involvedAt !== after.involvedAt) return true;
+  const was = new Set(before.stakeholderIds ?? []);
+  const now = new Set(after.stakeholderIds ?? []);
+  return was.size !== now.size || [...now].some((id) => !was.has(id));
+}
+
+/** Detects a touchpoint type gaining or losing its countsAsMeeting flag. */
+export function meetingFlagChanged(before?: ConfigItem, after?: ConfigItem): boolean {
+  const flag = (item?: ConfigItem) =>
+    !!item && readAttr<boolean>(item, CONFIG_LISTS.touchpointTypes, 'countsAsMeeting') === true;
+  return flag(before) !== flag(after);
+}
+
+/** Tells a trigger whether a reference write is a user edit that still needs its sync stamp. */
+export function needsSyncStamp(
+  collection: ReferenceCollection,
+  before?: Record<string, unknown>,
+  after?: Record<string, unknown>,
+): boolean {
+  if (!after) return false;
+  if (isDerivedOnlyChange(collection, before, after)) return false;
+  return sameValue(before?.[SYNC_FIELD], after[SYNC_FIELD]);
 }

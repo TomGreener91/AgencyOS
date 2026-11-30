@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actionDigestRow,
+  actionEffects,
   ancestorIdsFrom,
+  dayKeyOf,
   derivePersonActivity,
+  digestDocId,
+  digestMove,
+  fieldAnswerIds,
+  influenceInputsChanged,
+  levelHistoryDigestRow,
+  meetingFlagChanged,
+  movedParent,
+  movedUnit,
+  needsSyncStamp,
+  touchpointDigestRow,
+  touchpointEffects,
   isDerivedOnlyChange,
   meetingTypeIds,
   sameValue,
@@ -9,8 +23,9 @@ import {
   scopeFieldsFor,
   type ScopeContext,
 } from '@/utils/crmDerived';
+import type { ConfigItem } from '@/types/config';
 import { buildOrgIndex } from '@/utils/orgTree';
-import type { Client } from '@/types';
+import type { ActionItem, Client, Engagement, LevelHistoryEntry, Project } from '@/types';
 
 describe('sameValue', () => {
   it('compares arrays and objects deeply, ignoring key order', () => {
@@ -192,5 +207,205 @@ describe('meetingTypeIds', () => {
       { id: 'c', name: 'C', order: 2 },
     ];
     expect([...meetingTypeIds(types)]).toEqual(['a']);
+  });
+});
+
+const touchpoint = (over: Partial<Engagement> = {}): Engagement => ({
+  id: 't1',
+  clientId: 'water',
+  date: '2026-11-01',
+  subject: 'Intro',
+  notes: 'private notes',
+  internalAttendeeIds: ['s1'],
+  externalAttendeeNames: [],
+  ...over,
+});
+
+const action = (over: Partial<ActionItem> = {}): ActionItem => ({
+  id: 'a1',
+  text: 'Call back',
+  dueDate: '2026-11-05T09:00:00Z',
+  ownerId: 'u1',
+  stakeholderIds: ['p1'],
+  createdAt: '2026-11-01',
+  createdBy: 'u1',
+  ...over,
+});
+
+describe('dayKeyOf and digestDocId', () => {
+  it('takes the first 10 characters and names digest documents', () => {
+    expect(dayKeyOf('2026-11-03T10:00:00Z')).toBe('2026-11-03');
+    expect(digestDocId('actions', '2026-11-03')).toBe('actions_2026-11-03');
+  });
+});
+
+describe('digestMove', () => {
+  it('moves a row between days on a date edit', () => {
+    expect(digestMove('2026-11-01', '2026-11-03')).toEqual({
+      upsertDay: '2026-11-03',
+      removeDay: '2026-11-01',
+    });
+  });
+  it('only upserts on a create or an unchanged day', () => {
+    expect(digestMove(undefined, '2026-11-03')).toEqual({ upsertDay: '2026-11-03' });
+    expect(digestMove('2026-11-03', '2026-11-03')).toEqual({ upsertDay: '2026-11-03' });
+  });
+  it('only removes on a delete', () => {
+    expect(digestMove('2026-11-01', undefined)).toEqual({ removeDay: '2026-11-01' });
+  });
+});
+
+describe('touchpointEffects', () => {
+  it('unions people and units across before and after, sorted and de-duplicated', () => {
+    const before = touchpoint({ stakeholderIds: ['p2', 'p1'], unitIds: ['water'] });
+    const after = touchpoint({ stakeholderIds: ['p1', 'p3'], date: '2026-11-03' });
+    expect(touchpointEffects(before, after, ['rail', 'water'])).toEqual({
+      personIds: ['p1', 'p2', 'p3'],
+      unitIds: ['rail', 'water'],
+      subjectChanged: false,
+      digest: { upsertDay: '2026-11-03', removeDay: '2026-11-01' },
+    });
+  });
+  it('falls back to the clientId for an unstamped before and treats missing afterUnitIds as empty', () => {
+    expect(touchpointEffects(touchpoint(), touchpoint()).unitIds).toEqual(['water']);
+    expect(touchpointEffects(undefined, touchpoint()).unitIds).toEqual([]);
+  });
+  it('drops empty ids', () => {
+    expect(touchpointEffects(touchpoint({ clientId: '' }), undefined, ['', 'a']).unitIds).toEqual([
+      'a',
+    ]);
+  });
+  it('flags a subject change only when both sides exist', () => {
+    expect(touchpointEffects(touchpoint(), touchpoint({ subject: 'New' })).subjectChanged).toBe(
+      true,
+    );
+    expect(touchpointEffects(undefined, touchpoint()).subjectChanged).toBe(false);
+    expect(touchpointEffects(touchpoint(), undefined).subjectChanged).toBe(false);
+  });
+  it('removes the day on a delete', () => {
+    expect(touchpointEffects(touchpoint(), undefined).digest).toEqual({ removeDay: '2026-11-01' });
+  });
+});
+
+describe('actionEffects', () => {
+  it('unions people and touchpoints and moves the due day', () => {
+    const before = action({ stakeholderIds: ['p2'], touchpointId: 't1' });
+    const after = action({ stakeholderIds: ['p1'], touchpointId: 't2', dueDate: '2026-11-09' });
+    expect(actionEffects(before, after)).toEqual({
+      personIds: ['p1', 'p2'],
+      touchpointIds: ['t1', 't2'],
+      digest: { upsertDay: '2026-11-09', removeDay: '2026-11-05' },
+    });
+  });
+  it('ignores a missing touchpoint link', () => {
+    expect(actionEffects(undefined, action()).touchpointIds).toEqual([]);
+  });
+});
+
+describe('digest rows', () => {
+  it('omits absent fields and private text from a touchpoint row', () => {
+    const row = touchpointDigestRow(touchpoint({ stakeholderIds: ['p1'] }));
+    expect(row).toEqual({
+      id: 't1',
+      date: '2026-11-01',
+      clientId: 'water',
+      stakeholderIds: ['p1'],
+      internalAttendeeIds: ['s1'],
+    });
+    expect('typeId' in row).toBe(false);
+    expect('subject' in row).toBe(false);
+    expect('notes' in row).toBe(false);
+  });
+  it('omits undefined values from an action row', () => {
+    const row = actionDigestRow(action());
+    expect(Object.values(row).every((v) => v !== undefined)).toBe(true);
+    expect('completedAt' in row).toBe(false);
+    expect('clientId' in row).toBe(false);
+    expect(actionDigestRow(action({ completedAt: '2026-11-02', clientId: 'c' }))).toMatchObject({
+      completedAt: '2026-11-02',
+      clientId: 'c',
+    });
+  });
+  it('keeps the whole level history entry without undefined values', () => {
+    const entry: LevelHistoryEntry = {
+      id: 'h1',
+      subjectType: 'stakeholder',
+      subjectId: 'p1',
+      level: 'relationship',
+      from: undefined,
+      to: 3,
+      changedAt: '2026-11-01',
+      changedBy: 'u1',
+    };
+    const row = levelHistoryDigestRow(entry);
+    expect('from' in row).toBe(false);
+    expect(row).toMatchObject({ id: 'h1', to: 3, changedBy: 'u1' });
+  });
+});
+
+describe('fieldAnswerIds', () => {
+  it('lists answered and multi-valued fields, ignoring empty answers', () => {
+    expect(fieldAnswerIds({ c: [], b: ['x', 'y'], a: ['x'] })).toEqual({
+      answeredFieldIds: ['a', 'b'],
+      multiValuedFieldIds: ['b'],
+    });
+    expect(fieldAnswerIds()).toEqual({ answeredFieldIds: [], multiValuedFieldIds: [] });
+  });
+});
+
+describe('change detectors', () => {
+  it('movedUnit is true only for an update that changes clientId', () => {
+    expect(movedUnit({ clientId: 'a' }, { clientId: 'b' })).toBe(true);
+    expect(movedUnit({ clientId: 'a' }, { clientId: 'a' })).toBe(false);
+    expect(movedUnit(undefined, { clientId: 'a' })).toBe(false);
+    expect(movedUnit({ clientId: 'a' }, undefined)).toBe(false);
+  });
+  it('movedParent treats a missing parent and undefined as equal', () => {
+    const unit = (parentId?: string) => ({ id: 'u', name: 'u', parentId }) as Client;
+    expect(movedParent(unit(), unit(undefined))).toBe(false);
+    expect(movedParent(unit('a'), unit('b'))).toBe(true);
+    expect(movedParent(unit(), unit('b'))).toBe(true);
+    expect(movedParent(undefined, unit('b'))).toBe(false);
+  });
+  it('influenceInputsChanged reacts to creates, involvedAt and stakeholder sets', () => {
+    const project = (over: Partial<Project> = {}) => ({ id: 'p', ...over }) as Project;
+    expect(influenceInputsChanged(undefined, project())).toBe(true);
+    expect(influenceInputsChanged(project(), undefined)).toBe(false);
+    expect(influenceInputsChanged(project({ involvedAt: 'a' }), project({ involvedAt: 'b' }))).toBe(
+      true,
+    );
+    expect(
+      influenceInputsChanged(
+        project({ stakeholderIds: ['a', 'b'] }),
+        project({ stakeholderIds: ['b', 'a'] }),
+      ),
+    ).toBe(false);
+    expect(influenceInputsChanged(project(), project({ stakeholderIds: ['a'] }))).toBe(true);
+    expect(influenceInputsChanged(project(), project({ stakeholderIds: [] }))).toBe(false);
+  });
+  it('meetingFlagChanged compares the countsAsMeeting flag', () => {
+    const type = (countsAsMeeting?: boolean) =>
+      ({ id: 't', name: 'T', order: 0, attrs: { countsAsMeeting } }) as ConfigItem;
+    expect(meetingFlagChanged(type(false), type(true))).toBe(true);
+    expect(meetingFlagChanged(type(undefined), type(false))).toBe(false);
+    expect(meetingFlagChanged(undefined, type(true))).toBe(true);
+    expect(meetingFlagChanged(undefined, type(false))).toBe(false);
+    expect(meetingFlagChanged(type(true), undefined)).toBe(true);
+    expect(meetingFlagChanged(type(false), undefined)).toBe(false);
+  });
+  it('needsSyncStamp stamps creates and real edits but not stamped or derived-only writes', () => {
+    expect(needsSyncStamp('clients', undefined, { id: 'a', name: 'A' })).toBe(true);
+    expect(needsSyncStamp('clients', undefined, undefined)).toBe(false);
+    expect(needsSyncStamp('clients', { name: 'A', syncAt: 1 }, { name: 'B', syncAt: 2 })).toBe(
+      false,
+    );
+    expect(needsSyncStamp('clients', { name: 'A' }, { name: 'B' })).toBe(true);
+    expect(
+      needsSyncStamp(
+        'stakeholders',
+        { name: 'A', lastTouchpointAt: 'x' },
+        { name: 'A', lastTouchpointAt: 'y' },
+      ),
+    ).toBe(false);
   });
 });
