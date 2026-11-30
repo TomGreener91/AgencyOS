@@ -29,3 +29,12 @@ export async function writeIfChanged(
   }
   return true;
 }
+
+/** Stamps syncAt on a reference document whose writer missed it, skipping one deleted since. */
+export async function stampSync(ref: DocumentReference): Promise<void> {
+  try {
+    await ref.update({ [SYNC_FIELD]: FieldValue.serverTimestamp() });
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
+}
