@@ -105,7 +105,7 @@ export function ancestorIdsFrom(
   const result: string[] = [];
   const visited = new Set([unitId]);
   let parent = parents.get(unitId);
-  while (parent && !visited.has(parent)) {
+  while (parent && parents.has(parent) && !visited.has(parent)) {
     visited.add(parent);
     result.unshift(parent);
     parent = parents.get(parent);

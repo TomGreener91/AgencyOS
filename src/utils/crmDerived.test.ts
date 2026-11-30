@@ -128,4 +128,16 @@ describe('scope fields', () => {
     const record = { clientId: 'water', stakeholderIds: ['p1'] };
     expect(scopeFieldsFor(record, fromIndex)).toEqual(scopeFieldsFor(record, ctx));
   });
+  it('stops at a parent that is not in the tree, like the index does', () => {
+    expect(ancestorIdsFrom(new Map([['a', 'gone']]), 'a')).toEqual([]);
+    const unit = (id: string, parentId?: string) => ({ id, name: id, parentId }) as Client;
+    const index = buildOrgIndex([unit('uk'), unit('orphan', 'gone'), unit('rail', 'uk')]);
+    const parentMap = new Map(
+      [...index.byId.values()].map((client) => [client.id, client.parentId] as const),
+    );
+    const fromIndex = scopeContextFromIndex(index, new Map());
+    for (const id of ['uk', 'orphan', 'rail']) {
+      expect(ancestorIdsFrom(parentMap, id)).toEqual(fromIndex.ancestorIds(id));
+    }
+  });
 });
