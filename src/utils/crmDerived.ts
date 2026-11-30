@@ -1,3 +1,6 @@
+import type { Stakeholder } from '@/types';
+import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
+
 /** The CRM collections whose documents carry values derived by Cloud Functions. */
 export type CrmCollection = 'engagements' | 'actions' | 'stakeholders' | 'clients' | 'projects';
 
@@ -68,4 +71,55 @@ export function isDerivedOnlyChange(
     if (!sameValue(before[key], after[key])) return false;
   }
   return true;
+}
+
+/** Resolves the organisation units a record belongs to, so scope can be derived without the index. */
+export type ScopeContext = {
+  personUnit: (stakeholderId: string) => string | undefined;
+  ancestorIds: (unitId: string) => string[];
+};
+
+const sortedUnique = (ids: Iterable<string>): string[] => [...new Set(ids)].sort();
+
+/** Derives the units a touchpoint or action belongs to and the wider scope that includes their ancestors. */
+export function scopeFieldsFor(
+  record: { clientId?: string; stakeholderIds?: string[] },
+  ctx: ScopeContext,
+): { unitIds: string[]; scopeIds: string[] } {
+  const units: string[] = [];
+  if (record.clientId) units.push(record.clientId);
+  for (const stakeholderId of record.stakeholderIds ?? []) {
+    const unit = ctx.personUnit(stakeholderId);
+    if (unit) units.push(unit);
+  }
+  const scope = new Set(units);
+  for (const unit of units) for (const ancestor of ctx.ancestorIds(unit)) scope.add(ancestor);
+  return { unitIds: sortedUnique(units), scopeIds: sortedUnique(scope) };
+}
+
+/** Walks a parent map up from a unit, root first and excluding the unit, stopping on a cycle. */
+export function ancestorIdsFrom(
+  parents: ReadonlyMap<string, string | undefined>,
+  unitId: string,
+): string[] {
+  const result: string[] = [];
+  const visited = new Set([unitId]);
+  let parent = parents.get(unitId);
+  while (parent && !visited.has(parent)) {
+    visited.add(parent);
+    result.unshift(parent);
+    parent = parents.get(parent);
+  }
+  return result;
+}
+
+/** Adapts the org index and a people lookup into a ScopeContext for browser-side derivation. */
+export function scopeContextFromIndex(
+  index: OrgIndex,
+  people: ReadonlyMap<string, Pick<Stakeholder, 'clientId'>>,
+): ScopeContext {
+  return {
+    personUnit: (stakeholderId) => people.get(stakeholderId)?.clientId,
+    ancestorIds: (unitId) => ancestorsOf(unitId, index).map((unit) => unit.id),
+  };
 }
