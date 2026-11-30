@@ -67,6 +67,25 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return false;
 }
 
+/** Marks a derived field that must be removed from the stored document, for the writer to map to a delete. */
+export const REMOVE: unique symbol = Symbol('crmDerived.remove');
+
+/** Diffs derived values against the stored document so a recompute writes only what actually changed. */
+export function changedFields(
+  current: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(next)) {
+    if (value === undefined) {
+      if (current[key] !== undefined) changes[key] = REMOVE;
+    } else if (!sameValue(current[key], value)) {
+      changes[key] = value;
+    }
+  }
+  return changes;
+}
+
 /** Tells a trigger whether a write only touched derived fields, so it can skip and avoid looping. */
 export function isDerivedOnlyChange(
   collection: CrmCollection,

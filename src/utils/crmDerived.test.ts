@@ -3,6 +3,7 @@ import {
   actionDigestRow,
   actionEffects,
   ancestorIdsFrom,
+  changedFields,
   dayKeyOf,
   derivePersonActivity,
   digestDocId,
@@ -14,6 +15,7 @@ import {
   movedParent,
   movedUnit,
   needsSyncStamp,
+  REMOVE,
   touchpointDigestRow,
   touchpointEffects,
   isDerivedOnlyChange,
@@ -86,6 +88,22 @@ describe('isDerivedOnlyChange', () => {
   });
   it('is true for a write that changed nothing', () =>
     expect(isDerivedOnlyChange('engagements', person, { ...person })).toBe(true));
+});
+
+describe('changedFields', () => {
+  it('keeps only changed keys and marks keys that became undefined for removal', () => {
+    expect(changedFields({ a: 1, b: 2 }, { a: 1, b: undefined, c: 3 })).toEqual({
+      b: REMOVE,
+      c: 3,
+    });
+  });
+  it('ignores keys missing from next, and undefined keys that were already absent', () => {
+    expect(changedFields({ a: 1, keep: 'x' }, { a: 1, gone: undefined })).toEqual({});
+  });
+  it('compares values deeply', () => {
+    expect(changedFields({ ids: ['a', 'b'] }, { ids: ['a', 'b'] })).toEqual({});
+    expect(changedFields({ ids: ['a', 'b'] }, { ids: ['b', 'a'] })).toEqual({ ids: ['b', 'a'] });
+  });
 });
 
 describe('scope fields', () => {
