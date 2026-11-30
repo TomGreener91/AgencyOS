@@ -180,6 +180,18 @@ describe('handleTouchpointWritten', () => {
     expect((await read('actions/a1'))?.touchpointSubject).toBe('New');
     expect((await read('actions/a2'))?.touchpointSubject).toBe('Other');
   });
+
+  it('touchpoint with no date resolves without throwing', async () => {
+    const { date: _date, ...rest } = touchpoint({ id: 'e1', stakeholderIds: ['p1'] });
+    const undated = asStored<Engagement>(rest);
+    await seedTree();
+    await seed({ 'engagements/e1': rest });
+
+    await expect(handleTouchpointWritten('e1', undefined, undated)).resolves.toBeUndefined();
+    await expect(handleTouchpointWritten('e1', undated, undefined)).resolves.toBeUndefined();
+
+    expect((await db.collection('crmDigests').get()).empty).toBe(true);
+  });
 });
 
 describe('handleActionWritten', () => {
@@ -302,6 +314,19 @@ describe('handleUnitWritten', () => {
 
     expect(await jobs()).toEqual([queuedJob('restampUnit', 'water')]);
     expect(((await read('clients/water'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
+  });
+
+  it('unit move delivered twice with one eventId leaves one restampUnit job', async () => {
+    const after = { id: 'water', name: 'Water', parentId: 'group', syncAt: later };
+    const before = asStored<Client>({ ...after, parentId: 'uk', syncAt: earlier });
+    await seed({ 'clients/water': after });
+
+    await handleUnitWritten('water', before, asStored<Client>(after), 'event-1');
+    await handleUnitWritten('water', before, asStored<Client>(after), 'event-1');
+
+    const queued = await db.collection('crmJobs').get();
+    expect(queued.docs.map((doc) => doc.id)).toEqual(['restampUnit_water_event-1']);
+    expect(queued.docs[0]?.data()).toEqual(queuedJob('restampUnit', 'water'));
   });
 });
 

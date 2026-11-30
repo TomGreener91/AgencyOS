@@ -303,6 +303,16 @@ describe('touchpointEffects', () => {
   it('removes the day on a delete', () => {
     expect(touchpointEffects(touchpoint(), undefined).digest).toEqual({ removeDay: '2026-11-01' });
   });
+  it('gives no upsert day when the after side has no date', () => {
+    const digest = touchpointEffects(touchpoint(), touchpoint({ date: undefined })).digest;
+    expect(digest.upsertDay).toBeUndefined();
+    expect(digest).toEqual({ removeDay: '2026-11-01' });
+  });
+  it('gives no remove day when the before side has no date', () => {
+    const digest = touchpointEffects(touchpoint({ date: undefined }), touchpoint()).digest;
+    expect(digest.removeDay).toBeUndefined();
+    expect(digest).toEqual({ upsertDay: '2026-11-01' });
+  });
 });
 
 describe('actionEffects', () => {
@@ -317,6 +327,16 @@ describe('actionEffects', () => {
   });
   it('ignores a missing touchpoint link', () => {
     expect(actionEffects(undefined, action()).touchpointIds).toEqual([]);
+  });
+  it('gives no upsert day when the after side has no due date', () => {
+    const digest = actionEffects(action(), action({ dueDate: undefined })).digest;
+    expect(digest.upsertDay).toBeUndefined();
+    expect(digest).toEqual({ removeDay: '2026-11-05' });
+  });
+  it('gives no remove day when the before side has no due date', () => {
+    const digest = actionEffects(action({ dueDate: undefined }), action()).digest;
+    expect(digest.removeDay).toBeUndefined();
+    expect(digest).toEqual({ upsertDay: '2026-11-05' });
   });
 });
 

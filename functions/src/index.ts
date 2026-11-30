@@ -57,12 +57,12 @@ export const onLevelHistoryWritten = onDocumentWritten(triggerOn('levelHistory/{
 
 /** Stamps a missed syncAt on a person and queues a restamp when they change unit. */
 export const onStakeholderWritten = onDocumentWritten(triggerOn('stakeholders/{id}'), (event) =>
-  handleStakeholderWritten(event.params.id, ...states<Stakeholder>(event.data)),
+  handleStakeholderWritten(event.params.id, ...states<Stakeholder>(event.data), event.id),
 );
 
 /** Stamps a missed syncAt on a unit and queues a restamp when it is re-parented. */
 export const onUnitWritten = onDocumentWritten(triggerOn('clients/{id}'), (event) =>
-  handleUnitWritten(event.params.id, ...states<Client>(event.data)),
+  handleUnitWritten(event.params.id, ...states<Client>(event.data), event.id),
 );
 
 /** Stamps a missed syncAt on a project and recomputes influenced when its inputs change. */
@@ -79,5 +79,6 @@ export const onQuoteVersionWritten = onDocumentWritten(
 /** Queues a first-meeting recompute when a touchpoint type's meeting flag flips. */
 export const onTouchpointTypeWritten = onDocumentWritten(
   triggerOn('configurations/master/touchpointTypes/{typeId}'),
-  (event) => handleTouchpointTypeWritten(event.params.typeId, ...states<ConfigItem>(event.data)),
+  (event) =>
+    handleTouchpointTypeWritten(event.params.typeId, ...states<ConfigItem>(event.data), event.id),
 );

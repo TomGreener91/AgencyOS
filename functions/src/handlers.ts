@@ -9,7 +9,6 @@ import type {
 import type { ConfigItem } from '@/types/config';
 import {
   actionEffects,
-  dayKeyOf,
   digestMove,
   influenceInputsChanged,
   isDerivedOnlyChange,
@@ -17,6 +16,7 @@ import {
   movedParent,
   movedUnit,
   needsSyncStamp,
+  optionalDayKeyOf,
   touchpointEffects,
   type ReferenceCollection,
 } from '@/utils/crmDerived';
@@ -32,10 +32,7 @@ import {
   refreshActionSubjects,
   syncDigestRow,
 } from './recompute';
-import { stampSync } from './writes';
-
-const dayOf = (value?: string): string | undefined =>
-  typeof value === 'string' && value ? dayKeyOf(value) : undefined;
+import { createIfAbsent, stampSync } from './writes';
 
 // The stamp fires another event, which isDerivedOnlyChange then skips.
 const stampIfMissed = async (
@@ -49,7 +46,7 @@ const stampIfMissed = async (
   }
 };
 
-const queueJob = async (kind: CrmJobKind, subjectId: string): Promise<void> => {
+const queueJob = async (kind: CrmJobKind, subjectId: string, eventId?: string): Promise<void> => {
   const now = new Date().toISOString();
   const job: Omit<CrmJob, 'id'> = {
     kind,
@@ -62,7 +59,10 @@ const queueJob = async (kind: CrmJobKind, subjectId: string): Promise<void> => {
     createdAt: now,
     updatedAt: now,
   };
-  await db.collection('crmJobs').add(job);
+  const jobs = db.collection('crmJobs');
+  // A re-delivered event carries the same id, so it maps to the job it already queued.
+  if (eventId) await createIfAbsent(jobs.doc(`${kind}_${subjectId}_${eventId}`), job);
+  else await jobs.add(job);
 };
 
 /** Recomputes a touchpoint's scope, its people, units and their projects, its actions and digest. */
@@ -103,7 +103,7 @@ export async function handleLevelHistoryWritten(
   before?: LevelHistoryEntry,
   after?: LevelHistoryEntry,
 ): Promise<void> {
-  const move = digestMove(dayOf(before?.changedAt), dayOf(after?.changedAt));
+  const move = digestMove(optionalDayKeyOf(before?.changedAt), optionalDayKeyOf(after?.changedAt));
   await syncDigestRow('levelHistory', id, move);
 }
 
@@ -112,9 +112,10 @@ export async function handleStakeholderWritten(
   id: string,
   before?: Stakeholder,
   after?: Stakeholder,
+  eventId?: string,
 ): Promise<void> {
   await stampIfMissed('stakeholders', id, before, after);
-  if (movedUnit(before, after)) await queueJob('restampPerson', id);
+  if (movedUnit(before, after)) await queueJob('restampPerson', id, eventId);
 }
 
 /** Stamps a unit's missed syncAt and queues a restamp of the records under it when it moves. */
@@ -122,9 +123,10 @@ export async function handleUnitWritten(
   id: string,
   before?: Client,
   after?: Client,
+  eventId?: string,
 ): Promise<void> {
   await stampIfMissed('clients', id, before, after);
-  if (movedParent(before, after)) await queueJob('restampUnit', id);
+  if (movedParent(before, after)) await queueJob('restampUnit', id, eventId);
 }
 
 /** Stamps a project's missed syncAt and recomputes influenced when its people or date change. */
@@ -147,6 +149,7 @@ export async function handleTouchpointTypeWritten(
   typeId: string,
   before?: ConfigItem,
   after?: ConfigItem,
+  eventId?: string,
 ): Promise<void> {
-  if (meetingFlagChanged(before, after)) await queueJob('meetingType', typeId);
+  if (meetingFlagChanged(before, after)) await queueJob('meetingType', typeId, eventId);
 }

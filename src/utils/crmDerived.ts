@@ -209,6 +209,11 @@ export function dayKeyOf(value: string): string {
   return value.slice(0, 10);
 }
 
+/** Gives a record's digest day, or none when its date is missing, so a malformed record never throws. */
+export function optionalDayKeyOf(value?: string): string | undefined {
+  return typeof value === 'string' && value ? dayKeyOf(value) : undefined;
+}
+
 /** Which day-keyed digest document a row is written to and which it must leave. */
 export type DigestMove = { upsertDay?: string; removeDay?: string };
 
@@ -234,10 +239,7 @@ export function touchpointEffects(
     personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
     unitIds: nonEmptySorted(beforeUnits, afterUnitIds),
     subjectChanged: !!before && !!after && before.subject !== after.subject,
-    digest: digestMove(
-      before ? dayKeyOf(before.date) : undefined,
-      after ? dayKeyOf(after.date) : undefined,
-    ),
+    digest: digestMove(optionalDayKeyOf(before?.date), optionalDayKeyOf(after?.date)),
   };
 }
 
@@ -249,10 +251,7 @@ export function actionEffects(
   return {
     personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
     touchpointIds: nonEmptySorted([before?.touchpointId, after?.touchpointId]),
-    digest: digestMove(
-      before ? dayKeyOf(before.dueDate) : undefined,
-      after ? dayKeyOf(after.dueDate) : undefined,
-    ),
+    digest: digestMove(optionalDayKeyOf(before?.dueDate), optionalDayKeyOf(after?.dueDate)),
   };
 }
 
