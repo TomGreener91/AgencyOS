@@ -1,19 +1,16 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, type Ref } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
-import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useStaffStore } from '@/stores/staff.store';
-import type { ConfigItem } from '@/types';
 import { countsByUnit } from '@/utils/orgRollups';
 import { resolveInherited } from '@/utils/orgTree';
 
 /**
- * Resolves the display labels for an organisation header: tags, inherited context and owners.
+ * Resolves the display labels for an organisation header: inherited context and owners.
  */
 export const useOrganisationHeader = (clientId: Ref<string>) => {
-  const configLists = useConfigListsStore();
   const configStore = useConfigStore();
   const staffStore = useStaffStore();
   const { orgIndex } = storeToRefs(useCrmStore());
@@ -27,13 +24,6 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
   });
 
   const unit = computed(() => orgIndex.value.byId.get(clientId.value));
-
-  const tags = computed<ConfigItem[]>(() => {
-    const lookup = configLists.lookup('tags');
-    return (unit.value?.tagIds ?? [])
-      .map((id) => lookup.get(id))
-      .filter((t): t is ConfigItem => Boolean(t && !t.archived));
-  });
 
   const contextParts = computed(() => {
     const describe = (field: 'sectorId' | 'regionId', name?: string): string | null => {
@@ -63,5 +53,5 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
    */
   const countsFor = (id: string) => counts.value.get(id) ?? { people: 0, openPipeline: 0 };
 
-  return { tags, contextParts, ownerNames, countsFor };
+  return { contextParts, ownerNames, countsFor };
 };

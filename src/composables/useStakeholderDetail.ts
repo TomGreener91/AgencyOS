@@ -1,10 +1,12 @@
 import { storeToRefs } from 'pinia';
 import { computed, type Ref } from 'vue';
+import { useTagContext } from '@/composables/useTagContext';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { ResourceLink, Stakeholder } from '@/types';
 import { connectionsFor } from '@/utils/connections';
 import { ancestorsOf, pathOf } from '@/utils/orgTree';
+import { inheritedAlertSources } from '@/utils/tags';
 
 /**
  * Drives the person profile: the record, its unit context, alerts, connections and inline edits.
@@ -13,6 +15,7 @@ export const useStakeholderDetail = (id: Ref<string>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const { stakeholders, stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const tagContext = useTagContext();
 
   const stakeholder = computed(() => stakeholderLookup.value.get(id.value));
   const unit = computed(() =>
@@ -26,15 +29,21 @@ export const useStakeholderDetail = (id: Ref<string>) => {
       authStore.hasAccess('crm', 'manage_contacts') || authStore.hasAccess('crm', 'edit_client'),
   );
 
-  const alertTagIds = computed(() => {
+  // Alert tags on the person's organisation chain show beside their own tags, keyed to the
+  // nearest unit that carries them, so a risk on the organisation is never hidden on the profile.
+  const inheritedAlertTags = computed<Record<string, string>>(() => {
     const person = stakeholder.value;
-    if (!person) return [];
+    if (!person) return {};
     const chain = [
       ...ancestorsOf(person.clientId, orgIndex.value),
       ...(unit.value ? [unit.value] : []),
     ];
-    return [...person.tagIds, ...chain.flatMap((u) => u.tagIds ?? [])];
+    return inheritedAlertSources(chain, person.tagIds, tagContext.value);
   });
+  const headerTagIds = computed(() => [
+    ...(stakeholder.value?.tagIds ?? []),
+    ...Object.keys(inheritedAlertTags.value),
+  ]);
 
   const connections = computed(() => connectionsFor(id.value, stakeholders.value));
 
@@ -67,7 +76,8 @@ export const useStakeholderDetail = (id: Ref<string>) => {
     unit,
     unitPath,
     canEdit,
-    alertTagIds,
+    headerTagIds,
+    inheritedAlertTags,
     connections,
     savePlaybook,
     saveConnections,

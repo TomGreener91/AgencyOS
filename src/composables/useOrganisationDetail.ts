@@ -1,14 +1,11 @@
 import { storeToRefs } from 'pinia';
 import { computed, ref, type Ref } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
+import { useTagContext } from '@/composables/useTagContext';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Project, ResourceLink, LevelKind } from '@/types';
-import {
-  formatDateRangeLabel,
-  resolveDateRange,
-  type DateRangeValue,
-} from '@/utils/date';
+import { formatDateRangeLabel, resolveDateRange, type DateRangeValue } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
   ancestorsOf,
@@ -17,6 +14,7 @@ import {
   resolveRelationship,
 } from '@/utils/orgTree';
 import { calculateApprovedProjectBudget } from '@/utils/project';
+import { inheritedAlertSources } from '@/utils/tags';
 
 /**
  * Drives the organisation page: the unit, its ancestors and children, roll-ups, projects and alerts.
@@ -26,6 +24,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const authStore = useAuthStore();
   const { orgIndex, projects, quotes } = storeToRefs(crmStore);
   const rollupData = useCrmRollupData();
+  const tagContext = useTagContext();
 
   const includeDescendants = ref(true);
   const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
@@ -57,9 +56,14 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
       : null,
   );
 
-  const alertTagIds = computed(() =>
-    [...ancestors.value, ...(unit.value ? [unit.value] : [])].flatMap((u) => u.tagIds ?? []),
+  // Alert tags on parent organisations show beside the unit's own tags, keyed to the nearest parent.
+  const inheritedAlertTags = computed(() =>
+    inheritedAlertSources(ancestors.value, unit.value?.tagIds ?? [], tagContext.value),
   );
+  const headerTagIds = computed(() => [
+    ...(unit.value?.tagIds ?? []),
+    ...Object.keys(inheritedAlertTags.value),
+  ]);
 
   const inherited = (field: 'sectorId' | 'regionId') =>
     resolveInherited(clientId.value, field, orgIndex.value);
@@ -107,7 +111,8 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     dateRange,
     periodLabel,
     rollup,
-    alertTagIds,
+    headerTagIds,
+    inheritedAlertTags,
     scopeIds,
     canEdit,
     inherited,

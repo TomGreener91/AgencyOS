@@ -23,93 +23,97 @@
         </RouterLink>
       </div>
 
-      <div
-        class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center"
-      >
-        <div class="flex min-w-0 items-start gap-4">
-          <div
-            class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-xl font-bold text-purple-700"
-            aria-hidden="true"
-          >
-            {{ initials }}
-          </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h1>{{ stakeholder.fullName }}</h1>
-              <button
-                v-if="canEdit"
-                type="button"
-                class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
-                :aria-pressed="stakeholder.isMainContact"
-                :aria-label="
-                  stakeholder.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
-                "
-                :title="stakeholder.isMainContact ? 'Main contact' : 'Mark as main contact'"
-                @click="toggleMainContact"
-              >
-                <Star
-                  class="motion-icon-wiggle h-5 w-5"
-                  :class="
-                    stakeholder.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+      <div class="@container rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-col justify-between gap-6 @3xl:flex-row @3xl:items-center">
+          <div class="flex min-w-0 items-start gap-4">
+            <div
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-xl font-bold text-purple-700"
+              aria-hidden="true"
+            >
+              {{ initials }}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h1 class="min-w-0">{{ stakeholder.fullName }}</h1>
+                <button
+                  v-if="canEdit"
+                  type="button"
+                  class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
+                  :aria-pressed="stakeholder.isMainContact"
+                  :aria-label="
+                    stakeholder.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
                   "
-                  aria-hidden="true"
+                  :title="stakeholder.isMainContact ? 'Main contact' : 'Mark as main contact'"
+                  @click="toggleMainContact"
+                >
+                  <Star
+                    class="motion-icon-wiggle h-5 w-5"
+                    :class="
+                      stakeholder.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                    "
+                    aria-hidden="true"
+                  />
+                </button>
+                <AppTagIcons
+                  class="shrink-0"
+                  :tag-ids="headerTagIds"
+                  :inherited-from="inheritedAlertTags"
+                  size="md"
                 />
-              </button>
-            </div>
-            <div class="mt-2 flex flex-wrap items-center gap-2.5">
-              <span class="text-sm font-medium text-slate-600">{{
-                [stakeholder.jobTitle, unitPath].filter(Boolean).join(' • ')
-              }}</span>
-              <LevelDots kind="relationship" :value="stakeholder.relationshipLevel" show-name />
-              <LevelDots kind="importance" :value="stakeholder.importanceLevel" show-name />
-              <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
-              <span
-                v-if="stakeholder.lastTouchpointAt"
-                class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
-              >
-                <Clock class="h-3 w-3" aria-hidden="true" />
-                <span>Last touched: {{ formatDate(stakeholder.lastTouchpointAt) }}</span>
-              </span>
-              <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
+              </div>
+              <div class="mt-2 flex flex-wrap items-center gap-2.5">
+                <span class="text-sm font-medium text-slate-600">{{
+                  [stakeholder.jobTitle, unitPath].filter(Boolean).join(' • ')
+                }}</span>
+                <LevelDots kind="relationship" :value="stakeholder.relationshipLevel" show-name />
+                <LevelDots kind="importance" :value="stakeholder.importanceLevel" show-name />
+                <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
+                <span
+                  v-if="stakeholder.lastTouchpointAt"
+                  class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
+                >
+                  <Clock class="h-3 w-3" aria-hidden="true" />
+                  <span>Last touched: {{ formatDate(stakeholder.lastTouchpointAt) }}</span>
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
-            <Edit2 class="h-4 w-4" aria-hidden="true" />
-            <span>Edit Details</span>
-          </button>
-          <CrmArchiveButton
-            v-if="canEdit"
-            compact
-            :archived="Boolean(stakeholder.archived)"
-            :name="stakeholder.fullName"
-            noun="person"
-            archive-note="They are hidden from lists, pickers and reminders; their touchpoints and history are kept."
-            @toggle="toggleArchived"
-          />
-          <button
-            v-if="canLog"
-            type="button"
-            class="btn-primary group"
-            @click="
-              touchpointLog.open({
-                stakeholderIds: [stakeholder.id],
-                clientId: stakeholder.clientId,
-              })
-            "
-          >
-            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-            <span>Log Touchpoint</span>
-          </button>
+          <div class="flex shrink-0 flex-wrap items-center gap-3">
+            <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
+              <Edit2 class="h-4 w-4" aria-hidden="true" />
+              <span>Edit Details</span>
+            </button>
+            <CrmArchiveButton
+              v-if="canEdit"
+              compact
+              :archived="Boolean(stakeholder.archived)"
+              :name="stakeholder.fullName"
+              noun="person"
+              archive-note="They are hidden from lists, pickers and reminders; their touchpoints and history are kept."
+              @toggle="toggleArchived"
+            />
+            <button
+              v-if="canLog"
+              type="button"
+              class="btn-primary group"
+              @click="
+                touchpointLog.open({
+                  stakeholderIds: [stakeholder.id],
+                  clientId: stakeholder.clientId,
+                })
+              "
+            >
+              <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+              <span>Log Touchpoint</span>
+            </button>
+          </div>
         </div>
       </div>
     </template>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
-        <AppTagAlerts :tag-ids="alertTagIds" />
         <LevelsCard
           subject-type="stakeholder"
           :subject-id="stakeholder.id"
@@ -206,23 +210,19 @@
   import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import LevelsCard from '@/components/crm/levels/LevelsCard.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
-  import AppTagAlerts from '@/components/shared/tags/AppTagAlerts.vue';
-  import AppTagChip from '@/components/shared/tags/AppTagChip.vue';
+  import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import { useStakeholderDetail } from '@/composables/useStakeholderDetail';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import type { ConfigItem } from '@/types';
   import { formatDate } from '@/utils/format';
 
   const props = defineProps<{ stakeholderId: string }>();
 
   const crmStore = useCrmStore();
-  const configLists = useConfigListsStore();
   const editOpen = ref(false);
   const personProjects = computed(() =>
     crmStore.projects.filter((p) => p.stakeholderIds?.includes(props.stakeholderId)),
@@ -238,7 +238,8 @@
     stakeholder,
     unitPath,
     canEdit,
-    alertTagIds,
+    headerTagIds,
+    inheritedAlertTags,
     savePlaybook,
     saveLinks,
     toggleMainContact,
@@ -259,13 +260,6 @@
       .filter((e) => e.stakeholderIds?.includes(props.stakeholderId))
       .sort((a, b) => b.date.localeCompare(a.date)),
   );
-  const tags = computed<ConfigItem[]>(() => {
-    const lookup = configLists.lookup('tags');
-    return (stakeholder.value?.tagIds ?? [])
-      .map((tagId) => lookup.get(tagId))
-      .filter((t): t is ConfigItem => Boolean(t && !t.archived));
-  });
-
   onMounted(() => {
     void crmStore.ensureLoaded();
   });

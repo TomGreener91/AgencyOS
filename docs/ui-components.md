@@ -57,7 +57,7 @@ Shared colour tokens live in `src/components/shared/ui/uiColors.ts` (`UiColor`, 
 - **`AppShell.vue`**: Persistent sidebar + mobile top bar + scrollable `<main>` viewport (`IS_SCROLLED_KEY` provided for sticky headers).
 - **`AppPageLayout.vue`**: Page container with a full-bleed sticky `#header` slot (`backdrop-blur-sm` + scroll border) and `max-w-7xl` padded content area.
 - **`AppSidebar.vue`**: Primary navigation and quick actions.
-- **`AppTagPicker.vue`**, **`AppTagChip.vue`**, **`AppTagIcons.vue`**, **`AppTagAlerts.vue`**: Tag selection, chips, compact icon badges, and danger/warning/info tag alert banners.
+- **`AppTagPicker.vue`**, **`AppTagChip.vue`**, **`AppTagIcons.vue`**, **`AppTagAlerts.vue`**: Tag selection, chips, compact icon badges, and danger/warning/info tag alert banners. `AppTagIcons` is also used beside the name on person and organisation pages: its hover text carries the tag's alert message (or description), and `inheritedFrom` (tag id → unit name) labels alert tags inherited from a parent organisation.
 
 ---
 

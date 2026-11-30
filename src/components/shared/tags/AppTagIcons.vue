@@ -9,7 +9,7 @@
         UI_COLOR_MAP[tag.color ?? 'gray'].bg,
         UI_COLOR_MAP[tag.color ?? 'gray'].text,
       ]"
-      :title="tag.name"
+      :title="tagHoverText(tag, inheritedFrom?.[tag.id])"
       tabindex="0"
     >
       <component
@@ -18,7 +18,7 @@
         :class="iconClass"
         aria-hidden="true"
       />
-      <span class="sr-only">{{ tag.name }}</span>
+      <span class="sr-only">{{ tagHoverText(tag, inheritedFrom?.[tag.id]) }}</span>
     </li>
   </ul>
 </template>
@@ -29,11 +29,17 @@
   import { useTagContext } from '@/composables/useTagContext';
   import { getIcon } from '@/constants/icons';
   import type { ConfigItem } from '@/types/config';
-  import { visibleTagIds } from '@/utils/tags';
+  import { tagHoverText, visibleTagIds } from '@/utils/tags';
 
-  const props = withDefaults(defineProps<{ tagIds: string[]; size?: 'sm' | 'md' }>(), {
-    size: 'sm',
-  });
+  const props = withDefaults(
+    defineProps<{
+      tagIds: string[];
+      size?: 'sm' | 'md';
+      /** Tag id -> name of the unit it is inherited from, shown in the hover text. */
+      inheritedFrom?: Record<string, string>;
+    }>(),
+    { size: 'sm', inheritedFrom: undefined },
+  );
 
   const ctx = useTagContext();
 

@@ -4,6 +4,8 @@ import {
   collectTagAlerts,
   visibleTagIds,
   hasDangerAlert,
+  inheritedAlertSources,
+  tagHoverText,
   tagsApplicableTo,
   toggleTag,
   type TagContext,
@@ -88,5 +90,35 @@ describe('collectTagAlerts', () => {
   it('detects danger alerts', () => {
     expect(hasDangerAlert(collectTagAlerts(['nogo'], ctx))).toBe(true);
     expect(hasDangerAlert(collectTagAlerts(['restricted'], ctx))).toBe(false);
+  });
+});
+
+describe('inheritedAlertSources', () => {
+  const chain = [
+    { name: 'Group', tagIds: ['restricted', 'key'] },
+    { name: 'Division', tagIds: ['restricted', 'nogo'] },
+  ];
+  it('keeps alert tags only, naming the nearest unit that carries each', () =>
+    expect(inheritedAlertSources(chain, [], ctx)).toEqual({
+      restricted: 'Division',
+      nogo: 'Division',
+    }));
+  it('skips tags the subject already has', () =>
+    expect(inheritedAlertSources(chain, ['nogo'], ctx)).toEqual({ restricted: 'Division' }));
+});
+
+describe('tagHoverText', () => {
+  const tag = (id: string): ConfigItem => ctx.tags.get(id) as ConfigItem;
+  it('adds the alert message to the name', () =>
+    expect(tagHoverText(tag('restricted'))).toBe('Restricted: Approval needed'));
+  it('names where an inherited tag comes from', () =>
+    expect(tagHoverText(tag('restricted'), 'Acme')).toBe(
+      'Restricted (from Acme): Approval needed',
+    ));
+  it('falls back to the description, then the name alone', () => {
+    expect(tagHoverText({ ...tag('key'), description: 'Senior sponsor' })).toBe(
+      'Key relationship: Senior sponsor',
+    );
+    expect(tagHoverText(tag('nogo'))).toBe('No-go');
   });
 });

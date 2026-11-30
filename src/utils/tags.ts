@@ -89,3 +89,35 @@ export const collectTagAlerts = (tagIds: string[], ctx: TagContext): TagAlert[] 
  */
 export const hasDangerAlert = (alerts: TagAlert[]): boolean =>
   alerts.some((alert) => alert.level === 'danger');
+
+/**
+ * Maps alert tags on enclosing units (outermost first) to the nearest unit's name, so inherited risks stay visible.
+ */
+export const inheritedAlertSources = (
+  units: { name: string; tagIds?: string[] }[],
+  ownTagIds: string[],
+  ctx: TagContext,
+): Record<string, string> => {
+  const own = new Set(ownTagIds);
+  const sources: Record<string, string> = {};
+  for (const unit of units) {
+    for (const { tagId } of collectTagAlerts(unit.tagIds ?? [], ctx)) {
+      if (!own.has(tagId)) sources[tagId] = unit.name;
+    }
+  }
+  return sources;
+};
+
+/**
+ * Builds a tag icon's hover text so icon-only tags still carry their alert message or description.
+ */
+export const tagHoverText = (tag: ConfigItem, inheritedFrom?: string): string => {
+  const level = readAttr<TagAlertLevel>(tag, CONFIG_LISTS.tags, 'alertLevel') ?? 'none';
+  const alertMessage =
+    level === 'none'
+      ? undefined
+      : readAttr<string | undefined>(tag, CONFIG_LISTS.tags, 'alertMessage')?.trim();
+  const detail = alertMessage || tag.description?.trim();
+  const label = inheritedFrom ? `${tag.name} (from ${inheritedFrom})` : tag.name;
+  return detail && detail !== tag.name ? `${label}: ${detail}` : label;
+};

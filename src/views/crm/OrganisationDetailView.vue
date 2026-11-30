@@ -24,10 +24,8 @@
         <CrmBreadcrumbs v-if="ancestors.length > 1" :client-id="unit.id" :include-unit="false" />
       </div>
 
-      <div class="@container">
-        <div
-          class="flex flex-col justify-between gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm @6xl:flex-row @6xl:items-center"
-        >
+      <div class="@container rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-col justify-between gap-6 @4xl:flex-row @4xl:items-center">
           <div class="flex min-w-0 items-start gap-4">
             <div
               class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
@@ -41,7 +39,15 @@
               <component :is="getIcon(unit.parentId ? 'building' : 'building-2')" class="h-8 w-8" />
             </div>
             <div class="min-w-0">
-              <h1>{{ unit.name }}</h1>
+              <div class="flex items-center gap-2">
+                <h1 class="min-w-0">{{ unit.name }}</h1>
+                <AppTagIcons
+                  class="shrink-0"
+                  :tag-ids="headerTagIds"
+                  :inherited-from="inheritedAlertTags"
+                  size="md"
+                />
+              </div>
               <div class="mt-2 flex flex-wrap items-center gap-2.5">
                 <span class="text-sm font-medium text-slate-600">{{ contextLine }}</span>
                 <AppBadge
@@ -65,30 +71,11 @@
                   <Clock class="h-3 w-3" aria-hidden="true" />
                   <span>Last touched: {{ formatDate(rollup.lastTouchedAt) }}</span>
                 </span>
-                <AppTagChip v-for="tag in tags" :key="tag.id" :tag="tag" />
               </div>
             </div>
           </div>
 
           <div class="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
-            <AppDateRangePicker
-              :id="periodId"
-              v-model="dateRange"
-              aria-label="Period for activity figures"
-            />
-            <label
-              v-if="children.length"
-              :for="subUnitsId"
-              class="me-1 flex items-center gap-2 text-sm font-medium text-slate-700"
-            >
-              <input
-                :id="subUnitsId"
-                v-model="includeDescendants"
-                type="checkbox"
-                class="h-4 w-4 rounded border-slate-300"
-              />
-              Include sub-units
-            </label>
             <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
               <Edit2 class="h-4 w-4" aria-hidden="true" />
               <span>Edit Details</span>
@@ -122,12 +109,34 @@
             </button>
           </div>
         </div>
+
+        <div
+          class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4"
+        >
+          <AppDateRangePicker
+            :id="periodId"
+            v-model="dateRange"
+            aria-label="Period for activity figures"
+          />
+          <label
+            v-if="children.length"
+            :for="subUnitsId"
+            class="flex items-center gap-2 text-sm font-medium text-slate-700"
+          >
+            <input
+              :id="subUnitsId"
+              v-model="includeDescendants"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300"
+            />
+            Include sub-units
+          </label>
+        </div>
       </div>
     </template>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
-        <AppTagAlerts :tag-ids="alertTagIds" />
         <OrgRollupCards v-if="rollup" :rollup="rollup" :period-label="periodLabel" />
         <OrgProjectsCard
           :projects="projects"
@@ -258,14 +267,7 @@
 </template>
 
 <script setup lang="ts">
-  import {
-    ArrowLeft,
-    Clock,
-    Edit2,
-    MessageSquarePlus,
-    Plus,
-    UserPlus,
-  } from 'lucide-vue-next';
+  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Plus, UserPlus } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
@@ -283,8 +285,7 @@
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
-  import AppTagAlerts from '@/components/shared/tags/AppTagAlerts.vue';
-  import AppTagChip from '@/components/shared/tags/AppTagChip.vue';
+  import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
@@ -323,7 +324,8 @@
     dateRange,
     periodLabel,
     rollup,
-    alertTagIds,
+    headerTagIds,
+    inheritedAlertTags,
     scopeIds,
     canEdit,
     projects,
@@ -331,7 +333,7 @@
     toggleArchived,
     setLevel,
   } = useOrganisationDetail(clientId);
-  const { tags, contextParts, countsFor } = useOrganisationHeader(clientId);
+  const { contextParts, countsFor } = useOrganisationHeader(clientId);
   const { canCreateProject } = useProjectCreate();
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
