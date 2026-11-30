@@ -6,51 +6,47 @@
         description="Every logged touchpoint across people and organisations."
       >
         <template #actions>
-          <button
-            v-if="canLog"
-            type="button"
-            class="btn-primary group"
-            @click="touchpointLog.open()"
-          >
+          <AppButton v-if="canLog" variant="primary" class="group" @click="touchpointLog.open()">
             <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
             <span>Log Touchpoint</span>
-          </button>
+          </AppButton>
         </template>
       </AppPageHeader>
       <CrmTabs />
 
-      <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div class="mt-4 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
         <div class="flex flex-col gap-2 md:flex-row md:items-center">
           <label :for="`${id}-q`" class="relative block flex-1">
             <span class="sr-only">Search touchpoints</span>
             <Search
-              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
               :id="`${id}-q`"
               type="text"
               placeholder="Search subject or notes..."
-              class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+              class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
               :value="filters.q ?? ''"
               @input="setFilter('q', ($event.target as HTMLInputElement).value || undefined)"
             />
           </label>
-          <button
-            type="button"
-            class="btn-secondary group"
+          <AppButton
+            variant="secondary"
+            size="sm"
+            class="group"
             :aria-expanded="panelOpen"
             :aria-controls="`${id}-panel`"
             @click="panelOpen = !panelOpen"
           >
-            <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+            <SlidersHorizontal class="motion-icon-wiggle h-3.5 w-3.5" aria-hidden="true" />
             <span>Filters</span>
             <span
               v-if="chips.length"
-              class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+              class="rounded-full bg-blue-100 px-1.5 text-xs font-bold text-blue-800"
               >{{ chips.length }}</span
             >
-          </button>
+          </AppButton>
         </div>
         <div
           v-if="panelOpen"
@@ -164,7 +160,7 @@
                 <th scope="col" class="px-6 py-4 text-start">Subject / Notes</th>
                 <th scope="col" class="w-48 px-6 py-4 text-start">With</th>
                 <th scope="col" class="w-40 px-6 py-4 text-start">Internal Team</th>
-                <th v-if="canLog" scope="col" class="w-20 px-6 py-4 text-end">
+                <th scope="col" class="w-28 px-6 py-4 text-end">
                   <span class="sr-only">Actions</span>
                 </th>
               </tr>
@@ -175,7 +171,12 @@
                   No touchpoints found.
                 </td>
               </tr>
-              <tr v-for="eng in page.items" :key="eng.id" class="group hover:bg-slate-50">
+              <tr
+                v-for="eng in page.items"
+                :key="eng.id"
+                class="group cursor-pointer hover:bg-slate-50"
+                @click="touchpointLog.openView(eng.id)"
+              >
                 <td class="px-6 py-4 align-top whitespace-nowrap text-slate-700">
                   <div class="flex items-center gap-1.5">
                     <Calendar class="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
@@ -188,6 +189,7 @@
                     :to="{ name: 'client-detail', params: { clientId: eng.clientId } }"
                     class="crumb-link"
                     :title="pathOf(eng.clientId, orgIndex)"
+                    @click.stop
                   >
                     {{ orgIndex.byId.get(eng.clientId)?.name ?? 'Unknown' }}
                   </RouterLink>
@@ -199,18 +201,21 @@
                   <button
                     type="button"
                     class="crumb-link text-start font-bold text-slate-900"
-                    @click="touchpointLog.openView(eng.id)"
+                    @click.stop="touchpointLog.openView(eng.id)"
                   >
                     {{ eng.subject }}
                   </button>
                   <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
-                  <TouchpointActions class="mt-2" :touchpoint-id="eng.id" :can-complete="canLog" />
+                  <div class="mt-2" @click.stop>
+                    <TouchpointActions :touchpoint-id="eng.id" :can-complete="canLog" />
+                  </div>
                 </td>
                 <td class="px-6 py-4 align-top text-xs text-slate-700">
                   <template v-for="(person, i) in eng.stakeholderIds ?? []" :key="person">
                     <RouterLink
                       :to="{ name: 'crm-person', params: { stakeholderId: person } }"
                       class="crumb-link font-medium"
+                      @click.stop
                       >{{ stakeholderLookup.get(person)?.fullName ?? 'Unknown' }}</RouterLink><span
                       v-if="
                         i < (eng.stakeholderIds?.length ?? 0) - 1 ||
@@ -233,15 +238,28 @@
                     </span>
                   </div>
                 </td>
-                <td v-if="canLog" class="px-6 py-4 text-end align-top">
-                  <button
-                    type="button"
-                    class="btn-ghost p-1.5"
-                    :aria-label="`Edit ${eng.subject}`"
-                    @click="touchpointLog.openEdit(eng.id)"
-                  >
-                    <Edit2 class="h-4 w-4" aria-hidden="true" />
-                  </button>
+                <td class="px-6 py-4 text-end align-top">
+                  <div class="flex items-center justify-end gap-1">
+                    <AppButton
+                      variant="ghost"
+                      size="sm"
+                      :aria-label="`Open ${eng.subject}`"
+                      @click.stop="touchpointLog.openView(eng.id)"
+                    >
+                      <Eye class="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Open</span>
+                    </AppButton>
+                    <button
+                      v-if="canLog"
+                      type="button"
+                      class="btn-ghost min-h-[32px] p-1.5"
+                      :aria-label="`Edit ${eng.subject}`"
+                      title="Edit touchpoint"
+                      @click.stop="touchpointLog.openEdit(eng.id)"
+                    >
+                      <Edit2 class="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -254,7 +272,14 @@
 </template>
 
 <script setup lang="ts">
-  import { Calendar, Edit2, MessageSquarePlus, Search, SlidersHorizontal } from 'lucide-vue-next';
+  import {
+    Calendar,
+    Edit2,
+    Eye,
+    MessageSquarePlus,
+    Search,
+    SlidersHorizontal,
+  } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import { RouterLink } from 'vue-router';
@@ -264,6 +289,7 @@
   import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';

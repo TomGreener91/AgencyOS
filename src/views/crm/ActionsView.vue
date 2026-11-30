@@ -6,15 +6,15 @@
         description="Follow-ups agreed in touchpoints, and anything else someone has committed to."
       >
         <template #actions>
-          <button v-if="canEdit" type="button" class="btn-primary group" @click="openForm()">
+          <AppButton v-if="canEdit" variant="primary" class="group" @click="openForm()">
             <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
             <span>New Action</span>
-          </button>
+          </AppButton>
         </template>
       </AppPageHeader>
       <CrmTabs />
 
-      <div class="mt-4 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div class="mt-4 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
         <div class="flex flex-wrap items-center gap-2">
           <AppSegmented
             label="Whose actions"
@@ -28,14 +28,14 @@
           <label :for="`${id}-q`" class="relative block min-w-48 flex-1">
             <span class="sr-only">Search actions</span>
             <Search
-              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
             <input
               :id="`${id}-q`"
               type="text"
               placeholder="Search actions, touchpoints, people..."
-              class="input-base border-none bg-transparent py-2 ps-9 pe-3 focus:bg-slate-50"
+              class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
               :value="filters.q ?? ''"
               @input="setFilter('q', ($event.target as HTMLInputElement).value || undefined)"
             />
@@ -46,21 +46,22 @@
             :options="STATUS_OPTIONS"
             @update:model-value="(v) => setFilter('status', v)"
           />
-          <button
-            type="button"
-            class="btn-secondary group"
+          <AppButton
+            variant="secondary"
+            size="sm"
+            class="group"
             :aria-expanded="panelOpen"
             :aria-controls="`${id}-panel`"
             @click="panelOpen = !panelOpen"
           >
-            <SlidersHorizontal class="motion-icon-wiggle h-4 w-4" aria-hidden="true" />
+            <SlidersHorizontal class="motion-icon-wiggle h-3.5 w-3.5" aria-hidden="true" />
             <span>Filters</span>
             <span
               v-if="chips.length"
-              class="rounded-full bg-blue-100 px-2 text-xs font-bold text-blue-800"
+              class="rounded-full bg-blue-100 px-1.5 text-xs font-bold text-blue-800"
               >{{ chips.length }}</span
             >
-          </button>
+          </AppButton>
         </div>
         <div
           v-if="panelOpen"
@@ -161,6 +162,7 @@
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
