@@ -7,15 +7,9 @@ import { seedEmptyEmulator } from '@/services/devSeed.service';
 import type { PageAccess, Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
+import { isAdminStaff, legacyPermissionId } from '@/utils/permissions';
 
 const DEV_BOOTSTRAP_ADMIN_EMAIL = 'thomas.greener1991@gmail.com';
-
-const getLegacyPermissionId = (user: Staff): string | undefined => {
-  if ('permissionId' in user && typeof user.permissionId === 'string') {
-    return user.permissionId;
-  }
-  return undefined;
-};
 
 /**
  * Manages authenticated staff session state, RBAC permission merging, and Auth lifecycle sync.
@@ -31,19 +25,13 @@ export const useAuthStore = defineStore('auth', () => {
   let authReadyPromise: Promise<void> | null = null;
   let resolveAuthReady: (() => void) | null = null;
 
-  const isAdmin = computed<boolean>(() => {
-    const user = currentUser.value;
-    if (!user) return false;
-    return Boolean(
-      user.permissionIds?.includes('perm_admin') || getLegacyPermissionId(user) === 'perm_admin',
-    );
-  });
+  const isAdmin = computed<boolean>(() => isAdminStaff(currentUser.value));
 
   const userRole = computed<Permission | null>(() => {
     const user = currentUser.value;
     if (!user) return null;
 
-    const legacyId = getLegacyPermissionId(user);
+    const legacyId = legacyPermissionId(user);
     const assignedIds =
       user.permissionIds && user.permissionIds.length > 0
         ? user.permissionIds
