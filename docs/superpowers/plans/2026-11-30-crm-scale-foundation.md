@@ -15,17 +15,8 @@ Phases 3–6 (direct queries, list callables, Insights on digests, clean-up) get
 ## Global Constraints
 
 - Commit as the repo's configured git user. No `Co-authored-by` lines, AI attribution or session links. Use conventional prefixes (`feat:`, `fix:`, `docs:`, `test:`, `build:`), a lowercase subject, and body lines under 100 characters.
-- Never stage the user's uncommitted work:
-  - `src/components/crm/actions/ActionListItem.vue`
-  - `src/views/ProjectDetailView.vue`
-  - `src/views/crm/ActionsView.vue`
-  - `src/views/crm/TouchpointsView.vue`
-  - `src/components/shared/ui/AppDetailHeader.vue`
-  - `src/components/shared/ui/AppEmptyState.vue`
-
-  Always `git add` explicit paths.
-
-- These files also hold uncommitted changes from earlier in this branch: `StakeholderDetailView.vue`, `OrganisationDetailView.vue`, `TouchpointTimeline.vue`, `LevelsCard.vue`, `OrgProjectsCard.vue` and `usePagination.ts`. Commit them in their own `feat:` commit before Task 1, with the user's go-ahead.
+- Never stage or edit the user's uncommitted work-in-progress: `src/components/crm/actions/ActionListItem.vue` and `src/views/ProjectDetailView.vue`. Always `git add` explicit paths.
+- **Keep `docs/crm-data-reference.md` current.** A task that adds or changes a collection, stored field, field owner, index, query path, Function, job or cache updates that file in the same commit. The file describes the code as built, not the plan.
 - Emulators only. Never sign in to the live project and never print `.env` values. Emulator debug accounts are fine.
 - Executing this plan includes running the tests and type checks each task names: `npm test`, `npm run test:functions` and `npm run lint:types`.
 - AGENTS.md rules:
@@ -57,6 +48,42 @@ Phases 3–6 (direct queries, list callables, Insights on digests, clean-up) get
 ---
 
 ## Phase 1 — Foundation
+
+### Task 0: CRM data reference document
+
+**Files:**
+
+- Create: `docs/crm-data-reference.md`
+- Modify: `AGENTS.md` (one bullet under _Directory & Module Structure_ pointing to the new file), `README.md` (a link in the CRM section)
+
+**Interfaces:**
+
+- Produces: `docs/crm-data-reference.md`, which every later task updates. It is a reference for the user and for future agents, describing the code at this commit, not the planned design; the spec covers the plans. Its sections, in order:
+  1. **Overview:** the CRM's data at a glance, and a link to the spec for where it is heading.
+  2. **Collections:** one table row per collection, with:
+     - the Firestore path
+     - the TypeScript type and its file
+     - its purpose and key fields
+     - who writes it (service method)
+     - whether the CRM loads it whole
+
+     It covers `clients`, `stakeholders`, `projects`, `engagements`, `actions`, `levelHistory`, `projects/{projectId}/quotes/{quoteGroupId}/versions/{versionId}` and `configurations/master/{listKey}/{itemId}` (config lists and custom fields). Every other root collection the app uses (the `rootCollections` list in `clearDatabase` in `firebase.service.ts`) gets one line with its path and purpose.
+
+  3. **Field ownership:** each computed or denormalised field, who computes it, and where. Today that is `stakeholder.lastTouchpointAt` and `nextStepDueAt`, computed by `refreshActivity` in `utils/crmWrites.ts` and written by `commitCrmWriteSet`.
+  4. **How the CRM reads:** what `crm.store` loads and when (`refresh`, `ensureLoaded`, the 60-second staleness and `invalidate`), and which composables read which arrays.
+  5. **How the CRM writes:**
+     - `crm.service` planners feeding `commitCrmWriteSet` batches
+     - the `crmWriteOps` field allow-lists (`CLIENT_FIELDS`, `STAKEHOLDER_PROFILE_FIELDS`, `PROJECT_RELATIONSHIP_FIELDS`)
+     - level-history records
+  6. **Cloud Functions:** "None yet", above an empty table with the columns Name, Fires on, Does and File.
+  7. **Indexes:** "No `firestore.indexes.json` yet."
+  8. **Caching:** memory only, with Firestore persistence off.
+  9. **Keeping this current:** the Global Constraints rule above, in plain words.
+
+- [ ] **Step 1: Read the sources:** `src/types/index.ts`, `src/types/crm.ts`, `src/types/config.ts`, `src/services/firebase.service.ts`, `src/services/crm.service.ts`, `src/services/crmWriteOps.ts`, `src/utils/crmWrites.ts` and `src/stores/crm.store.ts`.
+- [ ] **Step 2: Write the document and the two pointers.**
+- [ ] **Step 3: Verify.** Grep each service method and constant the document names in `src/services/` and `src/utils/`. Expected: every name is found.
+- [ ] **Step 4: Commit** `docs: add the crm data reference` with the three files.
 
 ### Task 1: Derived-field types, ownership lists and the loop guard
 
@@ -715,3 +742,10 @@ it('runs only on a new step or a new queued job', () => {
 - [ ] **Step 5:** Delete a person in the emulator UI (`http://127.0.0.1:4000/firestore`), then reload. Expected: `re-read in full` is logged, and the person is gone.
 - [ ] **Step 6:** Sign out and sign back in. Expected: the next load logs a full read, because the cache was cleared.
 - [ ] **Step 7:** Run `npm test`, `npm run test:functions` (with dev stopped) and `npm run lint:types`. Expected: all pass, with type errors only in `ProjectDetailView.vue`.
+- [ ] **Step 8:** Check `docs/crm-data-reference.md` against the code. Expected:
+  - every export in `functions/src/index.ts` is listed
+  - every index in `firestore.indexes.json` is listed
+  - every field in `TRIGGER_OWNED_FIELDS` is listed with its owner
+  - the reads and caching sections describe the phase 2 store
+
+  Fix any gap in a `docs:` commit.
