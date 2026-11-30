@@ -110,7 +110,7 @@
   const id = useId();
   const options = useCrmFilterOptions('touchpoint');
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
-    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+    options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
   );
   const { draft, errors, saving, editing, touchpoint, peopleOptions, save } = useActionForm(
     toRef(props, 'isOpen'),

@@ -169,10 +169,10 @@
   const { draft, error, saving, reset, save } = useStakeholderForm();
 
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
-    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+    options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
   );
   const regionSelectOptions = computed<AppSelectOption[]>(() =>
-    options.value.regions.map((r) => ({ value: r.id, label: r.label })),
+    options.regions.map((r) => ({ value: r.id, label: r.label })),
   );
   const cadenceOptions: AppSelectOption[] = Object.entries(CADENCE_LABELS).map(
     ([value, label]) => ({ value, label }),

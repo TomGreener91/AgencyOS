@@ -35,7 +35,11 @@
         placeholder="—"
         :options="STRATEGIC_VALUE_OPTIONS"
         :model-value="draft.strategicValue ?? ''"
-        @update:model-value="(v) => (draft.strategicValue = (v as StrategicValue) || undefined)"
+        @update:model-value="
+          (v) => {
+            if (draft) draft.strategicValue = (v as StrategicValue) || undefined;
+          }
+        "
       />
       <AppSelect
         :id="`${id}-lead`"
@@ -43,7 +47,11 @@
         placeholder="—"
         :options="staffSelectOptions"
         :model-value="draft.leadStaffId ?? ''"
-        @update:model-value="(v) => (draft.leadStaffId = v || undefined)"
+        @update:model-value="
+          (v) => {
+            if (draft) draft.leadStaffId = v || undefined;
+          }
+        "
       />
 
       <label :for="`${id}-inv`" class="block">
@@ -104,7 +112,7 @@
     { value: 'high', label: 'High' },
   ];
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
-    options.value.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
+    options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
   );
 
   const peopleOptions = computed(() =>
