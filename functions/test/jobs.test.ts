@@ -167,6 +167,31 @@ describe('handleJobWritten', () => {
     expect((await db.doc('crmDigests/touchpoints_2020-01-01').get()).exists).toBe(false);
   });
 
+  it('a late replay of the digest-clearing step keeps the rebuilt digests', async () => {
+    const first = touchpoint({ id: 'e1', stakeholderIds: [] });
+    const second = touchpoint({ id: 'e2', date: '2026-11-10', stakeholderIds: [] });
+    await seed({
+      'clients/water': { id: 'water', name: 'Water' },
+      'engagements/e1': first,
+      'engagements/e2': second,
+      'crmDigests/touchpoints_2020-01-01': { kind: 'touchpoints', day: '2020-01-01', rows: {} },
+    });
+    const queued = await queueJob('j1', 'backfill');
+    const finished = await runJob('j1');
+    expect(finished).toMatchObject({ state: 'done' });
+
+    // The step-0 event again: before undefined, after the job as first queued.
+    await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
+
+    expect((await read('crmDigests/touchpoints_2026-11-03'))?.rows).toEqual({
+      e1: touchpointDigestRow(first),
+    });
+    expect((await read('crmDigests/touchpoints_2026-11-10'))?.rows).toEqual({
+      e2: touchpointDigestRow(second),
+    });
+    expect(await readJob('j1')).toEqual(finished);
+  });
+
   it('restampUnit rewrites scopeIds across several chunks', async () => {
     const staleScope = { unitIds: ['water'], scopeIds: ['group', 'uk', 'water'] };
     // Water has moved from uk to eu.

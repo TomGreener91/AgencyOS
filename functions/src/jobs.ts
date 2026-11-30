@@ -5,6 +5,7 @@ import {
   type DocumentSnapshot,
   type QueryDocumentSnapshot,
   type QuerySnapshot,
+  type Transaction,
   type WhereFilterOp,
 } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
@@ -118,13 +119,8 @@ const restampReferences =
 
 const restampPeople = restampReferences('stakeholders', recomputePeople);
 
-const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
-  clearDigests: async (docs) => {
-    if (docs.length === 0) return;
-    const batch = db.batch();
-    for (const doc of docs) batch.delete(doc.ref);
-    await batch.commit();
-  },
+// clearDigests is not here: its deletes commit inside the job's advance transaction instead.
+const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> = {
   touchpoint: async (docs) => {
     const unitIds: string[] = [];
     await forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
@@ -180,18 +176,46 @@ const readChunk = (job: CrmJob, stage: JobStage, chunkSize: number): Promise<Que
   return query.limit(chunkSize).get();
 };
 
+// A job event can arrive late or twice, so work runs only while the stored job is still at its step.
+const isAtStep = (stored: DocumentSnapshot, step: number): boolean => {
+  const state: unknown = stored.get('state');
+  return stored.get('step') === step && (state === 'queued' || state === 'running');
+};
+
 // Writes only while the stored job is still at this step, so an event for an old step writes nothing.
+// `alongside` adds writes that must commit only together with the job update.
 const updateAtStep = (
   ref: DocumentReference,
   step: number,
   update: Record<string, unknown>,
+  alongside?: (tx: Transaction) => void,
 ): Promise<void> =>
   db.runTransaction(async (tx) => {
-    const current = await tx.get(ref);
-    const state: unknown = current.get('state');
-    if (current.get('step') !== step || (state !== 'queued' && state !== 'running')) return;
+    if (!isAtStep(await tx.get(ref), step)) return;
+    alongside?.(tx);
     tx.update(ref, update);
   });
+
+const advanceUpdate = (
+  job: CrmJob,
+  chunk: QuerySnapshot,
+  chunkSize: number,
+): Record<string, unknown> => {
+  const next = advanceJob(
+    job,
+    { count: chunk.size, lastId: chunk.docs.at(-1)?.id },
+    chunkSize,
+    new Date().toISOString(),
+  );
+  return {
+    state: next.state,
+    stage: next.stage,
+    step: next.step,
+    processed: next.processed,
+    cursor: next.cursor ?? FieldValue.delete(),
+    updatedAt: next.updatedAt,
+  };
+};
 
 /** Processes one chunk of a queued or running job and advances it, so each job write runs the next chunk. */
 export async function handleJobWritten(
@@ -204,24 +228,21 @@ export async function handleJobWritten(
   const chunkSize = opts.chunkSize ?? JOB_CHUNK_SIZE;
   const ref = jobs().doc(id);
   try {
+    // Skips most stale work up front. updateAtStep still guards the writes that follow.
+    if (!isAtStep(await ref.get(), after.step)) return;
     const stage = jobStages(after.kind)[after.stage];
     if (!stage) throw new Error(`A ${after.kind} job has no stage ${after.stage}.`);
     const chunk = await readChunk(after, stage, chunkSize);
+    if (stage.task === 'clearDigests') {
+      // A replayed clear would delete digests later stages have rebuilt, so the deletes commit
+      // only with the advance, while the job is still at this step.
+      await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize), (tx) => {
+        for (const doc of chunk.docs) tx.delete(doc.ref);
+      });
+      return;
+    }
     await STAGE_TASKS[stage.task](chunk.docs, stage);
-    const next = advanceJob(
-      after,
-      { count: chunk.size, lastId: chunk.docs.at(-1)?.id },
-      chunkSize,
-      new Date().toISOString(),
-    );
-    await updateAtStep(ref, after.step, {
-      state: next.state,
-      stage: next.stage,
-      step: next.step,
-      processed: next.processed,
-      cursor: next.cursor ?? FieldValue.delete(),
-      updatedAt: next.updatedAt,
-    });
+    await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logger.error('CRM job failed', {
