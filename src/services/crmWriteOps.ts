@@ -1,4 +1,5 @@
 import type { Client, Project, Stakeholder } from '@/types';
+import { SYNC_FIELD, TRIGGER_OWNED_FIELDS, type CrmCollection } from '@/utils/crmDerived';
 
 /** Marks a field to be removed from the stored document; the data provider maps it to its own delete sentinel. */
 export const DELETE_FIELD: unique symbol = Symbol('deleteField');
@@ -25,11 +26,6 @@ const CLIENT_FIELDS = [
   'archived',
   'updatedAt',
 ] as const satisfies readonly (keyof Client)[];
-
-const STAKEHOLDER_ACTIVITY_FIELDS = [
-  'lastTouchpointAt',
-  'nextStepDueAt',
-] as const satisfies readonly (keyof Stakeholder)[];
 
 const STAKEHOLDER_PROFILE_FIELDS = [
   'fullName',
@@ -83,10 +79,12 @@ export const clientUpdate = (client: Client): UpdatePayload<Client> =>
   pickForUpdate(client, CLIENT_FIELDS);
 
 /**
- * Builds the activity-derived fields of a person (last touchpoint, next action due), so touchpoint saves never overwrite their profile.
+ * Drops the fields triggers own (and the sync stamp) from a record, so a full-document write never overwrites them.
  */
-export const stakeholderActivityUpdate = (stakeholder: Stakeholder): UpdatePayload<Stakeholder> =>
-  pickForUpdate(stakeholder, STAKEHOLDER_ACTIVITY_FIELDS);
+export const withoutServerFields = <T extends object>(collection: CrmCollection, record: T): T => {
+  const dropped = new Set<string>([...TRIGGER_OWNED_FIELDS[collection], SYNC_FIELD]);
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !dropped.has(key))) as T;
+};
 
 /**
  * Builds a person's profile fields and levels (optionally only the given ones), leaving touchpoint activity untouched.

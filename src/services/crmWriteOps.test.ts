@@ -3,8 +3,8 @@ import {
   clientUpdate,
   DELETE_FIELD,
   projectRelationshipUpdate,
-  stakeholderActivityUpdate,
   stakeholderProfileUpdate,
+  withoutServerFields,
 } from '@/services/crmWriteOps';
 import { proj } from '@/test/crmFixtures';
 import type { Client, Stakeholder } from '@/types';
@@ -55,12 +55,17 @@ describe('clientUpdate', () => {
     expect(clientUpdate({ ...client, createdAt: 'x' })).not.toHaveProperty('createdAt'));
 });
 
-describe('stakeholderActivityUpdate', () => {
-  it('writes only activity-derived fields and clears missing ones', () =>
-    expect(stakeholderActivityUpdate(person)).toEqual({
-      lastTouchpointAt: '2026-11-20',
-      nextStepDueAt: DELETE_FIELD,
-    }));
+describe('withoutServerFields', () => {
+  it('drops trigger-owned fields and the sync stamp, keeping the rest', () =>
+    expect(
+      withoutServerFields('projects', {
+        id: 'p',
+        name: 'X',
+        influenced: true,
+        approvedRevenue: 5,
+        syncAt: 1,
+      }),
+    ).toEqual({ id: 'p', name: 'X' }));
 });
 
 describe('stakeholderProfileUpdate', () => {

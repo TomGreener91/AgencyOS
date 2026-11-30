@@ -8,10 +8,12 @@ import {
   getDocs,
   limit,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
+  type DocumentData,
   type DocumentReference,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
@@ -21,8 +23,8 @@ import {
   clientUpdate,
   DELETE_FIELD,
   projectRelationshipUpdate,
-  stakeholderActivityUpdate,
   stakeholderProfileUpdate,
+  withoutServerFields,
   type UpdatePayload,
 } from '@/services/crmWriteOps';
 import type {
@@ -63,6 +65,7 @@ import { getStaffHistoryForDate } from '@/utils/capacity';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
+import { syncAtMillis } from '@/utils/referenceSync';
 
 const BATCH_WRITE_LIMIT = 450;
 
@@ -112,6 +115,13 @@ export class FirebaseDataProvider implements IDataProvider {
       }
     }
     return result;
+  }
+
+  /** Maps a stored sync stamp to epoch milliseconds, keeping it on the record only when present. */
+  private withSyncMillis<T extends { syncAt?: number }>(data: DocumentData): T {
+    const { syncAt, ...rest } = data;
+    const millis = syncAtMillis(syncAt);
+    return (millis === undefined ? rest : { ...rest, syncAt: millis }) as T;
   }
 
   private sanitizeRecord<T extends object>(obj: T): Record<string, unknown> {
@@ -262,7 +272,9 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getClients(): Promise<Client[]> {
     return this.handleCommand(
-      getDocs(collection(db, 'clients')).then((s) => s.docs.map((d) => d.data() as Client)),
+      getDocs(collection(db, 'clients')).then((s) =>
+        s.docs.map((d) => this.withSyncMillis<Client>(d.data())),
+      ),
       'list',
       'clients',
     );
@@ -273,7 +285,9 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getClientById(id: string): Promise<Client | undefined> {
     return this.handleCommand(
-      getDoc(doc(db, 'clients', id)).then((d) => (d.exists() ? (d.data() as Client) : undefined)),
+      getDoc(doc(db, 'clients', id)).then((d) =>
+        d.exists() ? this.withSyncMillis<Client>(d.data()) : undefined,
+      ),
       'get',
       `clients/${id}`,
     );
@@ -283,7 +297,7 @@ export class FirebaseDataProvider implements IDataProvider {
    * Persists a new CRM client document.
    */
   async addClient(client: Client): Promise<Client> {
-    const sanitized = this.sanitizeRecord(client);
+    const sanitized = { ...this.sanitizeRecord(client), syncAt: serverTimestamp() };
     await this.handleCommand(
       setDoc(doc(db, 'clients', client.id), sanitized),
       'create',
@@ -297,7 +311,10 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async updateClient(client: Client): Promise<Client> {
     await this.handleCommand(
-      updateDoc(doc(db, 'clients', client.id), this.toFirestoreUpdate(clientUpdate(client))),
+      updateDoc(doc(db, 'clients', client.id), {
+        ...this.toFirestoreUpdate(clientUpdate(client)),
+        syncAt: serverTimestamp(),
+      }),
       'update',
       `clients/${client.id}`,
     );
@@ -351,7 +368,7 @@ export class FirebaseDataProvider implements IDataProvider {
   async getStakeholders(): Promise<Stakeholder[]> {
     return this.handleCommand(
       getDocs(collection(db, 'stakeholders')).then((s) =>
-        s.docs.map((d) => d.data() as Stakeholder),
+        s.docs.map((d) => this.withSyncMillis<Stakeholder>(d.data())),
       ),
       'list',
       'stakeholders',
@@ -363,7 +380,10 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder> {
     await this.handleCommand(
-      setDoc(doc(db, 'stakeholders', stakeholder.id), this.sanitizeRecord(stakeholder)),
+      setDoc(doc(db, 'stakeholders', stakeholder.id), {
+        ...this.sanitizeRecord(stakeholder),
+        syncAt: serverTimestamp(),
+      }),
       'save',
       `stakeholders/${stakeholder.id}`,
     );
@@ -378,10 +398,10 @@ export class FirebaseDataProvider implements IDataProvider {
     fields?: readonly (keyof Stakeholder)[],
   ): Promise<Stakeholder> {
     await this.handleCommand(
-      updateDoc(
-        doc(db, 'stakeholders', stakeholder.id),
-        this.toFirestoreUpdate(stakeholderProfileUpdate(stakeholder, fields)),
-      ),
+      updateDoc(doc(db, 'stakeholders', stakeholder.id), {
+        ...this.toFirestoreUpdate(stakeholderProfileUpdate(stakeholder, fields)),
+        syncAt: serverTimestamp(),
+      }),
       'update',
       `stakeholders/${stakeholder.id}`,
     );
@@ -393,10 +413,10 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async updateProjectRelationship(project: Project): Promise<void> {
     await this.handleCommand(
-      updateDoc(
-        doc(db, 'projects', project.id),
-        this.toFirestoreUpdate(projectRelationshipUpdate(project)),
-      ),
+      updateDoc(doc(db, 'projects', project.id), {
+        ...this.toFirestoreUpdate(projectRelationshipUpdate(project)),
+        syncAt: serverTimestamp(),
+      }),
       'update',
       `projects/${project.id}`,
     );
@@ -427,7 +447,7 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Writes a planned CRM change (touchpoints, actions, deletions, people, level history) in one batch.
+   * Writes a planned CRM change (touchpoints, actions, deletions, level history) in one batch.
    */
   async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
     const ops: BatchOp[] = [
@@ -449,11 +469,6 @@ export class FirebaseDataProvider implements IDataProvider {
         type: 'delete',
         ref: doc(db, 'actions', id),
       })),
-      ...set.stakeholders.map<BatchOp>((s) => ({
-        type: 'update',
-        ref: doc(db, 'stakeholders', s.id),
-        data: this.toFirestoreUpdate(stakeholderActivityUpdate(s)),
-      })),
       ...set.levelHistory.map<BatchOp>((entry) => ({
         type: 'set',
         ref: doc(db, 'levelHistory', entry.id),
@@ -471,7 +486,9 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getProjects(): Promise<Project[]> {
     return this.handleCommand(
-      getDocs(collection(db, 'projects')).then((s) => s.docs.map((d) => d.data() as Project)),
+      getDocs(collection(db, 'projects')).then((s) =>
+        s.docs.map((d) => this.withSyncMillis<Project>(d.data())),
+      ),
       'list',
       'projects',
     );
@@ -483,7 +500,7 @@ export class FirebaseDataProvider implements IDataProvider {
   async getProjectsByClient(clientId: string): Promise<Project[]> {
     return this.handleCommand(
       getDocs(query(collection(db, 'projects'), where('clientId', '==', clientId))).then((s) =>
-        s.docs.map((d) => d.data() as Project),
+        s.docs.map((d) => this.withSyncMillis<Project>(d.data())),
       ),
       'list',
       'projects',
@@ -495,7 +512,9 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getProjectById(id: string): Promise<Project | undefined> {
     return this.handleCommand(
-      getDoc(doc(db, 'projects', id)).then((d) => (d.exists() ? (d.data() as Project) : undefined)),
+      getDoc(doc(db, 'projects', id)).then((d) =>
+        d.exists() ? this.withSyncMillis<Project>(d.data()) : undefined,
+      ),
       'get',
       `projects/${id}`,
     );
@@ -505,7 +524,10 @@ export class FirebaseDataProvider implements IDataProvider {
    * Creates a new project document.
    */
   async addProject(project: Project): Promise<Project> {
-    const sanitized = this.sanitizeRecord(project);
+    const sanitized = {
+      ...this.sanitizeRecord(withoutServerFields('projects', project)),
+      syncAt: serverTimestamp(),
+    };
     await this.handleCommand(
       setDoc(doc(db, 'projects', project.id), sanitized),
       'create',
@@ -518,7 +540,10 @@ export class FirebaseDataProvider implements IDataProvider {
    * Updates an existing project document.
    */
   async updateProject(project: Project): Promise<Project> {
-    const sanitized = this.sanitizeRecord(project);
+    const sanitized = {
+      ...this.sanitizeRecord(withoutServerFields('projects', project)),
+      syncAt: serverTimestamp(),
+    };
     await this.handleCommand(
       updateDoc(doc(db, 'projects', project.id), sanitized),
       'update',
@@ -532,7 +557,7 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined> {
     await this.handleCommand(
-      updateDoc(doc(db, 'projects', id), { status }),
+      updateDoc(doc(db, 'projects', id), { status, syncAt: serverTimestamp() }),
       'update',
       `projects/${id}`,
     );
@@ -1399,7 +1424,10 @@ export class FirebaseDataProvider implements IDataProvider {
       project.status === 'Quoting' ||
       project.status === 'With Client'
     ) {
-      batch.update(doc(db, 'projects', project.id), { status: 'Active' });
+      batch.update(doc(db, 'projects', project.id), {
+        status: 'Active',
+        syncAt: serverTimestamp(),
+      });
     }
 
     await this.handleCommand(batch.commit(), 'update', `approveQuote/${quote.id}`);

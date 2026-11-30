@@ -245,6 +245,45 @@ describe('planActionSave', () => {
   });
 });
 
+describe('client-written flags', () => {
+  const base = { actions: [] as ActionItem[], changedBy: 'st_1', now, newId };
+  it('sets open on every action from its completion', () => {
+    const set = planTouchpointSave({
+      ...base,
+      next: t('2026-11-26', ['p1'], 'tp'),
+      engagements: [],
+      stakeholders: new Map([['p1', person('p1')]]),
+      actionDrafts: [
+        { text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' },
+        { text: 'Done one', dueDate: '2026-12-02', ownerId: 'st_1', completedAt: now },
+      ],
+    });
+    expect(set.actions.map((a) => a.open)).toEqual([true, false]);
+  });
+  it('sets open on a completed standalone action', () => {
+    const set = planActionSave({
+      next: action('a9', '2026-12-03', { completedAt: now }),
+      actions: [],
+      engagements: [],
+      stakeholders: new Map(),
+      now,
+    });
+    expect(set.actions[0].open).toBe(false);
+  });
+  it('records answered and multi-valued fields on the saved touchpoint', () => {
+    const set = planTouchpointSave({
+      ...base,
+      next: { ...t('2026-11-26', ['p1'], 'tp'), fields: { f1: ['a', 'b'], f2: [] } },
+      engagements: [],
+      stakeholders: new Map([['p1', person('p1')]]),
+    });
+    expect(set.engagements[0]).toMatchObject({
+      answeredFieldIds: ['f1'],
+      multiValuedFieldIds: ['f1'],
+    });
+  });
+});
+
 describe('planActionDelete', () => {
   it('deletes the action and refreshes its people', () => {
     const open = action('a1', '2026-12-01');

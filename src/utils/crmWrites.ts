@@ -1,11 +1,12 @@
 import type { ActionItem, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
-import { derivePersonActivity } from '@/utils/crmDerived';
+import { derivePersonActivity, fieldAnswerIds } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
   engagements: Engagement[];
   deleteEngagementIds: string[];
   actions: ActionItem[];
   deleteActionIds: string[];
+  /** Recomputed people, applied in memory for instant display only; triggers own the stored values, so these are not persisted. */
   stakeholders: Stakeholder[];
   levelHistory: LevelHistoryEntry[];
 };
@@ -71,6 +72,9 @@ const refreshActivity = (
   return result;
 };
 
+/** Stamps the open flag the server filters on, derived from completion. */
+const withOpenFlag = (action: ActionItem): ActionItem => ({ ...action, open: !action.completedAt });
+
 /** Replaces some actions in a list and removes others, returning the list as it will be saved. */
 const applyActions = (all: ActionItem[], upserts: ActionItem[], deleteIds: string[]) => {
   const gone = new Set([...deleteIds, ...upserts.map((a) => a.id)]);
@@ -93,16 +97,17 @@ export const planTouchpointSave = (input: {
   newId: () => string;
 }): CrmWriteSet => {
   const { prev, next, changedBy, now, newId } = input;
-  const saved: Engagement = prev
+  const stamped: Engagement = prev
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
+  const saved: Engagement = { ...stamped, ...fieldAnswerIds(stamped.fields) };
   const postEngagements = [...input.engagements.filter((e) => e.id !== next.id), saved];
 
   const existing = input.actions.filter((a) => a.touchpointId === next.id);
   const byId = new Map(existing.map((a) => [a.id, a]));
   const people = next.stakeholderIds ?? [];
   const link = { touchpointId: next.id, clientId: next.clientId, stakeholderIds: [...people] };
-  const upserts = input.actionDrafts
+  const rawUpserts = input.actionDrafts
     ? input.actionDrafts
         .filter((d) => d.text.trim())
         .map<ActionItem>((d) => {
@@ -127,6 +132,7 @@ export const planTouchpointSave = (input: {
             a.stakeholderIds.some((id) => !people.includes(id)),
         )
         .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
+  const upserts = rawUpserts.map(withOpenFlag);
   const kept = new Set(upserts.map((a) => a.id));
   const deleteActionIds = input.actionDrafts
     ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
@@ -184,7 +190,9 @@ export const planActionSave = (input: {
   stakeholders: Map<string, Stakeholder>;
   now: string;
 }): CrmWriteSet => {
-  const saved: ActionItem = input.prev ? { ...input.next, updatedAt: input.now } : input.next;
+  const saved: ActionItem = withOpenFlag(
+    input.prev ? { ...input.next, updatedAt: input.now } : input.next,
+  );
   const postActions = applyActions(input.actions, [saved], []);
   return {
     ...EMPTY,
