@@ -52,8 +52,9 @@
     <template v-else-if="view === 'cards'">
       <section
         v-for="section in cardSections"
+        :id="section.paged ? listId : undefined"
         :key="section.key"
-        class="space-y-3"
+        class="scroll-mt-4 space-y-3"
         :aria-labelledby="`${section.key}-heading`"
       >
         <h2 :id="`${section.key}-heading`" class="text-lg">{{ section.title }}</h2>
@@ -72,15 +73,37 @@
             :show-path="section.key === 'matches'"
           />
         </div>
+        <AppPagination
+          v-if="section.paged"
+          :page="page"
+          noun="organisations"
+          :anchor-id="listId"
+          @change="setPage"
+        />
       </section>
     </template>
 
     <template v-else>
-      <AppCard v-for="section in treeSections" :key="section.key" :title="section.title" no-padding>
+      <AppCard
+        v-for="section in treeSections"
+        :id="section.paged ? listId : undefined"
+        :key="section.key"
+        :title="section.title"
+        no-padding
+        class="scroll-mt-4"
+      >
         <p v-if="section.units.length === 0" class="muted p-6">{{ section.empty }}</p>
         <ul v-else class="space-y-0.5 p-2">
           <OrgTreeNode v-for="unit in section.units" :key="unit.id" :unit="unit" :depth="0" />
         </ul>
+        <AppPagination
+          v-if="section.paged"
+          class="border-t border-slate-100 px-4 py-3"
+          :page="page"
+          noun="organisations"
+          :anchor-id="listId"
+          @change="setPage"
+        />
       </AppCard>
     </template>
 
@@ -121,8 +144,10 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import { ORGANISATION_TREE_KEY, useOrganisationTree } from '@/composables/useOrganisationTree';
+  import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Client } from '@/types';
@@ -138,6 +163,7 @@
   const { crm } = useCrmSettings();
   const searchId = useId();
   const archivedId = useId();
+  const listId = `${useId()}-list`;
   const view = ref<'cards' | 'structure'>('cards');
 
   const formOpen = ref(false);
@@ -177,46 +203,46 @@
       .sort((a, b) => a.name.localeCompare(b.name));
   });
 
+  // External organisations (or search matches) are the list that grows, so that is the one paged;
+  // internal top-level units are few and stay in full.
+  const searching = computed(() => view.value === 'cards' && Boolean(tree.query.value.trim()));
+  const pagedUnits = computed(() => (searching.value ? matches.value : tree.roots.value.external));
+  const { page, setPage } = usePagination(pagedUnits, {
+    pageSize: PAGE_SIZE.cards,
+    queryKey: 'page',
+    resetOn: () => [tree.query.value, tree.showArchived.value, view.value].join('|'),
+  });
+
+  const externalSection = computed(() => ({
+    key: 'external',
+    title: 'External organisations',
+    units: page.value.items,
+    empty: 'No external organisations yet.',
+    paged: true,
+  }));
+  const internalSection = computed(() => ({
+    key: 'internal',
+    title: 'Internal',
+    units: tree.roots.value.internal,
+    empty: 'No internal units yet.',
+    paged: false,
+  }));
+
   const cardSections = computed(() =>
-    tree.query.value.trim()
+    searching.value
       ? [
           {
             key: 'matches',
             title: 'Matching units',
-            units: matches.value,
+            units: page.value.items,
             empty: 'Nothing matches your search.',
+            paged: true,
           },
         ]
-      : [
-          {
-            key: 'external',
-            title: 'External organisations',
-            units: tree.roots.value.external,
-            empty: 'No external organisations yet.',
-          },
-          {
-            key: 'internal',
-            title: 'Internal',
-            units: tree.roots.value.internal,
-            empty: 'No internal units yet.',
-          },
-        ],
+      : [externalSection.value, internalSection.value],
   );
 
-  const treeSections = computed(() => [
-    {
-      key: 'external',
-      title: 'External organisations',
-      units: tree.roots.value.external,
-      empty: 'No external organisations yet.',
-    },
-    {
-      key: 'internal',
-      title: 'Internal',
-      units: tree.roots.value.internal,
-      empty: 'No internal units yet.',
-    },
-  ]);
+  const treeSections = computed(() => [externalSection.value, internalSection.value]);
 
   onMounted(() => {
     void crmStore.ensureLoaded();

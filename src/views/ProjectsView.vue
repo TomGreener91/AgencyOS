@@ -82,9 +82,13 @@
       </AppButton>
     </div>
 
-    <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div
+      v-else
+      :id="listId"
+      class="grid scroll-mt-4 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+    >
       <AppCard
-        v-for="project in filteredProjects"
+        v-for="project in page.items"
         :key="project.id"
         interactive
         padding="sm"
@@ -93,9 +97,7 @@
         @select="openProject(project.id)"
       >
         <div class="flex items-start justify-between gap-2">
-          <h2
-            class="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-blue-700"
-          >
+          <h2 class="line-clamp-2 text-sm font-semibold text-slate-900 group-hover:text-blue-700">
             {{ project.name }}
           </h2>
           <div class="flex shrink-0 items-center gap-1">
@@ -153,6 +155,8 @@
       </AppCard>
     </div>
 
+    <AppPagination :page="page" noun="projects" :anchor-id="listId" @change="setPage" />
+
     <ProjectCreateModal :is-open="isModalOpen" @close="isModalOpen = false" @created="addProject" />
   </AppPageLayout>
 </template>
@@ -171,6 +175,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
   import { useProjects } from '@/composables/useProjects';
@@ -192,6 +197,8 @@
   const router = useRouter();
   const {
     filteredProjects,
+    page,
+    setPage,
     loading,
     searchTerm,
     statusFilter,
@@ -210,6 +217,7 @@
   const isModalOpen = ref(false);
   const panelOpen = ref(false);
   const panelId = useId();
+  const listId = `${useId()}-list`;
   const { stakeholderLookup, engagements } = storeToRefs(useCrmStore());
 
   /** Status, with the outcome for closed projects. */

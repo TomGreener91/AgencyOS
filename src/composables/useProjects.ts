@@ -1,5 +1,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref } from 'vue';
+import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
@@ -139,7 +140,15 @@ export const useProjects = () => {
         .length,
   );
 
+  const { page, setPage } = usePagination(filteredProjects, {
+    pageSize: PAGE_SIZE.cards,
+    queryKey: 'page',
+    resetOn: () => JSON.stringify([searchTerm.value, statusFilter.value, pipelineFilters.value]),
+  });
+
   return {
+    page,
+    setPage,
     clients,
     clientLookup,
     filteredProjects,

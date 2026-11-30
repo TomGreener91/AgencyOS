@@ -8,15 +8,10 @@
       Showing {{ page.from }}–{{ page.to }} of {{ page.total }}{{ noun ? ` ${noun}` : '' }}
     </p>
     <div v-if="page.totalPages > 1" class="flex flex-wrap items-center gap-1">
-      <button
-        type="button"
-        class="btn-secondary px-2.5 py-1.5 text-xs"
-        :disabled="page.page <= 1"
-        @click="go(page.page - 1)"
-      >
+      <AppButton size="sm" :disabled="page.page <= 1" @click="go(page.page - 1)">
         <ChevronLeft class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
         <span class="sr-only sm:not-sr-only">Previous</span>
-      </button>
+      </AppButton>
       <template v-for="(entry, index) in numbers" :key="`${entry}-${index}`">
         <span v-if="entry === 'gap'" class="px-1 text-xs text-slate-500" aria-hidden="true">…</span>
         <button
@@ -33,15 +28,10 @@
           {{ entry }}
         </button>
       </template>
-      <button
-        type="button"
-        class="btn-secondary px-2.5 py-1.5 text-xs"
-        :disabled="page.page >= page.totalPages"
-        @click="go(page.page + 1)"
-      >
+      <AppButton size="sm" :disabled="page.page >= page.totalPages" @click="go(page.page + 1)">
         <span class="sr-only sm:not-sr-only">Next</span>
         <ChevronRight class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-      </button>
+      </AppButton>
     </div>
   </nav>
 </template>
@@ -49,6 +39,7 @@
 <script setup lang="ts">
   import { ChevronLeft, ChevronRight } from 'lucide-vue-next';
   import { computed, nextTick, watch } from 'vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import { pageNumbers, type Page } from '@/utils/pagination';
 
   const props = withDefaults(
