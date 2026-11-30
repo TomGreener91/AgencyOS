@@ -1,0 +1,199 @@
+# CRM Data Reference
+
+This file describes how CRM data is stored, read, written and cached **in the code as it is today**. It is not a plan. The design for where the CRM is heading is in [the data-at-scale design](superpowers/specs/2026-11-30-crm-data-at-scale-design.md). Do not describe planned features here as if they exist.
+
+It is written for the project's lead developer and for coding agents. Paths are relative to the repo root, and the links resolve from this file.
+
+---
+
+## 1. Overview
+
+- The CRM keeps its data in Cloud Firestore. All access goes through `dataService`, which wraps [`FirebaseDataProvider`](../src/services/firebase.service.ts).
+- Seven collections hold the CRM records: `clients` (organisation units), `stakeholders` (people), `engagements` (touchpoints), `actions`, `levelHistory`, `projects` and the quote versions under projects.
+- The CRM loads **every** one of those collections whole into one Pinia store, [`crm.store.ts`](../src/stores/crm.store.ts), and filters, sorts and rolls up in the browser.
+- Config lists and custom fields (tags, touchpoint types, level names and so on) are loaded whole by a second store, `configLists.store.ts`.
+- There are no Cloud Functions, no composite indexes and no cache outside the browser's memory.
+- Two person fields (`lastTouchpointAt`, `nextStepDueAt`) are stored copies of values computed in the browser. See [Field ownership](#3-field-ownership).
+
+---
+
+## 2. Collections
+
+"Loaded whole" means the CRM store reads the entire collection on every refresh.
+
+### CRM collections
+
+| Firestore path                                                    | Type and file                                                          | Purpose and key fields                                                                                                                                                                                                                                                                                         | Written by                                                                                                                                                                                                                                                            | Loaded whole by the CRM                                                                       |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `clients/{clientId}`                                              | `Client` in [`types/index.ts`](../src/types/index.ts)                  | An organisation unit. The tree is built from `parentId`. Key fields: `name`, `parentId`, `relationship` (`external` or `internal`, set at the top level), `ownerIds`, `sectorId`, `regionId`, `tagIds`, `fields` (custom field answers), `links`, `relationshipLevel`, `importanceLevel`, `archived`.          | `addClient`, `updateClient` (from `crmService.saveClientRecord`). Update writes only the `CLIENT_FIELDS` allow-list.                                                                                                                                                  | Yes. `getClients()`                                                                           |
+| `stakeholders/{stakeholderId}`                                    | `Stakeholder` in [`types/crm.ts`](../src/types/crm.ts)                 | A person. Key fields: `fullName`, `clientId` (their unit), `isMainContact`, `ownerId`, `supportingOwnerIds`, `cadence`, `tagIds`, `fields`, `connections`, `playbook`, `links`, `roleHistory`, `relationshipLevel`, `importanceLevel`, `lastTouchpointAt`, `nextStepDueAt`, `archived`.                        | Create: `saveStakeholder`. Profile edit: `updateStakeholder` (the `STAKEHOLDER_PROFILE_FIELDS` allow-list). Activity fields: `commitCrmWriteSet` (the `lastTouchpointAt` and `nextStepDueAt` allow-list). All via `crmService.saveStakeholderRecord` or the planners. | Yes. `getStakeholders()`                                                                      |
+| `engagements/{engagementId}`                                      | `Engagement` in [`types/index.ts`](../src/types/index.ts)              | A touchpoint. Key fields: `clientId`, `date`, `subject`, `notes`, `typeId`, `stakeholderIds`, `internalAttendeeIds`, `externalAttendeeNames`, `projectIds`, `shownProjectIds`, `tagIds`, `fields`, `links`, `alertAcknowledged`.                                                                               | `commitCrmWriteSet` (set and delete), planned by `crmService.saveTouchpoint` and `deleteTouchpoint`. The `addEngagement` provider method also exists.                                                                                                                 | Yes. `getAllEngagements()`. (`getEngagementsByClient` exists but the CRM does not use it.)    |
+| `actions/{actionId}`                                              | `ActionItem` in [`types/crm.ts`](../src/types/crm.ts)                  | A follow-up task. Key fields: `text`, `dueDate`, `ownerId`, `completedAt`, `touchpointId`, `clientId`, `stakeholderIds`, `createdAt`, `createdBy`, `updatedAt`. An action with a `touchpointId` is deleted with its touchpoint.                                                                                | `commitCrmWriteSet` (set and delete), planned by `crmService.saveTouchpoint`, `deleteTouchpoint`, `saveAction` and `deleteAction`.                                                                                                                                    | Yes. `getActions()`                                                                           |
+| `levelHistory/{entryId}`                                          | `LevelHistoryEntry` in [`types/crm.ts`](../src/types/crm.ts)           | An append-only record of a relationship or importance level change. Key fields: `subjectType` (`stakeholder` or `organisation`), `subjectId`, `level` (`relationship` or `importance`), `from`, `to`, `changedAt`, `changedBy`.                                                                                | `commitCrmWriteSet`, called from `crmService.recordLevelHistory` after a person or organisation save. Entries are built by `planLevelHistory` in [`utils/levels.ts`](../src/utils/levels.ts).                                                                         | Yes. `getLevelHistory()`                                                                      |
+| `projects/{projectId}`                                            | `Project` in [`types/index.ts`](../src/types/index.ts)                 | An agency project, also the CRM pipeline. Delivery fields (`status`, `startDate`, `dueDate`, `estimatedBudgetValue`, `defaultUpliftMultiplier`) belong to project management. The CRM owns the relationship fields: `stakeholderIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`.       | CRM edits: `updateProjectRelationship` (the `PROJECT_RELATIONSHIP_FIELDS` allow-list). Project management: `addProject`, `updateProject`, `updateProjectStatus`, `approveQuoteAndActivateProject`.                                                                    | Yes. `getProjects()`                                                                          |
+| `projects/{projectId}/quotes/{quoteGroupId}/versions/{versionId}` | `Quote` in [`types/index.ts`](../src/types/index.ts)                   | One version of a quote. The `quotes/{quoteGroupId}` parent document only holds `{ id, projectId }`. Key fields: `projectId`, `quoteGroupId`, `version`, `status` (`Draft`, `Sent`, `Approved`, `Rejected`), `items`, `percentageItems`, `expenses`, `config`.                                                  | `addQuote` (also creates the group header), `updateQuote`, `approveQuoteAndActivateProject`. Not written by CRM code.                                                                                                                                                 | Yes. `getQuotesByProject('all')` is a collection-group read on `versions`. Used for roll-ups. |
+| `configurations/master/{listKey}/{itemId}`                        | `ConfigItem` in [`types/config.ts`](../src/types/config.ts)            | An admin-managed config list item. `{listKey}` is a system list (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) or a custom field's values, stored under `cf_{fieldId}`. Key fields: `name`, `order`, `archived`, `color`, `icon`, `parentId`, `attrs`. | `saveConfigItem`, `archiveConfigItem`, `reorderConfigList`, and `deleteCustomField` (removes the `cf_` values).                                                                                                                                                       | Yes, by `configLists.store`, not `crm.store`. `getConfigList(key)` per list.                  |
+| `configurations/master/customFields/{fieldId}`                    | `CustomFieldDefinition` in [`types/config.ts`](../src/types/config.ts) | A custom field definition. Key fields: `name`, `kind` (`single` or `multi`), `appliesTo` (`stakeholder`, `organisation`, `project`, `touchpoint`), `required`, `filterable`, `showOnCards`, `reportable`, `inheritInTree`, `order`, `archived`.                                                                | `saveCustomField`, `deleteCustomField`.                                                                                                                                                                                                                               | Yes, by `configLists.store`. `getCustomFields()`                                              |
+
+### Other collections
+
+These are not part of the CRM. The first group is the `rootCollections` list in `wipeDatabase` in [`firebase.service.ts`](../src/services/firebase.service.ts), which is the app's own list of root collections.
+
+| Path                                                             | Purpose                                                                                      |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `staff/{staffId}`                                                | Staff profiles. Sub-collections: `history` (rate and capacity), `leave`, `leaveAllowances`.  |
+| `allocations/{id}`                                               | Resource allocation blocks (project, staff, hours, dates).                                   |
+| `quoteTemplates/{id}`                                            | Reusable quote templates.                                                                    |
+| `timesheets/{id}`                                                | Timesheet entries.                                                                           |
+| `hardware/{id}`                                                  | Hardware inventory items.                                                                    |
+| `projects/{projectId}/expenses/{id}`                             | Actual project expenses. Not a root collection, but under `projects`.                        |
+| `uid_to_staff/{uid}`                                             | Maps a Firebase Auth UID to a staff ID. Written by `updateUidMapping`. Not in the wipe list. |
+| `opportunities`                                                  | Listed in the wipe list only. No code reads or writes it now.                                |
+| `projectExpenses`                                                | Listed in the wipe list only. Expenses now live under `projects/{projectId}/expenses`.       |
+| `roles`, `sectors`, `regions`, `offices`, `teams`, `permissions` | Listed in the wipe list only. The live copies are under `configurations/master/{name}`.      |
+| `leave`                                                          | Listed in the wipe list only. Leave now lives under `staff/{staffId}/leave`.                 |
+| `rateCard`, `rate_card`                                          | Listed in the wipe list only. Legacy names for roles. No code reads or writes them.          |
+
+The live non-CRM config collections are `configurations/master/{teams, regions, offices, sectors, roles, permissions}`. `clients.sectorId` and `clients.regionId` point at the sectors and regions.
+---
+
+## 3. Field ownership
+
+A computed or denormalised field has one owner: the code that works out its value. Nothing else may write it.
+
+| Field                          | Source of truth                                                                                        | Computed by                                                                                                                                                                                          | Written by                                                                                                                                                                              | Read by                                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `stakeholder.lastTouchpointAt` | The latest `date` of any `engagements` document that lists the person in `stakeholderIds`.             | `deriveStakeholderActivity`, called by `refreshActivity`, both in [`utils/crmWrites.ts`](../src/utils/crmWrites.ts). The `plan*` functions run it in the browser, on the arrays the CRM store holds. | `commitCrmWriteSet` in `firebase.service.ts`, through `stakeholderActivityUpdate` in [`crmWriteOps.ts`](../src/services/crmWriteOps.ts). It writes only this field and `nextStepDueAt`. | `utils/cadence.ts`, `cover.ts`, `reminders.ts`, `orgRollups.ts`, `stakeholderFilters.ts`. |
+| `stakeholder.nextStepDueAt`    | The earliest `dueDate` among the person's open actions (no `completedAt`, person in `stakeholderIds`). | The same functions as above.                                                                                                                                                                         | The same as above.                                                                                                                                                                      | The same as above.                                                                        |
+
+How it stays in step:
+
+- `refreshActivity` recomputes the two fields for each affected person. It keeps a person only when a value changed, so unchanged people are not written.
+- The planners (`planTouchpointSave`, `planTouchpointDelete`, `planActionSave`, `planActionDelete`) add the changed people to the write set. `commitCrmWriteSet` writes the touchpoint, actions and people in one batch.
+- Profile saves never touch these fields. `STAKEHOLDER_PROFILE_FIELDS` leaves them out, and `stakeholderActivityUpdate` writes only them.
+- The values are only as correct as the arrays the browser held when it planned the write. A touchpoint or action written outside this path (seed data, the console, a stale tab) leaves them wrong until a later write refreshes that person.
+- Roll-ups for organisations (last touched, counts) are not stored. They are computed on read in `utils/orgRollups.ts`.
+
+---
+
+## 4. How the CRM reads
+
+[`crm.store.ts`](../src/stores/crm.store.ts) is the only place CRM data is loaded.
+
+**What it loads.** `refresh()` runs seven reads in parallel, plus `useConfigListsStore().ensureLoaded()`:
+
+| Store ref      | Provider call               |
+| -------------- | --------------------------- |
+| `clients`      | `getClients()`              |
+| `stakeholders` | `getStakeholders()`         |
+| `engagements`  | `getAllEngagements()`       |
+| `actions`      | `getActions()`              |
+| `levelHistory` | `getLevelHistory()`         |
+| `projects`     | `getProjects()`             |
+| `quotes`       | `getQuotesByProject('all')` |
+
+Each ref is replaced whole, then `isLoaded` is set. If any read fails, none of the refs change and a toast shows "Unable to load CRM data."
+
+**When it loads.**
+
+- `ensureLoaded()` is called by pages and composables when they mount. It returns at once if the data is loaded, not invalidated and under 60 seconds old (`STALE_AFTER_MS = 60_000`). Otherwise it calls `refresh()`. Callers that arrive while a load is running share one request (`loadPromise`).
+- `invalidate()` sets a flag so the next `ensureLoaded()` reloads, even inside the 60 seconds. It is called when something outside the CRM changes projects or quotes: [`useProjectDetail.ts`](../src/composables/useProjectDetail.ts) (after project and quote edits) and [`ClientQuoteReviewView.vue`](../src/views/ClientQuoteReviewView.vue).
+- After the CRM's own writes, the store patches its arrays in place (`upsert`, `applyWriteSet`). It does not reload. `useProjectCreate.ts` also prepends a new project to `crmStore.projects` directly.
+- There is no live listener. Another user's changes appear only on the next reload.
+
+**Derived state in the store.** `orgIndex` (built by `buildOrgIndex` in `utils/orgTree.ts`), `stakeholderLookup`, `projectLookup`, `engagementLookup`, `actionLookup` and `actionsByTouchpoint`.
+
+**Who reads which arrays.** All through `storeToRefs(useCrmStore())`.
+
+| Composable                                                                                                                     | Reads                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| [`useStakeholderList`](../src/composables/useStakeholderList.ts)                                                               | `stakeholders`, `orgIndex`                                                                 |
+| [`useStakeholderDetail`](../src/composables/useStakeholderDetail.ts)                                                           | `stakeholders`, `stakeholderLookup`, `orgIndex`                                            |
+| [`useActionList`](../src/composables/useActionList.ts)                                                                         | `actions`, `engagementLookup`, `stakeholderLookup`, `stakeholders`, `orgIndex`             |
+| [`useActionForm`](../src/composables/useActionForm.ts)                                                                         | `actionLookup`, `engagementLookup`, `stakeholders`, `orgIndex`                             |
+| [`useTouchpointList`](../src/composables/useTouchpointList.ts)                                                                 | `engagements`, `actions`, `orgIndex`, `stakeholderLookup`, `projectLookup`                 |
+| [`useTouchpointForm`](../src/composables/useTouchpointForm.ts)                                                                 | `stakeholders`, `stakeholderLookup`, `orgIndex`, `projects`, `engagementLookup`, `actions` |
+| [`useTouchpointView`](../src/composables/useTouchpointView.ts)                                                                 | `engagementLookup`, `stakeholderLookup`, `projectLookup`, `orgIndex`                       |
+| [`useOrganisationDetail`](../src/composables/useOrganisationDetail.ts)                                                         | `orgIndex`, `projects`, `quotes`                                                           |
+| [`useOrganisationTree`](../src/composables/useOrganisationTree.ts), `useOrganisationHeader`, `useStakeholderLabels`            | `orgIndex`                                                                                 |
+| [`useCrmRollupData`](../src/composables/useCrmRollupData.ts)                                                                   | `orgIndex`, `stakeholders`, `engagements`, `actions`, `projects`, `quotes`                 |
+| [`useCrmInsights`](../src/composables/useCrmInsights.ts)                                                                       | `levelHistory`, plus everything in `useCrmRollupData`                                      |
+| [`useCrmReminders`](../src/composables/useCrmReminders.ts)                                                                     | `stakeholders`, `actions`, `isLoaded`                                                      |
+| [`useCrmSearch`](../src/composables/useCrmSearch.ts)                                                                           | `stakeholders`, `projects`, `orgIndex`                                                     |
+| [`useCustomFieldAdmin`](../src/composables/useCustomFieldAdmin.ts)                                                             | `stakeholders`, `clients`, `projects`, `engagements` (counts answers per field)            |
+| [`useProjects`](../src/composables/useProjects.ts), [`useProjectRelationships`](../src/composables/useProjectRelationships.ts) | `stakeholderLookup`, `engagements`                                                         |
+
+`useOrgUnitForm` reads `orgIndex` and writes through `saveClient`. `useStakeholderForm`, `useProjectRelationshipForm` and `useTouchpointForm` write through the store's save methods.
+
+---
+
+## 5. How the CRM writes
+
+Writes go through three layers: the store, `crm.service`, and the data provider.
+
+1. **Store** ([`crm.store.ts`](../src/stores/crm.store.ts)): `saveClient`, `saveStakeholder`, `saveTouchpoint`, `deleteTouchpoint`, `saveAction`, `setActionDone`, `deleteAction`, `saveProjectRelationship`. Each builds a `CrmContext` (the current arrays, the signed-in staff ID, a clock and an ID generator), calls the service, then patches its own arrays. A failed write shows a toast and returns `{ ok: false }`.
+2. **Service** ([`crm.service.ts`](../src/services/crm.service.ts)): pure orchestration. It calls the planners, then the provider.
+3. **Provider** (`FirebaseDataProvider`): commits the plan.
+
+**Planners and batches.** The planners are in [`utils/crmWrites.ts`](../src/utils/crmWrites.ts). Each returns a `CrmWriteSet`: `engagements`, `deleteEngagementIds`, `actions`, `deleteActionIds`, `stakeholders` and `levelHistory`.
+
+| Service method                    | Planner                                                      | Commit                                                                    |
+| --------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `saveTouchpoint`                  | `planTouchpointSave`                                         | `commitCrmWriteSet`                                                       |
+| `deleteTouchpoint`                | `planTouchpointDelete`                                       | `commitCrmWriteSet`                                                       |
+| `saveAction`                      | `planActionSave`                                             | `commitCrmWriteSet`                                                       |
+| `deleteAction`                    | `planActionDelete`                                           | `commitCrmWriteSet`                                                       |
+| `saveStakeholderRecord`           | `planStakeholderSave` (stamps `updatedAt` and `roleHistory`) | `saveStakeholder` (new) or `updateStakeholder` (edit), then level history |
+| `saveClientRecord`                | none                                                         | `addClient` (new) or `updateClient` (edit), then level history            |
+| (store) `saveProjectRelationship` | none                                                         | `updateProjectRelationship`                                               |
+
+`commitCrmWriteSet` turns the set into one list of operations (touchpoint sets and deletes, action sets and deletes, person updates, level history sets) and commits it in chunks of at most 450 (`BATCH_WRITE_LIMIT`). A set that fits in one chunk is atomic. A larger one is not.
+
+**Field allow-lists** are in [`crmWriteOps.ts`](../src/services/crmWriteOps.ts). Each builds an update that names its fields explicitly, so a CRM edit cannot overwrite fields it does not own. A field that is empty in the record is removed from the document (`DELETE_FIELD`).
+
+| Constant                      | Used by                     | Fields                                                                                                                                                                                                                                                                                           |
+| ----------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLIENT_FIELDS`               | `clientUpdate`              | `name`, `sectorId`, `contactEmail`, `phone`, `website`, `headquarters`, `status`, `ownerIds`, `parentId`, `relationship`, `relationshipLevel`, `importanceLevel`, `regionId`, `tagIds`, `fields`, `links`, `archived`, `updatedAt`                                                               |
+| `STAKEHOLDER_PROFILE_FIELDS`  | `stakeholderProfileUpdate`  | `fullName`, `clientId`, `isMainContact`, `jobTitle`, `email`, `phone`, `profileUrl`, `sectorIds`, `regionId`, `ownerId`, `supportingOwnerIds`, `cadence`, `relationshipLevel`, `importanceLevel`, `tagIds`, `fields`, `connections`, `playbook`, `links`, `roleHistory`, `archived`, `updatedAt` |
+| `STAKEHOLDER_ACTIVITY_FIELDS` | `stakeholderActivityUpdate` | `lastTouchpointAt`, `nextStepDueAt`                                                                                                                                                                                                                                                              |
+| `PROJECT_RELATIONSHIP_FIELDS` | `projectRelationshipUpdate` | `stakeholderIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`                                                                                                                                                                                                              |
+
+`stakeholderProfileUpdate` can take a narrower list of fields. `saveStakeholderRecord` adds `updatedAt`, and `roleHistory` when it changed.
+
+**Level history.** `planLevelHistory` ([`utils/levels.ts`](../src/utils/levels.ts)) compares the previous and next record and returns one `LevelHistoryEntry` per changed level (`relationship` or `importance`). A new record gets entries for the levels it starts with. `crmService.recordLevelHistory` writes them with `commitCrmWriteSet`. This happens in a **second** write after the person or organisation save, so a failure between the two leaves the save without its history entry. The store then appends the returned entries to its `levelHistory` array. IDs use the `lvl` prefix, actions use `act`.
+
+---
+
+## 6. Cloud Functions
+
+None yet.
+
+| Name | Fires on | Does | File |
+| ---- | -------- | ---- | ---- |
+
+---
+
+## 7. Indexes
+
+No `firestore.indexes.json` yet. Every CRM read is a full-collection read, or the unfiltered collection-group read on `versions`, so none is needed today. Other provider methods filter on a single field (for example `getEngagementsByClient`, and `getQuotesByProject` for one project), but the CRM does not call them.
+
+---
+
+## 8. Caching
+
+Memory only. The Firestore client in [`lib/firebase.ts`](../src/lib/firebase.ts) is created with `getFirestore`, with no persistence setup, so there is no IndexedDB cache. The only cache is the Pinia stores: `crm.store` (reloaded after 60 seconds or on `invalidate()`) and `configLists.store` (loaded once per session until `refresh()`). A page reload fetches everything again.
+
+---
+
+## 9. Keeping this current
+
+This file describes the code as built, not the plan. Any change that adds or alters one of these things must update this file in the same commit:
+
+- a collection or a stored field
+- the owner of a computed field
+- an index
+- a query path (what the CRM reads, or how)
+- a Cloud Function or scheduled job
+- a cache
+
+Check each name here against the code when you edit it. The plan and spec say what is coming. This file says what is true now.

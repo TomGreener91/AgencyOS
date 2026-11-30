@@ -51,6 +51,8 @@ The CRM tracks relationships through two linked records:
 
 Around them: **touchpoints** (log from the sidebar or any person/organisation page, with any number of actions; click one to read it or add an update), **actions** (their own records, with an Actions tab for My actions and All actions), the **pipeline** (projects from Lead to won or lost with the people they came from and "influenced" and single-thread flags, filtered on the Projects page and edited from each project's "Where it came from" card), and **Insights** in four sub-pages: Overview, Relationships (level spread and movement, influence map of importance × relationship, relationship cover), Activity (by team member, type and any reportable custom field) and Pipeline.
 
+For how CRM data is stored, read and written, see [docs/crm-data-reference.md](docs/crm-data-reference.md).
+
 ### Configuring it for your organisation
 
 Nothing company-specific is hard-coded. In **Admin**:
