@@ -279,7 +279,13 @@ export async function syncDigestRow(kind: DigestKind, id: string, move: DigestMo
   for (const staleDay of staleDays) {
     batch.set(
       digest(staleDay),
-      { rows: { [id]: FieldValue.delete() }, [SYNC_FIELD]: FieldValue.serverTimestamp() },
+      // kind and day keep the document well-formed when the day had no digest yet.
+      {
+        kind,
+        day: staleDay,
+        [SYNC_FIELD]: FieldValue.serverTimestamp(),
+        rows: { [id]: FieldValue.delete() },
+      },
       { merge: true },
     );
     writes += 1;

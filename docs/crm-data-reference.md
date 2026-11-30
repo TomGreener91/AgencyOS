@@ -247,9 +247,9 @@ Each helper below de-duplicates its ids, works on them in parallel, and skips an
 **Digest rows.** `syncDigestRow` takes the source's day from `date`, `dueDate` or `changedAt` with `dayKeyOf`, then commits one batch:
 
 - **Upsert.** If the source exists and has that date, it writes `set({ kind, day, syncAt: serverTimestamp(), rows: { [id]: row } })` to `crmDigests/{kind}_{day}`, with `mergeFields` `kind`, `day`, `syncAt` and `rows.<id>`. That replaces the one row whole and keeps the day's other rows. `merge: true` would deep-merge into the row and keep fields the record has since lost, such as `completedAt` on a reopened action.
-- **Remove.** It deletes `rows.<id>` from `move.removeDay` when that isn't the current day, and from `move.upsertDay` when the source is gone: `set({ rows: { [id]: FieldValue.delete() }, syncAt: serverTimestamp() }, { merge: true })`.
+- **Remove.** It deletes `rows.<id>` from `move.removeDay` when that isn't the current day, and from `move.upsertDay` when the source is gone: `set({ kind, day, syncAt: serverTimestamp(), rows: { [id]: FieldValue.delete() } }, { merge: true })`.
 - A source with no date gets no row, but still leaves `move.removeDay`.
-- A removal from a day that has no digest document creates one holding only `syncAt`, with no `kind`, `day` or `rows`.
+- A removal from a day that has no digest document creates a well-formed one, with `kind`, `day` and `syncAt` and no rows.
 
 ---
 

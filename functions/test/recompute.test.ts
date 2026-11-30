@@ -473,6 +473,15 @@ describe('syncDigestRow', () => {
     expect((await read('crmDigests/levelHistory_2026-11-01'))?.rows).toEqual({});
     expect((await db.collection('crmDigests').get()).size).toBe(1);
   });
+
+  it('leaves a well-formed document when removing from a day with no digest', async () => {
+    await syncDigestRow('actions', 'a1', { removeDay: '2026-11-09' });
+
+    const removed = await read('crmDigests/actions_2026-11-09');
+    expect(removed).toMatchObject({ kind: 'actions', day: '2026-11-09' });
+    expect(removed?.syncAt).toBeInstanceOf(Timestamp);
+    expect(removed?.rows ?? {}).toEqual({});
+  });
 });
 
 describe('writeIfChanged', () => {
