@@ -38,7 +38,7 @@ export const useProjects = () => {
   const pipelineFilters = ref<Partial<PipelineFilters>>({});
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { stakeholderLookup, engagements } = storeToRefs(crmStore);
+  const { stakeholderLookup } = storeToRefs(crmStore);
   const canSeeRelationships = computed(() => authStore.hasAccess('crm', 'view'));
 
   const canCreateProject = computed(
@@ -84,7 +84,6 @@ export const useProjects = () => {
     return filterPipeline(byStatus, pipelineFilters.value, {
       index: orgIndex.value,
       stakeholders: stakeholderLookup.value,
-      engagements: engagements.value,
       fieldDefs: configLists.customFields,
     }).sort((a, b) => {
       const pDiff = (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99);

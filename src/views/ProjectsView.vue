@@ -116,7 +116,7 @@
         </p>
         <div v-if="canSeeRelationships" class="mt-2.5 flex flex-wrap items-center gap-1">
           <span
-            v-if="isInfluenced(project, engagements)"
+            v-if="project.influenced"
             class="tag-chip bg-emerald-50 text-emerald-700"
             title="We had a touchpoint with its people before getting involved"
             >Influenced</span
@@ -183,7 +183,7 @@
   import type { Project, ProjectStatus } from '@/types';
   import { parseLocalDate } from '@/utils/date';
   import { pathOf } from '@/utils/orgTree';
-  import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
+  import { isSingleThreaded } from '@/utils/pipeline';
 
   const STATUS_FILTER_OPTIONS: AppSelectOption[] = [
     { value: 'All', label: 'All Statuses' },
@@ -218,7 +218,7 @@
   const panelOpen = ref(false);
   const panelId = useId();
   const listId = `${useId()}-list`;
-  const { stakeholderLookup, engagements } = storeToRefs(useCrmStore());
+  const { stakeholderLookup } = storeToRefs(useCrmStore());
 
   /** Status, with the outcome for closed projects. */
   const statusLabel = (project: Project): string => {

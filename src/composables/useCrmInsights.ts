@@ -33,7 +33,6 @@ import {
   topOrganisations,
   type InsightsData,
 } from '@/utils/insights';
-import { isInfluenced } from '@/utils/pipeline';
 import { countsByUnit } from '@/utils/orgRollups';
 
 type InsightsFilters = {
@@ -194,9 +193,7 @@ export const useCrmInsights = () => {
     ),
   );
 
-  const influencedProjects = computed(() =>
-    data.value.projects.filter((p) => isInfluenced(p, data.value.engagements)),
-  );
+  const influencedProjects = computed(() => data.value.projects.filter((p) => p.influenced));
 
   return {
     filters,

@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Project, Stakeholder } from '@/types';
 import { formatDate } from '@/utils/format';
-import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
+import { isSingleThreaded } from '@/utils/pipeline';
 
 /**
  * Drives a project's "where it came from" card: its people, details, influence and single-thread flags.
@@ -13,7 +13,7 @@ import { isInfluenced, isSingleThreaded } from '@/utils/pipeline';
 export const useProjectRelationships = (project: Ref<Project>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
-  const { stakeholderLookup, engagements } = storeToRefs(crmStore);
+  const { stakeholderLookup } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
 
   onMounted(() => {
@@ -25,7 +25,7 @@ export const useProjectRelationships = (project: Ref<Project>) => {
       .map((id) => stakeholderLookup.value.get(id))
       .filter((s): s is Stakeholder => Boolean(s)),
   );
-  const influenced = computed(() => isInfluenced(project.value, engagements.value));
+  const influenced = computed(() => Boolean(project.value.influenced));
   const singleThreaded = computed(() => isSingleThreaded(project.value, stakeholderLookup.value));
   const details = computed(() => {
     const p = project.value;

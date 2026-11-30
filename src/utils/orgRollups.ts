@@ -1,9 +1,8 @@
-import type { ActionItem, Engagement, Project, Quote, Stakeholder } from '@/types';
+import type { ActionItem, Engagement, Project, Stakeholder } from '@/types';
 import { isOverdue } from '@/utils/cadence';
 import { parseLocalDate } from '@/utils/date';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
-import { isInfluenced, projectOutcome } from '@/utils/pipeline';
-import { calculateApprovedProjectBudget } from '@/utils/project';
+import { projectOutcome } from '@/utils/pipeline';
 import { levelKey } from '@/utils/levels';
 
 export type RollupData = {
@@ -12,7 +11,6 @@ export type RollupData = {
   engagements: Engagement[];
   actions: ActionItem[];
   projects: Project[];
-  quotes: Quote[];
 };
 
 export type OrgRollup = {
@@ -58,11 +56,7 @@ export const computeOrgRollup = (
   const personIds = new Set(people.map((p) => p.id));
 
   const projects = data.projects.filter((p) => unitIds.has(p.clientId));
-  const revenue = projects.reduce(
-    (sum, p) =>
-      sum + calculateApprovedProjectBudget(data.quotes.filter((q) => q.projectId === p.id)),
-    0,
-  );
+  const revenue = projects.reduce((sum, p) => sum + (p.approvedRevenue ?? 0), 0);
   const open = projects.filter((p) => projectOutcome(p) === 'open');
 
   const touchpoints = data.engagements.filter(
@@ -106,7 +100,7 @@ export const computeOrgRollup = (
     revenue,
     openPipelineCount: open.length,
     pipelineValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
-    influencedCount: projects.filter((p) => isInfluenced(p, data.engagements)).length,
+    influencedCount: projects.filter((p) => p.influenced).length,
     peopleCount: people.length,
     mainContactIds: people
       .filter((p) => p.isMainContact)

@@ -15,6 +15,5 @@ export const useCrmRollupData = (): ComputedRef<RollupData> => {
     engagements: crm.engagements.value,
     actions: crm.actions.value,
     projects: crm.projects.value,
-    quotes: crm.quotes.value,
   }));
 };

@@ -1,8 +1,8 @@
-import type { CustomFieldDefinition, Engagement, Project, Stakeholder } from '@/types';
+import type { CustomFieldDefinition, Project, Stakeholder } from '@/types';
 import { matchesFieldFilters, parseFieldFilters, resolveFieldValues } from '@/utils/customFields';
 import type { FilterSchema } from '@/utils/filters';
 import { descendantIdsOf, pathOf, resolveInherited, type OrgIndex } from '@/utils/orgTree';
-import { isInfluenced, isSingleThreaded, projectOutcome } from '@/utils/pipeline';
+import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 import { normaliseSearchText } from '@/utils/text';
 
 export type PipelineFilters = {
@@ -46,7 +46,6 @@ export const PIPELINE_FILTER_DEFAULTS: Partial<PipelineFilters> = { subUnits: tr
 export type PipelineFilterContext = {
   index: OrgIndex;
   stakeholders: Map<string, Stakeholder>;
-  engagements: Engagement[];
   fieldDefs?: CustomFieldDefinition[];
 };
 
@@ -97,7 +96,7 @@ export const filterPipeline = (
     if (fieldFilters && !matchesFieldFilters((id) => valuesOf(p, id), fieldFilters)) return false;
     if (!anyOf(f.regionIds, inherited(p, 'regionId'))) return false;
     if (f.tagIds?.length && !(p.tagIds ?? []).some((t) => f.tagIds?.includes(t))) return false;
-    if (f.influenced && !isInfluenced(p, ctx.engagements)) return false;
+    if (f.influenced && !p.influenced) return false;
     if (f.singleThreaded && !isSingleThreaded(p, ctx.stakeholders)) return false;
     if (minEstimated !== undefined || maxEstimated !== undefined) {
       if (p.estimatedBudgetValue === undefined) return false;

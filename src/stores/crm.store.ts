@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import { usingEmulators } from '@/lib/firebase';
 import * as crmService from '@/services/crm.service';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
@@ -14,7 +15,9 @@ import type {
   LevelHistoryEntry,
   Stakeholder,
 } from '@/types';
+import { meetingTypeIds } from '@/utils/crmDerived';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
+import { checkDerivedParity } from '@/utils/derivedParity';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { buildOrgIndex } from '@/utils/orgTree';
@@ -102,6 +105,25 @@ export const useCrmStore = defineStore('crm', () => {
     levelHistory.value = [...levelHistory.value, ...set.levelHistory];
   };
 
+  /** Logs any stored derived field that disagrees with a recompute from the loaded arrays (emulator only). */
+  const logDerivedParity = (): void => {
+    const types = [...useConfigListsStore().lookup('touchpointTypes').values()];
+    const meetingIds = meetingTypeIds(types);
+    const mismatches = checkDerivedParity(
+      {
+        clients: clients.value,
+        stakeholders: stakeholders.value,
+        projects: projects.value,
+        engagements: engagements.value,
+        actions: actions.value,
+        quotes: quotes.value,
+      },
+      { index: orgIndex.value, isMeetingType: (typeId) => !!typeId && meetingIds.has(typeId) },
+    );
+    if (mismatches.length === 0) logger.info('[crm] derived fields match');
+    else logger.warn('[crm] derived field mismatches', mismatches.length, mismatches.slice(0, 20));
+  };
+
   /**
    * Reloads every CRM collection plus the config lists they depend on.
    */
@@ -128,6 +150,7 @@ export const useCrmStore = defineStore('crm', () => {
       isLoaded.value = true;
       loadedAt = Date.now();
       stale = false;
+      if (usingEmulators) logDerivedParity();
     } catch (err: unknown) {
       fail('Unable to load CRM data.', err);
     } finally {

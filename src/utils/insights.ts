@@ -14,7 +14,7 @@ import { breakdownByField, resolveFieldValues, serializeFieldFilters } from '@/u
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
 import { ancestorsOf, descendantIdsOf } from '@/utils/orgTree';
-import { isInfluenced, isSingleThreaded, projectOutcome } from '@/utils/pipeline';
+import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
 export type InsightsData = RollupData & {
@@ -104,9 +104,7 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
 export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
   const people = data.stakeholders.filter((s) => !s.archived);
   const projects = data.projects;
-  const influenced = projects.filter(
-    (p) => inRange(p.involvedAt, range) && isInfluenced(p, data.engagements),
-  );
+  const influenced = projects.filter((p) => inRange(p.involvedAt, range) && p.influenced);
   const steps = data.actions.filter((a) => inRange(a.dueDate, range));
   const completedOnTime = steps.filter(
     (a) => a.completedAt && a.completedAt.slice(0, 10) <= a.dueDate,
@@ -160,13 +158,13 @@ export const levelMovement = (data: InsightsData, range: Range): { up: number; d
 export const medianDaysToFirstMeeting = (data: InsightsData): number | null => {
   const days: number[] = [];
   for (const person of data.stakeholders) {
-    const mine = data.engagements
-      .filter((e) => e.stakeholderIds?.includes(person.id))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const first = mine[0];
-    const meeting = mine.find((e) => typeFlag(data, e.typeId, 'countsAsMeeting'));
-    if (!first || !meeting) continue;
-    days.push(diffCalendarDays(parseLocalDate(first.date), parseLocalDate(meeting.date)));
+    if (!person.firstTouchpointAt || !person.firstMeetingAt) continue;
+    days.push(
+      diffCalendarDays(
+        parseLocalDate(person.firstTouchpointAt),
+        parseLocalDate(person.firstMeetingAt),
+      ),
+    );
   }
   if (days.length === 0) return null;
   days.sort((a, b) => a - b);

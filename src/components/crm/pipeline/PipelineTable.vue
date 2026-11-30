@@ -28,7 +28,7 @@
               </RouterLink>
               <AppTagIcons :tag-ids="p.tagIds ?? []" />
               <span
-                v-if="isInfluenced(p, engagements)"
+                v-if="p.influenced"
                 class="tag-chip bg-emerald-50 text-emerald-700"
                 title="We logged a touchpoint with its people before getting involved"
                 >Influenced</span
@@ -62,7 +62,7 @@
             }}
           </td>
           <td class="px-6 py-4 text-end text-slate-700">
-            {{ formatCurrency(projectRevenue(p, quotes)) }}
+            {{ formatCurrency(p.approvedRevenue ?? 0) }}
           </td>
         </tr>
       </tbody>
@@ -81,14 +81,14 @@
   import type { Project } from '@/types';
   import { formatCurrency } from '@/utils/format';
   import { pathOf } from '@/utils/orgTree';
-  import { isInfluenced, isSingleThreaded, projectOutcome, projectRevenue } from '@/utils/pipeline';
+  import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 
   withDefaults(defineProps<{ projects: Project[]; showUnit?: boolean; emptyText?: string }>(), {
     showUnit: true,
     emptyText: 'No projects yet.',
   });
 
-  const { orgIndex, quotes, engagements, stakeholderLookup } = storeToRefs(useCrmStore());
+  const { orgIndex, stakeholderLookup } = storeToRefs(useCrmStore());
   const { staffName } = useStakeholderLabels();
 
   const statusLabel = (p: Project): string => {

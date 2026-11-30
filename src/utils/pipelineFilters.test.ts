@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, CustomFieldDefinition, Engagement, Project, Stakeholder } from '@/types';
+import type { Client, CustomFieldDefinition, Project, Stakeholder } from '@/types';
 import { filterPipeline } from '@/utils/pipelineFilters';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -25,19 +25,6 @@ const market: CustomFieldDefinition = {
   order: 1,
 };
 
-const engagements: Engagement[] = [
-  {
-    id: 't1',
-    clientId: 'uk',
-    date: '2026-10-01',
-    subject: '',
-    notes: '',
-    internalAttendeeIds: [],
-    externalAttendeeNames: [],
-    stakeholderIds: ['p1'],
-  },
-];
-
 const ctx = {
   index: buildOrgIndex([
     unit('grp', undefined, { fields: { market: ['m1'] } }),
@@ -45,7 +32,6 @@ const ctx = {
     unit('riv'),
   ]),
   stakeholders: new Map<string, Stakeholder>(['p1', 'p2'].map((id) => [id, { id } as Stakeholder])),
-  engagements,
   fieldDefs: [market],
 };
 
@@ -57,6 +43,7 @@ const list: Project[] = [
     estimatedBudgetValue: 80000,
     stakeholderIds: ['p1', 'p2'],
     involvedAt: '2026-10-05',
+    influenced: true,
     strategicValue: 'high',
     leadStaffId: 'st_1',
   }),

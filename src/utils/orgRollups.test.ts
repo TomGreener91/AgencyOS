@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvedQuote, proj } from '@/test/crmFixtures';
+import { proj } from '@/test/crmFixtures';
 import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
@@ -33,7 +33,7 @@ const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}):
   ...extra,
 });
 
-const project = (id: string, clientId: string): Project => ({
+const project = (id: string, clientId: string, approvedRevenue: number): Project => ({
   id,
   clientId,
   name: id,
@@ -42,6 +42,7 @@ const project = (id: string, clientId: string): Project => ({
   startDate: '2026-01-01',
   dueDate: '',
   defaultUpliftMultiplier: 1,
+  approvedRevenue,
 });
 
 const engagements: Engagement[] = [
@@ -74,6 +75,7 @@ const pipeline: Project[] = [
     estimatedBudgetValue: 50000,
     stakeholderIds: ['p2'],
     involvedAt: '2026-11-10',
+    influenced: true,
   }),
   proj({
     id: 'o2',
@@ -133,8 +135,7 @@ const data: RollupData = {
     person('p5', 'fin1', { archived: true, isMainContact: true }),
   ],
   engagements,
-  projects: [project('prjA', 'flood'), project('prjB', 'riv'), ...pipeline],
-  quotes: [approvedQuote('prjA', 15000), approvedQuote('prjB', 4000)],
+  projects: [project('prjA', 'flood', 15000), project('prjB', 'riv', 4000), ...pipeline],
 };
 
 const now = new Date(2026, 10, 27, 12);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import { approvedQuote, proj } from '@/test/crmFixtures';
+import { proj } from '@/test/crmFixtures';
 import type {
   ActionItem,
   Client,
@@ -95,7 +95,7 @@ const change = (
   changedBy: 'st_1',
 });
 
-const project = (id: string, clientId: string): Project => ({
+const project = (id: string, clientId: string, approvedRevenue: number): Project => ({
   id,
   clientId,
   name: id,
@@ -104,6 +104,7 @@ const project = (id: string, clientId: string): Project => ({
   startDate: '2026-01-01',
   dueDate: '',
   defaultUpliftMultiplier: 1,
+  approvedRevenue,
 });
 
 const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): ActionItem => ({
@@ -139,12 +140,19 @@ const data: InsightsData = {
       ownerId: 'st_1',
       cadence: 'monthly',
       lastTouchpointAt: '2026-11-20',
+      firstTouchpointAt: '2026-11-03',
+      firstMeetingAt: '2026-11-17',
     }),
-    person('p2', 'uk', { relationshipLevel: 1, lastTouchpointAt: '2026-11-05' }),
+    person('p2', 'uk', {
+      relationshipLevel: 1,
+      lastTouchpointAt: '2026-11-05',
+      firstTouchpointAt: '2026-11-05',
+    }),
     person('p3', 'riv', {
       relationshipLevel: 1,
       importanceLevel: 2,
       lastTouchpointAt: '2026-11-12',
+      firstTouchpointAt: '2026-10-10',
     }),
     person('p4', 'riv', { fields: { market: ['mkt_eu'] } }),
   ],
@@ -165,14 +173,15 @@ const data: InsightsData = {
     tp('e5', '2026-11-12', 'call', 'riv', { stakeholderIds: ['p3'] }),
   ],
   projects: [
-    project('projA', 'uk'),
-    project('projB', 'riv'),
+    project('projA', 'uk', 15000),
+    project('projB', 'riv', 4000),
     proj({
       id: 'o1',
       clientId: 'uk',
       createdAt: '2026-11-04T10:00:00.000Z',
       involvedAt: '2026-11-10',
       stakeholderIds: ['p1'],
+      influenced: true,
       estimatedBudgetValue: 50000,
     }),
     proj({
@@ -191,7 +200,6 @@ const data: InsightsData = {
     }),
     proj({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
   ],
-  quotes: [approvedQuote('projA', 15000), approvedQuote('projB', 4000)],
   levelHistory: [
     change('p1', undefined, 1, '2026-10-01'),
     change('p1', 1, 3, '2026-11-17'),
@@ -241,7 +249,7 @@ describe('medianDaysToFirstMeeting', () => {
     expect(
       medianDaysToFirstMeeting({
         ...data,
-        engagements: data.engagements.filter((e) => e.typeId !== 'meeting'),
+        stakeholders: data.stakeholders.map((s) => ({ ...s, firstMeetingAt: undefined })),
       }),
     ).toBeNull());
 });
