@@ -16,17 +16,18 @@ AgencyOS uses an in-house component library under `src/components/shared/` paire
 
 ## Form & Action Controls (`src/components/shared/ui/`)
 
-| Component | Purpose | Key Props / Slots |
-| --- | --- | --- |
-| `AppButton.vue` | Primary, secondary, danger, and ghost buttons | `variant` (`'primary' \| 'secondary' \| 'danger' \| 'ghost'`), `size` (`'sm' \| 'md'`), `type`, `disabled` |
-| `AppInput.vue` | Labelled text/number/date input with error state | `modelValue`, `label`, `type`, `placeholder`, `error`, `disabled`, `required`, `inputClass`, `#leading` |
-| `AppSelect.vue` | Single-select dropdown (extends `AppSelectBase`) | `modelValue`, `options: AppSelectOption[]`, `label`, `ariaLabel`, `placeholder`, `searchable`, `required`, `disabled`, `selectClass` |
-| `AppSearchableSelect.vue` | Searchable single/multi-select with tag chips (extends `AppSelectBase`) | `modelValue: string[]`, `options: SelectOption[]`, `multi` (default `true`), `label`, `placeholder`, `disabled` |
-| `AppDateRangePicker.vue` | Preset + custom `From`/`To` date range popover | `modelValue: DateRangeValue`, `label`, `ariaLabel`, `triggerClass` (uses helpers in `src/utils/date.ts`) |
-| `AppSegmented.vue` | Radio-group segmented toggle with optional icons & counts | `modelValue: T`, `options: { value: T; label: string; count?: number; icon?: Component }[]`, `label` |
-| `AppTabs.vue` | Underline tab bar for view sections (matches CRM tabs) | `modelValue: T`, `options: AppTabOption<T>[]` (`value`, `label`, `icon`, `badge`, `badgeVariant`), `ariaLabel` |
-| `AppColorPicker.vue` | Semantic `UiColor` palette picker | `modelValue` |
-| `AppIconPicker.vue` | Lucide icon key picker (`src/constants/icons.ts`) | `modelValue` |
+| Component                 | Purpose                                                                                                                           | Key Props / Slots                                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `AppButton.vue`           | Primary, secondary, danger, and ghost buttons                                                                                     | `variant` (`'primary' \| 'secondary' \| 'danger' \| 'ghost'`), `size` (`'sm' \| 'md'`), `type`, `disabled`                           |
+| `AppInput.vue`            | Labelled text/number/date input with error state                                                                                  | `modelValue`, `label`, `type`, `placeholder`, `error`, `disabled`, `required`, `inputClass`, `#leading`                              |
+| `AppSelect.vue`           | Single-select dropdown (extends `AppSelectBase`)                                                                                  | `modelValue`, `options: AppSelectOption[]`, `label`, `ariaLabel`, `placeholder`, `searchable`, `required`, `disabled`, `selectClass` |
+| `AppSearchableSelect.vue` | Searchable single/multi-select with tag chips (extends `AppSelectBase`)                                                           | `modelValue: string[]`, `options: SelectOption[]`, `multi` (default `true`), `label`, `placeholder`, `disabled`                      |
+| `AppDateRangePicker.vue`  | Preset + custom `From`/`To` date range popover                                                                                    | `modelValue: DateRangeValue`, `label`, `ariaLabel`, `triggerClass` (uses helpers in `src/utils/date.ts`)                             |
+| `AppSegmented.vue`        | Radio-group segmented toggle with optional icons & counts                                                                         | `modelValue: T`, `options: { value: T; label: string; count?: number; icon?: Component }[]`, `label`                                 |
+| `AppPagination.vue`       | "Showing x–y of z" with Previous / Next and page numbers; pair with `usePagination` (page in the URL, resets when filters change) | `page: Page<T>` (from `usePagination`), `noun`, `label`, `anchorId` (scrolled into view on change), `@change`                        |
+| `AppTabs.vue`             | Underline tab bar for view sections (matches CRM tabs)                                                                            | `modelValue: T`, `options: AppTabOption<T>[]` (`value`, `label`, `icon`, `badge`, `badgeVariant`), `ariaLabel`                       |
+| `AppColorPicker.vue`      | Semantic `UiColor` palette picker                                                                                                 | `modelValue`                                                                                                                         |
+| `AppIconPicker.vue`       | Lucide icon key picker (`src/constants/icons.ts`)                                                                                 | `modelValue`                                                                                                                         |
 
 > **Note:** `AppSelectBase.vue` is the shared internal foundation behind `AppSelect` and `AppSearchableSelect`. Feature code should import `AppSelect` or `AppSearchableSelect`, not `AppSelectBase`.
 
@@ -34,18 +35,18 @@ AgencyOS uses an in-house component library under `src/components/shared/` paire
 
 ## Surfaces, Modals & Feedback (`src/components/shared/ui/`)
 
-| Component | Purpose | Key Props / Slots |
-| --- | --- | --- |
-| `AppCard.vue` | Standard card container with optional header & colored start-edge | `title`, `description`, `padding` (`'none' \| 'sm' \| 'md'`), `noPadding`, `interactive`, `accentColor`, `#header`, `#action` |
-| `AppStatCard.vue` | KPI / metric summary card | `title`, `value`, `subtitle`, `icon`, `color: UiColor`, `variant` (`'compact' \| 'standard' \| 'horizontal'`) |
-| `AppBadge.vue` | Compact status pill | `variant` (`'success' \| 'warning' \| 'danger' \| 'neutral' \| 'info' \| 'blue' \| 'emerald' \| 'amber' \| 'indigo' \| 'purple' \| 'default'`) |
-| `AppIconPill.vue` | Tinted pill icon badge | `icon`, `color: UiColor`, `size` (`'sm' \| 'md' \| 'lg'`) |
-| `AppModal.vue` | Accessible teleported dialog with focus trap & ESC close | `isOpen`, `title`, `maxWidth`, `closeOnBackdrop`, `#footer` |
-| `AppConfirmModal.vue` | Confirmation dialog built on `AppModal` | `isOpen`, `title`, `message`, `confirmLabel`, `cancelLabel`, `variant` (`'primary' \| 'danger' \| 'warning'`), `loading` |
-| `AppLoader.vue` | Inline spinner (`role="status"`) | `size`, `label`, `colorClass` |
-| `AppLoadingScreen.vue` | Full-page or panel loading state | `message`, `fullPage` |
-| `AppPageHeader.vue` | Page `<h1>` title, muted description & right-aligned `#actions` | `title`, `description`, `#actions` |
-| `AppToastContainer.vue` | Global toast notification stack (driven by `useToastStore`) | Mounted once in `App.vue` |
+| Component               | Purpose                                                           | Key Props / Slots                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppCard.vue`           | Standard card container with optional header & colored start-edge | `title`, `description`, `padding` (`'none' \| 'sm' \| 'md'`), `noPadding`, `interactive`, `accentColor`, `#header`, `#action`                  |
+| `AppStatCard.vue`       | KPI / metric summary card                                         | `title`, `value`, `subtitle`, `icon`, `color: UiColor`, `variant` (`'compact' \| 'standard' \| 'horizontal'`)                                  |
+| `AppBadge.vue`          | Compact status pill                                               | `variant` (`'success' \| 'warning' \| 'danger' \| 'neutral' \| 'info' \| 'blue' \| 'emerald' \| 'amber' \| 'indigo' \| 'purple' \| 'default'`) |
+| `AppIconPill.vue`       | Tinted pill icon badge                                            | `icon`, `color: UiColor`, `size` (`'sm' \| 'md' \| 'lg'`)                                                                                      |
+| `AppModal.vue`          | Accessible teleported dialog with focus trap & ESC close          | `isOpen`, `title`, `maxWidth`, `closeOnBackdrop`, `#footer`                                                                                    |
+| `AppConfirmModal.vue`   | Confirmation dialog built on `AppModal`                           | `isOpen`, `title`, `message`, `confirmLabel`, `cancelLabel`, `variant` (`'primary' \| 'danger' \| 'warning'`), `loading`                       |
+| `AppLoader.vue`         | Inline spinner (`role="status"`)                                  | `size`, `label`, `colorClass`                                                                                                                  |
+| `AppLoadingScreen.vue`  | Full-page or panel loading state                                  | `message`, `fullPage`                                                                                                                          |
+| `AppPageHeader.vue`     | Page `<h1>` title, muted description & right-aligned `#actions`   | `title`, `description`, `#actions`                                                                                                             |
+| `AppToastContainer.vue` | Global toast notification stack (driven by `useToastStore`)       | Mounted once in `App.vue`                                                                                                                      |
 
 Shared colour tokens live in `src/components/shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, `UI_COLOR_HEX`).
 
