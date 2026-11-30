@@ -42,11 +42,17 @@ On a fresh emulator, the first sign-in with a seeded staff account (for example 
 
 `npm run test` runs the Vitest unit tests for the pure logic in `src/utils/` and the seed integrity checks in `src/data/`.
 
-`npm run test:functions` runs the Cloud Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
+### Cloud Functions
 
-### Deploy notes
+The CRM's derived values (activity dates, scope fields, `influenced`, `approvedRevenue`) are kept by Cloud Functions in `functions/`. Deploying them needs the Firebase **Blaze** plan.
 
-`firebase deploy --only firestore:indexes` may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
+- Install the dependencies once: `npm --prefix functions install`.
+- `npm run test:functions` runs the Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
+- Create `functions/.env.<projectId>` (git-ignored; template in `functions/.env.example`) with `CRM_DATABASE_ID` and `FUNCTIONS_REGION`. Set `FUNCTIONS_REGION` to the database's region.
+- Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region.
+- Deploy with `firebase deploy --only functions,firestore:indexes`. It may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
+- After the first deploy, run **Admin › Maintenance › Rebuild** once, so records written before the Functions existed get their derived fields.
+- Then check the Functions logs for missing-index errors from that run.
 
 ## CRM
 
