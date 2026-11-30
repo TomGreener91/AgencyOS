@@ -178,7 +178,7 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 
 | Path                                                    | Purpose                                                                                                                                                                                                                                 |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`functions/package.json`](../functions/package.json)   | ESM package (`"type": "module"`, `main: lib/index.js`, engines Node 24). Scripts: `build`, `build:watch`, `test`. Depends on `firebase-admin` and `firebase-functions`.                                                                 |
+| [`functions/package.json`](../functions/package.json)   | ESM package (`"type": "module"`, `main: lib/index.js`, engines Node 24). Scripts: `build`, `build:watch`, `test`, `typecheck` (`tsc --noEmit`). Depends on `firebase-admin` and `firebase-functions`.                                   |
 | [`functions/build.mjs`](../functions/build.mjs)         | esbuild bundles `src/index.ts` to `lib/index.js` (`platform: node`, `target: node24`, ESM). `firebase-admin` and `firebase-functions` stay external. `--watch` rebuilds on change.                                                      |
 | [`functions/tsconfig.json`](../functions/tsconfig.json) | Maps `@/*` to `../src/*`. esbuild resolves `@/` imports through it, so pure modules from `src/utils`, `src/types` and `src/config` are bundled into `lib/index.js`. Those modules must stay free of Firestore, Vue and browser imports. |
 | [`functions/src/index.ts`](../functions/src/index.ts)   | The entry point. Every deployed Function is exported from here. It exports nothing today.                                                                                                                                               |
@@ -209,7 +209,9 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 
 ## 7. Indexes
 
-[`firestore.indexes.json`](../firestore.indexes.json) is the `indexes` file in the `firestore` config of `firebase.json`. **No CRM read uses these indexes yet.** Every CRM read is still a full-collection read, or the unfiltered collection-group read on `versions`. Other provider methods filter on a single field (for example `getEngagementsByClient`, and `getQuotesByProject` for one project), but the CRM does not call them.
+[`firestore.indexes.json`](../firestore.indexes.json) is the `indexes` file in the `firestore` config of `firebase.json`. **No CRM read uses these indexes yet.** Every CRM read is still a full-collection read, or the unfiltered collection-group read on `versions`. Other provider methods filter on a single field (for example `getEngagementsByClient`, and `getQuotesByProject` for one project), but the CRM does not call them. The collection-group field overrides below serve those existing non-CRM reads.
+
+`firebase deploy --only firestore:indexes` may offer to delete indexes in the project that are not in this file. Answer no unless you know they are unused.
 
 **Composite indexes.** All are collection-scoped.
 
@@ -221,12 +223,14 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 | `engagements` | `unitIds` CONTAINS, `date` DESC                      | One organisation unit's touchpoints, newest first.  |
 | `actions`     | `stakeholderIds` CONTAINS, `open` ASC, `dueDate` ASC | One person's open (or done) actions, by due date.   |
 
-**Field overrides.** An override lists every index its field keeps, and replaces the automatic single-field indexes for that field.
+**Field overrides.** An override lists every index its field keeps, and replaces the automatic single-field indexes for that field. So each collection-group override also lists the automatic collection-scope indexes (ASC, DESC and array CONTAINS), and no index the defaults would have had is dropped.
 
-| Field                | Indexes                | Effect                                                                                                                                                                                                  |
-| -------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `crmDigests.rows`    | none (`indexes: []`)   | `rows` is not indexed. `crmDigests` is a collection named in [`utils/crmJobs.ts`](../src/utils/crmJobs.ts). Nothing writes it yet.                                                                      |
-| `versions.projectId` | `COLLECTION_GROUP` ASC | Serves the collection-group query `getQuotesByProject(projectId)` runs on `versions`. The collection-scope indexes on this field are dropped. No code queries one `versions` collection by `projectId`. |
+| Field                | Indexes                                                | Serves                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crmDigests.rows`    | none (`indexes: []`)                                   | Nothing. `rows` is deliberately not indexed. `crmDigests` is a collection named in [`utils/crmJobs.ts`](../src/utils/crmJobs.ts). Nothing writes it yet. |
+| `leave.id`           | Collection ASC, DESC, CONTAINS; `COLLECTION_GROUP` ASC | `deleteLeaveRequest(id)`: a collection-group query on `leave` (under `staff/{staffId}`) with `where('id', '==', id)`.                                    |
+| `versions.id`        | Collection ASC, DESC, CONTAINS; `COLLECTION_GROUP` ASC | `getQuoteById(id)`: a collection-group query on `versions` with `where('id', '==', id)`.                                                                 |
+| `versions.projectId` | Collection ASC, DESC, CONTAINS; `COLLECTION_GROUP` ASC | `getQuotesByProject(projectId)` for one project: a collection-group query on `versions` with `where('projectId', '==', projectId)`.                      |
 
 ---
 

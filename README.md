@@ -44,6 +44,10 @@ On a fresh emulator, the first sign-in with a seeded staff account (for example 
 
 `npm run test:functions` runs the Cloud Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
 
+### Deploy notes
+
+`firebase deploy --only firestore:indexes` may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
+
 ## CRM
 
 The CRM tracks relationships through two linked records:
