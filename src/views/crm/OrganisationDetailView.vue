@@ -175,9 +175,17 @@
             </button>
           </template>
           <StakeholderTable
-            :stakeholders="scopedPeople"
+            :stakeholders="peoplePage.items"
             :show-unit="includeDescendants && children.length > 0"
             empty-text="No people recorded here yet."
+          />
+          <AppPagination
+            v-if="peoplePage.totalPages > 1"
+            class="border-t border-slate-100 px-6 py-3"
+            :page="peoplePage"
+            label="People pages"
+            noun="people"
+            @change="setPeoplePage"
           />
         </AppCard>
 
@@ -290,8 +298,10 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { useOrganisationDetail } from '@/composables/useOrganisationDetail';
   import { useOrganisationHeader } from '@/composables/useOrganisationHeader';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useProjectCreate } from '@/composables/useProjectCreate';
   import { getIcon } from '@/constants/icons';
   import { useAuthStore } from '@/stores/auth.store';
@@ -362,6 +372,9 @@
           Number(b.isMainContact) - Number(a.isMainContact) || a.fullName.localeCompare(b.fullName),
       ),
   );
+  const { page: peoplePage, setPage: setPeoplePage } = usePagination(scopedPeople, {
+    pageSize: DETAIL_PAGE_SIZE.people,
+  });
 
   const unitFormOpen = ref(false);
   const unitFormTarget = ref<Client | null>(null);

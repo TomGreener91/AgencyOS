@@ -22,7 +22,7 @@
           <tr v-if="projects.length === 0">
             <td colspan="4" class="p-8 text-center text-sm text-slate-600">No projects yet.</td>
           </tr>
-          <tr v-for="project in projects" :key="project.id" class="hover:bg-slate-50">
+          <tr v-for="project in page.items" :key="project.id" class="hover:bg-slate-50">
             <td class="px-6 py-4 font-bold">
               <RouterLink
                 :to="{ name: 'project-detail', params: { projectId: project.id } }"
@@ -59,22 +59,37 @@
         </tbody>
       </table>
     </div>
+    <AppPagination
+      v-if="page.totalPages > 1"
+      class="border-t border-slate-100 px-6 py-3"
+      :page="page"
+      label="Project pages"
+      noun="projects"
+      @change="setPage"
+    />
   </AppCard>
 </template>
 
 <script setup lang="ts">
   import { Plus } from 'lucide-vue-next';
+  import { toRef } from 'vue';
   import { RouterLink } from 'vue-router';
   import AppBadge, { type BadgeVariant } from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import type { Project } from '@/types';
   import { formatCurrency, formatDate } from '@/utils/format';
 
-  defineProps<{
+  const props = defineProps<{
     projects: Array<Project & { revenue: number; unitName?: string }>;
     canCreate: boolean;
   }>();
   const emit = defineEmits<{ create: [] }>();
+
+  const { page, setPage } = usePagination(toRef(props, 'projects'), {
+    pageSize: DETAIL_PAGE_SIZE.projects,
+  });
 
   const statusVariant = (project: Project): BadgeVariant => {
     if (project.status === 'Active') return 'success';

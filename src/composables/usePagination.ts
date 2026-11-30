@@ -5,6 +5,9 @@ import { paginate } from '@/utils/pagination';
 /** Default page sizes: 24 suits card grids of 2, 3 or 4 columns; tables and lists use 25. */
 export const PAGE_SIZE = { cards: 24, rows: 25 } as const;
 
+/** Shorter pages for the lists inside a person or organisation page, so each section stays compact. */
+export const DETAIL_PAGE_SIZE = { touchpoints: 5, projects: 10, people: 10 } as const;
+
 /**
  * Shows a long list one page at a time; with `queryKey` the page lives in the URL (so back/forward
  * and shared links keep it), and `resetOn` returns to page one whenever filters change.

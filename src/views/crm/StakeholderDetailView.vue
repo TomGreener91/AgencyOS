@@ -114,17 +114,25 @@
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
-        <LevelsCard
-          subject-type="stakeholder"
-          :subject-id="stakeholder.id"
-          :relationship-level="stakeholder.relationshipLevel"
-          :importance-level="stakeholder.importanceLevel"
-          :editable="canEdit"
-          @change="
-            (kind, value) =>
-              setLevel(kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel', value)
-          "
-        />
+        <AppCard
+          :title="`Projects (${personProjects.length})`"
+          description="Projects this person is involved in. Link people from a project's Relationships card."
+          no-padding
+          class="overflow-hidden"
+        >
+          <PipelineTable
+            :projects="projectPage.items"
+            empty-text="Not linked to any projects yet."
+          />
+          <AppPagination
+            v-if="projectPage.totalPages > 1"
+            class="border-t border-slate-100 px-6 py-3"
+            :page="projectPage"
+            label="Project pages"
+            noun="projects"
+            @change="setProjectPage"
+          />
+        </AppCard>
         <AppCard title="Touchpoint History">
           <template v-if="canLog" #action>
             <button
@@ -149,14 +157,6 @@
           />
         </AppCard>
         <AppCard
-          :title="`Projects (${personProjects.length})`"
-          description="Projects this person is involved in. Link people from a project's Relationships card."
-          no-padding
-          class="overflow-hidden"
-        >
-          <PipelineTable :projects="personProjects" empty-text="Not linked to any projects yet." />
-        </AppCard>
-        <AppCard
           title="Playbook"
           description="How to approach this person and what we want from the relationship."
         >
@@ -170,6 +170,17 @@
 
       <div class="space-y-6">
         <PersonDetailsCard :person="stakeholder" />
+        <LevelsCard
+          subject-type="stakeholder"
+          :subject-id="stakeholder.id"
+          :relationship-level="stakeholder.relationshipLevel"
+          :importance-level="stakeholder.importanceLevel"
+          :editable="canEdit"
+          @change="
+            (kind, value) =>
+              setLevel(kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel', value)
+          "
+        />
         <AppCard title="Connections">
           <ConnectionsEditor :stakeholder-id="stakeholder.id" :editable="canEdit" />
         </AppCard>
@@ -214,6 +225,8 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useStakeholderDetail } from '@/composables/useStakeholderDetail';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
@@ -227,6 +240,9 @@
   const personProjects = computed(() =>
     crmStore.projects.filter((p) => p.stakeholderIds?.includes(props.stakeholderId)),
   );
+  const { page: projectPage, setPage: setProjectPage } = usePagination(personProjects, {
+    pageSize: DETAIL_PAGE_SIZE.projects,
+  });
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
   const canLog = computed(

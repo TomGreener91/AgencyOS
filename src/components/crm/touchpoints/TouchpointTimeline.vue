@@ -135,7 +135,7 @@
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
-  import { usePagination } from '@/composables/usePagination';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { getIcon } from '@/constants/icons';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -152,7 +152,12 @@
       pageSize?: number;
       emptyText?: string;
     }>(),
-    { showUnit: false, editable: false, pageSize: 5, emptyText: 'No touchpoints logged yet.' },
+    {
+      showUnit: false,
+      editable: false,
+      pageSize: DETAIL_PAGE_SIZE.touchpoints,
+      emptyText: 'No touchpoints logged yet.',
+    },
   );
 
   const crmStore = useCrmStore();
