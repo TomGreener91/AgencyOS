@@ -34,6 +34,9 @@ health-report.json
 .firebase-emulator-data/
 .firebase/
 
+# Functions build output (functions/build.mjs)
+functions/lib/
+
 # Environment files
 .env
 .env.*

@@ -11,6 +11,7 @@ import {
   type UserCredential,
 } from 'firebase/auth';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 import firebaseTooling from '../../firebase.json';
@@ -45,12 +46,15 @@ export const db = usingEmulators
   ? getFirestore(app)
   : getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
+/** Functions client in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
+export const functions = getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'us-central1');
 export const googleProvider = new GoogleAuthProvider();
 
 const connected = globalThis as { __agencyosEmulatorsConnected?: boolean };
 if (usingEmulators && !connected.__agencyosEmulatorsConnected) {
   connectFirestoreEmulator(db, emulators.firestore.host, emulators.firestore.port);
   connectStorageEmulator(storage, emulators.storage.host, emulators.storage.port);
+  connectFunctionsEmulator(functions, emulators.functions.host, emulators.functions.port);
   connected.__agencyosEmulatorsConnected = true;
 }
 

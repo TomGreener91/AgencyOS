@@ -15,6 +15,7 @@ export default [
       'node_modules/**',
       '.vite/**',
       'coverage/**',
+      'functions/lib/**',
       'eslint.config.js',
       '.templateScripts/**',
     ],

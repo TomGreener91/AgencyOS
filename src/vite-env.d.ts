@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_DEBUG_ACCOUNT_PASSWORD?: string;
   /** "true" to point a dev build at the local Firebase emulators (set by `npm run dev`). */
   readonly VITE_USE_FIREBASE_EMULATORS?: string;
+  /** CRM Functions region; must match FUNCTIONS_REGION in functions/.env. Default us-central1. */
+  readonly VITE_FUNCTIONS_REGION?: string;
 }
 
 interface ImportMeta {

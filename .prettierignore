@@ -1,5 +1,6 @@
 **/dist
 node_modules
+functions/lib
 
 # Scaffold templates whose {{PLACEHOLDER}} tokens sit where an identifier or YAML key must go,
 # so they can't be parsed until setup.cjs substitutes them (removed along with .templateScripts).

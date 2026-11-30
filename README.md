@@ -20,7 +20,7 @@ View your app in AI Studio: https://ai.studio/apps/e030b735-5075-4b5e-8641-85d18
 
 ### Local Firebase emulators
 
-`npm run dev` starts the Firebase Auth, Firestore and Storage emulators for a demo project (`demo-agencyos`) and runs the app against them, so local work never reads or writes live data. The emulator UI is at http://127.0.0.1:4000. Data is kept between runs in `.firebase-emulator-data/` (git-ignored); delete that folder to start from scratch.
+`npm run dev` starts the Firebase Auth, Firestore, Functions and Storage emulators for a demo project (`demo-agencyos`) and runs the app against them, so local work never reads or writes live data. It builds the `functions/` package first (installing its dependencies if they are missing) and rebuilds it on change while the emulators run. The emulator UI is at http://127.0.0.1:4000. Data is kept between runs in `.firebase-emulator-data/` (git-ignored); delete that folder to start from scratch.
 
 | Command             | What it does                                              |
 | ------------------- | --------------------------------------------------------- |
@@ -41,6 +41,8 @@ On a fresh emulator, the first sign-in with a seeded staff account (for example 
 ### Tests
 
 `npm run test` runs the Vitest unit tests for the pure logic in `src/utils/` and the seed integrity checks in `src/data/`.
+
+`npm run test:functions` runs the Cloud Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
 
 ## CRM
 
