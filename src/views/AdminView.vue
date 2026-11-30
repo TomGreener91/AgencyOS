@@ -82,6 +82,8 @@
       :can-manage="canManageConfig"
     />
 
+    <AdminMaintenanceTab v-else-if="activeTab === 'maintenance'" />
+
     <AdminPermissionsTab
       v-else
       :show-archived="showArchived"
@@ -92,10 +94,20 @@
 </template>
 
 <script setup lang="ts">
-  import { Briefcase, DollarSign, Layers, List, MapPin, Shield, Users } from 'lucide-vue-next';
+  import {
+    Briefcase,
+    DollarSign,
+    Layers,
+    List,
+    MapPin,
+    Shield,
+    Users,
+    Wrench,
+  } from 'lucide-vue-next';
   import { useId } from 'vue';
   import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
+  import AdminMaintenanceTab from '@/components/admin/AdminMaintenanceTab.vue';
   import AdminPermissionsTab from '@/components/admin/AdminPermissionsTab.vue';
   import AdminRolesTab from '@/components/admin/AdminRolesTab.vue';
   import AdminSectorsTab from '@/components/admin/AdminSectorsTab.vue';
@@ -116,6 +128,7 @@
     { value: 'sectors', label: 'Sectors', icon: Briefcase },
     { value: 'permissions', label: 'Permissions', icon: Shield },
     { value: 'lists', label: 'Fields', icon: List },
+    { value: 'maintenance', label: 'Maintenance', icon: Wrench },
   ];
 
   const showArchivedLabelId = useId();

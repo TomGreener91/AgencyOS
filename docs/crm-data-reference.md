@@ -317,7 +317,7 @@ The `syncAt` stamp re-reads the candidates with `getAll` and calls `stampSync` o
 - Only an admin may call it. It reads `staff` where `email == callerEmail`, `limit(1)`, and requires `isAdminStaff` ([`utils/permissions.ts`](../src/utils/permissions.ts)): `perm_admin` in `permissionIds`, or the legacy `permissionId`. That is the same rule the browser uses.
 - A caller with no email (not signed in), no matching staff record, or no admin permission gets `HttpsError('permission-denied')`, and nothing is queued.
 - Otherwise it `add`s a `backfill` job: `state: 'queued'`, `stage`, `step` and `processed` at `0`, `createdBy` the staff document id, `createdAt` and `updatedAt` set to `now`, and no `subjectId`. It returns `{ jobId }`.
-- Nothing in the browser calls it yet.
+- The Admin › Maintenance tab calls it (`startBackfill` in [`crmJobs.service.ts`](../src/services/crmJobs.service.ts)) and watches `crmJobs/{id}` for live progress.
 
 ### Recompute helpers
 
