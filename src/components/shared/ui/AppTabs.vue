@@ -1,5 +1,5 @@
 <template>
-  <div role="tablist" :aria-label="ariaLabel" class="flex flex-wrap gap-1 border-b border-slate-200">
+  <div role="tablist" :aria-label="label" class="flex flex-wrap gap-1 border-b border-slate-200">
     <button
       v-for="tab in options"
       :key="tab.value"
@@ -25,9 +25,7 @@
         v-if="tab.badge"
         class="rounded-full px-1.5 py-0.5 text-xs leading-none font-bold"
         :class="
-          tab.badgeVariant === 'danger'
-            ? 'bg-red-100 text-red-700'
-            : 'bg-slate-100 text-slate-700'
+          tab.badgeVariant === 'danger' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'
         "
       >
         {{ tab.badge }}
@@ -37,20 +35,16 @@
 </template>
 
 <script setup lang="ts" generic="T extends string">
-  import type { Component } from 'vue';
+  import type { AppTabOption as TabOption } from '@/components/shared/ui/appTabs';
 
-  export interface AppTabOption<T extends string = string> {
-    value: T;
-    label: string;
-    icon?: Component;
-    badge?: number;
-    badgeVariant?: 'danger' | 'neutral';
-  }
+  /** Re-exported for existing imports; new code should import it from `appTabs.ts`. */
+  export type AppTabOption<V extends string = string> = TabOption<V>;
 
   defineProps<{
     modelValue: T;
-    options: readonly AppTabOption<T>[];
-    ariaLabel: string;
+    options: readonly TabOption<T>[];
+    /** Accessible name for the tab list (named like `AppSegmented`'s `label`). */
+    label?: string;
   }>();
 
   const emit = defineEmits<{

@@ -14,7 +14,7 @@
         <AppTabs
           v-model="activeTab"
           :options="ADMIN_TABS"
-          aria-label="Administration sections"
+          label="Administration sections"
           class="border-b-0"
         />
         <div class="flex items-center gap-2.5 pb-2">
@@ -104,7 +104,8 @@
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
-  import AppTabs, { type AppTabOption } from '@/components/shared/ui/AppTabs.vue';
+  import AppTabs from '@/components/shared/ui/AppTabs.vue';
+  import type { AppTabOption } from '@/components/shared/ui/appTabs';
   import { useAdminData, type AdminTabId } from '@/composables/useAdminData';
 
   const ADMIN_TABS: AppTabOption<AdminTabId>[] = [

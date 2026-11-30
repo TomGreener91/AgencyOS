@@ -104,12 +104,7 @@
         </AppButton>
       </div>
 
-      <AppTabs
-        v-model="activeTab"
-        :options="visibleTabs"
-        aria-label="My Data sections"
-        class="mt-4"
-      />
+      <AppTabs v-model="activeTab" :options="visibleTabs" label="My Data sections" class="mt-4" />
     </template>
 
     <!-- Tab 1: Overview -->
@@ -547,7 +542,8 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
-  import AppTabs, { type AppTabOption } from '@/components/shared/ui/AppTabs.vue';
+  import AppTabs from '@/components/shared/ui/AppTabs.vue';
+  import type { AppTabOption } from '@/components/shared/ui/appTabs';
   import { useCrmReminders } from '@/composables/useCrmReminders';
   import { useMyData } from '@/composables/useMyData';
   import { useAuthStore } from '@/stores/auth.store';
