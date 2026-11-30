@@ -6,6 +6,7 @@ import {
   type DocumentOptions,
   type DocumentSnapshot,
 } from 'firebase-functions/v2/firestore';
+import { onCall } from 'firebase-functions/v2/https';
 import type {
   ActionItem,
   Client,
@@ -15,6 +16,7 @@ import type {
   Stakeholder,
 } from '@/types';
 import type { ConfigItem } from '@/types/config';
+import type { CrmJob } from '@/utils/crmJobs';
 import { DATABASE_ID, REGION } from './config';
 import {
   handleActionWritten,
@@ -26,6 +28,7 @@ import {
   handleTouchpointWritten,
   handleUnitWritten,
 } from './handlers';
+import { handleJobWritten, startBackfill } from './jobs';
 
 const triggerOn = <Document extends string>(document: Document): DocumentOptions<Document> => ({
   document,
@@ -81,4 +84,16 @@ export const onTouchpointTypeWritten = onDocumentWritten(
   triggerOn('configurations/master/touchpointTypes/{typeId}'),
   (event) =>
     handleTouchpointTypeWritten(event.params.typeId, ...states<ConfigItem>(event.data), event.id),
+);
+
+/** Runs the next chunk of a CRM job each time the job advances. A failed job records its error. */
+export const onCrmJobWritten = onDocumentWritten(
+  // No retry: a failure is stored on the job, and retrying a bad job would fail for ever.
+  { ...triggerOn('crmJobs/{id}'), retry: false, timeoutSeconds: 540 },
+  (event) => handleJobWritten(event.params.id, ...states<CrmJob>(event.data)),
+);
+
+/** Lets an admin queue a full rebuild of the CRM's derived fields and digests. */
+export const backfillDerived = onCall({ region: REGION }, (request) =>
+  startBackfill(request.auth?.token.email, new Date().toISOString()),
 );
