@@ -42,6 +42,15 @@ export const resolveNameMatches = (
   );
 };
 
+/** Builds the request body's search part, leaving `nameMatches` out (never null) when there are no search words. */
+export const buildActionsQuery = (
+  filters: Partial<ActionFilters>,
+  people: readonly { id: string; fullName: string }[],
+): { filters: Partial<ActionFilters>; nameMatches?: string[][] } => {
+  const nameMatches = resolveNameMatches(filters.q, people);
+  return nameMatches ? { filters, nameMatches } : { filters };
+};
+
 const actionChecks = (
   f: Partial<ActionFilters>,
   ctx: ActionMatchContext,

@@ -120,6 +120,7 @@
       </p>
       <AppCard v-if="page.items.length === 0">
         <p v-if="loading" class="text-sm text-slate-600">Loading actions...</p>
+        <p v-else-if="error" role="alert" class="text-sm font-medium text-red-700">{{ error }}</p>
         <p v-else class="flex items-center gap-2 text-sm text-slate-600">
           <PartyPopper class="motion-icon-wiggle h-4 w-4 text-emerald-600" aria-hidden="true" />
           {{ emptyMessage }}
@@ -201,6 +202,7 @@
     page,
     truncated,
     loading,
+    error,
     next,
     prev,
     groups,

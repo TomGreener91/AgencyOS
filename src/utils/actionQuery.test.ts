@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ActionItem } from '@/types';
 import type { ActionFilters } from '@/utils/actionFilters';
 import {
+  buildActionsQuery,
   matchesAction,
   NAME_MATCH_CAP,
   planActionQuery,
@@ -23,6 +24,17 @@ describe('resolveNameMatches', () => {
     const many = Array.from({ length: 250 }, (_, i) => ({ id: `p${i}`, fullName: 'Sam' }));
     expect(resolveNameMatches('sam', many)?.[0]).toHaveLength(NAME_MATCH_CAP);
   });
+});
+
+describe('buildActionsQuery', () => {
+  const people = [{ id: 'p1', fullName: 'Ann Lee' }];
+  it('omits nameMatches entirely without search words', () => {
+    const body = buildActionsQuery({ mine: true, status: 'open' }, people);
+    expect(body).toEqual({ filters: { mine: true, status: 'open' } });
+    expect('nameMatches' in body).toBe(false);
+  });
+  it('includes one id list per search word', () =>
+    expect(buildActionsQuery({ q: 'ann' }, people).nameMatches).toEqual([['p1']]));
 });
 
 const action = (id: string, extra: Partial<ActionItem> = {}): ActionItem => ({

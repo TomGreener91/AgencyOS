@@ -17,7 +17,7 @@ import {
   groupActionsByDue,
   type ActionFilters,
 } from '@/utils/actionFilters';
-import { resolveNameMatches } from '@/utils/actionQuery';
+import { buildActionsQuery } from '@/utils/actionQuery';
 import { formatDateKey } from '@/utils/date';
 import type { FilterChip } from '@/utils/filters';
 import { logger } from '@/utils/logger';
@@ -48,15 +48,10 @@ export const useActionList = () => {
 
   // Waits for the people to load, so a name search doesn't first run without its matches.
   const request = computed(() =>
-    isLoaded.value
-      ? {
-          filters: filters.value,
-          nameMatches: resolveNameMatches(filters.value.q, stakeholders.value),
-        }
-      : undefined,
+    isLoaded.value ? buildActionsQuery(filters.value, stakeholders.value) : undefined,
   );
 
-  const { page, truncated, loading, next, prev } = useListPages(
+  const { page, truncated, loading, error, next, prev } = useListPages(
     request,
     (r: { filters: Partial<ActionFilters>; nameMatches?: string[][] }, cursor) =>
       activity.actionsPage({ ...r, pageSize: PAGE_SIZE.rows, cursor, today }),
@@ -129,6 +124,7 @@ export const useActionList = () => {
     clearAll,
     truncated,
     loading,
+    error,
     next,
     prev,
     page,

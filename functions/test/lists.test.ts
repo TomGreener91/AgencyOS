@@ -248,6 +248,19 @@ describe('handleQueryActions', () => {
     ]);
   });
 
+  it('lists open actions when the request has no search and no nameMatches', async () => {
+    const page = await handleQueryActions(ALLOWED, input({ mine: true, status: 'open' }));
+    expect(ids(page)).toEqual(['a1', 'a2', 'a4']);
+  });
+
+  it('rejects a malformed or null nameMatches', async () => {
+    for (const nameMatches of [null, 'p_ann', ['p_ann'], [[1]]]) {
+      await expect(
+        handleQueryActions(ALLOWED, input({ status: 'open' }, { nameMatches })),
+      ).rejects.toMatchObject({ code: 'invalid-argument' });
+    }
+  });
+
   it('searches by person name ids', async () => {
     const page = await handleQueryActions(
       ALLOWED,

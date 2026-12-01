@@ -170,8 +170,13 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-if="page.items.length === 0">
-                <td colspan="7" class="p-8 text-center text-sm text-slate-600">
-                  {{ loading ? 'Loading touchpoints...' : 'No touchpoints found.' }}
+                <td
+                  colspan="7"
+                  class="p-8 text-center text-sm"
+                  :class="error && !loading ? 'font-medium text-red-700' : 'text-slate-600'"
+                  :role="error && !loading ? 'alert' : undefined"
+                >
+                  {{ loading ? 'Loading touchpoints...' : (error ?? 'No touchpoints found.') }}
                 </td>
               </tr>
               <tr
@@ -323,8 +328,19 @@
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
   const { staffName } = useStakeholderLabels();
-  const { filters, setFilter, clearAll, page, truncated, loading, next, prev, chips, removeChip } =
-    useTouchpointList();
+  const {
+    filters,
+    setFilter,
+    clearAll,
+    page,
+    truncated,
+    loading,
+    error,
+    next,
+    prev,
+    chips,
+    removeChip,
+  } = useTouchpointList();
   const { actionsOf } = useTouchpointActions(computed(() => page.value.items.map((e) => e.id)));
   const listId = `${id}-list`;
   const panelOpen = ref(false);

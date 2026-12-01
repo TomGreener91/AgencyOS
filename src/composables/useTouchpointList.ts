@@ -37,7 +37,7 @@ export const useTouchpointList = () => {
     void crmStore.ensureLoaded();
   });
 
-  const { page, truncated, loading, next, prev } = useListPages(
+  const { page, truncated, loading, error, next, prev } = useListPages(
     computed(() => filters.value),
     (f: Partial<TouchpointFilters>, cursor) =>
       activity.touchpointsPage({
@@ -112,5 +112,17 @@ export const useTouchpointList = () => {
     }
   };
 
-  return { filters, setFilter, clearAll, page, truncated, loading, next, prev, chips, removeChip };
+  return {
+    filters,
+    setFilter,
+    clearAll,
+    page,
+    truncated,
+    loading,
+    error,
+    next,
+    prev,
+    chips,
+    removeChip,
+  };
 };
