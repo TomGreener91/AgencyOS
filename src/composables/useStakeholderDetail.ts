@@ -32,7 +32,8 @@ export const useStakeholderDetail = (id: Ref<string>) => {
   );
   const canEdit = computed(
     () =>
-      authStore.hasAccess('crm', 'manage_contacts') || authStore.hasAccess('crm', 'edit_client'),
+      isLoaded.value &&
+      (authStore.hasAccess('crm', 'manage_contacts') || authStore.hasAccess('crm', 'edit_client')),
   );
 
   // Alert tags on the person's organisation chain show beside their own tags, keyed to the

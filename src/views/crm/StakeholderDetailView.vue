@@ -247,7 +247,8 @@
   const authStore = useAuthStore();
   const canLog = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      crmStore.isLoaded &&
+      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
   );
 
   const {

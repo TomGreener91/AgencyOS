@@ -319,7 +319,8 @@
   const authStore = useAuthStore();
   const canLog = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      crmStore.isLoaded &&
+      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
   );
   const { crm } = useCrmSettings();
   const periodId = useId();
@@ -344,7 +345,8 @@
     setLevel,
   } = useOrganisationDetail(clientId);
   const { contextParts, countsFor } = useOrganisationHeader(clientId);
-  const { canCreateProject } = useProjectCreate();
+  const { canCreateProject: canCreateProjectByRole } = useProjectCreate();
+  const canCreateProject = computed(() => crmStore.isLoaded && canCreateProjectByRole.value);
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
   const contextLine = computed(() => contextParts.value.join(' • '));

@@ -48,7 +48,9 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   );
 
   const canEdit = computed(
-    () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
+    () =>
+      isLoaded.value &&
+      (authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client')),
   );
 
   const rollup = computed(() =>
