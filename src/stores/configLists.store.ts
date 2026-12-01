@@ -10,7 +10,7 @@ import type {
   CustomFieldDefinition,
   TaggableEntity,
 } from '@/types/config';
-import { customFieldListKey, fieldsFor } from '@/utils/customFields';
+import { customFieldListKey, fieldsFor, isCustomFieldKey } from '@/utils/customFields';
 import { activeItems, sortConfigItems } from '@/utils/configItems';
 import { logger } from '@/utils/logger';
 
@@ -32,19 +32,21 @@ export const useConfigListsStore = defineStore('configLists', () => {
     return { ok: false, error: message };
   };
 
+  const optionLists = (): Partial<Record<ConfigListKey, ConfigItem[]>> =>
+    Object.fromEntries(customFields.value.map((f) => [customFieldListKey(f.id), f.options ?? []]));
+
   /**
-   * Reloads one list, or every registered list when no key is given.
+   * Reloads one list, or every list when no key is given; custom field options load with their fields.
    */
   const refresh = async (key?: ConfigListKey): Promise<void> => {
     isLoading.value = true;
     try {
-      if (!key) customFields.value = await dataService.getCustomFields();
-      const keys: ConfigListKey[] = key
-        ? [key]
-        : [...CONFIG_LIST_KEYS, ...customFields.value.map((f) => customFieldListKey(f.id))];
-      const results = await Promise.all(keys.map((k) => dataService.getConfigList(k)));
-      const next = { ...lists.value };
-      keys.forEach((k, i) => {
+      const reloadFields = !key || isCustomFieldKey(key);
+      if (reloadFields) customFields.value = await dataService.getCustomFields();
+      const systemKeys = key ? (reloadFields ? [] : [key]) : CONFIG_LIST_KEYS;
+      const results = await Promise.all(systemKeys.map((k) => dataService.getConfigList(k)));
+      const next = { ...lists.value, ...(reloadFields ? optionLists() : {}) };
+      systemKeys.forEach((k, i) => {
         next[k] = results[i];
       });
       lists.value = next;
@@ -99,7 +101,6 @@ export const useConfigListsStore = defineStore('configLists', () => {
   const saveField = async (field: CustomFieldDefinition): Promise<ActionResult> => {
     try {
       await dataService.saveCustomField(field);
-      customFields.value = await dataService.getCustomFields();
       await refresh(customFieldListKey(field.id));
       return { ok: true };
     } catch (err: unknown) {
@@ -108,7 +109,7 @@ export const useConfigListsStore = defineStore('configLists', () => {
   };
 
   /**
-   * Permanently deletes a custom field and its values; callers check it holds no answers first.
+   * Permanently deletes a custom field and its options; callers check it holds no answers first.
    */
   const deleteField = async (fieldId: string): Promise<ActionResult> => {
     try {

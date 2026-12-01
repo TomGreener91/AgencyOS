@@ -15,6 +15,9 @@ export const customFieldListKey = (fieldId: string): CustomFieldListKey => `cf_$
 /** True when a config list key belongs to a custom field. */
 export const isCustomFieldKey = (key: string): key is CustomFieldListKey => key.startsWith('cf_');
 
+/** The field id a custom field's list key names. */
+export const customFieldIdOf = (key: CustomFieldListKey): string => key.slice('cf_'.length);
+
 /**
  * Lists the fields that apply to a record type, in admin order, hiding archived ones unless asked.
  */

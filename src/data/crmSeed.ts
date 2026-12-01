@@ -11,11 +11,12 @@ import type {
   Client,
   ConfigItem,
   ConfigListKey,
+  CustomFieldDefinition,
   Engagement,
   Project,
   Stakeholder,
 } from '../types';
-import { type SeedFieldProps, withSeedFields } from './seedFields';
+import { SEED_CUSTOM_FIELDS, type SeedFieldProps, withSeedFields } from './seedFields';
 import { seedActionsFrom, storedTouchpoint, type SeedTouchpoint } from './seedActions';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
 import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
@@ -41,14 +42,15 @@ const item = (
   ...extra,
 });
 
-export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
-  cf_market: [
+/** The sample custom fields' options, by field id. */
+const FIELD_OPTIONS: Record<string, ConfigItem[]> = {
+  market: [
     item('mkt_uk', 'United Kingdom', 1),
     item('mkt_ie', 'Ireland', 2),
     item('mkt_eu', 'Continental Europe', 3),
     item('mkt_na', 'North America', 4),
   ],
-  cf_archetype: [
+  archetype: [
     item('arc_sponsor', 'Strategic sponsor & connector', 1, {
       description: 'Opens doors across the organisation and champions our work.',
     }),
@@ -61,13 +63,16 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
     }),
     item('arc_csuite', 'C-suite', 5),
   ],
-  cf_leadership: [
+  leadership: [
     item('lvl_exec', 'Executive', 1),
     item('lvl_director', 'Director', 2),
     item('lvl_head', 'Head of', 3),
     item('lvl_manager', 'Manager', 4),
     item('lvl_specialist', 'Specialist', 5),
   ],
+};
+
+export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
   touchpointTypes: [
     item('tpt_intro', 'Introduction', 1, {
       icon: 'handshake',
@@ -715,7 +720,10 @@ const CORE_IMPORTANCE: SeedImportance[] = [
   },
 ];
 
-export { SEED_CUSTOM_FIELDS as CUSTOM_FIELDS } from './seedFields';
+export const CUSTOM_FIELDS: CustomFieldDefinition[] = SEED_CUSTOM_FIELDS.map((field) => ({
+  ...field,
+  options: FIELD_OPTIONS[field.id] ?? [],
+}));
 
 const IMPORTANCE = latestImportance([...CORE_IMPORTANCE, ...EXTRA_IMPORTANCE]);
 

@@ -75,7 +75,7 @@ describe('seed data integrity', () => {
     );
   });
 
-  it('answers only defined custom fields, with values from their lists', () => {
+  it('answers only defined custom fields, with values from their options', () => {
     const defs = new Map(CUSTOM_FIELDS.map((f) => [f.id, f]));
     const records = [
       ...STAKEHOLDERS.map((r) => ['stakeholder', r] as const),
@@ -86,7 +86,7 @@ describe('seed data integrity', () => {
       for (const [fieldId, values] of Object.entries(record.fields ?? {})) {
         const def = defs.get(fieldId);
         expect(def?.appliesTo.includes(type), `${record.id} ${fieldId}`).toBe(true);
-        const options = ids(CONFIG_LISTS[`cf_${fieldId}`]);
+        const options = ids(def?.options);
         values.forEach((v) => expect(options.has(v), `${record.id} ${fieldId}=${v}`).toBe(true));
       }
     }

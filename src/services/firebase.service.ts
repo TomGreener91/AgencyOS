@@ -8,6 +8,7 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -38,6 +39,7 @@ import type {
   Client,
   ConfigItem,
   ConfigListKey,
+  CustomFieldListKey,
   CustomFieldDefinition,
   Engagement,
   HardwareItem,
@@ -61,6 +63,7 @@ import type {
 } from '@/types';
 import { getStaffHistoryForDate } from '@/utils/capacity';
 import type { CrmWriteSet } from '@/utils/crmWrites';
+import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
 import { syncAtMillis } from '@/utils/referenceSync';
@@ -184,13 +187,6 @@ export class FirebaseDataProvider implements IDataProvider {
       'rate_card',
       'crmDigests',
     ];
-    let customFieldLists: string[] = [];
-    try {
-      const fields = await getDocs(collection(db, 'configurations', 'master', 'customFields'));
-      customFieldLists = fields.docs.map((d) => `cf_${d.id}`);
-    } catch (err: unknown) {
-      logger.warn('Failed to list custom fields before wiping:', err);
-    }
     const configSubCollections = [
       'sectors',
       'regions',
@@ -199,7 +195,6 @@ export class FirebaseDataProvider implements IDataProvider {
       'permissions',
       'roles',
       ...CONFIG_LIST_KEYS,
-      ...customFieldLists,
       'customFields',
       'markets',
       'archetypes',
@@ -1407,10 +1402,43 @@ export class FirebaseDataProvider implements IDataProvider {
     );
   }
 
+  private customFieldRef(fieldId: string) {
+    return doc(db, 'configurations', 'master', 'customFields', fieldId);
+  }
+
+  /**
+   * Rewrites a custom field's options in a transaction, leaving its settings as stored.
+   */
+  private async updateFieldOptions(
+    key: CustomFieldListKey,
+    change: (options: ConfigItem[]) => ConfigItem[],
+  ): Promise<void> {
+    const ref = this.customFieldRef(customFieldIdOf(key));
+    await this.handleCommand(
+      runTransaction(db, async (tx) => {
+        const stored = (await tx.get(ref)).data() as CustomFieldDefinition | undefined;
+        if (!stored) throw new Error(`Custom field ${ref.id} not found`);
+        tx.update(ref, {
+          options: change(stored.options ?? []).map((o) => this.sanitizeRecord(o)),
+        });
+      }),
+      'update',
+      `configurations/master/customFields/${ref.id}`,
+    );
+  }
+
   /**
    * Creates or overwrites a config list item.
    */
   async saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem> {
+    if (isCustomFieldKey(key)) {
+      await this.updateFieldOptions(key, (options) =>
+        options.some((o) => o.id === item.id)
+          ? options.map((o) => (o.id === item.id ? item : o))
+          : [...options, item],
+      );
+      return item;
+    }
     await this.handleCommand(
       setDoc(doc(db, 'configurations', 'master', key, item.id), this.sanitizeRecord(item)),
       'save',
@@ -1423,6 +1451,12 @@ export class FirebaseDataProvider implements IDataProvider {
    * Archives or restores a config list item without deleting it.
    */
   async archiveConfigItem(key: ConfigListKey, id: string, archived: boolean): Promise<void> {
+    if (isCustomFieldKey(key)) {
+      await this.updateFieldOptions(key, (options) =>
+        options.map((o) => (o.id === id ? { ...o, archived } : o)),
+      );
+      return;
+    }
     await this.handleCommand(
       updateDoc(doc(db, 'configurations', 'master', key, id), { archived }),
       'update',
@@ -1431,7 +1465,7 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Lists every custom field definition (including archived).
+   * Lists every custom field definition (including archived), each with its options.
    */
   async getCustomFields(): Promise<CustomFieldDefinition[]> {
     return this.handleCommand(
@@ -1444,35 +1478,43 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Creates or overwrites a custom field definition.
+   * Creates or overwrites a custom field's settings, keeping the options already stored on it.
    */
   async saveCustomField(field: CustomFieldDefinition): Promise<void> {
+    const ref = this.customFieldRef(field.id);
+    const { options: _options, ...settings } = field;
     await this.handleCommand(
-      setDoc(
-        doc(db, 'configurations', 'master', 'customFields', field.id),
-        this.sanitizeRecord(field),
-      ),
+      runTransaction(db, async (tx) => {
+        const stored = (await tx.get(ref)).data() as CustomFieldDefinition | undefined;
+        tx.set(ref, this.sanitizeRecord({ ...settings, options: stored?.options ?? [] }));
+      }),
       'save',
       `configurations/master/customFields/${field.id}`,
     );
   }
 
   /**
-   * Permanently deletes a custom field and its values (only used when no record holds an answer).
+   * Permanently deletes a custom field with its options (only used when no record holds an answer).
    */
   async deleteCustomField(fieldId: string): Promise<void> {
-    const values = await getDocs(collection(db, 'configurations', 'master', `cf_${fieldId}`));
-    const ops: BatchOp[] = [
-      ...values.docs.map<BatchOp>((d) => ({ type: 'delete', ref: d.ref })),
-      { type: 'delete', ref: doc(db, 'configurations', 'master', 'customFields', fieldId) },
-    ];
-    await this.handleCommand(this.commitChunkedOps(ops), 'delete', `customFields/${fieldId}`);
+    await this.handleCommand(
+      deleteDoc(this.customFieldRef(fieldId)),
+      'delete',
+      `customFields/${fieldId}`,
+    );
   }
 
   /**
    * Persists a new item order for a config list in one batch.
    */
   async reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void> {
+    if (isCustomFieldKey(key)) {
+      const position = new Map(orderedIds.map((id, index) => [id, index + 1]));
+      await this.updateFieldOptions(key, (options) =>
+        options.map((o) => ({ ...o, order: position.get(o.id) ?? o.order })),
+      );
+      return;
+    }
     const ops: BatchOp[] = orderedIds.map((id, index) => ({
       type: 'set',
       ref: doc(db, 'configurations', 'master', key, id),
@@ -1709,12 +1751,13 @@ export class FirebaseDataProvider implements IDataProvider {
     for (const field of data.CUSTOM_FIELDS ?? []) {
       ops.push({
         type: 'set',
-        ref: doc(db, 'configurations', 'master', 'customFields', field.id),
+        ref: this.customFieldRef(field.id),
         data: this.sanitizeRecord(field),
       });
     }
 
     for (const [key, items] of Object.entries(data.CONFIG_LISTS ?? {})) {
+      if (isCustomFieldKey(key)) continue;
       for (const item of items ?? []) {
         ops.push({
           type: 'set',

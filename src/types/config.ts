@@ -10,7 +10,7 @@ export type SystemListKey =
   | 'tagGroups'
   | 'tags';
 
-/** The values of a custom field are stored as their own list under `cf_<fieldId>`. */
+/** The in-memory list key for a custom field's options (stored on the field's own document). */
 export type CustomFieldListKey = `cf_${string}`;
 
 export type ConfigListKey = SystemListKey | CustomFieldListKey;
@@ -73,6 +73,8 @@ export type CustomFieldDefinition = {
   inheritInTree?: boolean;
   order: number;
   archived?: boolean;
+  /** The values people can pick, edited like any other admin list. */
+  options?: ConfigItem[];
 };
 
 /** Answers to custom fields on a record, by field id; single-choice fields hold one value. */
