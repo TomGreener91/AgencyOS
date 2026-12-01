@@ -1,8 +1,22 @@
-# Moving AgencyOS from Firestore to Firebase SQL Connect
+# Moving AgencyOS from Firestore to Postgres
 
 Status: proposal for review, 2026-12-01. Nothing here is built yet.
 
-Firebase Data Connect is now called **Firebase SQL Connect**. It is Postgres (Cloud SQL) behind a typed GraphQL layer, with generated client SDKs and Firebase Auth built in.
+AgencyOS moves its data from Firestore to **Postgres**. The browser never talks to the database. It calls a **Firebase Functions API**, and only the API reads and writes Postgres.
+
+- **During development**, the database is a hosted **Supabase** project, for its browser table editor.
+- **For go-live**, it is **Cloud SQL for PostgreSQL** in the same Google Cloud project as everything else.
+- **People running the open-source version** can use any Postgres.
+
+Changing database means changing one connection string.
+
+```text
+Vue app ──(Firebase Auth ID token)──> Functions API ──(SQL, pooled)──> Postgres
+                                                                         │
+                                  development: hosted Supabase (Studio table editor)
+                                  production: Cloud SQL, in the Firebase project
+                                  tests: PGlite (Postgres running inside Node)
+```
 
 ## Why
 
@@ -16,7 +30,9 @@ In Postgres, each fact is stored once and every screen is a query.
 
 - Each fact is stored once. Records point at each other by id, with foreign keys enforcing it.
 - No derived data to keep in step: no triggers, background jobs, Rebuild, reference sync or count checks.
-- Firebase stays the platform: Auth, Hosting, Storage and the local emulator.
+- Firebase and Google Cloud stay the platform: Auth, Functions, Hosting, Storage and Cloud SQL, in one project.
+- The database is swappable: plain Postgres, no vendor-specific features.
+- Every read and write goes through the API, which checks who is asking.
 - Migrate before go-live, so no live data is at risk.
 - Backups with point-in-time recovery from day one.
 
@@ -24,20 +40,20 @@ In Postgres, each fact is stored once and every screen is a query.
 
 ## What goes away
 
-| Today (Firestore)                                                                                                                                    | With SQL Connect                                                                            |
+| Today (Firestore)                                                                                                                                    | With Postgres                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Derived fields (`unitIds`, `scopeIds`, `fieldValueKeys`, `hasOpenActions`, `touchpointSubject`, last-touched dates, `influenced`, `approvedRevenue`) | Joins, a recursive query for the organisation tree, and `MAX`, `MIN` and `EXISTS` when read |
 | `functions/` triggers, `backgroundJobs` and the Rebuild tool (≈1,500 lines and ≈1,700 lines of tests)                                                | Nothing                                                                                     |
-| `crmInsights`, `queryTouchpoints` and `queryActions` callables                                                                                       | SQL Connect queries                                                                         |
+| `crmInsights`, `queryTouchpoints` and `queryActions` callables                                                                                       | API endpoints running SQL                                                                   |
 | Reference sync, the persistent cache, `syncAt` and count checks                                                                                      | Plain queries, plus a short in-memory cache where it helps                                  |
 | `answeredFieldIds`, `multiValuedFieldIds`, `open`, `completedOnTime`                                                                                 | Worked out in the query (`completedAt IS NULL`, `completedAt::date <= dueDate`)             |
 | Firestore indexes (`firestore.indexes.json`)                                                                                                         | Postgres indexes in the schema                                                              |
 
-The Vue stores and screens stay largely as they are. They call `IDataProvider` (`src/services/types.ts`, 88 methods), and a SQL Connect implementation replaces `firebase.service.ts` behind it.
+The Vue stores and screens stay largely as they are. They call `IDataProvider` (`src/services/types.ts`, 88 methods), and an implementation that calls the Functions API replaces `firebase.service.ts` behind it. The API's endpoints follow the same method list, so stores and screens change little.
 
 ## Schema outline
 
-Tables are SQL Connect `@table` types. Ids stay as strings (`pp_riv_1`), so the seed data and links keep working. Lists of ids become join tables. Lists that are only ever shown, never queried, become JSON (`Any`).
+Tables are defined in TypeScript with **Drizzle ORM** (`functions/src/db/schema.ts`). Drizzle Kit generates the versioned SQL migrations from them. Ids stay as strings (`pp_riv_1`), so the seed data and links keep working. Lists of ids become join tables. Lists that are only ever shown, never queried, become `jsonb` (written `Any` below). Lists of plain values become arrays (`[String]` is `text[]`).
 
 ### CRM
 
@@ -91,82 +107,98 @@ A project's "influenced" flag and approved revenue become queries. Influenced me
 
 ## The hard queries
 
-These are what the spike must prove. Each one replaces a Function or a derived field today.
+These are what the spike must prove. Each one replaces a Function or a derived field today, and each is plain Postgres SQL.
 
 1. **An organisation's activity, sub-units included.** A recursive CTE finds the subtree. Touchpoints are then selected where `organisation` is in it, or where one of their people belongs to it, ordered by date and paged by a keyset cursor. Counts come from the same `WHERE`.
 2. **Insights breakdown by custom field.** Join touchpoints in the period to their people's `PersonFieldAnswer` (falling back to the organisation's answer), then `GROUP BY` the option, with a "Not set" row.
 3. **People sorted by last touched**, with "past contact window" and next step due. `LEFT JOIN LATERAL` gets each person's `MAX(touchpoint.date)` and `MIN(open action.dueDate)`, backed by `TouchpointPerson(person)` and `Touchpoint(date)` indexes.
 4. **Staff utilisation over a date range.** Allocations and timesheets per staff member, against the `StaffRate` in effect for each day.
 
-Queries 1 to 3 need `WITH RECURSIVE` and `LATERAL`, which may need **native SQL** (`_select`). Native SQL is in **Preview**: no SLA, and it may change. The spike checks whether the typed GraphQL operations cover any of these. Where they don't, it keeps the native SQL small, in one file, and covered by tests, so a breaking change is cheap to fix.
+Drizzle's query builder covers most queries. Recursive CTEs and `LATERAL` joins use its `sql` template, which stays parameterised.
+
+## The API
+
+- **One HTTPS Function, `api`**, with routes grouped by module (`/crm/people`, `/crm/touchpoints`, `/projects/...`). One deployed Function means one cold start to keep warm, not dozens.
+- **Thin handlers.** Each route checks access, validates its input with a Zod schema, runs one query module and returns JSON. The SQL lives in `functions/src/db/queries/<module>.ts`.
+- **Transactions** wrap any save that writes several tables, such as a touchpoint with its people, actions and answers.
+- **Connections:** a small pool per Function instance. Supabase's pooler during development. The Cloud SQL Node connector in production.
+- **Cold starts:** `minInstances: 1` in production, a few dollars a month, so the first request of the day isn't slow.
 
 ## Access control
 
-Today's Firestore rules let any signed-in user read and write everything. The callables check the staff member's CRM permission.
+Today's Firestore rules let any signed-in user read and write everything. Only the callables check the staff member's CRM permission.
 
-The plan:
+With the API:
 
-- Every operation uses `@auth(level: USER)`.
-- Each operation checks that the caller is a staff member (`Staff.authUid = auth.uid`) and, where the callables check today, that the permission set grants the module. In SQL Connect this is an `@check` on a lookup, or a join inside native SQL.
-- The spike confirms which of those two patterns is cleanest, and that a non-staff account is refused.
+- Every request carries the Firebase Auth ID token. The API verifies it with the Admin SDK and finds the staff member by `Staff.authUid`, falling back to their email on first sign-in.
+- Each route declares the module and action it needs (for example `crm.edit_organisation`). One middleware checks it against the staff member's permission sets.
+- The database is never reachable from the browser. Only the API connects, and Supabase's public API keys are never used.
 
-## The emulator and seeing your data
+This is stricter than today: nothing reaches the data without a permission check.
 
-- `firebase emulators:start` runs a SQL Connect emulator backed by **PGlite**, Postgres compiled to run in Node. It behaves like Cloud SQL, but its Postgres version may differ.
-- **The Emulator UI has no table browser for SQL Connect.** To look at data you have two options:
-  - **The SQL Connect VS Code extension.** Run any query or mutation against the emulator and see the JSON result. It can also generate them from the schema.
-  - **A real local Postgres.** Point the emulator at one with the `FIREBASE_DATACONNECT_POSTGRESQL_STRING` setting, then browse the tables in a desktop tool such as TablePlus, DBeaver or pgAdmin, with normal spreadsheet-style views and SQL. This comes from a 2024 maintainer answer, so the spike confirms it still works.
-- **In production:** the Firebase console has a SQL Connect page for running queries, and Cloud SQL Studio browses tables.
+## Seeing your data
 
-The spike will settle which local setup to use. My expectation is a local Postgres plus TablePlus or DBeaver, because it gives the visual table browsing you have today.
+- **Development:** the Supabase dashboard's Table Editor shows every table as a spreadsheet, with filters, inline edits and an SQL editor. The test data lives in your Supabase project, so you can view it from any machine.
+- **Tests:** PGlite, in memory. There's nothing to install and nothing to clean up.
+- **Production:** Cloud SQL Studio in the Google Cloud console browses tables and runs SQL. TablePlus or DBeaver can connect through the Cloud SQL Auth Proxy.
+- **Offline local development** (optional, later): Docker Desktop with the Supabase CLI, or the PostgreSQL Windows installer.
+
+## Environments
+
+| Where           | Database                                 | Set by                                   |
+| --------------- | ---------------------------------------- | ---------------------------------------- |
+| Your machine    | Hosted Supabase project (session pooler) | `DATABASE_URL` in `functions/.env.local` |
+| Automated tests | PGlite in memory                         | The test setup                           |
+| Production      | Cloud SQL for PostgreSQL                 | A Functions secret (Secret Manager)      |
+
+The Auth, Functions and Storage emulators keep running locally. Only the database is remote during development.
 
 ## Cost
 
-- **Cloud SQL instance.** The default shared-core instance (1 vCPU, ~0.6 GB, 10 GB) starts at about $9–$10 a month. A small dedicated instance is more like $25–$50 a month. On the Blaze plan, the default instance is free for the first 3 months.
-- **SQL Connect operations.** The first 250,000 client operations a month are free, then $0.90 per million. 60 users is well inside the free amount.
-- **Backups.** Automated backups and point-in-time recovery cost a little extra storage.
+- **Development:** Supabase free tier, $0. Free projects pause after a week without use and resume on request.
+- **Production:** a Cloud SQL shared-core instance starts at about $9–$10 a month. A small dedicated instance is about $25–$50 a month. Automated backups and point-in-time recovery add a little storage cost. Keeping one Functions instance warm adds a few dollars.
+- **No per-read charges.**
 
-Expected total: about $10–$30 a month, flat, with no per-read costs.
+Expected production total: about $15–$40 a month, flat.
 
 ## Effort
 
-One "session" here is one focused working block of the size of the CRM phases we've just done.
+One "session" is one focused working block of the size of the CRM phases.
 
-| Step                                                                                                                                           | Sessions  | Notes                                                                                    |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- |
-| 1. Spike: SQL Connect and the emulator, the CRM schema, the 4 hard queries, the access check, the generated SDK called from Vue                | 1–2       | Go or no-go point. Decides typed GraphQL against native SQL, and the local data browser. |
-| 2. Full schema and seed: every table, indexes, and the sample data loaded through mutations                                                    | 1–2       |                                                                                          |
-| 3. CRM data layer: people, organisations, touchpoints, actions, Insights and custom fields on SQL Connect; delete the Functions, jobs and sync | 3–4       | The biggest step. Most of the code removed comes out here.                               |
-| 4. Projects, quotes, expenses, allocations and timesheets                                                                                      | 2         |                                                                                          |
-| 5. Staff, leave, rates, hardware, settings, permissions, sign-in mapping and Storage links                                                     | 2         |                                                                                          |
-| 6. Tests, docs, Cloud SQL set-up, backups and point-in-time recovery, a test restore, deploy                                                   | 1–2       |                                                                                          |
-| **Total**                                                                                                                                      | **10–14** | The code shrinks overall: the Functions and sync layers go.                              |
+| Step                                                                                                                                                             | Sessions  | Notes                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------------------------------------------------------------- |
+| 1. Spike: the CRM schema in Drizzle, migrations to Supabase, the 4 hard queries with tests, the API with the token and permission check, one Vue page calling it | 1–2       | Go or no-go point.                                                   |
+| 2. Full schema, migrations and seed script for every module                                                                                                      | 1–2       |                                                                      |
+| 3. CRM API and data layer; delete the Firestore triggers, jobs, sync and callables                                                                               | 3–4       | The biggest step. Most of the code removed comes out here.           |
+| 4. Projects, quotes, expenses, allocations and timesheets                                                                                                        | 2         |                                                                      |
+| 5. Staff, leave, rates, hardware, settings, permissions, sign-in mapping and Storage links                                                                       | 2         |                                                                      |
+| 6. Tests, docs, Cloud SQL set-up, secrets, backups and point-in-time recovery, a test restore, deploy                                                            | 2         |                                                                      |
+| **Total**                                                                                                                                                        | **11–14** | Overall the code shrinks: the Firestore triggers and sync layers go. |
 
 ## Risks
 
-| Risk                                                                                               | Mitigation                                                                                                  |
-| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Native SQL is in Preview                                                                           | Keep it to the few queries that need it, in one place, covered by tests. Prefer typed operations elsewhere. |
-| PGlite differs from Cloud SQL Postgres                                                             | Run the hard-query tests against a real local Postgres too.                                                 |
-| Live updates go: the reminders listener, the job progress and the reference syncs use `onSnapshot` | Re-query on focus and after saves. Reminders refresh on a timer. Job progress goes with the jobs.           |
-| The offline cache goes                                                                             | Not needed for an office tool. Pages load from the server on each visit.                                    |
-| SQL Connect is a younger product than Firestore                                                    | The spike is the go or no-go. The fallback is Cloud SQL with a small API, using the same schema and SQL.    |
+| Risk                                                                         | Mitigation                                                                                        |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Cold starts make the first request slow                                      | `minInstances: 1` in production. One `api` Function, not many.                                    |
+| Too many database connections from Function instances                        | A small pool per instance, the provider's pooler, and a cap on Function concurrency.              |
+| PGlite in tests differs from Supabase and Cloud SQL                          | Also run the query tests against the Supabase project before calling each migration step done.    |
+| Live updates go: the reminders listener and job progress use `onSnapshot`    | Re-query on focus and after saves. Reminders refresh on a timer. Job progress goes with the jobs. |
+| The offline cache goes                                                       | Not needed for an office tool.                                                                    |
+| Latency between the local emulators and a remote database during development | Create the Supabase project in London (`eu-west-2`).                                              |
 
 ## The spike, concretely
 
 **Done when:**
 
-- `dataconnect/` holds the CRM tables from this outline, and the emulator starts with `npm run dev`.
-- The sample CRM data loads.
-- Hard queries 1–4 return the same figures as today's app on the sample data, each with a test.
-- A Vue page calls the generated SDK. A non-staff account is refused.
-- Local table browsing works one way or the other, and the other is ruled out.
-- A written go or no-go, with the native SQL count and any surprises.
+- `functions/src/db/` holds the CRM tables from this outline as a Drizzle schema, with a generated migration applied to the Supabase project.
+- A seed script loads the sample CRM data, and you can see it in the Supabase Table Editor.
+- Hard queries 1–4 return the same figures as today's app on the sample data, each with a test on PGlite.
+- The `api` Function verifies the token and the permission, and the People page reads through it. A non-staff account is refused.
+- A written go or no-go, with any surprises.
 
 **It needs:**
 
-- the Firebase CLI's SQL Connect emulator, which the CLI downloads on first start
-- the SQL Connect VS Code extension (optional)
-- a local Postgres, if we try the table-browser route
+- **From you:** a Supabase account and a project in London, with its connection string in `functions/.env.local`.
+- **npm packages in `functions/`:** `drizzle-orm` and `pg` (runtime), `zod` (input checks), and `drizzle-kit` and `@electric-sql/pglite` (development only).
 
-The spike lives on a branch and doesn't touch the Firestore code.
+The spike lives on the `spike/postgres` branch and doesn't touch the Firestore code.
