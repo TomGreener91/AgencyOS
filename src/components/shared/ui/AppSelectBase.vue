@@ -108,10 +108,10 @@
             class="no-scrollbar min-h-0 flex-1 overflow-y-auto p-1.5"
             :class="maxHeight"
           >
-            <template v-if="filteredOptions.length > 0">
-              <template v-for="(option, index) in filteredOptions" :key="option.value">
+            <template v-if="shownOptions.length > 0">
+              <template v-for="(option, index) in shownOptions" :key="option.value">
                 <li
-                  v-if="option.group && option.group !== filteredOptions[index - 1]?.group"
+                  v-if="option.group && option.group !== shownOptions[index - 1]?.group"
                   role="presentation"
                   class="px-2.5 pt-2.5 pb-1 text-xs font-bold tracking-wider text-slate-500 uppercase first:pt-1"
                 >
@@ -161,6 +161,9 @@
                   </button>
                 </li>
               </template>
+              <li v-if="hiddenCount > 0" role="presentation" class="muted px-2.5 py-2 text-start">
+                Showing {{ shownOptions.length }} of {{ totalLabel }}. Type to narrow the list.
+              </li>
             </template>
             <li v-else class="p-6 text-center text-slate-600" role="status">
               <Search class="mx-auto mb-2 h-6 w-6 opacity-40" aria-hidden="true" />
@@ -178,6 +181,7 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
   import { useFloatingPanel } from '@/composables/useFloatingPanel';
   import { getIcon } from '@/constants/icons';
+  import { limitOptions } from '@/utils/selectOptions';
 
   export interface AppSelectOption {
     value: string;
@@ -273,11 +277,22 @@
     );
   });
 
+  const limited = computed(() =>
+    props.searchable
+      ? limitOptions(filteredOptions.value)
+      : { shown: [...filteredOptions.value], hidden: 0 },
+  );
+  const shownOptions = computed(() => limited.value.shown);
+  const hiddenCount = computed(() => limited.value.hidden);
+  const totalLabel = computed(() =>
+    (shownOptions.value.length + hiddenCount.value).toLocaleString(),
+  );
+
   const getOptionDomId = (index: number): string => `${optionIdPrefix}_opt_${index}`;
 
   const activeOptionDomId = computed(() => {
-    if (!isOpen.value || filteredOptions.value.length === 0) return undefined;
-    const bounded = Math.max(0, Math.min(highlightedIndex.value, filteredOptions.value.length - 1));
+    if (!isOpen.value || shownOptions.value.length === 0) return undefined;
+    const bounded = Math.max(0, Math.min(highlightedIndex.value, shownOptions.value.length - 1));
     return getOptionDomId(bounded);
   });
 
@@ -294,7 +309,7 @@
     isOpen.value = true;
     const selectedIdx =
       !props.multi && props.selectedValues.length > 0
-        ? filteredOptions.value.findIndex((o) => o.value === props.selectedValues[0])
+        ? shownOptions.value.findIndex((o) => o.value === props.selectedValues[0])
         : -1;
     highlightedIndex.value = selectedIdx >= 0 ? selectedIdx : 0;
     if (props.searchable) {
@@ -320,7 +335,7 @@
   };
 
   const moveHighlight = (delta: number): void => {
-    const len = filteredOptions.value.length;
+    const len = shownOptions.value.length;
     if (len === 0) return;
     highlightedIndex.value = (highlightedIndex.value + delta + len) % len;
   };
@@ -343,12 +358,12 @@
     }
     if (event.key === 'End') {
       event.preventDefault();
-      highlightedIndex.value = Math.max(0, filteredOptions.value.length - 1);
+      highlightedIndex.value = Math.max(0, shownOptions.value.length - 1);
       return true;
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      const target = filteredOptions.value[highlightedIndex.value];
+      const target = shownOptions.value[highlightedIndex.value];
       if (target) {
         selectOption(target);
       }
@@ -379,7 +394,7 @@
 
     if (event.key === ' ') {
       event.preventDefault();
-      const target = filteredOptions.value[highlightedIndex.value];
+      const target = shownOptions.value[highlightedIndex.value];
       if (target) {
         selectOption(target);
       }

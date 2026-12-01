@@ -30,6 +30,8 @@ AgencyOS uses an in-house component library under `src/components/shared/` paire
 | `AppIconPicker.vue`       | Lucide icon key picker (`src/constants/icons.ts`)                                                                                 | `modelValue`                                                                                                                                         |
 
 > **Note:** `AppSelectBase.vue` is the shared internal foundation behind `AppSelect` and `AppSearchableSelect`. Feature code should import `AppSelect` or `AppSearchableSelect`, not `AppSelectBase`.
+>
+> Searchable selects render at most `PICKER_RENDER_LIMIT` (50) filtered options (`src/utils/selectOptions.ts`) and show a "Showing 50 of N. Type to narrow the list." hint when more match; keyboard navigation covers the shown options only.
 
 ---
 
