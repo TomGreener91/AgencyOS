@@ -25,6 +25,8 @@ export type ActionItem = {
   updatedAt?: string;
   /** Derived by Cloud Functions: true while the action is not completed. */
   open?: boolean;
+  /** Set with every write: completed on or before its due date. */
+  completedOnTime?: boolean;
   /** Derived by Cloud Functions: scope ids inherited from the linked touchpoint. */
   scopeIds?: string[];
   /** Derived by Cloud Functions: unit ids inherited from the linked touchpoint. */
@@ -90,8 +92,13 @@ export type LevelHistoryEntry = {
   level: LevelKind;
   from?: number;
   to: number;
+  /** Set with the entry: `set` for a first rating. */
+  direction?: LevelDirection;
   changedAt: string;
   changedBy: string;
 };
+
+/** Which way a level history entry moved the level. */
+export type LevelDirection = 'up' | 'down' | 'set';
 
 export type StrategicValue = 'low' | 'medium' | 'high';

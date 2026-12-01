@@ -1,14 +1,8 @@
 import { CONFIG_LISTS } from '@/config/configLists';
-import type {
-  ActionItem,
-  Client,
-  Engagement,
-  LevelHistoryEntry,
-  Project,
-  Stakeholder,
-} from '@/types';
-import type { ConfigItem, CustomFieldValues } from '@/types/config';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ConfigItem, CustomFieldDefinition, CustomFieldValues } from '@/types/config';
 import { readAttr } from '@/utils/configItems';
+import { resolveFieldValues } from '@/utils/customFields';
 import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
 import { syncAtMillis } from '@/utils/referenceSync';
 
@@ -22,7 +16,7 @@ export type ReferenceCollection = (typeof REFERENCE_COLLECTIONS)[number];
 
 /** Fields only triggers may write, so a change touching just these is never a user edit. */
 export const TRIGGER_OWNED_FIELDS: Record<CrmCollection, readonly string[]> = {
-  engagements: ['scopeIds', 'unitIds', 'hasOpenActions'],
+  engagements: ['scopeIds', 'unitIds', 'hasOpenActions', 'fieldValueKeys'],
   actions: ['scopeIds', 'unitIds', 'touchpointSubject'],
   stakeholders: ['lastTouchpointAt', 'nextStepDueAt', 'firstTouchpointAt', 'firstMeetingAt'],
   clients: ['lastTouchpointAt'],
@@ -205,102 +199,126 @@ export function meetingTypeIds(types: readonly ConfigItem[]): Set<string> {
   return ids;
 }
 
-/** Cuts an ISO date or timestamp down to the day a digest document is keyed by. */
-export function dayKeyOf(value: string): string {
-  return value.slice(0, 10);
-}
-
-/** Gives a record's digest day, or none when its date is missing, so a malformed record never throws. */
-export function optionalDayKeyOf(value?: string): string | undefined {
-  return typeof value === 'string' && value ? dayKeyOf(value) : undefined;
-}
-
-/** Which day-keyed digest document a row is written to and which it must leave. */
-export type DigestMove = { upsertDay?: string; removeDay?: string };
-
-/** Works out the digest document to upsert into and the stale one to remove from after a write. */
-export function digestMove(beforeDay?: string, afterDay?: string): DigestMove {
-  return {
-    ...(afterDay ? { upsertDay: afterDay } : {}),
-    ...(beforeDay && beforeDay !== afterDay ? { removeDay: beforeDay } : {}),
-  };
-}
-
 const nonEmptySorted = (...lists: Array<readonly (string | undefined)[]>): string[] =>
   sortedUnique(lists.flat().filter((id): id is string => !!id));
 
-/** Lists the people, units and digest day a touchpoint write affects, so triggers recompute only those. */
+/** Lists the people and units a touchpoint write affects, so triggers recompute only those. */
 export function touchpointEffects(
   before?: Engagement,
   after?: Engagement,
   afterUnitIds: readonly string[] = [],
-): { personIds: string[]; unitIds: string[]; subjectChanged: boolean; digest: DigestMove } {
+): { personIds: string[]; unitIds: string[]; subjectChanged: boolean } {
   const beforeUnits = before ? (before.unitIds ?? [before.clientId]) : [];
   return {
     personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
     unitIds: nonEmptySorted(beforeUnits, afterUnitIds),
     subjectChanged: !!before && !!after && before.subject !== after.subject,
-    digest: digestMove(optionalDayKeyOf(before?.date), optionalDayKeyOf(after?.date)),
   };
 }
 
-/** Lists the people, linked touchpoints and digest day an action write affects. */
+/** Lists the people and linked touchpoints an action write affects. */
 export function actionEffects(
   before?: ActionItem,
   after?: ActionItem,
-): { personIds: string[]; touchpointIds: string[]; digest: DigestMove } {
+): { personIds: string[]; touchpointIds: string[] } {
   return {
     personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
     touchpointIds: nonEmptySorted([before?.touchpointId, after?.touchpointId]),
-    digest: digestMove(optionalDayKeyOf(before?.dueDate), optionalDayKeyOf(after?.dueDate)),
   };
 }
 
-/** The kinds of day-keyed digest document that Insights reads. */
-export type DigestKind = 'touchpoints' | 'actions' | 'levelHistory';
-
-/** Names the digest document for a kind and day. */
-export function digestDocId(kind: DigestKind, day: string): string {
-  return `${kind}_${day}`;
+/** Whether an action was completed on or before its due day, stored because a query can't compare two fields. */
+export function isCompletedOnTime(action: Pick<ActionItem, 'completedAt' | 'dueDate'>): boolean {
+  return Boolean(action.completedAt) && (action.completedAt ?? '').slice(0, 10) <= action.dueDate;
 }
 
-const withoutUndefined = <T extends Record<string, unknown>>(row: T): T =>
-  Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T;
+/** What a touchpoint's answer keys are worked out from: its people's answers, else its unit's. */
+export type FieldValueContext = {
+  people: ReadonlyMap<string, Pick<Stakeholder, 'fields'>>;
+  unitValues: (unitId: string, field: CustomFieldDefinition) => string[];
+  fields: readonly CustomFieldDefinition[];
+};
 
-/** Slims a touchpoint to the fields Insights needs, leaving out free text and undefined values. */
-export function touchpointDigestRow(
-  e: Engagement,
-): Pick<
-  Engagement,
-  'id' | 'date' | 'clientId' | 'typeId' | 'stakeholderIds' | 'internalAttendeeIds'
-> {
-  return withoutUndefined({
-    id: e.id,
-    date: e.date,
-    clientId: e.clientId,
-    typeId: e.typeId,
-    stakeholderIds: e.stakeholderIds,
-    internalAttendeeIds: e.internalAttendeeIds,
-  });
+/** The fields a touchpoint carries answer keys for: those answered by people or organisations. */
+export function isAnswerKeyField(field: Pick<CustomFieldDefinition, 'appliesTo'>): boolean {
+  return field.appliesTo.includes('stakeholder') || field.appliesTo.includes('organisation');
 }
 
-/** Slims an action to the fields Insights needs, leaving out free text and undefined values. */
-export function actionDigestRow(
-  a: ActionItem,
-): Pick<ActionItem, 'id' | 'dueDate' | 'completedAt' | 'ownerId' | 'clientId' | 'stakeholderIds'> {
-  return withoutUndefined({
-    id: a.id,
-    dueDate: a.dueDate,
-    completedAt: a.completedAt,
-    ownerId: a.ownerId,
-    clientId: a.clientId,
-    stakeholderIds: a.stakeholderIds,
-  });
+/** Builds the `fieldId:value` token Insights counts a touchpoint's answer by; an empty value means none. */
+export const fieldValueKey = (fieldId: string, value = ''): string => `${fieldId}:${value}`;
+
+/**
+ * Lists a touchpoint's answer to every people or organisation field as `fieldId:value` tokens, with
+ * `fieldId:` when it has none. The answer is its people's, or failing that its unit's, as Insights has it.
+ */
+export function fieldValueKeysFor(
+  e: Pick<Engagement, 'clientId' | 'stakeholderIds'>,
+  ctx: FieldValueContext,
+): string[] {
+  const keys: string[] = [];
+  for (const field of ctx.fields) {
+    if (!isAnswerKeyField(field)) continue;
+    const fromPeople = (e.stakeholderIds ?? []).flatMap(
+      (id) => ctx.people.get(id)?.fields?.[field.id] ?? [],
+    );
+    const values = fromPeople.length ? fromPeople : ctx.unitValues(e.clientId, field);
+    if (values.length === 0) keys.push(fieldValueKey(field.id));
+    else for (const value of values) keys.push(fieldValueKey(field.id, value));
+  }
+  return sortedUnique(keys);
 }
 
-/** Keeps a level history entry whole for its digest, dropping undefined values Firestore rejects. */
-export function levelHistoryDigestRow(h: LevelHistoryEntry): LevelHistoryEntry {
-  return withoutUndefined({ ...h });
+/** Adapts the org index and people lookup into a FieldValueContext for browser-side derivation. */
+export function fieldValueKeysFromIndex(
+  index: OrgIndex,
+  people: ReadonlyMap<string, Pick<Stakeholder, 'fields'>>,
+  fields: readonly CustomFieldDefinition[],
+): FieldValueContext {
+  return {
+    people,
+    unitValues: (unitId, field) => resolveFieldValues(unitId, field, index).values,
+    fields,
+  };
+}
+
+/** A unit's parent and answers, as the server reads them up the chain. */
+export type UnitAnswers = { parentId?: string; fields?: CustomFieldValues };
+
+/** Resolves a unit's answer from a parent map, inheriting from the nearest ancestor as resolveFieldValues does. */
+export function unitValuesFromChain(
+  units: ReadonlyMap<string, UnitAnswers>,
+): FieldValueContext['unitValues'] {
+  return (unitId, field) => {
+    const own = units.get(unitId)?.fields?.[field.id] ?? [];
+    if (own.length || !field.inheritInTree) return own;
+    const parents = new Map([...units].map(([id, unit]) => [id, unit.parentId]));
+    const ancestor = ancestorIdsFrom(parents, unitId)
+      .reverse()
+      .find((id) => (units.get(id)?.fields?.[field.id] ?? []).length > 0);
+    return ancestor ? (units.get(ancestor)?.fields?.[field.id] ?? []) : [];
+  };
+}
+
+const answeredOnly = (fields?: CustomFieldValues): CustomFieldValues =>
+  Object.fromEntries(Object.entries(fields ?? {}).filter(([, values]) => values.length > 0));
+
+/** Detects a person's or unit's custom-field answers changing, which changes their touchpoints' answer keys. */
+export function fieldsChanged(
+  before?: { fields?: CustomFieldValues },
+  after?: { fields?: CustomFieldValues },
+): boolean {
+  // A new record has no touchpoints yet; a deleted one takes its answers with it.
+  return !!before && !sameValue(answeredOnly(before.fields), answeredOnly(after?.fields));
+}
+
+/** Detects a field definition change that alters every touchpoint's answer keys. */
+export function fieldDefinitionChanged(
+  before?: CustomFieldDefinition,
+  after?: CustomFieldDefinition,
+): boolean {
+  const keyed = (def?: CustomFieldDefinition) => !!def && isAnswerKeyField(def);
+  if (keyed(before) !== keyed(after)) return true;
+  return keyed(after) && !!before?.inheritInTree !== !!after?.inheritInTree;
 }
 
 /** Lists which custom fields have an answer and which have several, for filtering without reading values. */

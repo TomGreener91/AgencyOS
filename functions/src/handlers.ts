@@ -1,22 +1,15 @@
-import type {
-  ActionItem,
-  Client,
-  Engagement,
-  LevelHistoryEntry,
-  Project,
-  Stakeholder,
-} from '@/types';
-import type { ConfigItem } from '@/types/config';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import {
   actionEffects,
-  digestMove,
+  fieldDefinitionChanged,
+  fieldsChanged,
   influenceInputsChanged,
   isDerivedOnlyChange,
   meetingFlagChanged,
   movedParent,
   movedUnit,
   needsSyncStamp,
-  optionalDayKeyOf,
   touchpointEffects,
   type ReferenceCollection,
 } from '@/utils/crmDerived';
@@ -30,7 +23,6 @@ import {
   recomputeTouchpoint,
   recomputeUnits,
   refreshActionSubjects,
-  syncDigestRowOrLog,
 } from './recompute';
 import { createIfAbsent, stampSync } from './writes';
 
@@ -65,7 +57,7 @@ const queueJob = async (kind: CrmJobKind, subjectId: string, eventId?: string): 
   else await jobs.add(job);
 };
 
-/** Recomputes a touchpoint's scope, its people, units and their projects, its actions and digest. */
+/** Recomputes a touchpoint's derived fields, its people, units and their projects, and its actions. */
 export async function handleTouchpointWritten(
   id: string,
   before?: Engagement,
@@ -79,10 +71,9 @@ export async function handleTouchpointWritten(
   await recomputeUnits(effects.unitIds);
   await recomputeProjectsOfPeople(effects.personIds);
   if (effects.subjectChanged) await refreshActionSubjects(id);
-  await syncDigestRowOrLog('touchpoints', id, effects.digest);
 }
 
-/** Recomputes an action's own fields, its people's next step, its touchpoints' open flag and digest. */
+/** Recomputes an action's own fields, its people's next step and its touchpoints' open flag. */
 export async function handleActionWritten(
   id: string,
   before?: ActionItem,
@@ -94,20 +85,12 @@ export async function handleActionWritten(
   if (after) await recomputeAction(id);
   await recomputePeople(effects.personIds);
   await Promise.all(effects.touchpointIds.map((touchpointId) => recomputeTouchpoint(touchpointId)));
-  await syncDigestRowOrLog('actions', id, effects.digest);
 }
 
-/** Moves a level history entry's row to the digest for its change date. */
-export async function handleLevelHistoryWritten(
-  id: string,
-  before?: LevelHistoryEntry,
-  after?: LevelHistoryEntry,
-): Promise<void> {
-  const move = digestMove(optionalDayKeyOf(before?.changedAt), optionalDayKeyOf(after?.changedAt));
-  await syncDigestRowOrLog('levelHistory', id, move);
-}
-
-/** Stamps a person's missed syncAt and queues a restamp of their records when they change unit. */
+/**
+ * Stamps a person's missed syncAt. Queues a restamp of their records when they change unit, or of
+ * their touchpoints' answer keys when their answers change.
+ */
 export async function handleStakeholderWritten(
   id: string,
   before?: Stakeholder,
@@ -116,9 +99,13 @@ export async function handleStakeholderWritten(
 ): Promise<void> {
   await stampIfMissed('stakeholders', id, before, after);
   if (movedUnit(before, after)) await queueJob('restampPerson', id, eventId);
+  else if (fieldsChanged(before, after)) await queueJob('restampFieldsPerson', id, eventId);
 }
 
-/** Stamps a unit's missed syncAt and queues a restamp of the records under it when it moves. */
+/**
+ * Stamps a unit's missed syncAt. Queues a restamp of the records under it when it moves, or of the
+ * touchpoints under it when its answers change, since answers are inherited down the tree.
+ */
 export async function handleUnitWritten(
   id: string,
   before?: Client,
@@ -127,6 +114,7 @@ export async function handleUnitWritten(
 ): Promise<void> {
   await stampIfMissed('clients', id, before, after);
   if (movedParent(before, after)) await queueJob('restampUnit', id, eventId);
+  else if (fieldsChanged(before, after)) await queueJob('restampFieldsUnit', id, eventId);
 }
 
 /** Stamps a project's missed syncAt and recomputes influenced when its people or date change. */
@@ -152,4 +140,14 @@ export async function handleTouchpointTypeWritten(
   eventId?: string,
 ): Promise<void> {
   if (meetingFlagChanged(before, after)) await queueJob('meetingType', typeId, eventId);
+}
+
+/** Queues a restamp of every touchpoint's answer keys when a people or organisation field changes shape. */
+export async function handleCustomFieldWritten(
+  fieldId: string,
+  before?: CustomFieldDefinition,
+  after?: CustomFieldDefinition,
+  eventId?: string,
+): Promise<void> {
+  if (fieldDefinitionChanged(before, after)) await queueJob('restampFieldsAll', fieldId, eventId);
 }

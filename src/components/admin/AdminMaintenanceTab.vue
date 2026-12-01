@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <AppCard
       title="Rebuild CRM data"
-      description="Recalculates last-touched dates, influenced projects, revenue and Insights digests from the source records. Run once after deploying, or to repair."
+      description="Recalculates last-touched dates, influenced projects, revenue and the fields Insights counts from the source records. Run once after deploying, or to repair."
     >
       <div class="space-y-3">
         <div class="flex flex-wrap items-center gap-3">

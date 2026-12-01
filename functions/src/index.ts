@@ -7,20 +7,13 @@ import {
   type DocumentSnapshot,
 } from 'firebase-functions/v2/firestore';
 import { onCall } from 'firebase-functions/v2/https';
-import type {
-  ActionItem,
-  Client,
-  Engagement,
-  LevelHistoryEntry,
-  Project,
-  Stakeholder,
-} from '@/types';
-import type { ConfigItem } from '@/types/config';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import type { CrmJob } from '@/utils/crmJobs';
 import { DATABASE_ID, REGION } from './config';
 import {
   handleActionWritten,
-  handleLevelHistoryWritten,
+  handleCustomFieldWritten,
   handleProjectWritten,
   handleQuoteVersionWritten,
   handleStakeholderWritten,
@@ -28,6 +21,7 @@ import {
   handleTouchpointWritten,
   handleUnitWritten,
 } from './handlers';
+import { handleCrmInsights } from './insights';
 import { handleJobWritten, startBackfill } from './jobs';
 import { handleQueryActions, handleQueryTouchpoints } from './lists';
 
@@ -44,27 +38,22 @@ const states = <T>(change?: Change<DocumentSnapshot>): [T | undefined, T | undef
   change?.after.data() as T | undefined,
 ];
 
-/** Recomputes what a touchpoint write affects: scope, people, units, projects, actions, digest. */
+/** Recomputes what a touchpoint write affects: its derived fields, people, units, projects, actions. */
 export const onTouchpointWritten = onDocumentWritten(triggerOn('engagements/{id}'), (event) =>
   handleTouchpointWritten(event.params.id, ...states<Engagement>(event.data)),
 );
 
-/** Recomputes what an action write affects: its fields, people, touchpoints and digest row. */
+/** Recomputes what an action write affects: its fields, people and touchpoints. */
 export const onActionWritten = onDocumentWritten(triggerOn('actions/{id}'), (event) =>
   handleActionWritten(event.params.id, ...states<ActionItem>(event.data)),
 );
 
-/** Keeps a level history entry's digest row on its change date. */
-export const onLevelHistoryWritten = onDocumentWritten(triggerOn('levelHistory/{id}'), (event) =>
-  handleLevelHistoryWritten(event.params.id, ...states<LevelHistoryEntry>(event.data)),
-);
-
-/** Stamps a missed syncAt on a person and queues a restamp when they change unit. */
+/** Stamps a missed syncAt on a person and queues a restamp when they change unit or answers. */
 export const onStakeholderWritten = onDocumentWritten(triggerOn('stakeholders/{id}'), (event) =>
   handleStakeholderWritten(event.params.id, ...states<Stakeholder>(event.data), event.id),
 );
 
-/** Stamps a missed syncAt on a unit and queues a restamp when it is re-parented. */
+/** Stamps a missed syncAt on a unit and queues a restamp when it is re-parented or its answers change. */
 export const onUnitWritten = onDocumentWritten(triggerOn('clients/{id}'), (event) =>
   handleUnitWritten(event.params.id, ...states<Client>(event.data), event.id),
 );
@@ -87,6 +76,17 @@ export const onTouchpointTypeWritten = onDocumentWritten(
     handleTouchpointTypeWritten(event.params.typeId, ...states<ConfigItem>(event.data), event.id),
 );
 
+/** Queues a restamp of every touchpoint's answer keys when a people or organisation field changes. */
+export const onCustomFieldWritten = onDocumentWritten(
+  triggerOn('configurations/master/customFields/{fieldId}'),
+  (event) =>
+    handleCustomFieldWritten(
+      event.params.fieldId,
+      ...states<CustomFieldDefinition>(event.data),
+      event.id,
+    ),
+);
+
 /** Runs the next chunk of a CRM job each time the job advances. A failed job records its error. */
 export const onCrmJobWritten = onDocumentWritten(
   // No retry: a failure is stored on the job, and retrying a bad job would fail for ever.
@@ -104,7 +104,12 @@ export const queryActions = onCall({ region: REGION }, (request) =>
   handleQueryActions(request.auth?.token.email, request.data),
 );
 
-/** Lets an admin queue a full rebuild of the CRM's derived fields and digests. */
+/** Serves the Insights activity figures to a caller with access to the page. */
+export const crmInsights = onCall({ region: REGION }, (request) =>
+  handleCrmInsights(request.auth?.token.email, request.data),
+);
+
+/** Lets an admin queue a full rebuild of the CRM's derived and backfilled fields. */
 export const backfillDerived = onCall({ region: REGION }, (request) =>
   startBackfill(request.auth?.token.email, new Date().toISOString()),
 );

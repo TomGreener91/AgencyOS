@@ -55,7 +55,7 @@ The CRM's derived values (activity dates, scope fields, `influenced`, `approvedR
 
 **Deploying, in this order:**
 
-1. **Check busy days.** Before the first Rebuild, check the busiest day's row count per digest kind: touchpoints by date, actions by due date, level history by change date. A day's digest holds roughly 5,000 rows before it reaches Firestore's 1 MiB document limit. A day over that is logged as `CRM digest row failed` and gets no digest, and Rebuild carries on.
+1. **Remove old digests.** If phase 1 was deployed, delete the `crmDigests` collection.
 2. **Deploy Functions and indexes** with `firebase deploy --only functions,firestore:indexes`. It may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
 3. **Wait for the indexes.** Wait until every index shows as Enabled in the Firebase console. While indexes build, the recomputes fail with `FAILED_PRECONDITION`. Triggers retry, but jobs don't, so a Rebuild started early ends `failed`. Re-run it once the indexes are ready.
 4. **Deploy the web app,** and ask users to reload. Tabs on the old build keep writing, and an old full project update turns `syncAt` into a map. The triggers and Rebuild repair that, but only a reload stops it.

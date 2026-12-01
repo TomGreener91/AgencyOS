@@ -116,6 +116,53 @@ export const countOpenOverdueActions = async (
   return snap.data().count;
 };
 
+/** Most overdue actions the Insights list shows. */
+export const INSIGHTS_OVERDUE_CAP = 100;
+
+/**
+ * Reads the open actions due before `today`, earliest first, within a unit when given: one more than
+ * the Insights cap, so the caller can tell the list was cut, plus a `count()` of them all.
+ */
+export const fetchOverdueActions = async (
+  today: string,
+  scope?: { unitId: string; includeSubUnits: boolean },
+): Promise<{ items: ActionItem[]; total: number }> => {
+  const filters = [
+    ...(scope
+      ? [where(scope.includeSubUnits ? 'scopeIds' : 'unitIds', 'array-contains', scope.unitId)]
+      : []),
+    where('open', '==', true),
+    where('dueDate', '<', today),
+  ];
+  const [snap, count] = await Promise.all([
+    getDocs(
+      query(
+        collection(db, 'actions'),
+        ...filters,
+        orderBy('dueDate'),
+        limit(INSIGHTS_OVERDUE_CAP + 1),
+      ),
+    ),
+    getCountFromServer(query(collection(db, 'actions'), ...filters)),
+  ]);
+  return { items: snap.docs.map((d) => withId<ActionItem>(d)), total: count.data().count };
+};
+
+/** Counts the touchpoints that answer a custom field, and those holding several values for it. */
+export const countFieldUsage = async (
+  fieldId: string,
+): Promise<{ records: number; multiValued: number }> => {
+  const [answered, multi] = await Promise.all([
+    getCountFromServer(
+      query(collection(db, 'engagements'), where('answeredFieldIds', 'array-contains', fieldId)),
+    ),
+    getCountFromServer(
+      query(collection(db, 'engagements'), where('multiValuedFieldIds', 'array-contains', fieldId)),
+    ),
+  ]);
+  return { records: answered.data().count, multiValued: multi.data().count };
+};
+
 /** Listens to one staff member's open actions due before `today`, earliest first. */
 export const listenOwnOverdueActions = (
   staffId: string,

@@ -4,10 +4,9 @@
 import { FieldPath, Filter, type DocumentSnapshot, type Query } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
-import type { ActionItem, Engagement, Permission, Staff } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import type { ActionFilters } from '@/utils/actionFilters';
 import { planActionQuery } from '@/utils/actionQuery';
-import { canAccess } from '@/utils/permissions';
 import type { FieldClause, ListCursor, ListPage, QueryClause, QueryPlan } from '@/utils/queryPlan';
 import type { TouchpointFilters } from '@/utils/touchpointFilters';
 import {
@@ -16,6 +15,7 @@ import {
   type DriverKind,
   type TouchpointQueryPlan,
 } from '@/utils/touchpointQuery';
+import { requirePageAccess, type Usage } from './access';
 import { db } from './admin';
 
 /** Most documents one call reads before it stops and reports `truncated`. */
@@ -23,7 +23,6 @@ export const LIST_SCAN_CAP = 5000;
 /** Largest page a caller may ask for. */
 export const MAX_PAGE_SIZE = 100;
 const BATCH_SIZE = 100;
-const ROLES_CAP = 200;
 const MAX_SEARCH_WORDS = 10;
 const MAX_NAME_MATCHES = 200;
 // The Touchpoints and Actions pages share this permission id (src/router/index.ts).
@@ -39,8 +38,6 @@ export type ActionsInput = ListInput<ActionFilters> & { nameMatches?: string[][]
 
 /** Test seams: a lower scan cap. */
 export type ListOptions = { scanCap?: number };
-
-type Usage = { reads: number };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -79,23 +76,6 @@ const readNameMatches = (value: unknown): string[][] | undefined => {
     throw invalid('nameMatches must be a list of id lists.');
   }
   return value.slice(0, MAX_SEARCH_WORDS).map((ids) => ids.slice(0, MAX_NAME_MATCHES));
-};
-
-/** Loads the caller's staff record and roles, and throws unless they may view the list pages. */
-const requireListAccess = async (callerEmail: string | undefined, usage: Usage): Promise<Staff> => {
-  if (!callerEmail) throw new HttpsError('unauthenticated', 'Sign in to read CRM lists.');
-  const [found, roles] = await Promise.all([
-    db.collection('staff').where('email', '==', callerEmail).limit(1).get(),
-    db.collection('configurations').doc('master').collection('permissions').limit(ROLES_CAP).get(),
-  ]);
-  usage.reads += Math.max(1, found.size) + Math.max(1, roles.size);
-  const staffDoc = found.docs[0];
-  const staff = staffDoc ? ({ ...staffDoc.data(), id: staffDoc.id } as Staff) : undefined;
-  const permissions = roles.docs.map((d) => ({ ...d.data(), id: d.id }) as Permission);
-  if (!canAccess(staff, permissions, LIST_PAGE_ID)) {
-    throw new HttpsError('permission-denied', 'You do not have access to CRM touchpoints.');
-  }
-  return staff as Staff;
 };
 
 const sortValueOf = (item: object, field: string): string => {
@@ -191,7 +171,7 @@ export async function handleQueryTouchpoints(
 ): Promise<ListPage<Engagement>> {
   const started = Date.now();
   const usage: Usage = { reads: 0 };
-  await requireListAccess(callerEmail, usage);
+  await requirePageAccess(callerEmail, LIST_PAGE_ID, usage);
   const input = readListInput<TouchpointFilters>(data);
 
   let plan: TouchpointQueryPlan = planTouchpointQuery(input.filters);
@@ -232,7 +212,7 @@ export async function handleQueryActions(
 ): Promise<ListPage<ActionItem>> {
   const started = Date.now();
   const usage: Usage = { reads: 0 };
-  const staff = await requireListAccess(callerEmail, usage);
+  const staff = await requirePageAccess(callerEmail, LIST_PAGE_ID, usage);
   const input = readListInput<ActionFilters>(data);
   const nameMatches = readNameMatches(isRecord(data) ? data.nameMatches : undefined);
 

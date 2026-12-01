@@ -12,8 +12,14 @@ import type {
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
-import { breakdownByField, resolveFieldValues, serializeFieldFilters } from '@/utils/customFields';
-import { diffCalendarDays, parseLocalDate } from '@/utils/date';
+import {
+  breakdownByField,
+  NO_VALUE,
+  resolveFieldValues,
+  serializeFieldFilters,
+} from '@/utils/customFields';
+import { diffCalendarDays, formatDateKey, parseLocalDate } from '@/utils/date';
+import type { InsightsActivity, InsightsActivityInput } from '@/utils/insightsActivity';
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
 import { ancestorsOf, descendantIdsOf } from '@/utils/orgTree';
 import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
@@ -313,6 +319,66 @@ export const topOrganisations = (
     .sort((a, b) => b.value - a.value || a.clientId.localeCompare(b.clientId))
     .slice(0, opts.limit);
 };
+
+const hasPeopleFilter = (s: InsightsScope): boolean =>
+  Boolean(
+    s.relationship ||
+    s.ownerIds?.length ||
+    s.sectorIds?.length ||
+    Object.values(s.fields ?? {}).some((v) => v.length),
+  );
+
+/**
+ * Builds the crmInsights request for the filters: the people matching any people filter, or the
+ * scope's people for its level history, worked out from the reference data the browser holds.
+ */
+export const insightsActivityInput = (
+  data: InsightsData,
+  s: InsightsScope,
+  range: Range,
+  ctx: { today: string; staffIds: string[]; fields: InsightsActivityInput['fields'] },
+): InsightsActivityInput => {
+  const kept = s.scope || hasPeopleFilter(s) ? scopeInsightsData(data, s).stakeholders : [];
+  const keptIds = kept.map((p) => p.id).sort();
+  const types = [...data.touchpointTypes.values()];
+  return {
+    range: { from: formatDateKey(range.start), to: formatDateKey(range.end) },
+    today: ctx.today,
+    ...(s.scope ? { scope: { unitId: s.scope, includeSubUnits: s.subUnits !== false } } : {}),
+    ...(hasPeopleFilter(s) ? { personIds: keptIds } : {}),
+    ...(s.scope && !hasPeopleFilter(s) ? { scopePersonIds: keptIds } : {}),
+    typeIds: types.map((t) => t.id),
+    introductionTypeIds: types
+      .filter((t) => typeFlag(data, t.id, 'countsAsIntroduction'))
+      .map((t) => t.id),
+    staffIds: ctx.staffIds,
+    fields: ctx.fields,
+  };
+};
+
+/** Touchpoints and introductions per staff member from the callable's figures, busiest first. */
+export const staffActivityFrom = (activity: InsightsActivity) =>
+  Object.entries(activity.byStaff)
+    .map(([staffId, counts]) => ({ staffId, ...counts }))
+    .sort((a, b) => b.touchpoints - a.touchpoints || a.staffId.localeCompare(b.staffId));
+
+const asBreakdown = (counts: Record<string, number>) =>
+  Object.entries(counts)
+    .filter(([, total]) => total > 0)
+    .map(([valueId, total]) => ({ valueId, total }))
+    .sort((a, b) => b.total - a.total || a.valueId.localeCompare(b.valueId));
+
+/** Touchpoints per type from the callable's figures, with untyped ones under "none", busiest first. */
+export const typeActivityFrom = (activity: InsightsActivity) =>
+  asBreakdown({ ...activity.byType, [NO_VALUE]: activity.untyped });
+
+/** Touchpoints per value of a custom field from the callable's figures, largest first. */
+export const fieldActivityFrom = (activity: InsightsActivity, fieldId: string) =>
+  asBreakdown(activity.byField[fieldId] ?? {});
+
+/** The share of next steps due in the period that were done on time; null when none were due. */
+export const stepCompletionFrom = (activity: InsightsActivity): number | null =>
+  activity.steps.due ? activity.steps.onTime / activity.steps.due : null;
 
 /**
  * Plots rated people with importance across and relationship up (0–1 axes); dot opacity follows contact recency.

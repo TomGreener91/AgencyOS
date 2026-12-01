@@ -1,28 +1,15 @@
+import type { DocumentData, DocumentReference } from 'firebase-admin/firestore';
+import type { ActionItem, Engagement, Project, Quote } from '@/types';
 import {
-  FieldPath,
-  FieldValue,
-  type DocumentData,
-  type DocumentReference,
-  type DocumentSnapshot,
-} from 'firebase-admin/firestore';
-import { logger } from 'firebase-functions';
-import type { ActionItem, Engagement, LevelHistoryEntry, Project, Quote } from '@/types';
-import {
-  actionDigestRow,
-  dayKeyOf,
   derivePersonActivity,
-  digestDocId,
-  levelHistoryDigestRow,
+  fieldValueKeysFor,
+  isCompletedOnTime,
   scopeFieldsFor,
-  SYNC_FIELD,
-  touchpointDigestRow,
-  type DigestKind,
-  type DigestMove,
 } from '@/utils/crmDerived';
 import { isInfluenced } from '@/utils/pipeline';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 import { db } from './admin';
-import { loadMeetingTypeIds, loadScopeContext, stringField } from './reads';
+import { loadMeetingTypeIds, loadScopeContext, loadTouchpointContext, stringField } from './reads';
 import { writeIfChanged } from './writes';
 
 // Firestore's cap on the values one array-contains-any filter may list.
@@ -49,26 +36,33 @@ const readDoc = async (collection: string, id: string): Promise<StoredDoc | null
   return data ? { ref, data } : null;
 };
 
-/** Restamps a touchpoint's scope and open-actions flag from source, returning its units for the unit roll-ups. */
+/**
+ * Restamps a touchpoint's scope, open-actions flag and answer keys from source, returning its units
+ * for the unit roll-ups.
+ */
 export async function recomputeTouchpoint(id: string): Promise<{ unitIds: string[] } | null> {
   const stored = await readDoc('engagements', id);
   if (!stored) return null;
   const touchpoint = stored.data as Partial<Engagement>;
   const [ctx, openActions] = await Promise.all([
-    loadScopeContext([touchpoint]),
+    loadTouchpointContext(touchpoint),
     actions().where('touchpointId', '==', id).where('open', '==', true).limit(1).get(),
   ]);
-  const { unitIds, scopeIds } = scopeFieldsFor(touchpoint, ctx);
+  const { unitIds, scopeIds } = scopeFieldsFor(touchpoint, ctx.scope);
+  const fieldValueKeys = fieldValueKeysFor(
+    { clientId: touchpoint.clientId ?? '', stakeholderIds: touchpoint.stakeholderIds },
+    ctx.fields,
+  );
   await writeIfChanged(
     stored.ref,
     stored.data,
-    { scopeIds, unitIds, hasOpenActions: !openActions.empty },
+    { scopeIds, unitIds, hasOpenActions: !openActions.empty, fieldValueKeys },
     { stamp: false },
   );
   return { unitIds };
 }
 
-/** Restamps an action's open flag, scope and touchpoint subject from source. */
+/** Restamps an action's open and on-time flags, scope and touchpoint subject from source. */
 export async function recomputeAction(id: string): Promise<void> {
   const stored = await readDoc('actions', id);
   if (!stored) return;
@@ -82,6 +76,10 @@ export async function recomputeAction(id: string): Promise<void> {
     stored.data,
     {
       open: !action.completedAt,
+      completedOnTime: isCompletedOnTime({
+        completedAt: action.completedAt,
+        dueDate: action.dueDate ?? '',
+      }),
       ...scopeFieldsFor(action, ctx),
       touchpointSubject: touchpoint ? stringField(touchpoint, 'subject') : undefined,
     },
@@ -220,109 +218,4 @@ export async function recomputeProjectsOfPeople(personIds: readonly string[]): P
     ),
   );
   await recomputeProjects(results.flatMap((result) => result.docs.map((doc) => doc.id)));
-}
-
-type DigestSource = {
-  collection: string;
-  dateField: string;
-  row: (record: DocumentData) => Record<string, unknown>;
-};
-
-const DIGEST_SOURCES: Record<DigestKind, DigestSource> = {
-  touchpoints: {
-    collection: 'engagements',
-    dateField: 'date',
-    row: (record) => touchpointDigestRow(record as Engagement),
-  },
-  actions: {
-    collection: 'actions',
-    dateField: 'dueDate',
-    row: (record) => actionDigestRow(record as ActionItem),
-  },
-  levelHistory: {
-    collection: 'levelHistory',
-    dateField: 'changedAt',
-    row: (record) => levelHistoryDigestRow(record as LevelHistoryEntry),
-  },
-};
-
-/** Gives the day a source record's digest row belongs on, or none when it has no date. */
-export function digestDayOf(kind: DigestKind, snap: DocumentSnapshot): string | undefined {
-  // dayKeyOf needs a date, so a source without one gets no row anywhere.
-  const date = stringField(snap, DIGEST_SOURCES[kind].dateField);
-  return date ? dayKeyOf(date) : undefined;
-}
-
-/** Writes one record's digest row; the job runner takes one so a test can make it fail. */
-export type DigestWriter = (kind: DigestKind, id: string, move: DigestMove) => Promise<void>;
-
-/** Upserts a record's slim row into its current day's digest and removes it from days it has left. */
-export async function syncDigestRow(kind: DigestKind, id: string, move: DigestMove): Promise<void> {
-  const source = DIGEST_SOURCES[kind];
-  const snap = await db.collection(source.collection).doc(id).get();
-  const data = snap.data();
-  const day = digestDayOf(kind, snap);
-  const digest = (digestDay: string) =>
-    db.collection('crmDigests').doc(digestDocId(kind, digestDay));
-  const batch = db.batch();
-  let writes = 0;
-
-  if (data && day) {
-    // merge: true would deep-merge into rows.<id> and keep fields the record has since lost, so
-    // mergeFields replaces that one row whole and leaves the day's other rows alone.
-    batch.set(
-      digest(day),
-      {
-        kind,
-        day,
-        [SYNC_FIELD]: FieldValue.serverTimestamp(),
-        rows: { [id]: source.row({ ...data, id }) },
-      },
-      { mergeFields: ['kind', 'day', SYNC_FIELD, new FieldPath('rows', id)] },
-    );
-    writes += 1;
-  }
-
-  const staleDays = new Set<string>();
-  if (move.removeDay && move.removeDay !== day) staleDays.add(move.removeDay);
-  if (!data && move.upsertDay) staleDays.add(move.upsertDay);
-  for (const staleDay of staleDays) {
-    batch.set(
-      digest(staleDay),
-      // kind and day keep the document well-formed when the day had no digest yet.
-      {
-        kind,
-        day: staleDay,
-        [SYNC_FIELD]: FieldValue.serverTimestamp(),
-        rows: { [id]: FieldValue.delete() },
-      },
-      { merge: true },
-    );
-    writes += 1;
-  }
-
-  if (writes > 0) await batch.commit();
-}
-
-/**
- * Syncs a digest row but logs a failure instead of throwing. A day past Firestore's 1 MiB document
- * limit (about 5,000 rows) fails on every retry, and nothing reads digests until Insights moves to them.
- */
-export async function syncDigestRowOrLog(
-  kind: DigestKind,
-  id: string,
-  move: DigestMove,
-  opts: { day?: string; write?: DigestWriter } = {},
-): Promise<void> {
-  try {
-    await (opts.write ?? syncDigestRow)(kind, id, move);
-  } catch (error) {
-    logger.error('CRM digest row failed', {
-      kind,
-      day: opts.day ?? move.upsertDay,
-      removeDay: move.removeDay,
-      id,
-      error: error instanceof Error ? error.message : String(error),
-    });
-  }
 }

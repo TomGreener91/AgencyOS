@@ -1,6 +1,14 @@
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
-import type { ConfigItem } from '@/types/config';
-import { ancestorIdsFrom, meetingTypeIds, type ScopeContext } from '@/utils/crmDerived';
+import type { Stakeholder } from '@/types';
+import type { ConfigItem, CustomFieldDefinition, CustomFieldValues } from '@/types/config';
+import {
+  ancestorIdsFrom,
+  meetingTypeIds,
+  unitValuesFromChain,
+  type FieldValueContext,
+  type ScopeContext,
+  type UnitAnswers,
+} from '@/utils/crmDerived';
 import { db } from './admin';
 
 /** Reads a non-empty string field, treating a missing document or any other value as absent. */
@@ -14,26 +22,41 @@ const getDocs = (collection: string, ids: readonly string[]): Promise<DocumentSn
     ? Promise.resolve([])
     : db.getAll(...ids.map((id) => db.collection(collection).doc(id)));
 
-/** Reads the people and unit ancestry a batch of records needs, so scope is derived without loading the org tree. */
-export async function loadScopeContext(
+const answersOf = (snap: DocumentSnapshot): CustomFieldValues | undefined => {
+  const value: unknown = snap.get('fields');
+  return typeof value === 'object' && value !== null ? (value as CustomFieldValues) : undefined;
+};
+
+type RecordGraph = {
+  people: Map<string, { clientId?: string; fields?: CustomFieldValues }>;
+  units: Map<string, UnitAnswers>;
+};
+
+// Reads the records' people, then their units and the units' ancestors level by level.
+const loadRecordGraph = async (
   records: ReadonlyArray<{ clientId?: string; stakeholderIds?: string[] }>,
-): Promise<ScopeContext> {
+): Promise<RecordGraph> => {
   const personIds = [
     ...new Set(records.flatMap((record) => record.stakeholderIds ?? []).filter((id) => !!id)),
   ];
-  const personUnits = new Map<string, string>();
+  const people: RecordGraph['people'] = new Map();
   for (const person of await getDocs('stakeholders', personIds)) {
-    const unitId = stringField(person, 'clientId');
-    if (person.exists && unitId) personUnits.set(person.id, unitId);
+    if (person.exists) {
+      people.set(person.id, {
+        clientId: stringField(person, 'clientId'),
+        fields: answersOf(person),
+      });
+    }
   }
 
-  const parents = new Map<string, string | undefined>();
+  const units: RecordGraph['units'] = new Map();
   const requested = new Set<string>();
   let level = [
     ...new Set(
-      [...records.map((record) => record.clientId), ...personUnits.values()].filter(
-        (id): id is string => !!id,
-      ),
+      [
+        ...records.map((record) => record.clientId),
+        ...[...people.values()].map((p) => p.clientId),
+      ].filter((id): id is string => !!id),
     ),
   ];
   while (level.length > 0) {
@@ -42,15 +65,51 @@ export async function loadScopeContext(
     for (const unit of await getDocs('clients', level)) {
       if (!unit.exists) continue;
       const parentId = stringField(unit, 'parentId');
-      parents.set(unit.id, parentId);
+      units.set(unit.id, { parentId, fields: answersOf(unit) });
       if (parentId && !requested.has(parentId)) nextLevel.add(parentId);
     }
     level = [...nextLevel];
   }
+  return { people, units };
+};
 
+const scopeContextOf = ({ people, units }: RecordGraph): ScopeContext => {
+  // Only units that exist become keys, so ancestorIdsFrom stops at a missing parent.
+  const parents = new Map([...units].map(([id, unit]) => [id, unit.parentId]));
   return {
-    personUnit: (stakeholderId) => personUnits.get(stakeholderId),
+    personUnit: (stakeholderId) => people.get(stakeholderId)?.clientId,
     ancestorIds: (unitId) => ancestorIdsFrom(parents, unitId),
+  };
+};
+
+/** Reads the people and unit ancestry a batch of records needs, so scope is derived without loading the org tree. */
+export async function loadScopeContext(
+  records: ReadonlyArray<{ clientId?: string; stakeholderIds?: string[] }>,
+): Promise<ScopeContext> {
+  return scopeContextOf(await loadRecordGraph(records));
+}
+
+/** Reads every custom field definition, archived ones included, so answer keys stay stable. */
+export async function loadCustomFields(): Promise<CustomFieldDefinition[]> {
+  const defs = await db.collection('configurations/master/customFields').get();
+  return defs.docs.map((doc) => ({ ...doc.data(), id: doc.id }) as CustomFieldDefinition);
+}
+
+/**
+ * Reads what a touchpoint's derived fields need in one pass: its people and unit chain for scope,
+ * and the same people's and units' answers with the field definitions for its answer keys.
+ */
+export async function loadTouchpointContext(record: {
+  clientId?: string;
+  stakeholderIds?: string[];
+}): Promise<{ scope: ScopeContext; fields: FieldValueContext }> {
+  const [graph, fields] = await Promise.all([loadRecordGraph([record]), loadCustomFields()]);
+  const people = new Map<string, Pick<Stakeholder, 'fields'>>(
+    [...graph.people].map(([id, person]) => [id, { fields: person.fields }]),
+  );
+  return {
+    scope: scopeContextOf(graph),
+    fields: { people, unitValues: unitValuesFromChain(graph.units), fields },
   };
 }
 

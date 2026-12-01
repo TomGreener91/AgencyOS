@@ -34,7 +34,7 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <MyRelationshipsPanel />
       <AppCard
-        :title="`Overdue Actions (${insights.overdue.value.length})`"
+        :title="`Overdue Actions (${insights.overdueTotal.value})`"
         no-padding
         class="overflow-hidden xl:col-span-2"
       >

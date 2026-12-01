@@ -184,6 +184,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'rateCard',
       'leave',
       'rate_card',
+      'crmDigests',
     ];
     let customFieldLists: string[] = [];
     try {

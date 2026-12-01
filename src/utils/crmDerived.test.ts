@@ -1,33 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import {
-  actionDigestRow,
   actionEffects,
   ancestorIdsFrom,
   changedFields,
-  dayKeyOf,
   derivePersonActivity,
-  digestDocId,
-  digestMove,
   fieldAnswerIds,
+  fieldDefinitionChanged,
+  fieldsChanged,
+  fieldValueKeysFor,
+  fieldValueKeysFromIndex,
   influenceInputsChanged,
-  levelHistoryDigestRow,
+  isCompletedOnTime,
   meetingFlagChanged,
   movedParent,
   movedUnit,
   needsSyncStamp,
   REMOVE,
-  touchpointDigestRow,
   touchpointEffects,
   isDerivedOnlyChange,
   meetingTypeIds,
   sameValue,
   scopeContextFromIndex,
   scopeFieldsFor,
+  unitValuesFromChain,
   type ScopeContext,
 } from '@/utils/crmDerived';
-import type { ConfigItem } from '@/types/config';
+import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
+import { NO_VALUE } from '@/utils/customFields';
+import { activityByField, type InsightsData } from '@/utils/insights';
 import { buildOrgIndex } from '@/utils/orgTree';
-import type { ActionItem, Client, Engagement, LevelHistoryEntry, Project } from '@/types';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
 
 describe('sameValue', () => {
   it('compares arrays and objects deeply, ignoring key order', () => {
@@ -250,29 +252,6 @@ const action = (over: Partial<ActionItem> = {}): ActionItem => ({
   ...over,
 });
 
-describe('dayKeyOf and digestDocId', () => {
-  it('takes the first 10 characters and names digest documents', () => {
-    expect(dayKeyOf('2026-11-03T10:00:00Z')).toBe('2026-11-03');
-    expect(digestDocId('actions', '2026-11-03')).toBe('actions_2026-11-03');
-  });
-});
-
-describe('digestMove', () => {
-  it('moves a row between days on a date edit', () => {
-    expect(digestMove('2026-11-01', '2026-11-03')).toEqual({
-      upsertDay: '2026-11-03',
-      removeDay: '2026-11-01',
-    });
-  });
-  it('only upserts on a create or an unchanged day', () => {
-    expect(digestMove(undefined, '2026-11-03')).toEqual({ upsertDay: '2026-11-03' });
-    expect(digestMove('2026-11-03', '2026-11-03')).toEqual({ upsertDay: '2026-11-03' });
-  });
-  it('only removes on a delete', () => {
-    expect(digestMove('2026-11-01', undefined)).toEqual({ removeDay: '2026-11-01' });
-  });
-});
-
 describe('touchpointEffects', () => {
   it('unions people and units across before and after, sorted and de-duplicated', () => {
     const before = touchpoint({ stakeholderIds: ['p2', 'p1'], unitIds: ['water'] });
@@ -281,7 +260,6 @@ describe('touchpointEffects', () => {
       personIds: ['p1', 'p2', 'p3'],
       unitIds: ['rail', 'water'],
       subjectChanged: false,
-      digest: { upsertDay: '2026-11-03', removeDay: '2026-11-01' },
     });
   });
   it('falls back to the clientId for an unstamped before and treats missing afterUnitIds as empty', () => {
@@ -300,84 +278,137 @@ describe('touchpointEffects', () => {
     expect(touchpointEffects(undefined, touchpoint()).subjectChanged).toBe(false);
     expect(touchpointEffects(touchpoint(), undefined).subjectChanged).toBe(false);
   });
-  it('removes the day on a delete', () => {
-    expect(touchpointEffects(touchpoint(), undefined).digest).toEqual({ removeDay: '2026-11-01' });
-  });
-  it('gives no upsert day when the after side has no date', () => {
-    const digest = touchpointEffects(touchpoint(), touchpoint({ date: undefined })).digest;
-    expect(digest.upsertDay).toBeUndefined();
-    expect(digest).toEqual({ removeDay: '2026-11-01' });
-  });
-  it('gives no remove day when the before side has no date', () => {
-    const digest = touchpointEffects(touchpoint({ date: undefined }), touchpoint()).digest;
-    expect(digest.removeDay).toBeUndefined();
-    expect(digest).toEqual({ upsertDay: '2026-11-01' });
-  });
 });
 
 describe('actionEffects', () => {
-  it('unions people and touchpoints and moves the due day', () => {
+  it('unions people and touchpoints', () => {
     const before = action({ stakeholderIds: ['p2'], touchpointId: 't1' });
     const after = action({ stakeholderIds: ['p1'], touchpointId: 't2', dueDate: '2026-11-09' });
     expect(actionEffects(before, after)).toEqual({
       personIds: ['p1', 'p2'],
       touchpointIds: ['t1', 't2'],
-      digest: { upsertDay: '2026-11-09', removeDay: '2026-11-05' },
     });
   });
   it('ignores a missing touchpoint link', () => {
     expect(actionEffects(undefined, action()).touchpointIds).toEqual([]);
   });
-  it('gives no upsert day when the after side has no due date', () => {
-    const digest = actionEffects(action(), action({ dueDate: undefined })).digest;
-    expect(digest.upsertDay).toBeUndefined();
-    expect(digest).toEqual({ removeDay: '2026-11-05' });
-  });
-  it('gives no remove day when the before side has no due date', () => {
-    const digest = actionEffects(action({ dueDate: undefined }), action()).digest;
-    expect(digest.removeDay).toBeUndefined();
-    expect(digest).toEqual({ upsertDay: '2026-11-05' });
+});
+
+describe('isCompletedOnTime', () => {
+  it('is true for early and same-day completion, false for late or open', () => {
+    const due = { dueDate: '2026-11-05' };
+    expect(isCompletedOnTime({ ...due, completedAt: '2026-11-04T10:00:00Z' })).toBe(true);
+    expect(isCompletedOnTime({ ...due, completedAt: '2026-11-05T23:00:00Z' })).toBe(true);
+    expect(isCompletedOnTime({ ...due, completedAt: '2026-11-06T01:00:00Z' })).toBe(false);
+    expect(isCompletedOnTime(due)).toBe(false);
   });
 });
 
-describe('digest rows', () => {
-  it('omits absent fields and private text from a touchpoint row', () => {
-    const row = touchpointDigestRow(touchpoint({ stakeholderIds: ['p1'] }));
-    expect(row).toEqual({
-      id: 't1',
-      date: '2026-11-01',
-      clientId: 'water',
-      stakeholderIds: ['p1'],
-      internalAttendeeIds: ['s1'],
+describe('fieldValueKeysFor', () => {
+  const def = (over: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, 'id'>) =>
+    ({
+      name: over.id,
+      kind: 'multi',
+      appliesTo: ['stakeholder', 'organisation'],
+      order: 0,
+      ...over,
     });
-    expect('typeId' in row).toBe(false);
-    expect('subject' in row).toBe(false);
-    expect('notes' in row).toBe(false);
+  const market = def({ id: 'market', inheritInTree: true });
+  const skills = def({ id: 'skills', appliesTo: ['stakeholder'] });
+  const budget = def({ id: 'budget', appliesTo: ['project'] });
+  const units = [
+    { id: 'group', name: 'Group', fields: { market: ['uk'] } },
+    { id: 'water', name: 'Water', parentId: 'group' },
+    { id: 'rail', name: 'Rail', parentId: 'group', fields: { market: ['ie'] } },
+  ] as unknown as Client[];
+  const index = buildOrgIndex(units);
+  const people = new Map<string, Pick<Stakeholder, 'fields'>>([
+    ['p1', { fields: { market: ['fr'], skills: ['a'] } }],
+    ['p2', { fields: { market: ['de', 'fr'], skills: [] } }],
+    ['p3', { fields: {} }],
+  ]);
+  const ctx = fieldValueKeysFromIndex(index, people, [market, skills, budget]);
+
+  it("uses the people's answers first, unioned across people", () => {
+    expect(fieldValueKeysFor({ clientId: 'rail', stakeholderIds: ['p1', 'p2'] }, ctx)).toEqual([
+      'market:de',
+      'market:fr',
+      'skills:a',
+    ]);
   });
-  it('omits undefined values from an action row', () => {
-    const row = actionDigestRow(action());
-    expect(Object.values(row).every((v) => v !== undefined)).toBe(true);
-    expect('completedAt' in row).toBe(false);
-    expect('clientId' in row).toBe(false);
-    expect(actionDigestRow(action({ completedAt: '2026-11-02', clientId: 'c' }))).toMatchObject({
-      completedAt: '2026-11-02',
-      clientId: 'c',
-    });
+  it("falls back to the unit's answer, inherited down the tree", () => {
+    expect(fieldValueKeysFor({ clientId: 'water', stakeholderIds: ['p3'] }, ctx)).toEqual([
+      'market:uk',
+      'skills:',
+    ]);
+    expect(fieldValueKeysFor({ clientId: 'rail' }, ctx)).toEqual(['market:ie', 'skills:']);
   });
-  it('keeps the whole level history entry without undefined values', () => {
-    const entry: LevelHistoryEntry = {
-      id: 'h1',
-      subjectType: 'stakeholder',
-      subjectId: 'p1',
-      level: 'relationship',
-      from: undefined,
-      to: 3,
-      changedAt: '2026-11-01',
-      changedBy: 'u1',
-    };
-    const row = levelHistoryDigestRow(entry);
-    expect('from' in row).toBe(false);
-    expect(row).toMatchObject({ id: 'h1', to: 3, changedBy: 'u1' });
+  it('adds the none token for an unanswered field and skips project-only fields', () => {
+    const bare = fieldValueKeysFromIndex(buildOrgIndex([]), new Map(), [market, budget]);
+    expect(fieldValueKeysFor({ clientId: 'gone' }, bare)).toEqual(['market:']);
+  });
+  it('gives the server the same unit fallback from a parent chain', () => {
+    const chain = new Map(units.map((u) => [u.id, { parentId: u.parentId, fields: u.fields }]));
+    const server = { people, unitValues: unitValuesFromChain(chain), fields: [market, skills] };
+    for (const e of [
+      { clientId: 'water', stakeholderIds: ['p3'] },
+      { clientId: 'rail', stakeholderIds: ['p1'] },
+      { clientId: 'group' },
+    ]) {
+      expect(fieldValueKeysFor(e, server)).toEqual(fieldValueKeysFor(e, ctx));
+    }
+  });
+  it("counting tokens per value equals activityByField's breakdown", () => {
+    const stakeholders = [...people].map(([id, p]) => ({ id, ...p }) as unknown as Stakeholder);
+    const touchpoints = [
+      { id: 'e1', clientId: 'rail', date: '2026-11-02', stakeholderIds: ['p1', 'p2'] },
+      { id: 'e2', clientId: 'water', date: '2026-11-03', stakeholderIds: ['p3'] },
+      { id: 'e3', clientId: 'rail', date: '2026-11-04' },
+      { id: 'e4', clientId: 'gone', date: '2026-11-05' },
+    ] as unknown as Engagement[];
+    const range = { start: new Date(2026, 10, 1), end: new Date(2026, 10, 30, 23, 59) };
+    const data = { index, stakeholders, engagements: touchpoints } as unknown as InsightsData;
+    for (const field of [market, skills]) {
+      const counts = new Map<string, number>();
+      for (const e of touchpoints) {
+        for (const key of fieldValueKeysFor(e, ctx)) {
+          const [fieldId, value] = key.split(':');
+          if (fieldId !== field.id) continue;
+          const valueId = value || NO_VALUE;
+          counts.set(valueId, (counts.get(valueId) ?? 0) + 1);
+        }
+      }
+      const expected = activityByField(data, range, field);
+      expect(Object.fromEntries(counts)).toEqual(
+        Object.fromEntries(expected.map((row) => [row.valueId, row.total])),
+      );
+    }
+  });
+});
+
+describe('answer key change detectors', () => {
+  it('fieldsChanged ignores creates and empty answers, and catches edits and deletes', () => {
+    expect(fieldsChanged(undefined, { fields: { a: ['x'] } })).toBe(false);
+    expect(fieldsChanged({ fields: { a: ['x'] } }, { fields: { a: ['x'], b: [] } })).toBe(false);
+    expect(fieldsChanged({ fields: { a: ['x'] } }, { fields: { a: ['y'] } })).toBe(true);
+    expect(fieldsChanged({ fields: { a: ['x'] } }, undefined)).toBe(true);
+    expect(fieldsChanged({}, undefined)).toBe(false);
+  });
+  it('fieldDefinitionChanged fires on add, remove, scope and inheritance changes only', () => {
+    const field = {
+      id: 'm',
+      name: 'Market',
+      kind: 'single',
+      appliesTo: ['organisation'],
+      order: 0,
+    } as CustomFieldDefinition;
+    expect(fieldDefinitionChanged(undefined, field)).toBe(true);
+    expect(fieldDefinitionChanged(field, undefined)).toBe(true);
+    expect(fieldDefinitionChanged(field, { ...field, inheritInTree: true })).toBe(true);
+    expect(fieldDefinitionChanged(field, { ...field, appliesTo: ['project'] })).toBe(true);
+    expect(fieldDefinitionChanged(field, { ...field, name: 'Region', archived: true })).toBe(false);
+    const projectOnly = { ...field, appliesTo: ['project'] } as CustomFieldDefinition;
+    expect(fieldDefinitionChanged(undefined, projectOnly)).toBe(false);
   });
 });
 

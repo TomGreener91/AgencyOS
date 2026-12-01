@@ -1,5 +1,11 @@
 import { LEVEL_VALUES } from '@/config/defaults';
-import type { ConfigItem, LevelHistoryEntry, LevelKind, LevelSubject } from '@/types';
+import type {
+  ConfigItem,
+  LevelDirection,
+  LevelHistoryEntry,
+  LevelKind,
+  LevelSubject,
+} from '@/types';
 
 type Levels = { relationshipLevel?: number; importanceLevel?: number };
 
@@ -29,6 +35,12 @@ export const levelOptions = (names: ConfigItem[]): Array<{ value: number; label:
     return { value, label: name ? `${value} · ${name}` : String(value) };
   });
 
+/** Says which way a level moved, stored on the entry so Insights can count moves without comparing fields. */
+export const levelDirection = (from: number | undefined, to: number): LevelDirection => {
+  if (from === undefined || from === to) return 'set';
+  return to > from ? 'up' : 'down';
+};
+
 /**
  * Builds history entries for each level that changed between two versions of a person or organisation.
  */
@@ -56,6 +68,7 @@ export const planLevelHistory = (
         level,
         ...(from !== undefined ? { from } : {}),
         to,
+        direction: levelDirection(from, to),
         changedAt: meta.now,
         changedBy: meta.changedBy,
       },

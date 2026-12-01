@@ -136,14 +136,13 @@
   ];
 
   const id = useId();
-  const { saving, usageOf, draftFor, save } = useCustomFieldAdmin();
+  const { saving, useFieldUsage, draftFor, save } = useCustomFieldAdmin();
   const draft = ref<CustomFieldDraft>(draftFor());
   const error = ref<string | null>(null);
 
   const appliesToOrganisations = computed(() => draft.value.appliesTo.includes('organisation'));
-  const usage = computed(() =>
-    props.field ? usageOf(props.field.id) : { records: 0, multiValued: 0 },
-  );
+  const counted = useFieldUsage(computed(() => props.field?.id));
+  const usage = computed(() => counted.value ?? { records: 0, multiValued: 0 });
 
   watch(
     () => props.isOpen,

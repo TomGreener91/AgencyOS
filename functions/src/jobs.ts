@@ -5,18 +5,12 @@ import {
   type DocumentSnapshot,
   type QueryDocumentSnapshot,
   type QuerySnapshot,
-  type Transaction,
   type WhereFilterOp,
 } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
-import type { Engagement, Staff } from '@/types';
-import {
-  fieldAnswerIds,
-  SYNC_FIELD,
-  type DigestKind,
-  type ReferenceCollection,
-} from '@/utils/crmDerived';
+import type { Engagement, LevelHistoryEntry, Staff } from '@/types';
+import { fieldAnswerIds, SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
 import {
   advanceJob,
   JOB_CHUNK_SIZE,
@@ -26,6 +20,7 @@ import {
   type CrmJobKind,
   type JobStage,
 } from '@/utils/crmJobs';
+import { levelDirection } from '@/utils/levels';
 import { isAdminStaff } from '@/utils/permissions';
 import { syncAtMillis } from '@/utils/referenceSync';
 import { db } from './admin';
@@ -35,9 +30,6 @@ import {
   recomputeProjects,
   recomputeTouchpoint,
   recomputeUnits,
-  digestDayOf,
-  syncDigestRowOrLog,
-  type DigestWriter,
 } from './recompute';
 import { stampSync, writeIfChanged } from './writes';
 
@@ -114,14 +106,7 @@ const stampUnsynced = async (
 const idsWithoutSync = (docs: readonly QueryDocumentSnapshot[]): string[] =>
   docs.filter(lacksSyncStamp).map((doc) => doc.id);
 
-// Writes one chunk document's digest row, logging a failure so the job carries on.
-type DigestSync = (kind: DigestKind, doc: QueryDocumentSnapshot) => Promise<void>;
-
-type StageTask = (
-  docs: readonly QueryDocumentSnapshot[],
-  stage: JobStage,
-  syncDigest: DigestSync,
-) => Promise<void>;
+type StageTask = (docs: readonly QueryDocumentSnapshot[], stage: JobStage) => Promise<void>;
 
 const restampReferences =
   (
@@ -138,9 +123,8 @@ const restampReferences =
 
 const restampPeople = restampReferences('stakeholders', recomputePeople);
 
-// clearDigests is not here: its deletes commit inside the job's advance transaction instead.
-const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> = {
-  touchpoint: async (docs, _stage, syncDigest) => {
+const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
+  touchpoint: async (docs) => {
     const unitIds: string[] = [];
     await forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
       const stored = doc.data() as Partial<Engagement>;
@@ -150,20 +134,21 @@ const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> 
       unitIds.push(...restamped.unitIds);
       // recomputeTouchpoint never writes the answer ids, so the chunk's copy is current for them.
       await writeIfChanged(doc.ref, doc.data(), fieldAnswerIds(stored.fields), { stamp: false });
-      await syncDigest('touchpoints', doc);
     });
     await recomputeLimited(unitIds, recomputeUnits);
   },
-  action: (docs, _stage, syncDigest) =>
-    forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
-      await recomputeAction(doc.id);
-      await syncDigest('actions', doc);
-    }),
+  action: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeAction(doc.id)),
   openActions: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeTouchpoint(doc.id)),
-  levelHistory: (docs, _stage, syncDigest) =>
-    forEachLimited(docs, PARALLEL_LIMIT, (doc) => syncDigest('levelHistory', doc)),
-  person: async (docs, stage, syncDigest) => {
-    if (stage.collection === 'stakeholders') return restampPeople(docs, stage, syncDigest);
+  // Entries written before direction existed get it here; the client sets it on new ones.
+  levelHistory: (docs) =>
+    forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
+      const entry = doc.data() as Partial<LevelHistoryEntry>;
+      if (typeof entry.to !== 'number') return;
+      const direction = levelDirection(entry.from, entry.to);
+      await writeIfChanged(doc.ref, doc.data(), { direction }, { stamp: false });
+    }),
+  person: async (docs, stage) => {
+    if (stage.collection === 'stakeholders') return restampPeople(docs, stage);
     // Over touchpoints (a meetingType job), the people are the ones those touchpoints list.
     const personIds = docs.flatMap(
       (doc) => (doc.data() as Partial<Engagement>).stakeholderIds?.filter((id) => !!id) ?? [],
@@ -175,21 +160,21 @@ const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> 
   project: restampReferences('projects', recomputeProjects),
 };
 
-const SUBJECT_FILTERS: Record<
-  Exclude<CrmJobKind, 'backfill'>,
-  { field: string; op: WhereFilterOp }
-> = {
+// Kinds left out (backfill, restampFieldsAll) read the whole collection.
+const SUBJECT_FILTERS: Partial<Record<CrmJobKind, { field: string; op: WhereFilterOp }>> = {
   restampUnit: { field: 'scopeIds', op: 'array-contains' },
   restampPerson: { field: 'stakeholderIds', op: 'array-contains' },
   meetingType: { field: 'typeId', op: '==' },
+  restampFieldsPerson: { field: 'stakeholderIds', op: 'array-contains' },
+  restampFieldsUnit: { field: 'scopeIds', op: 'array-contains' },
 };
 
 const readChunk = (job: CrmJob, stage: JobStage, chunkSize: number): Promise<QuerySnapshot> => {
   let query = db.collection(stage.collection).orderBy(FieldPath.documentId());
-  if (job.kind !== 'backfill') {
+  const filter = SUBJECT_FILTERS[job.kind];
+  if (filter) {
     if (!job.subjectId) throw new Error(`A ${job.kind} job has no subjectId.`);
-    const { field, op } = SUBJECT_FILTERS[job.kind];
-    query = query.where(field, op, job.subjectId);
+    query = query.where(filter.field, filter.op, job.subjectId);
   }
   if (job.cursor) query = query.startAfter(job.cursor);
   return query.limit(chunkSize).get();
@@ -202,16 +187,13 @@ const isAtStep = (stored: DocumentSnapshot, step: number): boolean => {
 };
 
 // Writes only while the stored job is still at this step, so an event for an old step writes nothing.
-// `alongside` adds writes that must commit only together with the job update.
 const updateAtStep = (
   ref: DocumentReference,
   step: number,
   update: Record<string, unknown>,
-  alongside?: (tx: Transaction) => void,
 ): Promise<void> =>
   db.runTransaction(async (tx) => {
     if (!isAtStep(await tx.get(ref), step)) return;
-    alongside?.(tx);
     tx.update(ref, update);
   });
 
@@ -241,12 +223,10 @@ export async function handleJobWritten(
   id: string,
   before?: CrmJob,
   after?: CrmJob,
-  opts: { chunkSize?: number; digestWriter?: DigestWriter } = {},
+  opts: { chunkSize?: number } = {},
 ): Promise<void> {
   if (!after || !shouldRunJob(before, after)) return;
   const chunkSize = opts.chunkSize ?? JOB_CHUNK_SIZE;
-  const syncDigest: DigestSync = (kind, doc) =>
-    syncDigestRowOrLog(kind, doc.id, {}, { day: digestDayOf(kind, doc), write: opts.digestWriter });
   const ref = jobs().doc(id);
   try {
     // Skips most stale work up front. updateAtStep still guards the writes that follow.
@@ -254,15 +234,7 @@ export async function handleJobWritten(
     const stage = jobStages(after.kind)[after.stage];
     if (!stage) throw new Error(`A ${after.kind} job has no stage ${after.stage}.`);
     const chunk = await readChunk(after, stage, chunkSize);
-    if (stage.task === 'clearDigests') {
-      // A replayed clear would delete digests later stages have rebuilt, so the deletes commit
-      // only with the advance, while the job is still at this step.
-      await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize), (tx) => {
-        for (const doc of chunk.docs) tx.delete(doc.ref);
-      });
-      return;
-    }
-    await STAGE_TASKS[stage.task](chunk.docs, stage, syncDigest);
+    await STAGE_TASKS[stage.task](chunk.docs, stage);
     await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -282,7 +254,7 @@ export async function handleJobWritten(
   }
 }
 
-/** Queues a full rebuild of the CRM's derived fields and digests, for an admin caller only. */
+/** Queues a full rebuild of the CRM's derived and backfilled fields, for an admin caller only. */
 export async function startBackfill(
   callerEmail: string | undefined,
   now: string,

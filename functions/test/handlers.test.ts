@@ -1,20 +1,11 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type {
-  ActionItem,
-  Client,
-  Engagement,
-  LevelHistoryEntry,
-  Project,
-  Quote,
-  Stakeholder,
-} from '@/types';
-import type { ConfigItem } from '@/types/config';
-import { actionDigestRow, levelHistoryDigestRow, touchpointDigestRow } from '@/utils/crmDerived';
+import type { ActionItem, Client, Engagement, Project, Quote, Stakeholder } from '@/types';
+import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import { db } from '../src/admin';
 import {
   handleActionWritten,
-  handleLevelHistoryWritten,
+  handleCustomFieldWritten,
   handleProjectWritten,
   handleQuoteVersionWritten,
   handleStakeholderWritten,
@@ -86,7 +77,7 @@ beforeEach(async () => {
 });
 
 describe('handleTouchpointWritten', () => {
-  it('touchpoint create updates the person, unit and digest', async () => {
+  it('touchpoint create updates the person and unit', async () => {
     const created = touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1'] });
     await seedTree();
     await seed({
@@ -110,8 +101,6 @@ describe('handleTouchpointWritten', () => {
     expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-11-03');
     expect((await read('clients/rail'))?.lastTouchpointAt).toBe('2026-11-03');
     expect((await read('projects/pr1'))?.influenced).toBe(true);
-    const digest = await read('crmDigests/touchpoints_2026-11-03');
-    expect(digest?.rows).toEqual({ e1: touchpointDigestRow(created) });
   });
 
   it('touchpoint derived-only change writes nothing', async () => {
@@ -129,17 +118,15 @@ describe('handleTouchpointWritten', () => {
     expect(await read('stakeholders/p1')).toEqual(person);
     expect(await read('engagements/e1')).toEqual(stored);
     expect(await read('clients/water')).toEqual({ id: 'water', name: 'Water', parentId: 'uk' });
-    expect((await db.collection('crmDigests').get()).empty).toBe(true);
   });
 
-  it("touchpoint delete clears the person's last touched and removes the digest row", async () => {
+  it("touchpoint delete clears the person's and unit's last touched", async () => {
     const deleted = touchpoint({
       id: 'e1',
       clientId: 'water',
       stakeholderIds: ['p1'],
       unitIds: ['water'],
     });
-    const other = { id: 'e9', date: '2026-11-03' };
     await seed({
       'stakeholders/p1': {
         id: 'p1',
@@ -149,11 +136,6 @@ describe('handleTouchpointWritten', () => {
         firstTouchpointAt: '2026-11-03',
       },
       'clients/water': { id: 'water', name: 'Water', lastTouchpointAt: '2026-11-03' },
-      'crmDigests/touchpoints_2026-11-03': {
-        kind: 'touchpoints',
-        day: '2026-11-03',
-        rows: { e1: touchpointDigestRow(deleted), e9: other },
-      },
     });
 
     await handleTouchpointWritten('e1', deleted, undefined);
@@ -164,7 +146,6 @@ describe('handleTouchpointWritten', () => {
     expect(person && 'firstTouchpointAt' in person).toBe(false);
     const water = await read('clients/water');
     expect(water && 'lastTouchpointAt' in water).toBe(false);
-    expect((await read('crmDigests/touchpoints_2026-11-03'))?.rows).toEqual({ e9: other });
   });
 
   it("touchpoint subject change refreshes its actions' touchpointSubject", async () => {
@@ -189,8 +170,6 @@ describe('handleTouchpointWritten', () => {
 
     await expect(handleTouchpointWritten('e1', undefined, undated)).resolves.toBeUndefined();
     await expect(handleTouchpointWritten('e1', undated, undefined)).resolves.toBeUndefined();
-
-    expect((await db.collection('crmDigests').get()).empty).toBe(true);
   });
 });
 
@@ -223,9 +202,7 @@ describe('handleActionWritten', () => {
     const person = await read('stakeholders/p1');
     expect(person).toBeDefined();
     expect(person && 'nextStepDueAt' in person).toBe(false);
-    expect((await read('crmDigests/actions_2026-11-05'))?.rows).toEqual({
-      a1: actionDigestRow(completed),
-    });
+    expect((await read('actions/a1'))?.completedOnTime).toBe(true);
   });
 
   it('action without an open flag gets one', async () => {
@@ -235,27 +212,6 @@ describe('handleActionWritten', () => {
     await handleActionWritten('a1', undefined, legacy);
 
     expect((await read('actions/a1'))?.open).toBe(true);
-  });
-});
-
-describe('handleLevelHistoryWritten', () => {
-  it('level history write upserts its digest row', async () => {
-    const entry: LevelHistoryEntry = {
-      id: 'h1',
-      subjectType: 'stakeholder',
-      subjectId: 'p1',
-      level: 'relationship',
-      to: 3,
-      changedAt: '2026-11-02T09:00:00Z',
-      changedBy: 'u1',
-    };
-    await seed({ 'levelHistory/h1': entry });
-
-    await handleLevelHistoryWritten('h1', undefined, entry);
-
-    expect((await read('crmDigests/levelHistory_2026-11-02'))?.rows).toEqual({
-      h1: levelHistoryDigestRow(entry),
-    });
   });
 });
 
@@ -299,6 +255,30 @@ describe('handleStakeholderWritten', () => {
     expect(queued[0] && 'cursor' in queued[0]).toBe(false);
     expect(((await read('stakeholders/p1'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
   });
+
+  it("changing a person's answer queues restampFieldsPerson", async () => {
+    const after = {
+      id: 'p1',
+      fullName: 'Ann',
+      clientId: 'rail',
+      fields: { m: ['uk'] },
+      syncAt: later,
+    };
+    await seed({ 'stakeholders/p1': after });
+
+    await handleStakeholderWritten(
+      'p1',
+      asStored<Stakeholder>({ ...after, fields: { m: ['ie'] }, syncAt: earlier }),
+      asStored<Stakeholder>(after),
+    );
+    await handleStakeholderWritten(
+      'p1',
+      asStored<Stakeholder>({ ...after, fullName: 'Annie', syncAt: earlier }),
+      asStored<Stakeholder>(after),
+    );
+
+    expect(await jobs()).toEqual([queuedJob('restampFieldsPerson', 'p1')]);
+  });
 });
 
 describe('handleUnitWritten', () => {
@@ -327,6 +307,25 @@ describe('handleUnitWritten', () => {
     const queued = await db.collection('crmJobs').get();
     expect(queued.docs.map((doc) => doc.id)).toEqual(['restampUnit_water_event-1']);
     expect(queued.docs[0]?.data()).toEqual(queuedJob('restampUnit', 'water'));
+  });
+
+  it("changing a unit's answer queues restampFieldsUnit", async () => {
+    const after = {
+      id: 'water',
+      name: 'Water',
+      parentId: 'uk',
+      fields: { m: ['uk'] },
+      syncAt: later,
+    };
+    await seed({ 'clients/water': after });
+
+    await handleUnitWritten(
+      'water',
+      asStored<Client>({ ...after, fields: {}, syncAt: earlier }),
+      asStored<Client>(after),
+    );
+
+    expect(await jobs()).toEqual([queuedJob('restampFieldsUnit', 'water')]);
   });
 });
 
@@ -405,5 +404,24 @@ describe('handleTouchpointTypeWritten', () => {
       attrs: { countsAsMeeting: true },
     });
     expect(await jobs()).toEqual([queuedJob('meetingType', 'meeting')]);
+  });
+});
+
+describe('handleCustomFieldWritten', () => {
+  const field: CustomFieldDefinition = {
+    id: 'm',
+    name: 'Market',
+    kind: 'single',
+    appliesTo: ['organisation'],
+    order: 0,
+  };
+
+  it('a new field queues restampFieldsAll', async () => {
+    await handleCustomFieldWritten('m', undefined, field, 'event-1');
+    await handleCustomFieldWritten('m', field, { ...field, name: 'Markets' }, 'event-2');
+
+    const queued = await db.collection('crmJobs').get();
+    expect(queued.docs.map((doc) => doc.id)).toEqual(['restampFieldsAll_m_event-1']);
+    expect(queued.docs[0]?.data()).toEqual(queuedJob('restampFieldsAll', 'm'));
   });
 });

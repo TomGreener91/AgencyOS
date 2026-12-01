@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionItem, Engagement, Quote } from '@/types';
-import { actionDigestRow, touchpointDigestRow } from '@/utils/crmDerived';
+import type { CustomFieldDefinition } from '@/types/config';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 import { db } from '../src/admin';
 import {
@@ -12,7 +12,6 @@ import {
   recomputeTouchpoint,
   recomputeUnits,
   refreshActionSubjects,
-  syncDigestRow,
 } from '../src/recompute';
 import { writeIfChanged } from '../src/writes';
 import { clearFirestore } from './setup';
@@ -161,6 +160,44 @@ describe('recomputeTouchpoint', () => {
     expect((await read('engagements/e1'))?.hasOpenActions).toBe(true);
   });
 
+  it('recomputeTouchpoint writes answer keys from people then unit', async () => {
+    const field = (
+      id: string,
+      over: Partial<CustomFieldDefinition> = {},
+    ): CustomFieldDefinition => ({
+      id,
+      name: id,
+      kind: 'multi',
+      appliesTo: ['stakeholder', 'organisation'],
+      order: 0,
+      ...over,
+    });
+    await seedTree();
+    await seed({
+      'configurations/master/customFields/market': field('market', { inheritInTree: true }),
+      'configurations/master/customFields/skills': field('skills', { appliesTo: ['stakeholder'] }),
+      'configurations/master/customFields/budget': field('budget', { appliesTo: ['project'] }),
+      'clients/group': { id: 'group', name: 'Group', fields: { market: ['uk'] } },
+      'stakeholders/p1': {
+        id: 'p1',
+        fullName: 'Ann',
+        clientId: 'rail',
+        fields: { market: ['fr'] },
+      },
+      'stakeholders/p2': { id: 'p2', fullName: 'Bo', clientId: 'rail', fields: { skills: ['x'] } },
+      'engagements/e1': touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1', 'p2'] }),
+      'engagements/e2': touchpoint({ id: 'e2', clientId: 'water', stakeholderIds: ['p2'] }),
+      'engagements/e3': touchpoint({ id: 'e3', clientId: 'gone' }),
+    });
+
+    await Promise.all(['e1', 'e2', 'e3'].map((id) => recomputeTouchpoint(id)));
+
+    expect((await read('engagements/e1'))?.fieldValueKeys).toEqual(['market:fr', 'skills:x']);
+    // No person answers market, so the unit's answer, inherited from group, applies.
+    expect((await read('engagements/e2'))?.fieldValueKeys).toEqual(['market:uk', 'skills:x']);
+    expect((await read('engagements/e3'))?.fieldValueKeys).toEqual(['market:', 'skills:']);
+  });
+
   it('returns null for a missing touchpoint', async () => {
     expect(await recomputeTouchpoint('ghost')).toBeNull();
     expect((await db.doc('engagements/ghost').get()).exists).toBe(false);
@@ -206,7 +243,7 @@ describe('recomputeAction', () => {
     await recomputeAction('a1');
 
     const stored = await read('actions/a1');
-    expect(stored).toMatchObject({ open: false, scopeIds: [], unitIds: [] });
+    expect(stored).toMatchObject({ open: false, completedOnTime: true, scopeIds: [], unitIds: [] });
     expect(stored && 'touchpointSubject' in stored).toBe(false);
   });
 });
@@ -386,101 +423,6 @@ describe('recomputeProjectsOfPeople', () => {
       name: 'Three',
       stakeholderIds: ['p3'],
     });
-  });
-});
-
-describe('syncDigestRow', () => {
-  it('moves a row when the date changes', async () => {
-    const moved = touchpoint({ id: 'e1', date: '2026-11-03T10:00:00Z', stakeholderIds: ['p1'] });
-    const other = { id: 'e9', date: '2026-11-01' };
-    await seed({
-      'engagements/e1': moved,
-      'crmDigests/touchpoints_2026-11-01': {
-        kind: 'touchpoints',
-        day: '2026-11-01',
-        rows: { e1: touchpointDigestRow({ ...moved, date: '2026-11-01' }), e9: other },
-      },
-    });
-
-    await syncDigestRow('touchpoints', 'e1', { upsertDay: '2026-11-03', removeDay: '2026-11-01' });
-
-    const current = await read('crmDigests/touchpoints_2026-11-03');
-    expect(current).toMatchObject({ kind: 'touchpoints', day: '2026-11-03' });
-    expect(current?.rows).toEqual({ e1: touchpointDigestRow(moved) });
-    expect(current?.syncAt).toBeInstanceOf(Timestamp);
-    const old = await read('crmDigests/touchpoints_2026-11-01');
-    expect(old?.rows).toEqual({ e9: other });
-    expect(old?.syncAt).toBeInstanceOf(Timestamp);
-  });
-
-  it('replaces a row whole, dropping fields the source no longer has', async () => {
-    const reopened = action({ id: 'a1', dueDate: '2026-11-05' });
-    await seed({
-      'actions/a1': reopened,
-      'crmDigests/actions_2026-11-05': {
-        kind: 'actions',
-        day: '2026-11-05',
-        rows: { a1: actionDigestRow({ ...reopened, completedAt: '2026-11-02' }) },
-      },
-    });
-
-    await syncDigestRow('actions', 'a1', { upsertDay: '2026-11-05' });
-
-    expect((await read('crmDigests/actions_2026-11-05'))?.rows).toEqual({
-      a1: actionDigestRow(reopened),
-    });
-  });
-
-  it('removes the row when the source is deleted', async () => {
-    const kept = actionDigestRow(action({ id: 'a2' }));
-    await seed({
-      'crmDigests/actions_2026-11-05': {
-        kind: 'actions',
-        day: '2026-11-05',
-        rows: { a1: actionDigestRow(action({ id: 'a1' })), a2: kept },
-      },
-      'crmDigests/actions_2026-11-07': {
-        kind: 'actions',
-        day: '2026-11-07',
-        rows: { a1: actionDigestRow(action({ id: 'a1', dueDate: '2026-11-07' })) },
-      },
-    });
-
-    await syncDigestRow('actions', 'a1', { upsertDay: '2026-11-07', removeDay: '2026-11-05' });
-
-    expect((await read('crmDigests/actions_2026-11-05'))?.rows).toEqual({ a2: kept });
-    expect((await read('crmDigests/actions_2026-11-07'))?.rows).toEqual({});
-  });
-
-  it('writes no row for a source without a date but still leaves the old day', async () => {
-    await seed({
-      'levelHistory/h1': {
-        id: 'h1',
-        subjectType: 'stakeholder',
-        subjectId: 'p1',
-        level: 'relationship',
-        to: 3,
-      },
-      'crmDigests/levelHistory_2026-11-01': {
-        kind: 'levelHistory',
-        day: '2026-11-01',
-        rows: { h1: { id: 'h1', changedAt: '2026-11-01' } },
-      },
-    });
-
-    await syncDigestRow('levelHistory', 'h1', { removeDay: '2026-11-01' });
-
-    expect((await read('crmDigests/levelHistory_2026-11-01'))?.rows).toEqual({});
-    expect((await db.collection('crmDigests').get()).size).toBe(1);
-  });
-
-  it('leaves a well-formed document when removing from a day with no digest', async () => {
-    await syncDigestRow('actions', 'a1', { removeDay: '2026-11-09' });
-
-    const removed = await read('crmDigests/actions_2026-11-09');
-    expect(removed).toMatchObject({ kind: 'actions', day: '2026-11-09' });
-    expect(removed?.syncAt).toBeInstanceOf(Timestamp);
-    expect(removed?.rows ?? {}).toEqual({});
   });
 });
 

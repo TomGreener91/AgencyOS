@@ -1,23 +1,15 @@
-export type CrmJobKind = 'backfill' | 'restampUnit' | 'restampPerson' | 'meetingType';
+export type CrmJobKind =
+  | 'backfill'
+  | 'restampUnit'
+  | 'restampPerson'
+  | 'meetingType'
+  | 'restampFieldsPerson'
+  | 'restampFieldsUnit'
+  | 'restampFieldsAll';
 
 export type JobStage = {
-  collection:
-    | 'crmDigests'
-    | 'engagements'
-    | 'actions'
-    | 'levelHistory'
-    | 'stakeholders'
-    | 'clients'
-    | 'projects';
-  task:
-    | 'clearDigests'
-    | 'touchpoint'
-    | 'action'
-    | 'openActions'
-    | 'levelHistory'
-    | 'person'
-    | 'unit'
-    | 'project';
+  collection: 'engagements' | 'actions' | 'levelHistory' | 'stakeholders' | 'clients' | 'projects';
+  task: 'touchpoint' | 'action' | 'openActions' | 'levelHistory' | 'person' | 'unit' | 'project';
 };
 
 export type CrmJob = {
@@ -45,7 +37,6 @@ const RESTAMP_STAGES: readonly JobStage[] = [
 
 const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
   backfill: [
-    { collection: 'crmDigests', task: 'clearDigests' },
     { collection: 'engagements', task: 'touchpoint' },
     { collection: 'actions', task: 'action' },
     { collection: 'engagements', task: 'openActions' },
@@ -57,6 +48,9 @@ const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
   restampUnit: RESTAMP_STAGES,
   restampPerson: RESTAMP_STAGES,
   meetingType: [{ collection: 'engagements', task: 'person' }],
+  restampFieldsPerson: [{ collection: 'engagements', task: 'touchpoint' }],
+  restampFieldsUnit: [{ collection: 'engagements', task: 'touchpoint' }],
+  restampFieldsAll: [{ collection: 'engagements', task: 'touchpoint' }],
 };
 
 /** Returns the ordered collection passes a job kind must complete. */

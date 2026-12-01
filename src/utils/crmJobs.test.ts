@@ -22,7 +22,6 @@ function job(overrides: Partial<CrmJob> = {}): CrmJob {
 describe('crmJobs', () => {
   it('orders the backfill stages so open flags exist before hasOpenActions', () =>
     expect(jobStages('backfill').map((s) => `${s.collection}:${s.task}`)).toEqual([
-      'crmDigests:clearDigests',
       'engagements:touchpoint',
       'actions:action',
       'engagements:openActions',
@@ -37,6 +36,14 @@ describe('crmJobs', () => {
 
   it('restamps a moved person through its touchpoints then actions', () =>
     expect(jobStages('restampPerson').map((s) => s.task)).toEqual(['touchpoint', 'action']));
+
+  it('restamps answer keys through one touchpoint stage', () => {
+    for (const kind of ['restampFieldsPerson', 'restampFieldsUnit', 'restampFieldsAll'] as const) {
+      expect(jobStages(kind).map((s) => `${s.collection}:${s.task}`)).toEqual([
+        'engagements:touchpoint',
+      ]);
+    }
+  });
 
   it('recomputes people over engagements for a meeting type change', () =>
     expect(jobStages('meetingType')).toEqual([{ collection: 'engagements', task: 'person' }]));
@@ -56,7 +63,7 @@ describe('crmJobs', () => {
       stage: 2,
       cursor: undefined,
     });
-    expect(advanceJob(job({ stage: 7 }), { count: 0 }, 2, NOW).state).toBe('done');
+    expect(advanceJob(job({ stage: 6 }), { count: 0 }, 2, NOW).state).toBe('done');
   });
 
   it('does not mutate its input', () => {

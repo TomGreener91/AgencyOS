@@ -70,6 +70,8 @@ export type Engagement = {
   answeredFieldIds?: string[];
   /** Derived by Cloud Functions: custom field ids holding more than one value. */
   multiValuedFieldIds?: string[];
+  /** Derived by Cloud Functions: `fieldId:value` answer tokens, with `fieldId:` when unanswered. */
+  fieldValueKeys?: string[];
 };
 
 // New Location Types

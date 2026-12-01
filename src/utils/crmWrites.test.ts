@@ -208,6 +208,19 @@ describe('client-written flags', () => {
     });
     expect(set.actions.map((a) => a.open)).toEqual([true, false]);
   });
+  it('sets completedOnTime from completion against the due date', () => {
+    const due = '2026-12-02';
+    const cases: Array<[string, string | undefined, boolean]> = [
+      ['early', '2026-12-01T09:00:00.000Z', true],
+      ['same day', '2026-12-02T23:00:00.000Z', true],
+      ['late', '2026-12-03T08:00:00.000Z', false],
+      ['open', undefined, false],
+    ];
+    for (const [name, completedAt, expected] of cases) {
+      const next = action(name, due, completedAt ? { completedAt } : {});
+      expect(planActionSave({ next, now }).actions[0].completedOnTime, name).toBe(expected);
+    }
+  });
   it('records answered and multi-valued fields on the saved touchpoint', () => {
     const set = planTouchpointSave({
       ...base,

@@ -1,12 +1,10 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionItem, Engagement, LevelHistoryEntry } from '@/types';
-import { actionDigestRow, levelHistoryDigestRow, touchpointDigestRow } from '@/utils/crmDerived';
 import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
 import { db } from '../src/admin';
 import { handleJobWritten, startBackfill } from '../src/jobs';
-import type { DigestWriter } from '../src/recompute';
 import { clearFirestore } from './setup';
 
 const CHUNK_SIZE = 2;
@@ -80,26 +78,34 @@ beforeEach(async () => {
 });
 
 describe('handleJobWritten', () => {
-  it('backfill reaches done and fills derived fields, digests and syncAt', async () => {
+  it('backfill fills completedOnTime, direction and answer keys', async () => {
     const first = touchpoint({
       id: 'e1',
       stakeholderIds: ['p1'],
       fields: { f1: ['a', 'b'], f2: ['c'] },
     });
     const second = touchpoint({ id: 'e2', date: '2026-11-10', stakeholderIds: ['p1'] });
-    // Stored before open flags existed, so only the actions stage can give it one.
+    // Stored before open flags existed, so only the actions stage can give them.
     const legacyAction = action({ id: 'a1', touchpointId: 'e1' });
-    const entry: LevelHistoryEntry = {
-      id: 'h1',
+    const doneLate = action({ id: 'a2', dueDate: '2026-11-05', completedAt: '2026-11-07' });
+    const entry = (id: string, from?: number): LevelHistoryEntry => ({
+      id,
       subjectType: 'stakeholder',
       subjectId: 'p1',
       level: 'relationship',
+      ...(from === undefined ? {} : { from }),
       to: 3,
       changedAt: '2026-11-02T09:00:00Z',
       changedBy: 'u1',
-    };
+    });
     await seed({
-      'clients/water': { id: 'water', name: 'Water' },
+      'configurations/master/customFields/market': {
+        name: 'Market',
+        kind: 'single',
+        appliesTo: ['organisation'],
+        order: 0,
+      },
+      'clients/water': { id: 'water', name: 'Water', fields: { market: ['uk'] } },
       // No touchpoint names this unit, so no recompute writes it and only the stamp pass can.
       'clients/quiet': { id: 'quiet', name: 'Quiet' },
       'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'water' },
@@ -107,23 +113,15 @@ describe('handleJobWritten', () => {
       'engagements/e1': first,
       'engagements/e2': second,
       'actions/a1': legacyAction,
-      'levelHistory/h1': entry,
-      'crmDigests/touchpoints_2020-01-01': {
-        kind: 'touchpoints',
-        day: '2020-01-01',
-        rows: { gone: { id: 'gone', date: '2020-01-01' } },
-      },
-      'crmDigests/touchpoints_2026-11-03': {
-        kind: 'touchpoints',
-        day: '2026-11-03',
-        rows: { ghost: { id: 'ghost', date: '2026-11-03' } },
-      },
+      'actions/a2': doneLate,
+      'levelHistory/h1': entry('h1'),
+      'levelHistory/h2': entry('h2', 4),
     });
     await queueJob('j1', 'backfill');
 
     const job = await runJob('j1');
 
-    expect(job).toMatchObject({ state: 'done', stage: 7, processed: 12 });
+    expect(job).toMatchObject({ state: 'done', stage: 6, processed: 12 });
     expect(job && 'cursor' in job).toBe(false);
     expect(await read('engagements/e1')).toMatchObject({
       unitIds: ['water'],
@@ -131,20 +129,24 @@ describe('handleJobWritten', () => {
       hasOpenActions: true,
       answeredFieldIds: ['f1', 'f2'],
       multiValuedFieldIds: ['f1'],
+      fieldValueKeys: ['market:uk'],
     });
     expect(await read('engagements/e2')).toMatchObject({
-      unitIds: ['water'],
-      scopeIds: ['water'],
       hasOpenActions: false,
       answeredFieldIds: [],
       multiValuedFieldIds: [],
+      fieldValueKeys: ['market:uk'],
     });
     expect(await read('actions/a1')).toMatchObject({
       open: true,
+      completedOnTime: false,
       unitIds: ['water'],
       scopeIds: ['water'],
       touchpointSubject: 'Intro',
     });
+    expect(await read('actions/a2')).toMatchObject({ open: false, completedOnTime: false });
+    expect((await read('levelHistory/h1'))?.direction).toBe('set');
+    expect((await read('levelHistory/h2'))?.direction).toBe('down');
     expect(await read('stakeholders/p1')).toMatchObject({
       firstTouchpointAt: '2026-11-03',
       lastTouchpointAt: '2026-11-10',
@@ -155,20 +157,82 @@ describe('handleJobWritten', () => {
     for (const path of ['clients/water', 'clients/quiet', 'stakeholders/p1', 'projects/pr1']) {
       expect((await read(path))?.syncAt, path).toBeInstanceOf(Timestamp);
     }
+  });
 
-    expect((await read('crmDigests/touchpoints_2026-11-03'))?.rows).toEqual({
-      e1: touchpointDigestRow(first),
+  it("restampFieldsPerson rewrites only that person's touchpoints' answer keys", async () => {
+    await seed({
+      'configurations/master/customFields/market': {
+        name: 'Market',
+        kind: 'multi',
+        appliesTo: ['stakeholder'],
+        order: 0,
+      },
+      'clients/water': { id: 'water', name: 'Water' },
+      'stakeholders/p1': {
+        id: 'p1',
+        fullName: 'Ann',
+        clientId: 'water',
+        fields: { market: ['ie'] },
+      },
+      ...Object.fromEntries(
+        ['e1', 'e2', 'e3'].map((id) => [
+          `engagements/${id}`,
+          touchpoint({ id, stakeholderIds: ['p1'], fieldValueKeys: ['market:uk'] }),
+        ]),
+      ),
+      'engagements/other': touchpoint({ id: 'other', fieldValueKeys: ['market:uk'] }),
     });
-    expect((await read('crmDigests/touchpoints_2026-11-10'))?.rows).toEqual({
-      e2: touchpointDigestRow(second),
+    await queueJob('j1', 'restampFieldsPerson', 'p1');
+
+    const job = await runJob('j1');
+
+    expect(job).toMatchObject({ state: 'done', stage: 0, processed: 3 });
+    for (const id of ['e1', 'e2', 'e3']) {
+      expect((await read(`engagements/${id}`))?.fieldValueKeys, id).toEqual(['market:ie']);
+    }
+    expect((await read('engagements/other'))?.fieldValueKeys).toEqual(['market:uk']);
+  });
+
+  it('restampFieldsUnit rewrites the answer keys under the unit, with inherited answers', async () => {
+    await seed({
+      'configurations/master/customFields/market': {
+        name: 'Market',
+        kind: 'single',
+        appliesTo: ['organisation'],
+        inheritInTree: true,
+        order: 0,
+      },
+      'clients/uk': { id: 'uk', name: 'UK', fields: { market: ['gb'] } },
+      'clients/water': { id: 'water', name: 'Water', parentId: 'uk' },
+      'engagements/e1': touchpoint({ id: 'e1', scopeIds: ['uk', 'water'], fieldValueKeys: [] }),
+      'engagements/other': touchpoint({ id: 'other', clientId: 'x', scopeIds: ['x'] }),
     });
-    expect((await read('crmDigests/actions_2026-11-20'))?.rows).toEqual({
-      a1: actionDigestRow(legacyAction),
+    await queueJob('j1', 'restampFieldsUnit', 'uk');
+
+    expect(await runJob('j1')).toMatchObject({ state: 'done', processed: 1 });
+    expect((await read('engagements/e1'))?.fieldValueKeys).toEqual(['market:gb']);
+    expect((await read('engagements/other'))?.fieldValueKeys).toBeUndefined();
+  });
+
+  it('restampFieldsAll rewrites every touchpoint with the none key for a new field', async () => {
+    await seed({
+      'configurations/master/customFields/market': {
+        name: 'Market',
+        kind: 'single',
+        appliesTo: ['stakeholder'],
+        order: 0,
+      },
+      'clients/water': { id: 'water', name: 'Water' },
+      ...Object.fromEntries(
+        ['e1', 'e2', 'e3'].map((id) => [`engagements/${id}`, touchpoint({ id })]),
+      ),
     });
-    expect((await read('crmDigests/levelHistory_2026-11-02'))?.rows).toEqual({
-      h1: levelHistoryDigestRow(entry),
-    });
-    expect((await db.doc('crmDigests/touchpoints_2020-01-01').get()).exists).toBe(false);
+    await queueJob('j1', 'restampFieldsAll', 'market');
+
+    expect(await runJob('j1')).toMatchObject({ state: 'done', processed: 3 });
+    for (const id of ['e1', 'e2', 'e3']) {
+      expect((await read(`engagements/${id}`))?.fieldValueKeys, id).toEqual(['market:']);
+    }
   });
 
   it('backfill stamps a reference document whose syncAt is a map', async () => {
@@ -182,72 +246,6 @@ describe('handleJobWritten', () => {
 
     expect(job).toMatchObject({ state: 'done' });
     expect((await read('clients/quiet'))?.syncAt).toBeInstanceOf(Timestamp);
-  });
-
-  it('a failing digest write leaves the backfill to finish its later stages', async () => {
-    const created = touchpoint({ id: 'e1', stakeholderIds: ['p1'] });
-    const entry: LevelHistoryEntry = {
-      id: 'h1',
-      subjectType: 'stakeholder',
-      subjectId: 'p1',
-      level: 'relationship',
-      to: 3,
-      changedAt: '2026-11-02T09:00:00Z',
-      changedBy: 'u1',
-    };
-    await seed({
-      'clients/water': { id: 'water', name: 'Water' },
-      'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'water' },
-      'projects/pr1': { id: 'pr1', name: 'Bid', stakeholderIds: ['p1'], involvedAt: '2026-12-01' },
-      'engagements/e1': created,
-      'actions/a1': action({ id: 'a1', touchpointId: 'e1' }),
-      'levelHistory/h1': entry,
-    });
-    await queueJob('j1', 'backfill');
-    const digestWriter = vi.fn<DigestWriter>(() => Promise.reject(new Error('digest over 1 MiB')));
-
-    const job = await runJob('j1', { digestWriter });
-
-    expect(job).toMatchObject({ state: 'done', stage: 7 });
-    expect(job && 'error' in job).toBe(false);
-    expect(digestWriter.mock.calls).toEqual([
-      ['touchpoints', 'e1', {}],
-      ['actions', 'a1', {}],
-      ['levelHistory', 'h1', {}],
-    ]);
-    // The people, unit and project stages still ran.
-    expect(await read('stakeholders/p1')).toMatchObject({
-      lastTouchpointAt: '2026-11-03',
-      nextStepDueAt: '2026-11-20',
-    });
-    expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-11-03');
-    expect(await read('projects/pr1')).toMatchObject({ influenced: true, approvedRevenue: 0 });
-    expect((await db.collection('crmDigests').get()).empty).toBe(true);
-  });
-
-  it('a late replay of the digest-clearing step keeps the rebuilt digests', async () => {
-    const first = touchpoint({ id: 'e1', stakeholderIds: [] });
-    const second = touchpoint({ id: 'e2', date: '2026-11-10', stakeholderIds: [] });
-    await seed({
-      'clients/water': { id: 'water', name: 'Water' },
-      'engagements/e1': first,
-      'engagements/e2': second,
-      'crmDigests/touchpoints_2020-01-01': { kind: 'touchpoints', day: '2020-01-01', rows: {} },
-    });
-    const queued = await queueJob('j1', 'backfill');
-    const finished = await runJob('j1');
-    expect(finished).toMatchObject({ state: 'done' });
-
-    // The step-0 event again: before undefined, after the job as first queued.
-    await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
-
-    expect((await read('crmDigests/touchpoints_2026-11-03'))?.rows).toEqual({
-      e1: touchpointDigestRow(first),
-    });
-    expect((await read('crmDigests/touchpoints_2026-11-10'))?.rows).toEqual({
-      e2: touchpointDigestRow(second),
-    });
-    expect(await readJob('j1')).toEqual(finished);
   });
 
   it('restampUnit rewrites scopeIds across several chunks', async () => {

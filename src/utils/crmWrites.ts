@@ -1,5 +1,5 @@
 import type { ActionItem, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
-import { derivePersonActivity, fieldAnswerIds } from '@/utils/crmDerived';
+import { derivePersonActivity, fieldAnswerIds, isCompletedOnTime } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
   engagements: Engagement[];
@@ -46,8 +46,12 @@ export const deriveStakeholderActivity = (
   };
 };
 
-/** Stamps the open flag the server filters on, derived from completion. */
-const withOpenFlag = (action: ActionItem): ActionItem => ({ ...action, open: !action.completedAt });
+/** Stamps the open and on-time flags the server filters and counts on, derived from completion. */
+const withOpenFlag = (action: ActionItem): ActionItem => ({
+  ...action,
+  open: !action.completedAt,
+  completedOnTime: isCompletedOnTime(action),
+});
 
 const samePeople = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((id) => b.includes(id));

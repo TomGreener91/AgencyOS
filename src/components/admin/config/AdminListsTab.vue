@@ -320,9 +320,9 @@
   const fieldTarget = ref<CustomFieldDefinition | null>(null);
 
   const keyFor = (field: CustomFieldDefinition) => customFieldListKey(field.id);
-  const fieldInUse = computed(() =>
-    selectedField.value ? fieldAdmin.usageOf(selectedField.value.id).records > 0 : false,
-  );
+  const selectedUsage = fieldAdmin.useFieldUsage(computed(() => selectedField.value?.id));
+  const targetUsage = fieldAdmin.useFieldUsage(computed(() => fieldTarget.value?.id));
+  const fieldInUse = computed(() => (selectedUsage.value?.records ?? 0) > 0);
   const fieldButtonLabel = computed(() => {
     if (selectedField.value?.archived) return 'Restore field';
     return fieldInUse.value ? 'Archive field' : 'Delete field';
@@ -337,7 +337,7 @@
         confirm: 'Restore',
       };
     }
-    const used = fieldAdmin.usageOf(field.id).records;
+    const used = targetUsage.value?.records ?? 0;
     if (used) {
       return {
         title: 'Archive field',
@@ -361,8 +361,13 @@
     const field = fieldTarget.value;
     fieldTarget.value = null;
     if (!field) return;
-    if (field.archived) await fieldAdmin.setArchived(field, false);
-    else if (fieldAdmin.usageOf(field.id).records > 0) await fieldAdmin.setArchived(field, true);
+    if (field.archived) {
+      await fieldAdmin.setArchived(field, false);
+      return;
+    }
+    const usage = await fieldAdmin.usageOf(field.id).catch(() => undefined);
+    if (!usage) return;
+    if (usage.records > 0) await fieldAdmin.setArchived(field, true);
     else if (await fieldAdmin.remove(field)) selectedKey.value = 'tags';
   };
 
