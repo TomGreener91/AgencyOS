@@ -53,9 +53,16 @@ export type ReferenceSource<T> = {
   readCached(): Promise<T[]>;
   readAll(): Promise<T[]>;
   countOnServer(): Promise<number>;
+  /**
+   * Listens for documents stamped after `sinceMs`. Each `onChange` call carries:
+   * - `changed`: the documents added to or modified in the result set
+   * - `removedIds`: the ids of documents that left the result set, which is usually a delete
+   * - `fromCache`: true while the batch comes from the local cache. The source must raise a
+   *   `fromCache: false` callback once the server has answered, even when nothing changed.
+   */
   listenChanged(
     sinceMs: number,
-    onChange: (changed: T[], removedIds: string[]) => void,
+    onChange: (changed: T[], removedIds: string[], fromCache: boolean) => void,
     onError: (err: unknown) => void,
   ): () => void;
 };
@@ -67,10 +74,10 @@ export type ReferenceSink<T> = {
   count(): number;
 };
 
-/** What the first catch-up did: documents loaded from cache, documents in the first delta, and whether it re-read in full. */
+/** What the first catch-up did: documents loaded from cache, documents in the first server delta, and whether it re-read in full. */
 export type ReferenceSyncSummary = { cached: number; changed: number; resynced: boolean };
 
-/** A running reference sync: `ready` once the sink holds data, `settled` after the first delta and count check. */
+/** A running reference sync: `ready` once the sink holds data, `settled` after the first server delta and count check. */
 export type ReferenceSync = {
   ready: Promise<void>;
   settled: Promise<ReferenceSyncSummary>;
@@ -85,7 +92,7 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
 ): ReferenceSync {
   let stopped = false;
   let unsubscribe: (() => void) | undefined;
-  let firstChangeSeen = false;
+  let caughtUp = false;
   let cached = 0;
   let changed = 0;
   let inFlightChanges: { changed: T[]; removedIds: string[] }[] | undefined;
@@ -136,13 +143,13 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
     return (await replaceFromServer()) !== undefined;
   };
 
-  const onChange = (docs: T[], removedIds: string[]) => {
+  const onChange = (docs: T[], removedIds: string[], fromCache: boolean) => {
     if (stopped) return;
-    if (firstChangeSeen) {
+    if (caughtUp || fromCache) {
       mergeOrBuffer(docs, removedIds);
       return;
     }
-    firstChangeSeen = true;
+    caughtUp = true;
     changed = docs.length;
     catchUp(docs, removedIds).then(settle, (err: unknown) => {
       report(err);
@@ -152,7 +159,7 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
 
   const onListenError = (err: unknown) => {
     report(err);
-    if (!firstChangeSeen) settle(false);
+    if (!caughtUp) settle(false);
   };
 
   const start = async () => {

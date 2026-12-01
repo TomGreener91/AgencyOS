@@ -18,7 +18,7 @@ describe('syncAtMillis', () => {
 type Doc = { id: string; name: string; syncAt?: number };
 type Listener = {
   sinceMs: number;
-  onChange: (changed: Doc[], removedIds: string[]) => void;
+  onChange: (changed: Doc[], removedIds: string[], fromCache: boolean) => void;
   onError: (err: unknown) => void;
 };
 
@@ -86,7 +86,7 @@ describe('startReferenceSync', () => {
     expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
     expect(source.readAll).not.toHaveBeenCalled();
 
-    listener().onChange([doc('a', 3, 'renamed')], []);
+    listener().onChange([doc('a', 3, 'renamed')], [], false);
     expect(sink.docs()).toEqual([doc('a', 3, 'renamed'), doc('b', 2)]);
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 1, resynced: false });
   });
@@ -102,7 +102,7 @@ describe('startReferenceSync', () => {
     expect(sink.docs()).toEqual(server);
     expect(listener().sinceMs).toBe(7_000 - SYNC_OVERLAP_MS);
 
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await expect(sync.settled).resolves.toEqual({ cached: 0, changed: 0, resynced: false });
     expect(source.readAll).toHaveBeenCalledOnce();
   });
@@ -136,7 +136,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await expect(sync.settled).resolves.toEqual({ cached: 3, changed: 0, resynced: true });
     expect(source.readAll).toHaveBeenCalledOnce();
     expect(sink.docs()).toEqual(server);
@@ -151,7 +151,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([doc('c', 3)], []);
+    listener().onChange([doc('c', 3)], [], false);
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 1, resynced: false });
     expect(source.countOnServer).toHaveBeenCalledOnce();
     expect(source.readAll).not.toHaveBeenCalled();
@@ -165,7 +165,7 @@ describe('startReferenceSync', () => {
 
     await sync.ready;
     sink.merge([doc('optimistic')], []);
-    listener().onChange([doc('a', 2, 'renamed')], []);
+    listener().onChange([doc('a', 2, 'renamed')], [], false);
     await expect(sync.settled).resolves.toMatchObject({ resynced: false });
     expect(sink.docs()).toEqual([doc('a', 2, 'renamed'), doc('optimistic')]);
   });
@@ -176,13 +176,59 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await sync.settled;
-    listener().onChange([doc('b', 2)], []);
+    listener().onChange([doc('b', 2)], [], false);
     await flush();
     expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
     expect(source.countOnServer).toHaveBeenCalledOnce();
     expect(source.readAll).not.toHaveBeenCalled();
+  });
+
+  it('checks counts only after the first callback from the server', async () => {
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('b', 2)],
+      serverCount: 3,
+    });
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, vi.fn());
+    let isSettled = false;
+    void sync.settled.then(() => {
+      isSettled = true;
+    });
+
+    await sync.ready;
+    listener().onChange([doc('a', 1), doc('b', 2)], [], true);
+    await flush();
+    expect(sink.merge).toHaveBeenCalledOnce();
+    expect(source.countOnServer).not.toHaveBeenCalled();
+    expect(isSettled).toBe(false);
+
+    listener().onChange([doc('c', 3)], [], false);
+    await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 1, resynced: false });
+    expect(source.countOnServer).toHaveBeenCalledOnce();
+    expect(source.readAll).not.toHaveBeenCalled();
+    expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2), doc('c', 3)]);
+  });
+
+  it('waits offline without counting, settling or reporting', async () => {
+    const { source, listener } = createSource({ cached: [doc('a', 1)] });
+    const onError = vi.fn();
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, onError);
+    let isSettled = false;
+    void sync.settled.then(() => {
+      isSettled = true;
+    });
+
+    await sync.ready;
+    listener().onChange([doc('a', 1)], [], true);
+    listener().onChange([doc('b', 2)], [], true);
+    await flush();
+    expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
+    expect(source.countOnServer).not.toHaveBeenCalled();
+    expect(isSettled).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
   });
 
   it('applies removals from the listener', async () => {
@@ -194,7 +240,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], ['b']);
+    listener().onChange([], ['b'], false);
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: false });
     expect(sink.docs()).toEqual([doc('a', 1)]);
   });
@@ -208,7 +254,7 @@ describe('startReferenceSync', () => {
     sync.stop();
     expect(unsubscribe).toHaveBeenCalledOnce();
 
-    listener().onChange([doc('b', 2)], []);
+    listener().onChange([doc('b', 2)], [], false);
     expect(sink.merge).not.toHaveBeenCalled();
     await expect(sync.settled).resolves.toEqual({ cached: 1, changed: 0, resynced: false });
   });
@@ -248,7 +294,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, createSink(), onError);
 
     await sync.ready;
-    listener().onChange([doc('b', 2)], []);
+    listener().onChange([doc('b', 2)], [], false);
     await expect(sync.settled).resolves.toEqual({ cached: 1, changed: 1, resynced: false });
     expect(onError).toHaveBeenCalledWith(failure);
     expect(source.readAll).not.toHaveBeenCalled();
@@ -279,7 +325,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, onError);
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: false });
     expect(onError).toHaveBeenCalledWith(failure);
     expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
@@ -313,7 +359,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, onError);
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
     sync.stop();
     reread.reject(new Error('cancelled'));
@@ -337,7 +383,7 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
     reread.resolve(server);
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: true });
@@ -355,9 +401,9 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
-    listener().onChange([doc('a', 5, 'newer')], []);
+    listener().onChange([doc('a', 5, 'newer')], [], false);
     expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
 
     reread.resolve([doc('a', 1)]);
@@ -376,16 +422,16 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, vi.fn());
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
-    listener().onChange([doc('c', 4)], []);
-    listener().onChange([doc('c', 5, 'renamed')], ['a']);
+    listener().onChange([doc('c', 4)], [], false);
+    listener().onChange([doc('c', 5, 'renamed')], ['a'], false);
 
     reread.resolve([doc('a', 1), doc('b', 2)]);
     await sync.settled;
     expect(sink.docs()).toEqual([doc('b', 2), doc('c', 5, 'renamed')]);
 
-    listener().onChange([doc('d', 6)], []);
+    listener().onChange([doc('d', 6)], [], false);
     expect(sink.docs()).toEqual([doc('b', 2), doc('c', 5, 'renamed'), doc('d', 6)]);
   });
 
@@ -401,9 +447,9 @@ describe('startReferenceSync', () => {
     const sync = startReferenceSync(source, sink, onError);
 
     await sync.ready;
-    listener().onChange([], []);
+    listener().onChange([], [], false);
     await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
-    listener().onChange([doc('a', 5, 'newer')], ['b']);
+    listener().onChange([doc('a', 5, 'newer')], ['b'], false);
 
     reread.reject(new Error('offline'));
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: false });
