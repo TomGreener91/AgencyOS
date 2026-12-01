@@ -20,6 +20,7 @@ import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
 import { checkDerivedParity } from '@/utils/derivedParity';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
+import { isInfluenced } from '@/utils/pipeline';
 import { buildOrgIndex } from '@/utils/orgTree';
 
 export type CrmActionResult = { ok: boolean; error?: string; id?: string };
@@ -90,12 +91,28 @@ export const useCrmStore = defineStore('crm', () => {
   const notSignedIn = (): CrmActionResult =>
     fail('You need to be signed in to make changes.', null);
 
+  /** Recomputes `influenced` in memory for projects sharing a person with the changed touchpoints, until the trigger confirms. */
+  const patchInfluenced = (before: Engagement[], changed: Engagement[]): void => {
+    const people = new Set(
+      [...before, ...changed].flatMap((engagement) => engagement.stakeholderIds ?? []),
+    );
+    if (people.size === 0) return;
+    projects.value = projects.value.map((project) => {
+      if (!(project.stakeholderIds ?? []).some((id) => people.has(id))) return project;
+      const influenced = isInfluenced(project, engagements.value);
+      return influenced === project.influenced ? project : { ...project, influenced };
+    });
+  };
+
   const applyWriteSet = (set: CrmWriteSet): void => {
     const deleted = new Set(set.deleteEngagementIds);
+    const touchedIds = new Set([...deleted, ...set.engagements.map((e) => e.id)]);
+    const before = engagements.value.filter((e) => touchedIds.has(e.id));
     engagements.value = upsert(
       engagements.value.filter((e) => !deleted.has(e.id)),
       set.engagements,
     );
+    patchInfluenced(before, set.engagements);
     const deletedActions = new Set(set.deleteActionIds);
     actions.value = upsert(
       actions.value.filter((a) => !deletedActions.has(a.id)),
@@ -107,6 +124,14 @@ export const useCrmStore = defineStore('crm', () => {
 
   /** Logs any stored derived field that disagrees with a recompute from the loaded arrays (emulator only). */
   const logDerivedParity = (): void => {
+    try {
+      runDerivedParity();
+    } catch (err: unknown) {
+      logger.error('[crm] parity check failed', err);
+    }
+  };
+
+  const runDerivedParity = (): void => {
     const types = [...useConfigListsStore().lookup('touchpointTypes').values()];
     const meetingIds = meetingTypeIds(types);
     const mismatches = checkDerivedParity(
@@ -257,7 +282,9 @@ export const useCrmStore = defineStore('crm', () => {
   const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
     try {
       await dataService.updateProjectRelationship(next);
-      projects.value = upsert(projects.value, [next]);
+      projects.value = upsert(projects.value, [
+        { ...next, influenced: isInfluenced(next, engagements.value) },
+      ]);
       return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.name}".`, err);
