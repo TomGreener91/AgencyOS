@@ -178,7 +178,15 @@ export const useCrmStore = defineStore('crm', () => {
     return sync;
   };
 
-  /** Starts the cache-plus-delta syncs for units, people and projects once; they run for the store's lifetime. */
+  /**
+   * Stops the reference syncs' listeners and forgets them, so a sign-out doesn't report their shutdown as a sync failure.
+   */
+  const stopReferenceSyncs = (): void => {
+    for (const sync of referenceSyncs) sync.stop();
+    referenceSyncs = [];
+  };
+
+  /** Starts the cache-plus-delta syncs for units, people and projects once; they run until sign-out stops them. */
   const startReferenceSyncs = (): ReferenceSync[] => {
     if (referenceSyncs.length === 0) {
       referenceSyncs = [
@@ -186,6 +194,7 @@ export const useCrmStore = defineStore('crm', () => {
         syncReference('stakeholders', stakeholders),
         syncReference('projects', projects),
       ];
+      useAuthStore().onBeforeSignOut(stopReferenceSyncs);
     }
     return referenceSyncs;
   };
@@ -381,6 +390,7 @@ export const useCrmStore = defineStore('crm', () => {
     actionLookup,
     actionsByTouchpoint,
     ensureLoaded,
+    stopReferenceSyncs,
     invalidate,
     refresh,
     saveClient,
