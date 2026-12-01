@@ -82,8 +82,15 @@ const openFirestore = (): Firestore => {
 export const auth = connectAuth(getAuth(app));
 export const db = openFirestore();
 export const storage = getStorage(app);
+const functionsRegion: string = import.meta.env.VITE_FUNCTIONS_REGION || 'us-central1';
+
 /** Functions organisation in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
-export const functions = getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'us-central1');
+export const functions = getFunctions(app, functionsRegion);
+
+/** Base URL of the `api` Function: the local emulator in development, the deployed Function otherwise. */
+export const apiBaseUrl = usingEmulators
+  ? `http://${emulators.functions.host}:${emulators.functions.port}/${EMULATOR_PROJECT_ID}/${functionsRegion}/api`
+  : `https://${functionsRegion}-${firebaseConfig.projectId}.cloudfunctions.net/api`;
 export const googleProvider = new GoogleAuthProvider();
 
 if (usingEmulators && !runtimeFlags.__agencyosEmulatorsConnected) {

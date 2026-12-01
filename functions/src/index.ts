@@ -6,7 +6,7 @@ import {
   type DocumentOptions,
   type DocumentSnapshot,
 } from 'firebase-functions/v2/firestore';
-import { onCall } from 'firebase-functions/v2/https';
+import { onCall, onRequest } from 'firebase-functions/v2/https';
 import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import type { BackgroundJob } from '@/utils/backgroundJobs';
@@ -21,6 +21,7 @@ import {
   handleTouchpointWritten,
   handleUnitWritten,
 } from './handlers';
+import { handleApiRequest } from './api';
 import { handleCrmInsights } from './insights';
 import { handleJobWritten, startBackfill } from './jobs';
 import { handleQueryActions, handleQueryTouchpoints } from './lists';
@@ -112,4 +113,9 @@ export const crmInsights = onCall({ region: REGION }, (request) =>
 /** Lets an admin queue a full rebuild of the CRM's derived and backfilled fields. */
 export const backfillDerived = onCall({ region: REGION }, (request) =>
   startBackfill(request.auth?.token.email, new Date().toISOString()),
+);
+
+/** The Postgres-backed API (spike): each route checks the caller's sign-in and permission first. */
+export const api = onRequest({ region: REGION, cors: true }, (req, res) =>
+  handleApiRequest(req, res),
 );

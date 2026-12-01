@@ -1,0 +1,75 @@
+// Who is calling, and may they use this page? Every API route runs this first. It verifies the
+// Firebase sign-in token, finds the caller's staff record in Postgres and applies the same
+// canAccess rule the browser's router uses.
+import { getAuth } from 'firebase-admin/auth';
+import { eq, or, sql } from 'drizzle-orm';
+import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
+import { canAccess } from '@/utils/permissions';
+import '../admin';
+import type { Db } from '../db/client';
+import * as t from '../db/schema';
+
+/** A refusal the API turns into an HTTP status and a message the app can show. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: 400 | 401 | 403 | 404,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** The signed-in staff member a request acts for. */
+export type Caller = { staffId: string; email: string };
+
+const bearerToken = (header: string | undefined): string => {
+  const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
+  if (!token) throw new ApiError(401, 'Sign in to use AgencyOS.');
+  return token;
+};
+
+/** Verifies the caller's token and checks they may use the page; returns who they are. */
+export async function authorise(
+  db: Db,
+  authorization: string | undefined,
+  pageId: PermissionId,
+  action: PermissionAction = 'view',
+): Promise<Caller> {
+  let uid: string;
+  let email: string | undefined;
+  try {
+    ({ uid, email } = await getAuth().verifyIdToken(bearerToken(authorization)));
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(401, 'Your sign-in has expired. Sign in again.');
+  }
+
+  // Matched by sign-in id, or by email the first time a staff member signs in.
+  const [member] = await db
+    .select({ id: t.staff.id, email: t.staff.email, fullName: t.staff.fullName })
+    .from(t.staff)
+    .where(
+      or(
+        eq(t.staff.authUid, uid),
+        email ? sql`lower(${t.staff.email}) = lower(${email})` : sql`false`,
+      ),
+    )
+    .limit(1);
+  if (!member) throw new ApiError(403, 'Your account is not on the staff list.');
+
+  const assigned = await db
+    .select({ id: t.permission.id, name: t.permission.name, access: t.permission.access })
+    .from(t.staffPermission)
+    .innerJoin(t.permission, eq(t.permission.id, t.staffPermission.permissionId))
+    .where(eq(t.staffPermission.staffId, member.id));
+  const staff = { ...member, permissionIds: assigned.map((p) => p.id) } as Staff;
+  if (!canAccess(staff, assigned as Permission[], pageId, action)) {
+    throw new ApiError(403, 'You do not have access to this page.');
+  }
+
+  await db
+    .update(t.staff)
+    .set({ authUid: uid })
+    .where(sql`${t.staff.id} = ${member.id} and ${t.staff.authUid} is distinct from ${uid}`);
+  return { staffId: member.id, email: member.email };
+}

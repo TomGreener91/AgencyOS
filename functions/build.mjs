@@ -11,7 +11,8 @@ const options = {
   platform: 'node',
   target: 'node24',
   format: 'esm',
-  external: ['firebase-admin', 'firebase-functions'],
+  // pg-native is pg's optional C binding, which the API doesn't use.
+  external: ['firebase-admin', 'firebase-functions', 'pg-native'],
   tsconfig: 'tsconfig.json',
   logLevel: 'info',
 };
