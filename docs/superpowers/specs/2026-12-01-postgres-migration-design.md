@@ -202,3 +202,39 @@ One "session" is one focused working block of the size of the CRM phases.
 - **npm packages in `functions/`:** `drizzle-orm` and `pg` (runtime), `zod` (input checks), and `drizzle-kit` and `@electric-sql/pglite` (development only).
 
 The spike lives on the `spike/postgres` branch and doesn't touch the Firestore code.
+
+## Spike results (2026-12-01)
+
+**Verdict: go.** Every "done when" item passed on the `spike/postgres` branch.
+
+| Check                 | Result                                                                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema and migrations | 32 tables in `functions/src/db/schema.ts`. Drizzle Kit generated two migrations and applied them to the Supabase project (Postgres 17.12).                                                                                      |
+| Sample data           | `npm run db:seed` (in `functions/`) loads it, every reference checked by a foreign key. It's visible in the Supabase Table Editor.                                                                                              |
+| Hard queries 1–4      | Each matches today's app logic on the sample data: 18 PGlite tests. Each also failed when its query was broken on purpose. `npm run db:check` runs them on Supabase in 30–40 ms each, once connected.                           |
+| Access                | The `api` Function verifies the Firebase token and applies the app's own `canAccess` rule. It refuses requests with no sign-in, a bad token, a non-staff account, or staff without CRM access, and rejects bad input (9 tests). |
+| The app               | `/spike/postgres` signs in, calls the API and lists people by last touched, from Supabase through the Functions emulator. The first call took 664 ms, including opening the connection.                                         |
+
+**What it found:**
+
+- **Foreign keys caught data quirks Firestore hid.** Some references and dates are stored as `''` for "none" (sector, region, a project's dates, an internal allocation's project), and the seed turns these into `null`. The real API should only accept `null`.
+- **Three schema corrections:**
+  - an allocation's project is optional, for internal bookings
+  - a touchpoint's project link records both "discussed" and "shown"
+  - staff need working days and employment dates for capacity
+- **`pg` must stay outside the Functions bundle.** It's CommonJS that requires Node built-ins. `build.mjs` now marks it external, like the Firebase SDKs.
+- **Cold start:** the bundle takes about 4 seconds to load warm, and 16 seconds the first time on Windows. The emulator gives up after 10 seconds when reading the Functions. Production needs `minInstances: 1`, and the bundle should stay lean.
+- **Revoked sessions:** the Admin SDK compares the original sign-in time with the account's "valid since" time, so a revoked session can't be fixed by refreshing the token. The app now retries once with a fresh token. Beyond that, the person signs in again.
+
+**Not covered yet:**
+
+- **Writes:** saving a touchpoint with its people, actions and answers in one transaction.
+- **Cloud SQL itself:** the connector and its certificate. The spike trusts Supabase's certificate without checking it.
+- **A deployed cold start.**
+- **Performance at full size.** The sample has 26 people. Before step 3, generate about 10,000 people and 100,000 touchpoints in a scratch database and time the four queries with `EXPLAIN ANALYZE`.
+
+**Running it:**
+
+- **Load the sample data:** from `functions/`, run `npm run db:migrate`, then `npm run db:seed`.
+- **Run the query and API tests:** `npm run test:db`.
+- **Time the queries on the real database:** `npm run db:check`.
