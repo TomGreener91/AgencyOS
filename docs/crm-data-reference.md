@@ -112,6 +112,7 @@ How it stays in step:
 - **Count check.** On the listener's first server answer, the sync compares `countOnServer()` with the number of records held. If they differ, it re-reads the collection from the server and replaces the array. Listener batches that arrive during the re-read are applied after it. Then `settled` resolves, and the store logs `[crm] <name>: <cached> cached, <changed> changed`, plus `, re-read in full` after a re-read.
 - `ensureLoaded()` waits for `ready`, never `settled`, which stays pending while the user is offline. An offline user with a warm cache still gets the page.
 - A sync error is logged as `[crm] <name> sync failed`. The toast "Unable to sync CRM data." shows at most once per session.
+- Linked person and organisation pages fetch their own record with `getDoc` (`useReferenceRecord`) before the cache is filled, so they show at once. The store's record wins once it holds one, and no fetch happens after the store has loaded.
 - The three arrays are `shallowRef`s. Every write assigns a new array, and nothing mutates the arrays or their records in place.
 
 **Activity data: `engagements`, `actions` and `levelHistory`.** `refresh()` runs three reads in parallel, plus `useConfigListsStore().ensureLoaded()`:
@@ -440,7 +441,7 @@ The composite indexes serve the queries of the server [recompute helpers](#recom
 
 `getReferenceRecord(name, id)` reads one record with `getDoc(doc(db, name, id))`, mapped the same way. It returns `undefined` when the document doesn't exist.
 
-`crm.store` runs one reference sync per collection over `referenceSource`, as [How the CRM reads](#4-how-the-crm-reads) describes. Nothing calls `getReferenceRecord` yet.
+`crm.store` runs one reference sync per collection over `referenceSource`, as [How the CRM reads](#4-how-the-crm-reads) describes. `useReferenceRecord` calls `getReferenceRecord` for the person and organisation pages while the store hasn't loaded.
 
 ---
 

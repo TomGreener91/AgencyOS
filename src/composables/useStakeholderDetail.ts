@@ -1,5 +1,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, type Ref } from 'vue';
+import { useReferenceRecord } from '@/composables/useReferenceRecord';
 import { useTagContext } from '@/composables/useTagContext';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
@@ -14,10 +15,15 @@ import { inheritedAlertSources } from '@/utils/tags';
 export const useStakeholderDetail = (id: Ref<string>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
-  const { stakeholders, stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const { stakeholders, stakeholderLookup, orgIndex, isLoaded } = storeToRefs(crmStore);
   const tagContext = useTagContext();
 
-  const stakeholder = computed(() => stakeholderLookup.value.get(id.value));
+  const { record: stakeholder } = useReferenceRecord<Stakeholder>(
+    'stakeholders',
+    id,
+    () => stakeholderLookup.value.get(id.value),
+    () => isLoaded.value,
+  );
   const unit = computed(() =>
     stakeholder.value ? orgIndex.value.byId.get(stakeholder.value.clientId) : undefined,
   );

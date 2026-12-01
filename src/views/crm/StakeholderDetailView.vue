@@ -1,5 +1,5 @@
 <template>
-  <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading person..." />
+  <AppLoadingScreen v-if="!stakeholder && !crmStore.isLoaded" message="Loading person..." />
 
   <AppPageLayout v-else-if="!stakeholder">
     <div class="card-surface p-8 text-center">

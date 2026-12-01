@@ -1,5 +1,5 @@
 <template>
-  <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading organisation..." />
+  <AppLoadingScreen v-if="!unit && !crmStore.isLoaded" message="Loading organisation..." />
 
   <AppPageLayout v-else-if="!unit">
     <div class="card-surface p-8 text-center">

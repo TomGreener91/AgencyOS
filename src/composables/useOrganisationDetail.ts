@@ -1,10 +1,11 @@
 import { storeToRefs } from 'pinia';
 import { computed, ref, type Ref } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
+import { useReferenceRecord } from '@/composables/useReferenceRecord';
 import { useTagContext } from '@/composables/useTagContext';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Project, ResourceLink, LevelKind } from '@/types';
+import type { Client, Project, ResourceLink, LevelKind } from '@/types';
 import { formatDateRangeLabel, resolveDateRange, type DateRangeValue } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
@@ -21,7 +22,7 @@ import { inheritedAlertSources } from '@/utils/tags';
 export const useOrganisationDetail = (clientId: Ref<string>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
-  const { orgIndex, projects } = storeToRefs(crmStore);
+  const { orgIndex, projects, isLoaded } = storeToRefs(crmStore);
   const rollupData = useCrmRollupData();
   const tagContext = useTagContext();
 
@@ -29,7 +30,12 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
   const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
 
-  const unit = computed(() => orgIndex.value.byId.get(clientId.value));
+  const { record: unit } = useReferenceRecord<Client>(
+    'clients',
+    clientId,
+    () => orgIndex.value.byId.get(clientId.value),
+    () => isLoaded.value,
+  );
   const ancestors = computed(() => ancestorsOf(clientId.value, orgIndex.value));
   const children = computed(() =>
     (orgIndex.value.children.get(clientId.value) ?? []).filter((c) => !c.archived),
