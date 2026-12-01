@@ -1,9 +1,5 @@
 <template>
-  <li
-    class="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6"
-    :class="canOpen ? 'cursor-pointer' : ''"
-    @click="canOpen && openAction()"
-  >
+  <li class="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6">
     <button
       v-if="canEdit"
       type="button"
@@ -47,14 +43,10 @@
         </span>
         <span aria-hidden="true">·</span>
         <span>{{ staffName(action.ownerId) ?? 'Unassigned' }}</span>
-        <template v-if="touchpoint">
+        <template v-if="action.touchpointId">
           <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            class="crumb-link text-start"
-            @click.stop="touchpointLog.openView(touchpoint.id)"
-          >
-            {{ touchpoint.subject }}
+          <button type="button" class="crumb-link text-start" @click.stop="openTouchpoint">
+            {{ action.touchpointSubject || 'Touchpoint' }}
           </button>
         </template>
         <template v-if="action.clientId && unitName">
@@ -110,24 +102,26 @@
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useCrmActivityStore } from '@/stores/crmActivity.store';
+  import { useToastStore } from '@/stores/toast.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ActionItem, Stakeholder } from '@/types';
   import { isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
+  import { logger } from '@/utils/logger';
 
   const props = defineProps<{ action: ActionItem; canEdit: boolean }>();
   const emit = defineEmits<{ edit: [id: string]; delete: [action: ActionItem] }>();
 
   const crmStore = useCrmStore();
-  const { engagementLookup, stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const { stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const activity = useCrmActivityStore();
   const touchpointLog = useTouchpointLogStore();
+  const toast = useToastStore();
   const { staffName } = useStakeholderLabels();
   const busy = ref(false);
 
-  const touchpoint = computed(() =>
-    props.action.touchpointId ? engagementLookup.value.get(props.action.touchpointId) : undefined,
-  );
-  const canOpen = computed(() => props.canEdit || Boolean(touchpoint.value));
+  const canOpen = computed(() => props.canEdit || Boolean(props.action.touchpointId));
   const unitName = computed(() =>
     props.action.clientId ? orgIndex.value.byId.get(props.action.clientId)?.name : undefined,
   );
@@ -142,9 +136,23 @@
       : '',
   );
 
+  // Reads the touchpoint through the activity cache first, so a deleted one says so here.
+  const openTouchpoint = async (): Promise<void> => {
+    const id = props.action.touchpointId;
+    if (!id) return;
+    try {
+      const found = await activity.touchpoint(id);
+      if (found) touchpointLog.openView(found.id);
+      else toast.error('That touchpoint no longer exists.');
+    } catch (err: unknown) {
+      logger.error('[crm] touchpoint load failed', err);
+      toast.error('Unable to open the touchpoint.');
+    }
+  };
+
   const openAction = (): void => {
     if (props.canEdit) emit('edit', props.action.id);
-    else if (touchpoint.value) touchpointLog.openView(touchpoint.value.id);
+    else void openTouchpoint();
   };
 
   const toggle = async (): Promise<void> => {

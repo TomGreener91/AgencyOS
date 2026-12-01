@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as service from '@/services/crmActivity.service';
+import * as lists from '@/services/crmLists.service';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import type { ActionItem, Engagement } from '@/types';
 
@@ -11,6 +12,13 @@ vi.mock('@/services/crmActivity.service', () => ({
   fetchTouchpoint: vi.fn(),
   fetchAction: vi.fn(),
   fetchActionsForTouchpoints: vi.fn(),
+  countOwnOpenActions: vi.fn(),
+  countOwnOverdueActions: vi.fn(),
+}));
+
+vi.mock('@/services/crmLists.service', () => ({
+  queryTouchpointsPage: vi.fn(),
+  queryActionsPage: vi.fn(),
 }));
 
 const touchpoint = (id: string, stakeholderIds: string[]): Engagement => ({
@@ -108,5 +116,37 @@ describe('crmActivity store', () => {
     const list = await store.actionsFor(['t1']);
     expect(list.map((a) => a.id)).toEqual(['a3', 'a1']);
     expect(service.fetchActionsForTouchpoints).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches list pages by request, seeds their rows and drops them on a local save', async () => {
+    const store = useCrmActivityStore();
+    vi.mocked(lists.queryTouchpointsPage).mockReset();
+    vi.mocked(lists.queryTouchpointsPage).mockResolvedValue({
+      items: [touchpoint('t9', [])],
+      truncated: false,
+    });
+    const input = { filters: { scope: 'uk' }, pageSize: 25, today: '2026-12-01' };
+    await store.touchpointsPage(input);
+    await store.touchpointsPage(input);
+    await store.touchpointsPage({ ...input, cursor: { sortValue: '2026-11-20', id: 't9' } });
+    expect(lists.queryTouchpointsPage).toHaveBeenCalledTimes(2);
+    expect((await store.touchpoint('t9'))?.id).toBe('t9');
+    expect(service.fetchTouchpoint).not.toHaveBeenCalled();
+
+    store.noteWriteSet(emptySet);
+    await store.touchpointsPage(input);
+    expect(lists.queryTouchpointsPage).toHaveBeenCalledTimes(3);
+  });
+
+  it('caches own action counts until a local save', async () => {
+    const store = useCrmActivityStore();
+    vi.mocked(service.countOwnOpenActions).mockResolvedValue(4);
+    vi.mocked(service.countOwnOverdueActions).mockResolvedValue(1);
+    expect(await store.ownActionCounts('st_1', '2026-12-01')).toEqual({ open: 4, overdue: 1 });
+    await store.ownActionCounts('st_1', '2026-12-01');
+    expect(service.countOwnOpenActions).toHaveBeenCalledTimes(1);
+    store.noteWriteSet(emptySet);
+    await store.ownActionCounts('st_1', '2026-12-01');
+    expect(service.countOwnOpenActions).toHaveBeenCalledTimes(2);
   });
 });

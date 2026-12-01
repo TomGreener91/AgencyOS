@@ -4,10 +4,10 @@ import { computed, ref } from 'vue';
 import { auth, clearLocalCache, logOut } from '@/lib/firebase';
 import { dataService } from '@/services/data.service';
 import { seedEmptyEmulator } from '@/services/devSeed.service';
-import type { PageAccess, Permission, PermissionAction, PermissionId, Staff } from '@/types';
+import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
-import { isAdminStaff, legacyPermissionId } from '@/utils/permissions';
+import { canAccess, isAdminStaff, resolveRole } from '@/utils/permissions';
 
 const DEV_BOOTSTRAP_ADMIN_EMAIL = 'thomas.greener1991@gmail.com';
 // A frozen tab can block the IndexedDB delete; sign-out reloads after this long regardless.
@@ -31,74 +31,15 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAdmin = computed<boolean>(() => isAdminStaff(currentUser.value));
 
-  const userRole = computed<Permission | null>(() => {
-    const user = currentUser.value;
-    if (!user) return null;
-
-    const legacyId = legacyPermissionId(user);
-    const assignedIds =
-      user.permissionIds && user.permissionIds.length > 0
-        ? user.permissionIds
-        : legacyId
-          ? [legacyId]
-          : [];
-
-    if (assignedIds.length === 0) return null;
-
-    const matched = permissions.value.filter((perm) => assignedIds.includes(perm.id));
-    if (matched.length === 0) return null;
-    if (matched.length === 1) return matched[0];
-
-    const merged: Permission = {
-      id: 'merged',
-      name: 'Combined Permissions',
-      access: {},
-    };
-
-    for (const perm of matched) {
-      if (!perm.access) continue;
-      for (const [pageKey, accessValue] of Object.entries(perm.access)) {
-        const pageId = pageKey as PermissionId;
-        const access = accessValue as PageAccess | undefined;
-        if (!access) continue;
-
-        const existing = merged.access[pageId];
-        if (!existing) {
-          merged.access[pageId] = {
-            enabled: access.enabled,
-            actions: { ...access.actions },
-          };
-        } else {
-          existing.enabled = existing.enabled || access.enabled;
-          for (const [actionKey, allowed] of Object.entries(access.actions ?? {})) {
-            if (allowed) {
-              existing.actions[actionKey] = true;
-            }
-          }
-        }
-      }
-    }
-
-    return merged;
-  });
+  const userRole = computed<Permission | null>(() =>
+    currentUser.value ? resolveRole(currentUser.value, permissions.value) : null,
+  );
 
   /**
    * Evaluates whether the active user holds view or action-level access for a module.
    */
-  const hasAccess = (pageId: PermissionId, action: PermissionAction = 'view'): boolean => {
-    if (!currentUser.value) return false;
-    if (isAdmin.value) return true;
-
-    const role = userRole.value;
-    if (!role || !role.access) {
-      return pageId === 'my_data' && action === 'view';
-    }
-
-    const pageAccess = role.access[pageId];
-    if (!pageAccess || !pageAccess.enabled) return false;
-    if (action === 'view') return true;
-    return Boolean(pageAccess.actions?.[action]);
-  };
+  const hasAccess = (pageId: PermissionId, action: PermissionAction = 'view'): boolean =>
+    canAccess(currentUser.value, permissions.value, pageId, action);
 
   /**
    * Attaches the Firebase Auth state listener once and resolves readiness once initial session sync finishes.

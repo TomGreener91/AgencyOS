@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionItem, Client } from '@/types';
+import type { ActionItem } from '@/types';
 import { filterActions, groupActionsByDue } from '@/utils/actionFilters';
-import { buildOrgIndex } from '@/utils/orgTree';
 
 const now = new Date(2026, 10, 27, 10);
 
-const unit = (id: string, parentId?: string): Client =>
-  ({ id, name: id, ...(parentId ? { parentId } : {}) }) as Client;
+// Scope fields as the triggers stamp them, for the tree grp > uk > flood, and riv.
+const SCOPE: Record<string, string[]> = {
+  uk: ['grp', 'uk'],
+  flood: ['flood', 'grp', 'uk'],
+  riv: ['riv'],
+};
+const inUnit = (unit: string): Pick<ActionItem, 'unitIds' | 'scopeIds'> => ({
+  unitIds: [unit],
+  scopeIds: SCOPE[unit],
+});
 
 const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): ActionItem => ({
   id,
@@ -20,19 +27,19 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
 });
 
 const list = [
-  action('late', '2026-11-20', { clientId: 'flood' }),
-  action('soon', '2026-11-30', { ownerId: 'st_2', clientId: 'riv' }),
-  action('today', '2026-11-27', { stakeholderIds: ['p1'] }),
-  action('later', '2027-01-15', { text: 'Send the bid outline', clientId: 'uk' }),
-  action('done', '2026-11-10', { completedAt: '2026-11-09T10:00:00.000Z', clientId: 'uk' }),
+  action('late', '2026-11-20', { clientId: 'flood', ...inUnit('flood') }),
+  action('soon', '2026-11-30', { ownerId: 'st_2', clientId: 'riv', ...inUnit('riv') }),
+  // No unit of its own: its person p1 is in flood, so the triggers stamp flood's scope.
+  action('today', '2026-11-27', { stakeholderIds: ['p1'], ...inUnit('flood') }),
+  action('later', '2027-01-15', { text: 'Send the bid outline', clientId: 'uk', ...inUnit('uk') }),
+  action('done', '2026-11-10', {
+    completedAt: '2026-11-09T10:00:00.000Z',
+    clientId: 'uk',
+    ...inUnit('uk'),
+  }),
 ];
 
-const ctx = {
-  index: buildOrgIndex([unit('grp'), unit('uk', 'grp'), unit('flood', 'uk'), unit('riv')]),
-  staffId: 'st_1',
-  now,
-  personUnit: new Map([['p1', 'flood']]),
-};
+const ctx = { today: '2026-11-27', staffId: 'st_1' };
 
 const ids = (items: ActionItem[]): string[] => items.map((a) => a.id);
 

@@ -1,28 +1,32 @@
+// Drives the Touchpoints list: URL-synced filters, cursor pages from the `queryTouchpoints`
+// callable through the activity store's five-minute cache, and removable filter chips.
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
+import { useListPages } from '@/composables/useListPages';
+import { PAGE_SIZE } from '@/composables/usePagination';
 import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
-import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
+import { useCrmActivityStore } from '@/stores/crmActivity.store';
+import { formatDateKey } from '@/utils/date';
 import type { FilterChip } from '@/utils/filters';
 import { formatDate } from '@/utils/format';
 import { pathOf } from '@/utils/orgTree';
 import {
-  filterTouchpoints,
   TOUCHPOINT_FILTER_DEFAULTS,
   TOUCHPOINT_FILTER_SCHEMA,
   type TouchpointFilters,
 } from '@/utils/touchpointFilters';
 
 /**
- * Drives the Touchpoints list: URL-synced filters and page, newest-first results and removable chips.
+ * Drives the Touchpoints list: URL-synced filters, server-paged newest-first results and removable chips.
  */
 export const useTouchpointList = () => {
   const crmStore = useCrmStore();
+  const activity = useCrmActivityStore();
   const configLists = useConfigListsStore();
-  const { engagements, actions, orgIndex, stakeholderLookup, projectLookup } =
-    storeToRefs(crmStore);
+  const { orgIndex, stakeholderLookup, projectLookup } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     TOUCHPOINT_FILTER_SCHEMA,
@@ -33,19 +37,17 @@ export const useTouchpointList = () => {
     void crmStore.ensureLoaded();
   });
 
-  const results = computed(() =>
-    filterTouchpoints(engagements.value, filters.value, {
-      index: orgIndex.value,
-      actions: actions.value,
-    }),
+  const { page, truncated, loading, next, prev } = useListPages(
+    computed(() => filters.value),
+    (f: Partial<TouchpointFilters>, cursor) =>
+      activity.touchpointsPage({
+        filters: f,
+        pageSize: PAGE_SIZE.rows,
+        cursor,
+        today: formatDateKey(new Date()),
+      }),
+    { pageSize: PAGE_SIZE.rows, errorMessage: 'Unable to load touchpoints.' },
   );
-
-  const { page, setPage } = usePagination(results, {
-    pageSize: PAGE_SIZE.rows,
-    queryKey: 'page',
-    resetOn: () => JSON.stringify(filters.value),
-  });
-
   const chips = computed<FilterChip[]>(() => {
     const f = filters.value;
     const out: FilterChip[] = [];
@@ -110,5 +112,5 @@ export const useTouchpointList = () => {
     }
   };
 
-  return { filters, setFilter, clearAll, results, page, setPage, chips, removeChip };
+  return { filters, setFilter, clearAll, page, truncated, loading, next, prev, chips, removeChip };
 };

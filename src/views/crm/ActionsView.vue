@@ -106,15 +106,21 @@
     <template v-else>
       <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
         <p class="text-sm font-medium text-slate-600">
-          {{ results.length }} action{{ results.length === 1 ? '' : 's' }}
+          <template v-if="page.total !== undefined">
+            {{ page.total }} action{{ page.total === 1 ? '' : 's' }}
+          </template>
           <span v-if="filters.mine !== false && mineOverdue" class="font-semibold text-red-700">
             · {{ mineOverdue }} of yours overdue
           </span>
         </p>
         <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
-      <AppCard v-if="results.length === 0">
-        <p class="flex items-center gap-2 text-sm text-slate-600">
+      <p v-if="truncated" role="status" class="text-sm text-amber-800">
+        Showing the newest matches only. Narrow the dates or filters to see older ones.
+      </p>
+      <AppCard v-if="page.items.length === 0">
+        <p v-if="loading" class="text-sm text-slate-600">Loading actions...</p>
+        <p v-else class="flex items-center gap-2 text-sm text-slate-600">
           <PartyPopper class="motion-icon-wiggle h-4 w-4 text-emerald-600" aria-hidden="true" />
           {{ emptyMessage }}
         </p>
@@ -137,7 +143,7 @@
           />
         </ul>
       </AppCard>
-      <AppPagination :page="page" noun="actions" :anchor-id="listId" @change="setPage" />
+      <AppPagination :cursor="page" noun="actions" :anchor-id="listId" @prev="prev" @next="next" />
     </template>
 
     <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
@@ -192,9 +198,11 @@
     filters,
     setFilter,
     clearAll,
-    results,
     page,
-    setPage,
+    truncated,
+    loading,
+    next,
+    prev,
     groups,
     chips,
     removeChip,

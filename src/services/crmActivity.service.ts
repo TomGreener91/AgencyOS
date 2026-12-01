@@ -135,3 +135,24 @@ export const listenOwnOverdueActions = (
     (snap) => onChange(snap.docs.map((d) => withId<ActionItem>(d))),
     onError,
   );
+
+/** Counts one staff member's open actions, for the Actions page's "My actions" badge. */
+export const countOwnOpenActions = async (staffId: string): Promise<number> => {
+  const snap = await getCountFromServer(
+    query(collection(db, 'actions'), where('ownerId', '==', staffId), where('open', '==', true)),
+  );
+  return snap.data().count;
+};
+
+/** Counts one staff member's open actions due before `today`. */
+export const countOwnOverdueActions = async (staffId: string, today: string): Promise<number> => {
+  const snap = await getCountFromServer(
+    query(
+      collection(db, 'actions'),
+      where('ownerId', '==', staffId),
+      where('open', '==', true),
+      where('dueDate', '<', today),
+    ),
+  );
+  return snap.data().count;
+};

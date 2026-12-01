@@ -29,6 +29,7 @@ import {
   handleUnitWritten,
 } from './handlers';
 import { handleJobWritten, startBackfill } from './jobs';
+import { handleQueryActions, handleQueryTouchpoints } from './lists';
 
 const triggerOn = <Document extends string>(document: Document): DocumentOptions<Document> => ({
   document,
@@ -91,6 +92,16 @@ export const onCrmJobWritten = onDocumentWritten(
   // No retry: a failure is stored on the job, and retrying a bad job would fail for ever.
   { ...triggerOn('crmJobs/{id}'), retry: false, timeoutSeconds: 540 },
   (event) => handleJobWritten(event.params.id, ...states<CrmJob>(event.data)),
+);
+
+/** Serves one page of the Touchpoints list to a caller with access to the page. */
+export const queryTouchpoints = onCall({ region: REGION }, (request) =>
+  handleQueryTouchpoints(request.auth?.token.email, request.data),
+);
+
+/** Serves one page of the Actions list to a caller with access to the page. */
+export const queryActions = onCall({ region: REGION }, (request) =>
+  handleQueryActions(request.auth?.token.email, request.data),
 );
 
 /** Lets an admin queue a full rebuild of the CRM's derived fields and digests. */

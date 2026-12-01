@@ -1,10 +1,12 @@
-// The session's cache of CRM activity read by direct queries: timeline pages, counts, touchpoints
-// and their actions (spec §9). Entries expire after five minutes or when the caller's version (a
+// The session's cache of CRM activity read by direct queries and the list callables: timeline and
+// list pages, counts, touchpoints and their actions (spec §9). Entries expire after five minutes or when the caller's version (a
 // subject's `syncAt`) changes, and this browser's own saves patch or drop them via `noteWriteSet`.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import * as activityService from '@/services/crmActivity.service';
 import type { TimelineCursor, TimelineSubject } from '@/services/crmActivity.service';
+import * as listsService from '@/services/crmLists.service';
+import type { ActionsPageInput, ListPage, TouchpointsPageInput } from '@/services/crmLists.service';
 import type { ActionItem, Engagement } from '@/types';
 import { createActivityCache, type ActivityCache } from '@/utils/activityCache';
 import type { CrmWriteSet } from '@/utils/crmWrites';
@@ -29,6 +31,8 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
   const touchpoints = createActivityCache<Engagement>();
   const actions = createActivityCache<ActionItem>();
   const actionLists = createActivityCache<ActionItem[]>();
+  const touchpointLists = createActivityCache<ListPage<Engagement>>();
+  const actionPages = createActivityCache<ListPage<ActionItem>>();
   /** Bumps on every local write, so open timelines reload from their first page. */
   const revision = ref(0);
 
@@ -91,6 +95,40 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     return cached(counts, `overdue:${subjectKey(subject)}:${today}`, version, () =>
       activityService.countOpenOverdueActions(scope, today),
     );
+  };
+
+  /** Counts the staff member's open and overdue actions, cached until this browser saves. */
+  const ownActionCounts = async (
+    staffId: string,
+    today: string,
+  ): Promise<{ open: number; overdue: number }> => {
+    const [open, overdue] = await Promise.all([
+      cached(counts, `own:${staffId}:open`, undefined, () =>
+        activityService.countOwnOpenActions(staffId),
+      ),
+      cached(counts, `own:${staffId}:overdue:${today}`, undefined, () =>
+        activityService.countOwnOverdueActions(staffId, today),
+      ),
+    ]);
+    return { open, overdue };
+  };
+
+  /** Reads one Touchpoints list page (cached by request for five minutes) and caches its rows. */
+  const touchpointsPage = async (input: TouchpointsPageInput): Promise<ListPage<Engagement>> => {
+    const page = await cached(touchpointLists, JSON.stringify(input), undefined, () =>
+      listsService.queryTouchpointsPage(input),
+    );
+    for (const item of page.items) touchpoints.set(item.id, item);
+    return page;
+  };
+
+  /** Reads one Actions list page (cached by request for five minutes) and caches its rows. */
+  const actionsPage = async (input: ActionsPageInput): Promise<ListPage<ActionItem>> => {
+    const page = await cached(actionPages, JSON.stringify(input), undefined, () =>
+      listsService.queryActionsPage(input),
+    );
+    for (const item of page.items) actions.set(item.id, item);
+    return page;
   };
 
   /** Returns a touchpoint from cache or Firestore; `undefined` when it doesn't exist. */
@@ -187,12 +225,16 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
 
     for (const id of people) dropPerson(id);
     dropUnits();
+    counts.deleteWhere((key) => key.startsWith('own:'));
+    touchpointLists.clear();
+    actionPages.clear();
     revision.value += 1;
   };
 
   /** Empties every activity cache. */
   const clear = (): void => {
-    for (const cache of [pages, counts, touchpoints, actions, actionLists]) cache.clear();
+    const caches = [pages, counts, touchpoints, actions, actionLists, touchpointLists, actionPages];
+    for (const cache of caches) cache.clear();
     revision.value += 1;
   };
 
@@ -202,6 +244,9 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     timelineTotal,
     timelineCount,
     overdueActionCount,
+    ownActionCounts,
+    touchpointsPage,
+    actionsPage,
     touchpoint,
     action,
     actionsFor,

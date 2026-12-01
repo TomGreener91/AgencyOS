@@ -142,11 +142,14 @@
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading touchpoints..." />
     <template v-else>
       <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
-        <p class="text-sm font-medium text-slate-600">
-          {{ results.length }} touchpoint{{ results.length === 1 ? '' : 's' }}
+        <p v-if="page.total !== undefined" class="text-sm font-medium text-slate-600">
+          {{ page.total }} touchpoint{{ page.total === 1 ? '' : 's' }}
         </p>
         <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
+      <p v-if="truncated" role="status" class="text-sm text-amber-800">
+        Showing the newest matches only. Narrow the dates or filters to see older ones.
+      </p>
       <AppCard no-padding class="overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-start text-sm">
@@ -166,9 +169,9 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-if="results.length === 0">
+              <tr v-if="page.items.length === 0">
                 <td colspan="7" class="p-8 text-center text-sm text-slate-600">
-                  No touchpoints found.
+                  {{ loading ? 'Loading touchpoints...' : 'No touchpoints found.' }}
                 </td>
               </tr>
               <tr
@@ -207,10 +210,7 @@
                   </button>
                   <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
                   <div class="mt-2" @click.stop>
-                    <TouchpointActions
-                      :actions="actionsByTouchpoint.get(eng.id) ?? []"
-                      :can-complete="canLog"
-                    />
+                    <TouchpointActions :actions="actionsOf(eng.id)" :can-complete="canLog" />
                   </div>
                 </td>
                 <td class="px-6 py-4 align-top text-xs text-slate-700">
@@ -269,7 +269,13 @@
           </table>
         </div>
       </AppCard>
-      <AppPagination :page="page" noun="touchpoints" :anchor-id="listId" @change="setPage" />
+      <AppPagination
+        :cursor="page"
+        noun="touchpoints"
+        :anchor-id="listId"
+        @prev="prev"
+        @next="next"
+      />
     </template>
   </AppPageLayout>
 </template>
@@ -300,6 +306,7 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { useTouchpointList } from '@/composables/useTouchpointList';
   import { useAuthStore } from '@/stores/auth.store';
   import { useConfigListsStore } from '@/stores/configLists.store';
@@ -310,15 +317,15 @@
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { orgIndex, stakeholderLookup, stakeholders, projects, actionsByTouchpoint } =
-    storeToRefs(crmStore);
+  const { orgIndex, stakeholderLookup, stakeholders, projects } = storeToRefs(crmStore);
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
   const { staffName } = useStakeholderLabels();
-  const { filters, setFilter, clearAll, results, page, setPage, chips, removeChip } =
+  const { filters, setFilter, clearAll, page, truncated, loading, next, prev, chips, removeChip } =
     useTouchpointList();
+  const { actionsOf } = useTouchpointActions(computed(() => page.value.items.map((e) => e.id)));
   const listId = `${id}-list`;
   const panelOpen = ref(false);
 
