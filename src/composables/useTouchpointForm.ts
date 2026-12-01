@@ -47,14 +47,17 @@ export const useTouchpointForm = () => {
   const loading = ref(false);
 
   /** Loads the edited touchpoint and its actions into the draft; closes the modal when it's gone. */
+  let request = 0;
+
   const loadExisting = async (touchpointId: string): Promise<boolean> => {
+    const ticket = (request += 1);
     loading.value = true;
     try {
       const [existing, existingActions] = await Promise.all([
         activity.touchpoint(touchpointId),
         activity.actionsFor([touchpointId]),
       ]);
-      if (editingId.value !== touchpointId) return false;
+      if (ticket !== request || editingId.value !== touchpointId) return false;
       if (!existing) {
         useToastStore().error('That touchpoint no longer exists.');
         log.close();
@@ -64,16 +67,19 @@ export const useTouchpointForm = () => {
       draft.value = draftFromEngagement(existing, existingActions);
       return true;
     } catch (err: unknown) {
+      if (ticket !== request) return false;
       logger.error('[crm] touchpoint load failed', err);
       useToastStore().error('Unable to load the touchpoint.');
       log.close();
       return false;
     } finally {
-      loading.value = false;
+      if (ticket === request) loading.value = false;
     }
   };
 
   watch(isOpen, async (open) => {
+    request += 1;
+    loading.value = false;
     if (!open) return;
     void crmStore.ensureLoaded();
     errors.value = [];
@@ -183,7 +189,7 @@ export const useTouchpointForm = () => {
       ...(missing.length ? [`Fill in: ${missing.join(', ')}.`] : []),
     ];
     if (errors.value.length) return false;
-    if (loading.value) return false;
+    if (loading.value || (isEditing.value && !prev.value)) return false;
     const engagement = draftToEngagement(draft.value, {
       id: createEntityId('eng'),
       createdBy: staffId.value,

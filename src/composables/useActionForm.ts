@@ -41,21 +41,29 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
   const editing = shallowRef<ActionItem>();
   const { record: touchpoint } = useActivityTouchpoint(computed(() => editing.value?.touchpointId));
 
+  let request = 0;
+
   const loadEditing = async (id: string): Promise<void> => {
+    const ticket = (request += 1);
     loading.value = true;
     try {
-      editing.value = await activity.action(id);
-      if (editing.value) draft.value = draftFromAction(editing.value);
+      const found = await activity.action(id);
+      if (ticket !== request) return;
+      editing.value = found;
+      if (found) draft.value = draftFromAction(found);
       else errors.value = [MISSING_ACTION];
     } catch (err: unknown) {
+      if (ticket !== request) return;
       logger.error('[crm] action load failed', err);
       errors.value = ['Unable to load the action.'];
     } finally {
-      loading.value = false;
+      if (ticket === request) loading.value = false;
     }
   };
 
   watch(isOpen, (open) => {
+    request += 1;
+    loading.value = false;
     if (!open) return;
     errors.value = [];
     editing.value = undefined;
