@@ -14,7 +14,7 @@ It is written for the project's lead developer and for coding agents. Paths are 
 - Config lists and custom fields (tags, touchpoint types, level names and so on) are loaded whole by a second store, `configLists.store.ts`.
 - The `functions/` package (the `crm` Functions codebase) is built and wired to the emulators. It exports nine Firestore triggers and one callable. Eight triggers call the server [recompute helpers](#recompute-helpers), which keep the derived fields and digests in step with the source records, and they queue `crmJobs` documents for bulk restamps. The ninth, `onCrmJobWritten`, runs those jobs in chunks. The admin-only `backfillDerived` callable queues a full rebuild. See [Cloud Functions](#6-cloud-functions) and [Jobs](#jobs).
 - `firestore.indexes.json` defines composite indexes and field overrides. The triggers' recompute queries use them. No browser read does. See [Indexes](#7-indexes).
-- There is no cache outside the browser's memory.
+- The Firestore client keeps a persistent IndexedDB cache, unlimited in size, shared across tabs and deleted on sign-out. A Firestore adapter for delta-syncing `clients`, `stakeholders` and `projects` exists, but nothing uses it yet. See [Caching](#8-caching).
 - The derived fields (the person activity dates, the unit's `lastTouchpointAt`, `influenced`, `approvedRevenue`, the scope fields, `hasOpenActions`, `touchpointSubject`) and the digests are owned by the triggers. The client never writes them. The browser still computes `lastTouchpointAt` and `nextStepDueAt` itself and patches only its in-memory copy. See [Field ownership](#3-field-ownership).
 
 ---
@@ -398,7 +398,40 @@ The composite indexes serve the queries of the server [recompute helpers](#recom
 
 ## 8. Caching
 
-Memory only. The Firestore client in [`lib/firebase.ts`](../src/lib/firebase.ts) is created with `getFirestore`, with no persistence setup, so there is no IndexedDB cache. The only cache is the Pinia stores: `crm.store` (reloaded after 60 seconds or on `invalidate()`) and `configLists.store` (loaded once per session until `refresh()`). A page reload fetches everything again.
+**Pinia stores.** `crm.store` (reloaded after 60 seconds or on `invalidate()`) and `configLists.store` (loaded once per session until `refresh()`) hold their data in memory. A page reload fetches it again from Firestore.
+
+**Firestore's persistent cache.** [`lib/firebase.ts`](../src/lib/firebase.ts) creates `db` with `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }) }, databaseId)`.
+
+- The cache is IndexedDB. `CACHE_SIZE_UNLIMITED` turns off the SDK's garbage collection, so cached documents are never evicted.
+- `persistentMultipleTabManager()` shares one cache between all open tabs.
+- Every Firestore read and listener in the app fills it, not just the CRM's. A plain `getDocs` or `getDoc` still asks the server first, and is answered from the cache only when the server can't be reached.
+- Under the emulators the database id is omitted, so `db` uses `(default)`. Otherwise it is `firestoreDatabaseId` from `firebase-applet-config.json`.
+- `initializeFirestore` can run only once per app and database. A `globalThis` flag (`__agencyosFirestoreInitialized`) makes a hot-reloaded module call `getFirestore` instead. `connectFirestoreEmulator` stays behind the existing `__agencyosEmulatorsConnected` flag.
+- Where IndexedDB can't be opened (some private browsing modes), the SDK logs a warning and falls back to a memory cache.
+
+**Cleared on sign-out.** `logout()` in [`auth.store.ts`](../src/stores/auth.store.ts) awaits `logOut()`, then `clearLocalCache()` from `lib/firebase.ts`, which calls `terminate(db)` and then `clearIndexedDbPersistence(db)`. A failed clear is logged with `logger.error`, and the sign-out still completes. It then resets the session state and calls `window.location.reload()`, because a terminated `db` can't be used again.
+
+- Only `logout()` clears the cache. The auth listener's own sign-outs (no email, no staff record, an archived account) call `logOut()` directly and leave it in place.
+- Deleting the database terminates the Firestore client in any other open tab. That tab's Firestore calls fail until it is reloaded.
+
+**Reference sync adapter.** [`services/referenceSync.service.ts`](../src/services/referenceSync.service.ts) implements the `ReferenceSource` contract that `startReferenceSync` in [`utils/referenceSync.ts`](../src/utils/referenceSync.ts) runs over. `referenceSource(name)` takes `clients`, `stakeholders` or `projects` (`ReferenceCollection`).
+
+| Method                   | Firestore call                                                                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readCached()`           | `getDocsFromCache(collection(db, name))`. Any error returns `[]`.                                                                                    |
+| `readAll()`              | `getDocsFromServer(collection(db, name))`, so a re-read is the server's copy, never the cache. It rejects when offline.                              |
+| `countOnServer()`        | `getCountFromServer(collection(db, name))`, an aggregation query. It returns `data().count`.                                                         |
+| `listenChanged(sinceMs)` | `onSnapshot(query(collection(db, name), orderBy('syncAt'), startAfter(Timestamp.fromMillis(sinceMs))), { includeMetadataChanges: true }, …)`, below. |
+
+- **Why `startAfter`, not `where('syncAt', '>', …)`.** A local write's pending `serverTimestamp()` fails a typed `>` filter locally, so the record would leave the result set and come back when the server stamp arrives. Ordered by `syncAt`, a pending server timestamp sorts after every timestamp, so the record stays.
+- **Callbacks.** Each callback passes `snap.metadata.fromCache` and `snap.docChanges()`: `added` and `modified` as changed records, `removed` as removed ids. A `removed` change whose `change.doc.metadata.hasPendingWrites` is true is ignored, as a safety net for local writes. `includeMetadataChanges` makes callbacks with no changes arrive too. They are forwarded, because the orchestrator waits for the first `fromCache: false` callback before its count check.
+- **What the delta query can't see.** A document with no `syncAt`, or a `syncAt` that isn't a timestamp, never matches. The orchestrator's count check finds the difference and re-reads in full.
+- The single-field `syncAt` index, which Firestore creates automatically, serves the query. No composite index is needed.
+- Every record gets `id` from the document id, and `syncAt` mapped to epoch milliseconds with `syncAtMillis`. `syncAt` is kept only when it maps to a number, as the provider's reference readers do.
+
+`getReferenceRecord(name, id)` reads one record with `getDoc(doc(db, name, id))`, mapped the same way. It returns `undefined` when the document doesn't exist.
+
+Nothing calls `referenceSource` or `getReferenceRecord` yet. `crm.store` still reads every collection whole, as [How the CRM reads](#4-how-the-crm-reads) describes.
 
 ---
 

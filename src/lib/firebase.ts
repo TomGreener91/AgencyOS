@@ -10,7 +10,17 @@ import {
   type Auth,
   type UserCredential,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import {
+  CACHE_SIZE_UNLIMITED,
+  clearIndexedDbPersistence,
+  connectFirestoreEmulator,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  terminate,
+  type Firestore,
+} from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -41,22 +51,53 @@ const connectAuth = (instance: Auth): Auth => {
 };
 
 const app = getApps().length ? getApp() : initializeApp(appConfig);
+
+const runtimeFlags = globalThis as {
+  __agencyosEmulatorsConnected?: boolean;
+  __agencyosFirestoreInitialized?: boolean;
+};
+
+const firestoreDatabaseId = usingEmulators ? undefined : firebaseConfig.firestoreDatabaseId;
+
+const openFirestore = (): Firestore => {
+  if (runtimeFlags.__agencyosFirestoreInitialized) {
+    return firestoreDatabaseId === undefined
+      ? getFirestore(app)
+      : getFirestore(app, firestoreDatabaseId);
+  }
+  const settings = {
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+      cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+    }),
+  };
+  const instance =
+    firestoreDatabaseId === undefined
+      ? initializeFirestore(app, settings)
+      : initializeFirestore(app, settings, firestoreDatabaseId);
+  runtimeFlags.__agencyosFirestoreInitialized = true;
+  return instance;
+};
+
 export const auth = connectAuth(getAuth(app));
-export const db = usingEmulators
-  ? getFirestore(app)
-  : getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = openFirestore();
 export const storage = getStorage(app);
 /** Functions client in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
 export const functions = getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'us-central1');
 export const googleProvider = new GoogleAuthProvider();
 
-const connected = globalThis as { __agencyosEmulatorsConnected?: boolean };
-if (usingEmulators && !connected.__agencyosEmulatorsConnected) {
+if (usingEmulators && !runtimeFlags.__agencyosEmulatorsConnected) {
   connectFirestoreEmulator(db, emulators.firestore.host, emulators.firestore.port);
   connectStorageEmulator(storage, emulators.storage.host, emulators.storage.port);
   connectFunctionsEmulator(functions, emulators.functions.host, emulators.functions.port);
-  connected.__agencyosEmulatorsConnected = true;
+  runtimeFlags.__agencyosEmulatorsConnected = true;
 }
+
+/** Shuts Firestore down and deletes its IndexedDB cache, so a signed-out browser keeps no CRM data. */
+export const clearLocalCache = async (): Promise<void> => {
+  await terminate(db);
+  await clearIndexedDbPersistence(db);
+};
 
 /**
  * Returns a secondary Firebase Auth instance so admins can provision accounts without signing out.

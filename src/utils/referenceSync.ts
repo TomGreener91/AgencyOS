@@ -59,6 +59,8 @@ export type ReferenceSource<T> = {
    * - `removedIds`: the ids of documents that left the result set, which is usually a delete
    * - `fromCache`: true while the batch comes from the local cache. The source must raise a
    *   `fromCache: false` callback once the server has answered, even when nothing changed.
+   *   With Firestore, listen with `{ includeMetadataChanges: true }`; otherwise `settled` never
+   *   resolves and the count check never runs.
    */
   listenChanged(
     sinceMs: number,

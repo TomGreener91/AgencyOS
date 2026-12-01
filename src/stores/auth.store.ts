@@ -1,7 +1,7 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { auth, logOut } from '@/lib/firebase';
+import { auth, clearLocalCache, logOut } from '@/lib/firebase';
 import { dataService } from '@/services/data.service';
 import { seedEmptyEmulator } from '@/services/devSeed.service';
 import type { PageAccess, Permission, PermissionAction, PermissionId, Staff } from '@/types';
@@ -228,12 +228,18 @@ export const useAuthStore = defineStore('auth', () => {
   };
 
   /**
-   * Signs out the active user and clears local session state.
+   * Signs out, deletes the local Firestore cache, then reloads, because the terminated client cannot be reused.
    */
   const logout = async (): Promise<void> => {
     await logOut();
+    try {
+      await clearLocalCache();
+    } catch (err: unknown) {
+      logger.error('Failed to clear the local Firestore cache on sign-out:', err);
+    }
     currentUser.value = null;
     authError.value = null;
+    window.location.reload();
   };
 
   /**
