@@ -3,7 +3,9 @@ import {
   FieldValue,
   type DocumentData,
   type DocumentReference,
+  type DocumentSnapshot,
 } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 import type { ActionItem, Engagement, LevelHistoryEntry, Project, Quote } from '@/types';
 import {
   actionDigestRow,
@@ -244,14 +246,22 @@ const DIGEST_SOURCES: Record<DigestKind, DigestSource> = {
   },
 };
 
+/** Gives the day a source record's digest row belongs on, or none when it has no date. */
+export function digestDayOf(kind: DigestKind, snap: DocumentSnapshot): string | undefined {
+  // dayKeyOf needs a date, so a source without one gets no row anywhere.
+  const date = stringField(snap, DIGEST_SOURCES[kind].dateField);
+  return date ? dayKeyOf(date) : undefined;
+}
+
+/** Writes one record's digest row; the job runner takes one so a test can make it fail. */
+export type DigestWriter = (kind: DigestKind, id: string, move: DigestMove) => Promise<void>;
+
 /** Upserts a record's slim row into its current day's digest and removes it from days it has left. */
 export async function syncDigestRow(kind: DigestKind, id: string, move: DigestMove): Promise<void> {
   const source = DIGEST_SOURCES[kind];
   const snap = await db.collection(source.collection).doc(id).get();
   const data = snap.data();
-  // dayKeyOf needs a date, so a source without one gets no row anywhere.
-  const date = stringField(snap, source.dateField);
-  const day = date ? dayKeyOf(date) : undefined;
+  const day = digestDayOf(kind, snap);
   const digest = (digestDay: string) =>
     db.collection('crmDigests').doc(digestDocId(kind, digestDay));
   const batch = db.batch();
@@ -292,4 +302,27 @@ export async function syncDigestRow(kind: DigestKind, id: string, move: DigestMo
   }
 
   if (writes > 0) await batch.commit();
+}
+
+/**
+ * Syncs a digest row but logs a failure instead of throwing. A day past Firestore's 1 MiB document
+ * limit (about 5,000 rows) fails on every retry, and nothing reads digests until Insights moves to them.
+ */
+export async function syncDigestRowOrLog(
+  kind: DigestKind,
+  id: string,
+  move: DigestMove,
+  opts: { day?: string; write?: DigestWriter } = {},
+): Promise<void> {
+  try {
+    await (opts.write ?? syncDigestRow)(kind, id, move);
+  } catch (error) {
+    logger.error('CRM digest row failed', {
+      kind,
+      day: opts.day ?? move.upsertDay,
+      removeDay: move.removeDay,
+      id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }

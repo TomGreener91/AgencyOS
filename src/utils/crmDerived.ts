@@ -10,6 +10,7 @@ import type {
 import type { ConfigItem, CustomFieldValues } from '@/types/config';
 import { readAttr } from '@/utils/configItems';
 import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
+import { syncAtMillis } from '@/utils/referenceSync';
 
 /** The CRM collections whose documents carry values derived by Cloud Functions. */
 export type CrmCollection = 'engagements' | 'actions' | 'stakeholders' | 'clients' | 'projects';
@@ -344,7 +345,7 @@ export function meetingFlagChanged(before?: ConfigItem, after?: ConfigItem): boo
   return flag(before) !== flag(after);
 }
 
-/** Tells a trigger whether a reference write is a user edit that still needs its sync stamp. */
+/** Tells a trigger whether a reference write is a user edit that left its sync stamp unchanged, missing or malformed. */
 export function needsSyncStamp(
   collection: ReferenceCollection,
   before?: Record<string, unknown>,
@@ -352,5 +353,9 @@ export function needsSyncStamp(
 ): boolean {
   if (!after) return false;
   if (isDerivedOnlyChange(collection, before, after)) return false;
-  return sameValue(before?.[SYNC_FIELD], after[SYNC_FIELD]);
+  // The stamp itself changes syncAt to a timestamp, so the event it fires never stamps again.
+  return (
+    syncAtMillis(after[SYNC_FIELD]) === undefined ||
+    sameValue(before?.[SYNC_FIELD], after[SYNC_FIELD])
+  );
 }

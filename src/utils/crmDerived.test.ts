@@ -446,4 +446,15 @@ describe('change detectors', () => {
       ),
     ).toBe(false);
   });
+  it('needsSyncStamp repairs a write that removes syncAt', () => {
+    const stamp = { toMillis: () => 1_000 };
+    expect(needsSyncStamp('clients', { name: 'A', syncAt: stamp }, { name: 'B' })).toBe(true);
+  });
+  it('needsSyncStamp repairs a write that turns syncAt into a map', () => {
+    const stamp = { toMillis: () => 1_000 };
+    const mangled = { seconds: 1, nanoseconds: 0 };
+    expect(
+      needsSyncStamp('projects', { name: 'A', syncAt: stamp }, { name: 'B', syncAt: mangled }),
+    ).toBe(true);
+  });
 });

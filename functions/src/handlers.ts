@@ -30,7 +30,7 @@ import {
   recomputeTouchpoint,
   recomputeUnits,
   refreshActionSubjects,
-  syncDigestRow,
+  syncDigestRowOrLog,
 } from './recompute';
 import { createIfAbsent, stampSync } from './writes';
 
@@ -79,7 +79,7 @@ export async function handleTouchpointWritten(
   await recomputeUnits(effects.unitIds);
   await recomputeProjectsOfPeople(effects.personIds);
   if (effects.subjectChanged) await refreshActionSubjects(id);
-  await syncDigestRow('touchpoints', id, effects.digest);
+  await syncDigestRowOrLog('touchpoints', id, effects.digest);
 }
 
 /** Recomputes an action's own fields, its people's next step, its touchpoints' open flag and digest. */
@@ -94,7 +94,7 @@ export async function handleActionWritten(
   if (after) await recomputeAction(id);
   await recomputePeople(effects.personIds);
   await Promise.all(effects.touchpointIds.map((touchpointId) => recomputeTouchpoint(touchpointId)));
-  await syncDigestRow('actions', id, effects.digest);
+  await syncDigestRowOrLog('actions', id, effects.digest);
 }
 
 /** Moves a level history entry's row to the digest for its change date. */
@@ -104,7 +104,7 @@ export async function handleLevelHistoryWritten(
   after?: LevelHistoryEntry,
 ): Promise<void> {
   const move = digestMove(optionalDayKeyOf(before?.changedAt), optionalDayKeyOf(after?.changedAt));
-  await syncDigestRow('levelHistory', id, move);
+  await syncDigestRowOrLog('levelHistory', id, move);
 }
 
 /** Stamps a person's missed syncAt and queues a restamp of their records when they change unit. */

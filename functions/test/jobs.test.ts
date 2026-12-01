@@ -1,11 +1,12 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionItem, Engagement, LevelHistoryEntry } from '@/types';
 import { actionDigestRow, levelHistoryDigestRow, touchpointDigestRow } from '@/utils/crmDerived';
 import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
 import { db } from '../src/admin';
 import { handleJobWritten, startBackfill } from '../src/jobs';
+import type { DigestWriter } from '../src/recompute';
 import { clearFirestore } from './setup';
 
 const CHUNK_SIZE = 2;
@@ -24,11 +25,14 @@ const isActive = (job?: CrmJob): job is CrmJob =>
   !!job && (job.state === 'queued' || job.state === 'running');
 
 // No trigger fires in the tests, so this replays each job write as onCrmJobWritten would see it.
-const runJob = async (id: string): Promise<CrmJob | undefined> => {
+const runJob = async (
+  id: string,
+  opts: Parameters<typeof handleJobWritten>[3] = {},
+): Promise<CrmJob | undefined> => {
   let before: CrmJob | undefined;
   let after = await readJob(id);
   for (let run = 0; run < MAX_RUNS && isActive(after); run += 1) {
-    await handleJobWritten(id, before, after, { chunkSize: CHUNK_SIZE });
+    await handleJobWritten(id, before, after, { chunkSize: CHUNK_SIZE, ...opts });
     before = after;
     after = await readJob(id);
   }
@@ -165,6 +169,60 @@ describe('handleJobWritten', () => {
       h1: levelHistoryDigestRow(entry),
     });
     expect((await db.doc('crmDigests/touchpoints_2020-01-01').get()).exists).toBe(false);
+  });
+
+  it('backfill stamps a reference document whose syncAt is a map', async () => {
+    // An old full write can turn the Timestamp into a plain map, which the delta query can't order.
+    await seed({
+      'clients/quiet': { id: 'quiet', name: 'Quiet', syncAt: { seconds: 1, nanoseconds: 0 } },
+    });
+    await queueJob('j1', 'backfill');
+
+    const job = await runJob('j1');
+
+    expect(job).toMatchObject({ state: 'done' });
+    expect((await read('clients/quiet'))?.syncAt).toBeInstanceOf(Timestamp);
+  });
+
+  it('a failing digest write leaves the backfill to finish its later stages', async () => {
+    const created = touchpoint({ id: 'e1', stakeholderIds: ['p1'] });
+    const entry: LevelHistoryEntry = {
+      id: 'h1',
+      subjectType: 'stakeholder',
+      subjectId: 'p1',
+      level: 'relationship',
+      to: 3,
+      changedAt: '2026-11-02T09:00:00Z',
+      changedBy: 'u1',
+    };
+    await seed({
+      'clients/water': { id: 'water', name: 'Water' },
+      'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'water' },
+      'projects/pr1': { id: 'pr1', name: 'Bid', stakeholderIds: ['p1'], involvedAt: '2026-12-01' },
+      'engagements/e1': created,
+      'actions/a1': action({ id: 'a1', touchpointId: 'e1' }),
+      'levelHistory/h1': entry,
+    });
+    await queueJob('j1', 'backfill');
+    const digestWriter = vi.fn<DigestWriter>(() => Promise.reject(new Error('digest over 1 MiB')));
+
+    const job = await runJob('j1', { digestWriter });
+
+    expect(job).toMatchObject({ state: 'done', stage: 7 });
+    expect(job && 'error' in job).toBe(false);
+    expect(digestWriter.mock.calls).toEqual([
+      ['touchpoints', 'e1', {}],
+      ['actions', 'a1', {}],
+      ['levelHistory', 'h1', {}],
+    ]);
+    // The people, unit and project stages still ran.
+    expect(await read('stakeholders/p1')).toMatchObject({
+      lastTouchpointAt: '2026-11-03',
+      nextStepDueAt: '2026-11-20',
+    });
+    expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-11-03');
+    expect(await read('projects/pr1')).toMatchObject({ influenced: true, approvedRevenue: 0 });
+    expect((await db.collection('crmDigests').get()).empty).toBe(true);
   });
 
   it('a late replay of the digest-clearing step keeps the rebuilt digests', async () => {

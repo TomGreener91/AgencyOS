@@ -11,7 +11,12 @@ import {
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Engagement, Staff } from '@/types';
-import { fieldAnswerIds, SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
+import {
+  fieldAnswerIds,
+  SYNC_FIELD,
+  type DigestKind,
+  type ReferenceCollection,
+} from '@/utils/crmDerived';
 import {
   advanceJob,
   JOB_CHUNK_SIZE,
@@ -22,6 +27,7 @@ import {
   type JobStage,
 } from '@/utils/crmJobs';
 import { isAdminStaff } from '@/utils/permissions';
+import { syncAtMillis } from '@/utils/referenceSync';
 import { db } from './admin';
 import {
   recomputeAction,
@@ -29,7 +35,9 @@ import {
   recomputeProjects,
   recomputeTouchpoint,
   recomputeUnits,
-  syncDigestRow,
+  digestDayOf,
+  syncDigestRowOrLog,
+  type DigestWriter,
 } from './recompute';
 import { stampSync, writeIfChanged } from './writes';
 
@@ -88,21 +96,32 @@ const readAll = async (collection: string, ids: readonly string[]): Promise<Docu
   return snaps;
 };
 
+// A missing or malformed stamp (a map from an old full write) is invisible to the delta query.
+const lacksSyncStamp = (snap: DocumentSnapshot): boolean =>
+  syncAtMillis(snap.get(SYNC_FIELD)) === undefined;
+
 // A recompute stamps only when a value changed, so this stamps the reference documents it left bare.
 const stampUnsynced = async (
   collection: ReferenceCollection,
   ids: readonly string[],
 ): Promise<void> => {
   const unsynced = (await readAll(collection, ids)).filter(
-    (snap) => snap.exists && snap.get(SYNC_FIELD) === undefined,
+    (snap) => snap.exists && lacksSyncStamp(snap),
   );
   await forEachLimited(unsynced, PARALLEL_LIMIT, (snap) => stampSync(snap.ref));
 };
 
 const idsWithoutSync = (docs: readonly QueryDocumentSnapshot[]): string[] =>
-  docs.filter((doc) => doc.get(SYNC_FIELD) === undefined).map((doc) => doc.id);
+  docs.filter(lacksSyncStamp).map((doc) => doc.id);
 
-type StageTask = (docs: readonly QueryDocumentSnapshot[], stage: JobStage) => Promise<void>;
+// Writes one chunk document's digest row, logging a failure so the job carries on.
+type DigestSync = (kind: DigestKind, doc: QueryDocumentSnapshot) => Promise<void>;
+
+type StageTask = (
+  docs: readonly QueryDocumentSnapshot[],
+  stage: JobStage,
+  syncDigest: DigestSync,
+) => Promise<void>;
 
 const restampReferences =
   (
@@ -121,7 +140,7 @@ const restampPeople = restampReferences('stakeholders', recomputePeople);
 
 // clearDigests is not here: its deletes commit inside the job's advance transaction instead.
 const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> = {
-  touchpoint: async (docs) => {
+  touchpoint: async (docs, _stage, syncDigest) => {
     const unitIds: string[] = [];
     await forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
       const stored = doc.data() as Partial<Engagement>;
@@ -131,20 +150,20 @@ const STAGE_TASKS: Record<Exclude<JobStage['task'], 'clearDigests'>, StageTask> 
       unitIds.push(...restamped.unitIds);
       // recomputeTouchpoint never writes the answer ids, so the chunk's copy is current for them.
       await writeIfChanged(doc.ref, doc.data(), fieldAnswerIds(stored.fields), { stamp: false });
-      await syncDigestRow('touchpoints', doc.id, {});
+      await syncDigest('touchpoints', doc);
     });
     await recomputeLimited(unitIds, recomputeUnits);
   },
-  action: (docs) =>
+  action: (docs, _stage, syncDigest) =>
     forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
       await recomputeAction(doc.id);
-      await syncDigestRow('actions', doc.id, {});
+      await syncDigest('actions', doc);
     }),
   openActions: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeTouchpoint(doc.id)),
-  levelHistory: (docs) =>
-    forEachLimited(docs, PARALLEL_LIMIT, (doc) => syncDigestRow('levelHistory', doc.id, {})),
-  person: async (docs, stage) => {
-    if (stage.collection === 'stakeholders') return restampPeople(docs, stage);
+  levelHistory: (docs, _stage, syncDigest) =>
+    forEachLimited(docs, PARALLEL_LIMIT, (doc) => syncDigest('levelHistory', doc)),
+  person: async (docs, stage, syncDigest) => {
+    if (stage.collection === 'stakeholders') return restampPeople(docs, stage, syncDigest);
     // Over touchpoints (a meetingType job), the people are the ones those touchpoints list.
     const personIds = docs.flatMap(
       (doc) => (doc.data() as Partial<Engagement>).stakeholderIds?.filter((id) => !!id) ?? [],
@@ -222,10 +241,12 @@ export async function handleJobWritten(
   id: string,
   before?: CrmJob,
   after?: CrmJob,
-  opts: { chunkSize?: number } = {},
+  opts: { chunkSize?: number; digestWriter?: DigestWriter } = {},
 ): Promise<void> {
   if (!after || !shouldRunJob(before, after)) return;
   const chunkSize = opts.chunkSize ?? JOB_CHUNK_SIZE;
+  const syncDigest: DigestSync = (kind, doc) =>
+    syncDigestRowOrLog(kind, doc.id, {}, { day: digestDayOf(kind, doc), write: opts.digestWriter });
   const ref = jobs().doc(id);
   try {
     // Skips most stale work up front. updateAtStep still guards the writes that follow.
@@ -241,7 +262,7 @@ export async function handleJobWritten(
       });
       return;
     }
-    await STAGE_TASKS[stage.task](chunk.docs, stage);
+    await STAGE_TASKS[stage.task](chunk.docs, stage, syncDigest);
     await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
