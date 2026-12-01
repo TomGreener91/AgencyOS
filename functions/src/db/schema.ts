@@ -29,6 +29,10 @@ export const staff = pgTable('staff', {
   email: text().notNull().unique(),
   authUid: text().unique(),
   jobTitle: text(),
+  /** ISO weekdays they work (1 = Monday). Empty means Monday to Friday. */
+  workingDays: integer().array().notNull().default([]),
+  startDate: date({ mode: 'string' }),
+  endDate: date({ mode: 'string' }),
   archived: boolean().notNull().default(false),
 });
 
