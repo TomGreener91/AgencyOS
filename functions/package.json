@@ -11,7 +11,11 @@
     "build:watch": "node build.mjs --watch",
     "gcp-build": "",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "test:db": "vitest run --config vitest.db.config.ts",
+    "db:seed": "node scripts/run-ts.mjs src/db/seedCli.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
