@@ -343,6 +343,73 @@ describe('startReferenceSync', () => {
     await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: true });
     expect(sink.docs()).toEqual(server);
   });
+
+  it('keeps a newer listener version that arrives during a full re-read', async () => {
+    const reread = deferred<Doc[]>();
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('b', 2)],
+      serverCount: 1,
+    });
+    source.readAll.mockReturnValueOnce(reread.promise);
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, vi.fn());
+
+    await sync.ready;
+    listener().onChange([], []);
+    await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
+    listener().onChange([doc('a', 5, 'newer')], []);
+    expect(sink.docs()).toEqual([doc('a', 1), doc('b', 2)]);
+
+    reread.resolve([doc('a', 1)]);
+    await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: true });
+    expect(sink.docs()).toEqual([doc('a', 5, 'newer')]);
+  });
+
+  it('replays buffered changes in order after the re-read, then merges directly again', async () => {
+    const reread = deferred<Doc[]>();
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('b', 2), doc('gone', 3)],
+      serverCount: 2,
+    });
+    source.readAll.mockReturnValueOnce(reread.promise);
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, vi.fn());
+
+    await sync.ready;
+    listener().onChange([], []);
+    await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
+    listener().onChange([doc('c', 4)], []);
+    listener().onChange([doc('c', 5, 'renamed')], ['a']);
+
+    reread.resolve([doc('a', 1), doc('b', 2)]);
+    await sync.settled;
+    expect(sink.docs()).toEqual([doc('b', 2), doc('c', 5, 'renamed')]);
+
+    listener().onChange([doc('d', 6)], []);
+    expect(sink.docs()).toEqual([doc('b', 2), doc('c', 5, 'renamed'), doc('d', 6)]);
+  });
+
+  it('replays buffered changes when the re-read fails', async () => {
+    const reread = deferred<Doc[]>();
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('b', 2)],
+      serverCount: 1,
+    });
+    source.readAll.mockReturnValueOnce(reread.promise);
+    const onError = vi.fn();
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, onError);
+
+    await sync.ready;
+    listener().onChange([], []);
+    await vi.waitFor(() => expect(source.readAll).toHaveBeenCalledOnce());
+    listener().onChange([doc('a', 5, 'newer')], ['b']);
+
+    reread.reject(new Error('offline'));
+    await expect(sync.settled).resolves.toEqual({ cached: 2, changed: 0, resynced: false });
+    expect(onError).toHaveBeenCalledOnce();
+    expect(sink.docs()).toEqual([doc('a', 5, 'newer')]);
+  });
 });
 
 describe('deltaCursor', () => {

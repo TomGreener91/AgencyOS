@@ -88,6 +88,7 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
   let firstChangeSeen = false;
   let cached = 0;
   let changed = 0;
+  let inFlightChanges: { changed: T[]; removedIds: string[] }[] | undefined;
 
   let resolveReady!: () => void;
   let resolveSettled!: (summary: ReferenceSyncSummary) => void;
@@ -112,20 +113,33 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
     }
   };
 
+  const mergeOrBuffer = (docs: T[], removedIds: string[]) => {
+    if (inFlightChanges) inFlightChanges.push({ changed: docs, removedIds });
+    else sink.merge(docs, removedIds);
+  };
+
+  const replaceFromServer = async (): Promise<T[] | undefined> => {
+    const buffered: { changed: T[]; removedIds: string[] }[] = [];
+    inFlightChanges = buffered;
+    const all = await readAllReported();
+    inFlightChanges = undefined;
+    if (stopped) return undefined;
+    if (all) sink.replace(all);
+    for (const batch of buffered) sink.merge(batch.changed, batch.removedIds);
+    return all;
+  };
+
   const catchUp = async (docs: T[], removedIds: string[]): Promise<boolean> => {
     sink.merge(docs, removedIds);
     const serverCount = await source.countOnServer();
     if (stopped || serverCount === sink.count()) return false;
-    const all = await readAllReported();
-    if (stopped || !all) return false;
-    sink.replace(all);
-    return true;
+    return (await replaceFromServer()) !== undefined;
   };
 
   const onChange = (docs: T[], removedIds: string[]) => {
     if (stopped) return;
     if (firstChangeSeen) {
-      sink.merge(docs, removedIds);
+      mergeOrBuffer(docs, removedIds);
       return;
     }
     firstChangeSeen = true;
@@ -150,9 +164,10 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
     }
     if (stopped) return;
     cached = cachedDocs.length;
-    const docs = cachedDocs.length > 0 ? cachedDocs : await readAllReported();
+    let docs: T[] | undefined = cachedDocs;
+    if (cachedDocs.length > 0) sink.replace(cachedDocs);
+    else docs = await replaceFromServer();
     if (stopped) return;
-    if (docs) sink.replace(docs);
     resolveReady();
     const unlisten = source.listenChanged(deltaCursor(docs ?? []) ?? 0, onChange, onListenError);
     if (stopped) unlisten();
