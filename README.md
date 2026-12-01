@@ -48,11 +48,26 @@ The CRM's derived values (activity dates, scope fields, `influenced`, `approvedR
 
 - Install the dependencies once: `npm --prefix functions install`.
 - `npm run test:functions` runs the Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
-- Create `functions/.env.<projectId>` (git-ignored; template in `functions/.env.example`) with `CRM_DATABASE_ID` and `FUNCTIONS_REGION`. Set `FUNCTIONS_REGION` to the database's region.
+- Create `functions/.env.<projectId>` (git-ignored; template in `functions/.env.example`) with `CRM_DATABASE_ID` and `FUNCTIONS_REGION`:
+  - `CRM_DATABASE_ID` must equal `firestoreDatabaseId` in `firebase-applet-config.json`. If it's left at `(default)`, the triggers never fire, and Rebuild fails with "Only admins…" because its staff lookup reads an empty database.
+  - `FUNCTIONS_REGION` must be the database's location. For a multi-region database, use `us-central1` for `nam5` and `europe-west1` for `eur3`.
 - Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region.
-- Deploy with `firebase deploy --only functions,firestore:indexes`. It may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
-- After the first deploy, run **Admin › Maintenance › Rebuild** once, so records written before the Functions existed get their derived fields.
-- Then check the Functions logs for missing-index errors from that run.
+
+**Deploying, in this order:**
+
+1. **Check busy days.** Before the first Rebuild, check the busiest day's row count per digest kind: touchpoints by date, actions by due date, level history by change date. A day's digest holds roughly 5,000 rows before it reaches Firestore's 1 MiB document limit. A day over that is logged as `CRM digest row failed` and gets no digest, and Rebuild carries on.
+2. **Deploy Functions and indexes** with `firebase deploy --only functions,firestore:indexes`. It may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
+3. **Wait for the indexes.** Wait until every index shows as Enabled in the Firebase console. While indexes build, the recomputes fail with `FAILED_PRECONDITION`. Triggers retry, but jobs don't, so a Rebuild started early ends `failed`. Re-run it once the indexes are ready.
+4. **Deploy the web app,** and ask users to reload. Tabs on the old build keep writing, and an old full project update turns `syncAt` into a map. The triggers and Rebuild repair that, but only a reload stops it.
+5. **Run Admin › Maintenance › Rebuild straight away,** so records written before the Functions existed get their derived fields. It's a one-off cost: Rebuild stamps `syncAt` on nearly every organisation unit, person and project, so each open tab re-downloads all three collections once. The new build also reads each collection in full once per browser, because caches filled before it have no completeness marker. Run it when few people are online.
+6. **Smoke check.** Edit a person and confirm their `syncAt` moves in the Firestore console. Then log a touchpoint for them and confirm `lastTouchpointAt` appears on the stored person a few seconds later. Only the triggers write it, so this shows they fire on the right database.
+7. Check the Functions logs for missing-index errors from the Rebuild.
+
+**Until Rebuild finishes:**
+
+- Influenced flags, revenue and the first-meeting median are blank. Revenue fills in last.
+- `nextStepDueAt` can be wrong, because older actions have no `open` flag until Rebuild's action stage runs.
+- A Rebuild killed by the 540-second Function timeout stays `running` for ever. Start a new one.
 
 ## CRM
 

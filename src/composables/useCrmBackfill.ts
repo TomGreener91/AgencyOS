@@ -8,7 +8,7 @@ const isPermissionDenied = (err: unknown): boolean =>
   typeof err === 'object' &&
   err !== null &&
   'code' in err &&
-  String((err).code).endsWith('permission-denied');
+  String(err.code).endsWith('permission-denied');
 
 /** Starts a CRM rebuild and exposes the live job state, surfacing failures as toasts. */
 export const useCrmBackfill = (): {
