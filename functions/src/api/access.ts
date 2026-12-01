@@ -2,6 +2,7 @@
 // Firebase sign-in token, finds the caller's staff record in Postgres and applies the same
 // canAccess rule the browser's router uses.
 import { getAuth } from 'firebase-admin/auth';
+import { logger } from 'firebase-functions';
 import { eq, or, sql } from 'drizzle-orm';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { canAccess } from '@/utils/permissions';
@@ -41,6 +42,7 @@ export async function authorise(
     ({ uid, email } = await getAuth().verifyIdToken(bearerToken(authorization)));
   } catch (error) {
     if (error instanceof ApiError) throw error;
+    logger.warn('[api] sign-in token rejected', { error: String(error) });
     throw new ApiError(401, 'Your sign-in has expired. Sign in again.');
   }
 

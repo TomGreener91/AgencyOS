@@ -10,23 +10,31 @@ export class ApiRequestError extends Error {
   }
 }
 
+const UNAUTHORISED = 401;
+
 /**
  * Reads from the Postgres-backed API as the signed-in user; throws ApiRequestError with a message to show.
+ * A refused sign-in is retried once with a freshly issued token, in case the cached one went stale.
  */
 export async function apiGet<T>(
   path: string,
   query: Record<string, string | number | undefined> = {},
 ): Promise<T> {
   const user = auth.currentUser;
-  if (!user) throw new ApiRequestError(401, 'Sign in to use AgencyOS.');
+  if (!user) throw new ApiRequestError(UNAUTHORISED, 'Sign in to use AgencyOS.');
   const params = new URLSearchParams(
     Object.entries(query).flatMap(([key, value]) =>
       value === undefined ? [] : [[key, String(value)]],
     ),
   );
-  const response = await fetch(`${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`, {
-    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
-  });
+  const url = `${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`;
+  const send = async (freshToken: boolean) =>
+    fetch(url, {
+      headers: { Authorization: `Bearer ${await user.getIdToken(freshToken)}` },
+    });
+
+  let response = await send(false);
+  if (response.status === UNAUTHORISED) response = await send(true);
   const body: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = (body as { error?: unknown }).error;

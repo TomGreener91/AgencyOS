@@ -1,0 +1,58 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError, apiGet } from '@/services/api.service';
+
+const { getIdToken } = vi.hoisted(() => ({
+  getIdToken: vi.fn<(fresh?: boolean) => Promise<string>>(),
+}));
+
+vi.mock('@/lib/firebase', () => ({
+  apiBaseUrl: 'http://api.test',
+  auth: { currentUser: { getIdToken } },
+}));
+
+const reply = (status: number, body: unknown) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  getIdToken.mockReset();
+});
+
+describe('apiGet', () => {
+  it('sends the sign-in token and the query, and returns the body', async () => {
+    getIdToken.mockResolvedValue('token-1');
+    const fetchMock = vi.fn(() => reply(200, { people: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiGet('/crm/people', { limit: 5, skip: undefined })).resolves.toEqual({
+      people: [],
+    });
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/crm/people?limit=5', {
+      headers: { Authorization: 'Bearer token-1' },
+    });
+  });
+
+  it('retries once with a fresh token when the sign-in is refused', async () => {
+    getIdToken.mockImplementation((fresh) => Promise.resolve(fresh ? 'fresh' : 'stale'));
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => reply(401, { error: 'expired' }))
+      .mockImplementationOnce(() => reply(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiGet('/crm/people')).resolves.toEqual({ ok: true });
+    expect(getIdToken).toHaveBeenLastCalledWith(true);
+  });
+
+  it('throws the message the API wrote', async () => {
+    getIdToken.mockResolvedValue('token');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => reply(403, { error: 'You do not have access to this page.' })),
+    );
+
+    await expect(apiGet('/crm/people')).rejects.toEqual(
+      new ApiRequestError(403, 'You do not have access to this page.'),
+    );
+  });
+});

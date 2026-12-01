@@ -11,8 +11,9 @@ const options = {
   platform: 'node',
   target: 'node24',
   format: 'esm',
-  // pg-native is pg's optional C binding, which the API doesn't use.
-  external: ['firebase-admin', 'firebase-functions', 'pg-native'],
+  // pg is CommonJS that requires Node built-ins, which an ESM bundle can't, so it loads from node_modules
+  // like the Firebase SDKs (the deploy installs package.json's dependencies).
+  external: ['firebase-admin', 'firebase-functions', 'pg'],
   tsconfig: 'tsconfig.json',
   logLevel: 'info',
 };
