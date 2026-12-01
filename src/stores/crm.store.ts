@@ -6,6 +6,7 @@ import { dataService } from '@/services/data.service';
 import { referenceSource } from '@/services/referenceSync.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
+import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
 import type {
   ActionItem,
@@ -81,8 +82,7 @@ export const useCrmStore = defineStore('crm', () => {
     const staffId = useAuthStore().currentUser?.id;
     if (!staffId) return null;
     return {
-      engagements: engagements.value,
-      actions: actions.value,
+      activity: useCrmActivityStore(),
       stakeholders: stakeholderLookup.value,
       currentStaffId: staffId,
       now: () => new Date(),
@@ -120,8 +120,8 @@ export const useCrmStore = defineStore('crm', () => {
       actions.value.filter((a) => !deletedActions.has(a.id)),
       set.actions,
     );
-    stakeholders.value = upsert(stakeholders.value, set.stakeholders);
     levelHistory.value = [...levelHistory.value, ...set.levelHistory];
+    useCrmActivityStore().noteWriteSet(set);
   };
 
   /** Logs any stored derived field that disagrees with a recompute from the loaded arrays (emulator only). */
@@ -354,7 +354,12 @@ export const useCrmStore = defineStore('crm', () => {
    * Marks an action done, or reopens it.
    */
   const setActionDone = async (id: string, done: boolean): Promise<CrmActionResult> => {
-    const action = actionLookup.value.get(id);
+    let action: ActionItem | undefined;
+    try {
+      action = await useCrmActivityStore().action(id);
+    } catch (err: unknown) {
+      return fail('Unable to update the action.', err);
+    }
     if (!action) return { ok: false, error: 'That action no longer exists.' };
     const { completedAt: _completedAt, ...open } = action;
     return saveAction(done ? { ...open, completedAt: new Date().toISOString() } : open);

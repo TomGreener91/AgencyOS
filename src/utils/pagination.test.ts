@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageNumbers, paginate } from '@/utils/pagination';
+import { cursorRangeLabel, pageNumbers, paginate, type CursorPage } from '@/utils/pagination';
 
 const items = Array.from({ length: 53 }, (_, i) => i + 1);
 
@@ -35,4 +35,22 @@ describe('pageNumbers', () => {
     expect(pageNumbers(10, 20)).toEqual([1, 'gap', 9, 10, 11, 'gap', 20]));
   it('shows a single missing page instead of a gap', () =>
     expect(pageNumbers(4, 20)).toEqual([1, 2, 3, 4, 5, 'gap', 20]));
+});
+
+describe('cursorRangeLabel', () => {
+  const page = (extra: Partial<CursorPage<number>> = {}): CursorPage<number> => ({
+    items: [1, 2],
+    from: 26,
+    to: 50,
+    hasPrev: true,
+    hasNext: true,
+    ...extra,
+  });
+  it('includes the total and noun when known', () =>
+    expect(cursorRangeLabel(page({ total: 312 }), 'touchpoints')).toBe(
+      'Showing 26–50 of 312 touchpoints',
+    ));
+  it('shows only the range without a total', () =>
+    expect(cursorRangeLabel(page(), 'touchpoints')).toBe('Showing 26–50'));
+  it('is empty for an empty page', () => expect(cursorRangeLabel(page({ items: [] }))).toBe(''));
 });

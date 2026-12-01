@@ -1,5 +1,6 @@
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
+import { useActivityTouchpoint } from '@/composables/useActivityRecord';
 import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
@@ -17,14 +18,12 @@ export const useTouchpointView = () => {
   const configLists = useConfigListsStore();
   const log = useTouchpointLogStore();
   const { viewingId } = storeToRefs(log);
-  const { engagementLookup, stakeholderLookup, projectLookup, orgIndex } = storeToRefs(crmStore);
+  const { stakeholderLookup, projectLookup, orgIndex } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const update = ref('');
   const saving = ref(false);
 
-  const engagement = computed(() =>
-    viewingId.value ? engagementLookup.value.get(viewingId.value) : undefined,
-  );
+  const { record: engagement, loading } = useActivityTouchpoint(viewingId);
   const type = computed(() =>
     engagement.value?.typeId
       ? configLists.lookup('touchpointTypes').get(engagement.value.typeId)
@@ -74,6 +73,7 @@ export const useTouchpointView = () => {
 
   return {
     engagement,
+    loading,
     type,
     unitPath,
     people,

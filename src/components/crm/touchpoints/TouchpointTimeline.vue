@@ -1,10 +1,18 @@
 <template>
   <div>
-    <div v-if="engagements.length === 0" class="py-6 text-center text-sm text-slate-600">
-      {{ emptyText }}
+    <div v-if="error" class="py-6 text-center text-sm text-slate-600" role="alert">
+      {{ error }}
     </div>
 
-    <div v-else class="space-y-6">
+    <div
+      v-else-if="page.items.length === 0"
+      class="py-6 text-center text-sm text-slate-600"
+      :aria-busy="loading"
+    >
+      {{ loading ? 'Loading touchpoints…' : emptyText }}
+    </div>
+
+    <div v-else class="space-y-6" :aria-busy="loading">
       <div class="space-y-6 border-s-2 border-slate-200 ps-5">
         <div v-for="eng in page.items" :key="eng.id" class="group relative space-y-2">
           <div
@@ -75,7 +83,7 @@
           <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
             {{ eng.notes }}
           </p>
-          <TouchpointActions :touchpoint-id="eng.id" :can-complete="editable" />
+          <TouchpointActions :actions="actionsOf(eng.id)" :can-complete="editable" />
           <p v-if="peopleFor(eng).length" class="text-xs font-medium text-slate-600">
             With:
             <template v-for="(person, i) in peopleFor(eng)" :key="person.id">
@@ -105,12 +113,13 @@
       </div>
 
       <AppPagination
-        v-if="page.totalPages > 1"
+        v-if="page.hasPrev || page.hasNext"
         class="border-t border-slate-100 pt-4"
-        :page="page"
+        :cursor="page"
         label="Touchpoint pages"
         noun="touchpoints"
-        @change="setPage"
+        @prev="prev"
+        @next="next"
       />
     </div>
 
@@ -129,15 +138,18 @@
 <script setup lang="ts">
   import { Edit2, Trash2 } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { ref, toRef } from 'vue';
+  import { computed, ref, toRef } from 'vue';
   import { RouterLink } from 'vue-router';
   import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
-  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
+  import { DETAIL_PAGE_SIZE } from '@/composables/usePagination';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { useTimeline } from '@/composables/useTimeline';
+  import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { getIcon } from '@/constants/icons';
+  import type { TimelineSubject } from '@/services/crmActivity.service';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
@@ -146,7 +158,8 @@
 
   const props = withDefaults(
     defineProps<{
-      engagements: Engagement[];
+      /** Whose touchpoints to page through, from direct queries. */
+      subject: TimelineSubject;
       showUnit?: boolean;
       editable?: boolean;
       pageSize?: number;
@@ -166,9 +179,10 @@
   const { stakeholderLookup, orgIndex } = storeToRefs(crmStore);
   const { staffName } = useStakeholderLabels();
   const deleteTarget = ref<Engagement | null>(null);
-  const { page, setPage } = usePagination(toRef(props, 'engagements'), {
+  const { page, loading, error, next, prev } = useTimeline(toRef(props, 'subject'), {
     pageSize: props.pageSize,
   });
+  const { actionsOf } = useTouchpointActions(computed(() => page.value.items.map((e) => e.id)));
 
   const typeOf = (typeId?: string): ConfigItem | undefined =>
     typeId ? configLists.lookup('touchpointTypes').get(typeId) : undefined;

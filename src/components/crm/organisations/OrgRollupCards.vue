@@ -22,13 +22,13 @@
     <AppStatCard
       color="green"
       :title="`Touchpoints (${periodLabel})`"
-      :value="rollup.touchpointsInPeriod"
+      :value="countsLoaded ? rollup.touchpointsInPeriod : '—'"
       :subtitle="`Last: ${formatRelativeDays(rollup.lastTouchedAt, now)}`"
     />
     <AppStatCard
       :color="rollup.overdueNextSteps ? 'red' : 'gray'"
       title="Overdue Next Steps"
-      :value="rollup.overdueNextSteps"
+      :value="countsLoaded ? rollup.overdueNextSteps : '—'"
     />
   </div>
 </template>
@@ -38,6 +38,14 @@
   import { formatCurrency, formatRelativeDays } from '@/utils/format';
   import type { OrgRollup } from '@/utils/orgRollups';
 
-  defineProps<{ rollup: OrgRollup; periodLabel: string }>();
+  withDefaults(
+    defineProps<{
+      rollup: OrgRollup;
+      periodLabel: string;
+      /** False until the server activity counts arrive, which then show as a dash. */
+      countsLoaded?: boolean;
+    }>(),
+    { countsLoaded: true },
+  );
   const now = new Date();
 </script>

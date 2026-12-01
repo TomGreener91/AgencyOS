@@ -6,7 +6,10 @@
     :close-on-backdrop="!saving"
     @close="log.close()"
   >
-    <form :id="id" class="space-y-4" @submit.prevent="handleSave">
+    <div v-if="loading" class="flex justify-center py-8">
+      <AppLoader label="Loading touchpoint" />
+    </div>
+    <form v-else :id="id" class="space-y-4" @submit.prevent="handleSave">
       <div
         v-if="errors.length"
         role="alert"
@@ -169,7 +172,7 @@
         <button type="button" class="btn-secondary" :disabled="saving" @click="log.close()">
           Cancel
         </button>
-        <button :form="id" type="submit" class="btn-primary" :disabled="saving">
+        <button :form="id" type="submit" class="btn-primary" :disabled="saving || loading">
           <AppLoader v-if="saving" :size="16" label="Saving" color-class="text-white" />
           <span>{{ isEditing ? 'Save Changes' : 'Log Touchpoint' }}</span>
         </button>
@@ -210,6 +213,7 @@
     errors,
     saving,
     isEditing,
+    loading,
     externalNamesText,
     alerts,
     peopleOptions,

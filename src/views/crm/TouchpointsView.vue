@@ -207,7 +207,10 @@
                   </button>
                   <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
                   <div class="mt-2" @click.stop>
-                    <TouchpointActions :touchpoint-id="eng.id" :can-complete="canLog" />
+                    <TouchpointActions
+                      :actions="actionsByTouchpoint.get(eng.id) ?? []"
+                      :can-complete="canLog"
+                    />
                   </div>
                 </td>
                 <td class="px-6 py-4 align-top text-xs text-slate-700">
@@ -307,7 +310,8 @@
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { orgIndex, stakeholderLookup, stakeholders, projects } = storeToRefs(crmStore);
+  const { orgIndex, stakeholderLookup, stakeholders, projects, actionsByTouchpoint } =
+    storeToRefs(crmStore);
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();

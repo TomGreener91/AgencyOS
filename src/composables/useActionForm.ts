@@ -1,8 +1,10 @@
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import { useActivityTouchpoint } from '@/composables/useActivityRecord';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { SelectOption } from '@/types';
+import { useCrmActivityStore } from '@/stores/crmActivity.store';
+import type { ActionItem, SelectOption } from '@/types';
 import {
   actionFromDraft,
   draftFromAction,
@@ -10,15 +12,19 @@ import {
   type ActionFormDraft,
 } from '@/utils/actionForm';
 import { createEntityId } from '@/utils/id';
+import { logger } from '@/utils/logger';
 import { pathOf } from '@/utils/orgTree';
+
+const MISSING_ACTION = 'That action no longer exists.';
 
 /**
  * Drives the stand-alone action form: loads the action (or a blank one) on open, validates and saves.
  */
 export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undefined>) => {
   const crmStore = useCrmStore();
+  const activity = useCrmActivityStore();
   const authStore = useAuthStore();
-  const { actionLookup, engagementLookup, stakeholders, orgIndex } = storeToRefs(crmStore);
+  const { stakeholders, orgIndex } = storeToRefs(crmStore);
 
   const blank = (): ActionFormDraft => ({
     text: '',
@@ -31,20 +37,30 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
   const draft = ref<ActionFormDraft>(blank());
   const errors = ref<string[]>([]);
   const saving = ref(false);
+  const loading = ref(false);
+  const editing = shallowRef<ActionItem>();
+  const { record: touchpoint } = useActivityTouchpoint(computed(() => editing.value?.touchpointId));
 
-  const editing = computed(() =>
-    actionId.value ? actionLookup.value.get(actionId.value) : undefined,
-  );
-  const touchpoint = computed(() =>
-    editing.value?.touchpointId
-      ? engagementLookup.value.get(editing.value.touchpointId)
-      : undefined,
-  );
+  const loadEditing = async (id: string): Promise<void> => {
+    loading.value = true;
+    try {
+      editing.value = await activity.action(id);
+      if (editing.value) draft.value = draftFromAction(editing.value);
+      else errors.value = [MISSING_ACTION];
+    } catch (err: unknown) {
+      logger.error('[crm] action load failed', err);
+      errors.value = ['Unable to load the action.'];
+    } finally {
+      loading.value = false;
+    }
+  };
 
   watch(isOpen, (open) => {
     if (!open) return;
     errors.value = [];
-    draft.value = editing.value ? draftFromAction(editing.value) : blank();
+    editing.value = undefined;
+    draft.value = blank();
+    if (actionId.value) void loadEditing(actionId.value);
   });
 
   const peopleOptions = computed<SelectOption[]>(() =>
@@ -58,6 +74,11 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
    * Validates and saves the action; resolves true when the form can close.
    */
   const save = async (): Promise<boolean> => {
+    if (loading.value) return false;
+    if (actionId.value && !editing.value) {
+      errors.value = [MISSING_ACTION];
+      return false;
+    }
     errors.value = validateActionDraft(draft.value);
     if (errors.value.length) return false;
     saving.value = true;
@@ -73,5 +94,5 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
     return result.ok;
   };
 
-  return { draft, errors, saving, editing, touchpoint, peopleOptions, save };
+  return { draft, errors, saving, loading, editing, touchpoint, peopleOptions, save };
 };

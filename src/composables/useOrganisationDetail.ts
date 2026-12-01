@@ -3,10 +3,11 @@ import { computed, ref, type Ref } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useReferenceRecord } from '@/composables/useReferenceRecord';
 import { useTagContext } from '@/composables/useTagContext';
+import { useUnitActivityCounts } from '@/composables/useUnitActivityCounts';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Client, Project, ResourceLink, LevelKind } from '@/types';
-import { formatDateRangeLabel, resolveDateRange, type DateRangeValue } from '@/utils/date';
+import { formatDateRangeLabel, type DateRangeValue } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
   ancestorsOf,
@@ -29,6 +30,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const includeDescendants = ref(true);
   const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
   const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
+  const { activity } = useUnitActivityCounts(clientId, includeDescendants, dateRange);
 
   const { record: unit } = useReferenceRecord<Client>(
     'clients',
@@ -60,8 +62,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     unit.value
       ? computeOrgRollup(clientId.value, rollupData.value, {
           includeDescendants: includeDescendants.value,
-          period: resolveDateRange(dateRange.value, new Date()),
-          now: new Date(),
+          activity: activity.value,
         })
       : null,
   );
@@ -121,6 +122,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     dateRange,
     periodLabel,
     rollup,
+    activityLoaded: computed(() => activity.value !== undefined),
     headerTagIds,
     inheritedAlertTags,
     scopeIds,

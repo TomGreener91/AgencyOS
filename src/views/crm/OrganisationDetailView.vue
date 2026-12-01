@@ -137,7 +137,12 @@
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
-        <OrgRollupCards v-if="rollup" :rollup="rollup" :period-label="periodLabel" />
+        <OrgRollupCards
+          v-if="rollup"
+          :rollup="rollup"
+          :period-label="periodLabel"
+          :counts-loaded="activityLoaded"
+        />
         <OrgProjectsCard
           :projects="projects"
           :can-create="canCreateProject"
@@ -157,7 +162,7 @@
           </template>
           <TouchpointTimeline
             :key="unit.id"
-            :engagements="unitTouchpoints"
+            :subject="{ kind: 'unit', id: unit.id, includeSubUnits: includeDescendants }"
             :show-unit="includeDescendants && children.length > 0"
             :editable="canLog"
           />
@@ -310,7 +315,6 @@
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Client } from '@/types';
   import { formatDate } from '@/utils/format';
-  import { filterTouchpoints } from '@/utils/touchpointFilters';
 
   const props = defineProps<{ clientId: string }>();
 
@@ -330,6 +334,7 @@
     dateRange,
     periodLabel,
     rollup,
+    activityLoaded,
     headerTagIds,
     inheritedAlertTags,
     scopeIds,
@@ -363,13 +368,6 @@
         }
       : { to: { name: 'crm-organisations' }, label: 'Back to Organisations' };
   });
-  const unitTouchpoints = computed(() =>
-    filterTouchpoints(
-      crmStore.engagements,
-      { scope: props.clientId, subUnits: includeDescendants.value },
-      { index: crmStore.orgIndex },
-    ),
-  );
   const scopedPeople = computed(() =>
     crmStore.stakeholders
       .filter((s) => !s.archived && scopeIds.value.has(s.clientId))

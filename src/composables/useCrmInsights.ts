@@ -79,7 +79,7 @@ export type OverdueAction = {
 export const useCrmInsights = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { levelHistory } = storeToRefs(crmStore);
+  const { levelHistory, engagements, actions } = storeToRefs(crmStore);
   const rollupData = useCrmRollupData();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(SCHEMA, DEFAULTS);
 
@@ -115,6 +115,8 @@ export const useCrmInsights = () => {
     scopeInsightsData(
       {
         ...rollupData.value,
+        engagements: engagements.value,
+        actions: actions.value,
         levelHistory: levelHistory.value,
         touchpointTypes: configLists.lookup('touchpointTypes'),
         settings: DEFAULT_CRM_SETTINGS,

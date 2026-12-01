@@ -85,7 +85,7 @@
         <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
           Cancel
         </button>
-        <button :form="id" type="submit" class="btn-primary" :disabled="saving">
+        <button :form="id" type="submit" class="btn-primary" :disabled="saving || loading">
           <AppLoader v-if="saving" :size="16" label="Saving" color-class="text-white" />
           <span>{{ editing ? 'Save Changes' : 'Add Action' }}</span>
         </button>
@@ -112,10 +112,8 @@
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
     options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
   );
-  const { draft, errors, saving, editing, touchpoint, peopleOptions, save } = useActionForm(
-    toRef(props, 'isOpen'),
-    toRef(props, 'actionId'),
-  );
+  const { draft, errors, saving, loading, editing, touchpoint, peopleOptions, save } =
+    useActionForm(toRef(props, 'isOpen'), toRef(props, 'actionId'));
 
   const handleSave = async (): Promise<void> => {
     if (await save()) emit('close');

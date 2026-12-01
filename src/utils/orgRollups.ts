@@ -1,6 +1,4 @@
 import type { ActionItem, Engagement, Project, Stakeholder } from '@/types';
-import { isOverdue } from '@/utils/cadence';
-import { parseLocalDate } from '@/utils/date';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { projectOutcome } from '@/utils/pipeline';
 import { levelKey } from '@/utils/levels';
@@ -8,10 +6,15 @@ import { levelKey } from '@/utils/levels';
 export type RollupData = {
   index: OrgIndex;
   stakeholders: Stakeholder[];
-  engagements: Engagement[];
-  actions: ActionItem[];
+  /** Still passed by Insights until the activity arrays go; the roll-ups don't read it. */
+  engagements?: Engagement[];
+  /** Still passed by Insights until the activity arrays go; the roll-ups don't read it. */
+  actions?: ActionItem[];
   projects: Project[];
 };
+
+/** Activity counts for a roll-up, counted on the server. */
+export type RollupActivity = { touchpointsInPeriod: number; overdueNextSteps: number };
 
 export type OrgRollup = {
   unitIds: Set<string>;
@@ -34,12 +37,6 @@ const bump = (record: Record<string, number>, key: string): void => {
   record[key] = (record[key] ?? 0) + 1;
 };
 
-const inPeriod = (date: string, period?: { start: Date; end: Date }): boolean => {
-  if (!period) return true;
-  const d = parseLocalDate(date);
-  return d >= period.start && d <= period.end;
-};
-
 const latest = (a: string | undefined, b: string | undefined): string | undefined =>
   !a ? b : !b ? a : a > b ? a : b;
 
@@ -49,19 +46,14 @@ const latest = (a: string | undefined, b: string | undefined): string | undefine
 export const computeOrgRollup = (
   unitId: string,
   data: RollupData,
-  opts: { includeDescendants: boolean; period?: { start: Date; end: Date }; now: Date },
+  opts: { includeDescendants: boolean; activity?: RollupActivity },
 ): OrgRollup => {
   const unitIds = opts.includeDescendants ? descendantIdsOf(unitId, data.index) : new Set([unitId]);
   const people = data.stakeholders.filter((s) => !s.archived && unitIds.has(s.clientId));
-  const personIds = new Set(people.map((p) => p.id));
 
   const projects = data.projects.filter((p) => unitIds.has(p.clientId));
   const revenue = projects.reduce((sum, p) => sum + (p.approvedRevenue ?? 0), 0);
   const open = projects.filter((p) => projectOutcome(p) === 'open');
-
-  const touchpoints = data.engagements.filter(
-    (e) => unitIds.has(e.clientId) || (e.stakeholderIds ?? []).some((id) => personIds.has(id)),
-  );
 
   const peopleByRelationship: Record<string, number> = {};
   const peopleByImportance: Record<string, number> = {};
@@ -82,18 +74,10 @@ export const computeOrgRollup = (
     }
   }
 
-  const lastTouchedAt = touchpoints.reduce<string | undefined>(
-    (acc, e) => latest(acc, e.date),
-    people.reduce<string | undefined>((acc, p) => latest(acc, p.lastTouchpointAt), undefined),
-  );
-
-  const overdueNextSteps = data.actions.filter(
-    (a) =>
-      !a.completedAt &&
-      isOverdue(a.dueDate, opts.now) &&
-      ((a.clientId !== undefined && unitIds.has(a.clientId)) ||
-        a.stakeholderIds.some((id) => personIds.has(id))),
-  ).length;
+  const lastTouchedAt = [
+    ...[...unitIds].map((id) => data.index.byId.get(id)?.lastTouchpointAt),
+    ...people.map((p) => p.lastTouchpointAt),
+  ].reduce<string | undefined>(latest, undefined);
 
   return {
     unitIds,
@@ -109,9 +93,9 @@ export const computeOrgRollup = (
     peopleByRelationship,
     peopleByImportance,
     coverage,
-    touchpointsInPeriod: touchpoints.filter((e) => inPeriod(e.date, opts.period)).length,
+    touchpointsInPeriod: opts.activity?.touchpointsInPeriod ?? 0,
     lastTouchedAt,
-    overdueNextSteps,
+    overdueNextSteps: opts.activity?.overdueNextSteps ?? 0,
     ownerIds: [
       ...new Set(people.map((p) => p.ownerId).filter((id): id is string => Boolean(id))),
     ].sort(),
@@ -135,6 +119,13 @@ export const countsByUnit = (
       ? [unitId, ...ancestorsOf(unitId, data.index).map((a) => a.id)]
       : [];
 
+  for (const unit of data.index.byId.values()) {
+    if (!unit.lastTouchpointAt) continue;
+    for (const id of chainOf(unit.id)) {
+      const entry = result.get(id);
+      if (entry) entry.lastTouchedAt = latest(entry.lastTouchedAt, unit.lastTouchpointAt);
+    }
+  }
   for (const person of data.stakeholders) {
     if (person.archived) continue;
     for (const id of chainOf(person.clientId)) {
@@ -142,12 +133,6 @@ export const countsByUnit = (
       if (!entry) continue;
       entry.people += 1;
       entry.lastTouchedAt = latest(entry.lastTouchedAt, person.lastTouchpointAt);
-    }
-  }
-  for (const e of data.engagements) {
-    for (const id of chainOf(e.clientId)) {
-      const entry = result.get(id);
-      if (entry) entry.lastTouchedAt = latest(entry.lastTouchedAt, e.date);
     }
   }
   for (const p of data.projects) {

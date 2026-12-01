@@ -1,32 +1,84 @@
 import { storeToRefs } from 'pinia';
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
+import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
+import { listenOwnOverdueActions } from '@/services/crmActivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
+import { useToastStore } from '@/stores/toast.store';
+import type { ActionItem } from '@/types';
+import { formatDateKey } from '@/utils/date';
+import { logger } from '@/utils/logger';
 import { myReminders } from '@/utils/reminders';
 
+const DATE_CHECK_MS = 60_000;
+
+// One sign-out hook closes every reminder listener, however many components use reminders.
+const activeListeners = new Set<() => void>();
+const stopReminderListeners = (): void => {
+  for (const stop of [...activeListeners]) stop();
+};
+
 /**
- * Exposes the signed-in user's CRM reminders, loading CRM data only for users with CRM access.
+ * Exposes the signed-in user's CRM reminders from a live query of their overdue open actions.
  */
 export const useCrmReminders = () => {
   const authStore = useAuthStore();
   const crmStore = useCrmStore();
-  const { stakeholders, actions, isLoaded } = storeToRefs(crmStore);
+  const { stakeholders, isLoaded } = storeToRefs(crmStore);
+  const overdueActions = shallowRef<ActionItem[]>([]);
+  const todayKey = ref(formatDateKey(new Date()));
+  let unsubscribe: (() => void) | null = null;
+  let dateTimer: ReturnType<typeof setInterval> | undefined;
 
   const enabled = computed(() => authStore.hasAccess('crm', 'view'));
+  const staffId = computed(() => authStore.currentUser?.id);
+
+  const stop = (): void => {
+    unsubscribe?.();
+    unsubscribe = null;
+    activeListeners.delete(stop);
+  };
+
+  const subscribe = (): void => {
+    stop();
+    overdueActions.value = [];
+    if (!enabled.value || !staffId.value) return;
+    unsubscribe = listenOwnOverdueActions(
+      staffId.value,
+      todayKey.value,
+      (actions) => {
+        overdueActions.value = actions;
+      },
+      (err) => {
+        logger.error('[crm] reminders listener failed', err);
+        useToastStore().error('Unable to load your reminders.');
+      },
+    );
+    activeListeners.add(stop);
+    authStore.onBeforeSignOut(stopReminderListeners);
+  };
 
   onMounted(() => {
     if (enabled.value) void crmStore.ensureLoaded();
+    dateTimer = setInterval(() => {
+      todayKey.value = formatDateKey(new Date());
+    }, DATE_CHECK_MS);
   });
 
+  onUnmounted(() => {
+    clearInterval(dateTimer);
+    stop();
+  });
+
+  watch([enabled, staffId, todayKey], subscribe, { immediate: true });
+
   const items = computed(() => {
-    const staffId = authStore.currentUser?.id;
-    if (!enabled.value || !staffId || !isLoaded.value) return [];
+    if (!enabled.value || !staffId.value || !isLoaded.value) return [];
     return myReminders(
-      staffId,
+      staffId.value,
       {
         stakeholders: stakeholders.value,
-        actions: actions.value,
+        actions: overdueActions.value,
         settings: DEFAULT_CRM_SETTINGS,
       },
       new Date(),

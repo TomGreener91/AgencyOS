@@ -78,7 +78,7 @@
         </div>
       </dl>
 
-      <TouchpointActions :touchpoint-id="engagement.id" :can-complete="canEdit" />
+      <TouchpointActions :actions="actionsOf(engagement.id)" :can-complete="canEdit" />
       <ul v-if="engagement.links?.length" class="flex flex-wrap gap-3">
         <li v-for="link in engagement.links" :key="link.id">
           <a
@@ -132,6 +132,7 @@
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
+  import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { useTouchpointView } from '@/composables/useTouchpointView';
   import { getIcon } from '@/constants/icons';
   import { formatDate } from '@/utils/format';
@@ -153,6 +154,9 @@
     edit,
     close,
   } = useTouchpointView();
+  const { actionsOf } = useTouchpointActions(
+    computed(() => (engagement.value ? [engagement.value.id] : [])),
+  );
 
   const projectGroups = computed(() =>
     [

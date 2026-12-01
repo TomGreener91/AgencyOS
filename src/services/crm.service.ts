@@ -11,9 +11,15 @@ import {
 } from '@/utils/crmWrites';
 import { planLevelHistory } from '@/utils/levels';
 
+/** Reads the activity records a write plan needs, from the session cache or by query. */
+export type ActivityReader = {
+  touchpoint(id: string): Promise<Engagement | undefined>;
+  action(id: string): Promise<ActionItem | undefined>;
+  actionsFor(touchpointIds: readonly string[]): Promise<ActionItem[]>;
+};
+
 export type CrmContext = {
-  engagements: Engagement[];
-  actions: ActionItem[];
+  activity: ActivityReader;
   stakeholders: Map<string, Stakeholder>;
   currentStaffId: string;
   now: () => Date;
@@ -25,7 +31,6 @@ const EMPTY_SET: CrmWriteSet = {
   deleteEngagementIds: [],
   actions: [],
   deleteActionIds: [],
-  stakeholders: [],
   levelHistory: [],
 };
 
@@ -35,20 +40,22 @@ const recordLevelHistory = async (entries: LevelHistoryEntry[]): Promise<LevelHi
 };
 
 /**
- * Saves a new or edited touchpoint with its actions (when given) and every denormalised change it implies.
+ * Saves a new or edited touchpoint with its actions (when given), reading its stored actions by query.
  */
 export const saveTouchpoint = async (
   next: Engagement,
   ctx: CrmContext,
   actionDrafts?: ActionDraft[],
 ): Promise<CrmWriteSet> => {
+  const [prev, existingActions] = await Promise.all([
+    ctx.activity.touchpoint(next.id),
+    ctx.activity.actionsFor([next.id]),
+  ]);
   const set = planTouchpointSave({
-    prev: ctx.engagements.find((e) => e.id === next.id),
+    prev,
     next,
-    engagements: ctx.engagements,
-    actions: ctx.actions,
+    existingActions,
     actionDrafts,
-    stakeholders: ctx.stakeholders,
     changedBy: ctx.currentStaffId,
     now: ctx.now().toISOString(),
     newId: () => ctx.newId('act'),
@@ -58,33 +65,28 @@ export const saveTouchpoint = async (
 };
 
 /**
- * Deletes a touchpoint and its actions, recomputing the people it involved.
+ * Deletes a touchpoint and its stored actions.
  */
 export const deleteTouchpoint = async (id: string, ctx: CrmContext): Promise<CrmWriteSet> => {
-  const prev = ctx.engagements.find((e) => e.id === id);
+  const [prev, existingActions] = await Promise.all([
+    ctx.activity.touchpoint(id),
+    ctx.activity.actionsFor([id]),
+  ]);
   if (!prev) throw new Error(`Touchpoint ${id} not found`);
-  const set = planTouchpointDelete({
-    prev,
-    engagements: ctx.engagements,
-    actions: ctx.actions,
-    stakeholders: ctx.stakeholders,
-  });
+  const set = planTouchpointDelete({ prev, existingActions });
   await dataService.commitCrmWriteSet(set);
   return set;
 };
 
 /**
- * Creates or updates one action (including completing it), stamping who created it and refreshing its people.
+ * Creates or updates one action (including completing it), stamping who created it.
  */
 export const saveAction = async (next: ActionItem, ctx: CrmContext): Promise<CrmWriteSet> => {
-  const prev = ctx.actions.find((a) => a.id === next.id);
+  const prev = await ctx.activity.action(next.id);
   const now = ctx.now().toISOString();
   const set = planActionSave({
     prev,
     next: prev ? next : { ...next, createdAt: now, createdBy: ctx.currentStaffId },
-    actions: ctx.actions,
-    engagements: ctx.engagements,
-    stakeholders: ctx.stakeholders,
     now,
   });
   await dataService.commitCrmWriteSet(set);
@@ -92,17 +94,12 @@ export const saveAction = async (next: ActionItem, ctx: CrmContext): Promise<Crm
 };
 
 /**
- * Deletes one action and refreshes the people it involved.
+ * Deletes one action.
  */
 export const deleteAction = async (id: string, ctx: CrmContext): Promise<CrmWriteSet> => {
-  const prev = ctx.actions.find((a) => a.id === id);
+  const prev = await ctx.activity.action(id);
   if (!prev) throw new Error(`Action ${id} not found`);
-  const set = planActionDelete({
-    prev,
-    actions: ctx.actions,
-    engagements: ctx.engagements,
-    stakeholders: ctx.stakeholders,
-  });
+  const set = planActionDelete({ prev });
   await dataService.commitCrmWriteSet(set);
   return set;
 };

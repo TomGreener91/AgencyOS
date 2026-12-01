@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { Client, Engagement, Project, Stakeholder } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -45,29 +45,6 @@ const project = (id: string, clientId: string, approvedRevenue: number): Project
   approvedRevenue,
 });
 
-const engagements: Engagement[] = [
-  {
-    id: 't1',
-    clientId: 'flood',
-    date: '2026-11-05',
-    subject: '',
-    notes: '',
-    internalAttendeeIds: [],
-    externalAttendeeNames: [],
-    stakeholderIds: ['p2'],
-  },
-  {
-    id: 't2',
-    clientId: 'riv',
-    date: '2026-11-25',
-    subject: '',
-    notes: '',
-    internalAttendeeIds: [],
-    externalAttendeeNames: [],
-    stakeholderIds: ['p4'],
-  },
-];
-
 const pipeline: Project[] = [
   proj({
     id: 'o1',
@@ -94,32 +71,15 @@ const pipeline: Project[] = [
   proj({ id: 'o4', clientId: 'riv', estimatedBudgetValue: 7 }),
 ];
 
-const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): ActionItem => ({
-  id,
-  text: id,
-  dueDate,
-  ownerId: 'st_1',
-  stakeholderIds: [],
-  createdAt: '',
-  createdBy: '',
-  ...extra,
-});
-
 const data: RollupData = {
-  actions: [
-    action('chase', '2026-11-01', { clientId: 'flood', stakeholderIds: ['p2'] }),
-    action('later', '2026-12-30', { clientId: 'uk' }),
-    action('done', '2026-11-02', { clientId: 'uk', completedAt: '2026-11-02T10:00:00.000Z' }),
-    action('elsewhere', '2026-11-01', { clientId: 'riv' }),
-  ],
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
     unit('uk', { parentId: 'grp' }),
     unit('water', { parentId: 'uk' }),
-    unit('flood', { parentId: 'water' }),
+    unit('flood', { parentId: 'water', lastTouchpointAt: '2026-11-22' }),
     unit('fin1', { parentId: 'uk' }),
     unit('arch', { parentId: 'uk', archived: true }),
-    unit('riv'),
+    unit('riv', { lastTouchpointAt: '2026-11-25' }),
   ]),
   stakeholders: [
     person('p1', 'uk', {
@@ -134,12 +94,10 @@ const data: RollupData = {
     person('p4', 'riv'),
     person('p5', 'fin1', { archived: true, isMainContact: true }),
   ],
-  engagements,
   projects: [project('prjA', 'flood', 15000), project('prjB', 'riv', 4000), ...pipeline],
 };
 
-const now = new Date(2026, 10, 27, 12);
-const all = { includeDescendants: true, now };
+const all = { includeDescendants: true };
 
 describe('computeOrgRollup', () => {
   it('rolls up revenue from projects anywhere in the subtree', () =>
@@ -166,17 +124,22 @@ describe('computeOrgRollup', () => {
   });
   it('lists active main contacts across the subtree', () =>
     expect(computeOrgRollup('grp', data, all).mainContactIds).toEqual(['p1', 'p3']));
-  it('tracks last touch, overdue steps and owners', () => {
-    const r = computeOrgRollup('grp', data, all);
-    expect(r.lastTouchedAt).toBe('2026-11-20');
-    expect(r.overdueNextSteps).toBe(1);
-    expect(r.ownerIds).toEqual(['st_1', 'st_2']);
+  it('lastTouchedAt comes from stored unit and people fields', () => {
+    expect(computeOrgRollup('grp', data, all).lastTouchedAt).toBe('2026-11-22');
+    expect(computeOrgRollup('uk', data, { includeDescendants: false }).lastTouchedAt).toBe(
+      '2026-11-20',
+    );
   });
-  it('counts touchpoints within a period', () => {
-    const period = { start: new Date(2026, 10, 1), end: new Date(2026, 10, 30, 23, 59, 59, 999) };
-    expect(computeOrgRollup('grp', data, { ...all, period }).touchpointsInPeriod).toBe(1);
-    expect(computeOrgRollup('riv', data, { ...all, period }).touchpointsInPeriod).toBe(1);
+  it('activity counts pass through from opts', () => {
+    expect(computeOrgRollup('grp', data, all)).toMatchObject({
+      touchpointsInPeriod: 0,
+      overdueNextSteps: 0,
+    });
+    const activity = { touchpointsInPeriod: 4, overdueNextSteps: 2 };
+    expect(computeOrgRollup('grp', data, { ...all, activity })).toMatchObject(activity);
   });
+  it('lists owners', () =>
+    expect(computeOrgRollup('grp', data, all).ownerIds).toEqual(['st_1', 'st_2']));
 });
 
 describe('countsByUnit', () => {
@@ -188,12 +151,27 @@ describe('countsByUnit', () => {
     expect(countsByUnit(data).get('grp')).toEqual({
       people: 3,
       openPipeline: 2,
-      lastTouchedAt: '2026-11-20',
+      lastTouchedAt: '2026-11-22',
     });
     expect(countsByUnit(data).get('riv')).toEqual({
       people: 1,
       openPipeline: 1,
       lastTouchedAt: '2026-11-25',
     });
+  });
+  it('countsByUnit ignores engagements', () => {
+    const later: Engagement = {
+      id: 't9',
+      clientId: 'fin1',
+      date: '2026-12-31',
+      subject: '',
+      notes: '',
+      internalAttendeeIds: [],
+      externalAttendeeNames: [],
+      stakeholderIds: [],
+    };
+    expect(countsByUnit({ ...data, engagements: [later] }).get('fin1')).toEqual(
+      countsByUnit(data).get('fin1'),
+    );
   });
 });

@@ -1,10 +1,12 @@
 import { CONFIG_LISTS } from '@/config/configLists';
 import { LEVEL_VALUES } from '@/config/defaults';
 import type {
+  ActionItem,
   ConfigItem,
   CrmSettings,
   CustomFieldDefinition,
   CustomFieldValues,
+  Engagement,
   LevelHistoryEntry,
   OrganisationRelationship,
 } from '@/types';
@@ -18,6 +20,8 @@ import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
 export type InsightsData = RollupData & {
+  engagements: Engagement[];
+  actions: ActionItem[];
   levelHistory: LevelHistoryEntry[];
   touchpointTypes: Map<string, ConfigItem>;
   settings: CrmSettings;
@@ -293,7 +297,7 @@ export const topOrganisations = (
   return units
     .map((u) => {
       if (opts.metric === 'importance') return { clientId: u.id, value: u.importanceLevel };
-      const rollup = computeOrgRollup(u.id, data, { includeDescendants: true, now: opts.now });
+      const rollup = computeOrgRollup(u.id, data, { includeDescendants: true });
       const value =
         opts.metric === 'revenue'
           ? rollup.revenue

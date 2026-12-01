@@ -28,6 +28,26 @@ export const paginate = <T>(list: readonly T[], page: number, pageSize: number):
   };
 };
 
+/** One page of a cursor-paged server list; `total` is known only when a count was fetched. */
+export type CursorPage<T> = {
+  items: T[];
+  from: number;
+  to: number;
+  total?: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+};
+
+/**
+ * Labels a cursor page as "Showing 26–50 of 312 touchpoints", or "Showing 26–50" without a total.
+ */
+export const cursorRangeLabel = (page: CursorPage<unknown>, noun?: string): string => {
+  if (page.items.length === 0) return '';
+  const range = `Showing ${page.from}–${page.to}`;
+  const suffix = noun ? ` ${noun}` : '';
+  return page.total === undefined ? range : `${range} of ${page.total}${suffix}`;
+};
+
 const MAX_FULL_LIST = 7;
 
 /**

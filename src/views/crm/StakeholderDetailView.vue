@@ -151,7 +151,7 @@
           </template>
           <TouchpointTimeline
             :key="stakeholder.id"
-            :engagements="personTouchpoints"
+            :subject="{ kind: 'person', id: stakeholder.id }"
             show-unit
             :editable="canLog"
           />
@@ -273,11 +273,6 @@
       .join('')
       .slice(0, 2)
       .toUpperCase(),
-  );
-  const personTouchpoints = computed(() =>
-    crmStore.engagements
-      .filter((e) => e.stakeholderIds?.includes(props.stakeholderId))
-      .sort((a, b) => b.date.localeCompare(a.date)),
   );
   onMounted(() => {
     void crmStore.ensureLoaded();

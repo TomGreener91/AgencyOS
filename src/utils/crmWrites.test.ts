@@ -75,54 +75,23 @@ describe('deriveStakeholderActivity', () => {
 });
 
 describe('planTouchpointSave', () => {
-  const base = {
-    actions: [] as ActionItem[],
-    actionDrafts: [],
-    changedBy: 'st_1',
-    now,
-    newId,
-  };
+  const base = { existingActions: [] as ActionItem[], changedBy: 'st_1', now, newId };
 
-  it('recomputes people removed from an edited touchpoint', () => {
-    const older = t('2026-10-01', ['p2']);
-    const prev = t('2026-11-15', ['p1', 'p2'], 'tp');
-    const set = planTouchpointSave({
-      ...base,
-      prev,
-      next: { ...prev, stakeholderIds: ['p1'] },
-      engagements: [older, prev],
-      stakeholders: new Map([
-        ['p1', person('p1', { lastTouchpointAt: '2026-11-15' })],
-        ['p2', person('p2', { lastTouchpointAt: '2026-11-15' })],
-      ]),
-    });
-    expect(set.engagements.map((e) => e.id)).toEqual(['tp']);
-    expect(set.engagements[0].updatedAt).toBe(now);
-    expect(set.stakeholders.map((s) => s.id)).toEqual(['p2']);
-    expect(set.stakeholders[0].lastTouchpointAt).toBe('2026-10-01');
-  });
-
-  it('stamps creation fields on new touchpoints', () => {
-    const set = planTouchpointSave({
+  it('stamps updatedAt on an edit and creation fields on a new touchpoint', () => {
+    const prev = t('2026-11-15', ['p1'], 'tp');
+    expect(planTouchpointSave({ ...base, prev, next: prev }).engagements[0].updatedAt).toBe(now);
+    const created = planTouchpointSave({
       ...base,
       changedBy: 'st_2',
       next: t('2026-11-26', ['p1'], 'new'),
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1')]]),
     });
-    expect(set.engagements[0]).toMatchObject({ createdAt: now, createdBy: 'st_2' });
-    expect(set.stakeholders[0].lastTouchpointAt).toBe('2026-11-26');
+    expect(created.engagements[0]).toMatchObject({ createdAt: now, createdBy: 'st_2' });
   });
 
   it('creates several actions linked to the touchpoint, its unit and its people', () => {
     const set = planTouchpointSave({
       ...base,
       next: t('2026-11-26', ['p1', 'p2'], 'tp'),
-      engagements: [],
-      stakeholders: new Map([
-        ['p1', person('p1')],
-        ['p2', person('p2')],
-      ]),
       actionDrafts: [
         { text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' },
         { text: 'Book workshop', dueDate: '2026-12-08', ownerId: 'st_2' },
@@ -134,23 +103,21 @@ describe('planTouchpointSave', () => {
       ['Book workshop', 'tp', 'uk', ['p1', 'p2']],
     ]);
     expect(set.actions[0]).toMatchObject({ createdAt: now, createdBy: 'st_1' });
-    expect(set.stakeholders.find((s) => s.id === 'p2')?.nextStepDueAt).toBe('2026-12-01');
   });
 
-  it('updates kept actions, keeps their history and deletes removed ones', () => {
+  it('edit deletes only the dropped drafts of this touchpoint', () => {
     const prev = t('2026-11-20', ['p1'], 'tp');
     const kept = action('a1', '2026-12-01', {
       touchpointId: 'tp',
       completedAt: '2026-11-25T10:00:00.000Z',
     });
     const dropped = action('a2', '2026-12-05', { touchpointId: 'tp' });
+    const otherTouchpoint = action('a3', '2026-12-05', { touchpointId: 'other' });
     const set = planTouchpointSave({
       ...base,
       prev,
       next: prev,
-      engagements: [prev],
-      actions: [kept, dropped],
-      stakeholders: new Map([['p1', person('p1', { nextStepDueAt: '2026-12-05' })]]),
+      existingActions: [kept, dropped, otherTouchpoint],
       actionDrafts: [
         {
           id: 'a1',
@@ -171,23 +138,12 @@ describe('planTouchpointSave', () => {
       }),
     ]);
     expect(set.deleteActionIds).toEqual(['a2']);
-    expect(set.stakeholders[0].nextStepDueAt).toBeUndefined();
   });
 
-  it('keeps existing actions when no drafts are given, re-linking them to the touchpoint’s people', () => {
+  it('re-links existing actions when people change', () => {
     const prev = t('2026-11-20', ['p1'], 'tp');
     const linked = action('a1', '2026-12-01', { touchpointId: 'tp', clientId: 'uk' });
-    const input = {
-      ...base,
-      actionDrafts: undefined,
-      prev,
-      engagements: [prev],
-      actions: [linked],
-      stakeholders: new Map([
-        ['p1', person('p1')],
-        ['p2', person('p2')],
-      ]),
-    };
+    const input = { ...base, prev, existingActions: [linked] };
     expect(planTouchpointSave({ ...input, next: prev }).actions).toEqual([]);
     const set = planTouchpointSave({ ...input, next: { ...prev, stakeholderIds: ['p1', 'p2'] } });
     expect(set.deleteActionIds).toEqual([]);
@@ -195,64 +151,56 @@ describe('planTouchpointSave', () => {
       expect.objectContaining({ id: 'a1', stakeholderIds: ['p1', 'p2'], updatedAt: now }),
     ]);
   });
+
+  it('never plans people in the write set', () => {
+    const set = planTouchpointSave({ ...base, next: t('2026-11-26', ['p1'], 'tp') });
+    expect(Object.keys(set).sort()).toEqual([
+      'actions',
+      'deleteActionIds',
+      'deleteEngagementIds',
+      'engagements',
+      'levelHistory',
+    ]);
+  });
 });
 
 describe('planTouchpointDelete', () => {
-  it('falls back to the previous touchpoint and deletes the touchpoint’s actions', () => {
-    const older = t('2026-10-01', ['p1']);
+  it('delete removes the touchpoint and its existing actions', () => {
     const latest = t('2026-11-20', ['p1'], 'latest');
     const set = planTouchpointDelete({
       prev: latest,
-      engagements: [older, latest],
-      actions: [action('a1', '2026-12-01', { touchpointId: 'latest' }), action('a2', '2026-12-09')],
-      stakeholders: new Map([
-        ['p1', person('p1', { lastTouchpointAt: '2026-11-20', nextStepDueAt: '2026-12-01' })],
-      ]),
+      existingActions: [
+        action('a1', '2026-12-01', { touchpointId: 'latest' }),
+        action('a2', '2026-12-09'),
+      ],
     });
     expect(set.deleteEngagementIds).toEqual(['latest']);
     expect(set.deleteActionIds).toEqual(['a1']);
-    expect(set.stakeholders[0]).toMatchObject({
-      lastTouchpointAt: '2026-10-01',
-      nextStepDueAt: '2026-12-09',
-    });
   });
 });
 
 describe('planActionSave', () => {
-  it('saves a standalone action and refreshes the people it involves', () => {
-    const set = planActionSave({
-      next: action('a9', '2026-12-03', { stakeholderIds: ['p1'] }),
-      actions: [],
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1')]]),
-      now,
-    });
-    expect(set.actions[0]).toMatchObject({ id: 'a9' });
-    expect(set.stakeholders[0].nextStepDueAt).toBe('2026-12-03');
-  });
-  it('clears a person’s next due date when their last open action is completed', () => {
+  it('action save keeps open in step with completedAt', () => {
     const open = action('a1', '2026-12-01');
-    const set = planActionSave({
-      prev: open,
-      next: { ...open, completedAt: now },
-      actions: [open],
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1', { nextStepDueAt: '2026-12-01' })]]),
-      now,
-    });
-    expect(set.actions[0]).toMatchObject({ completedAt: now, updatedAt: now });
-    expect(set.stakeholders[0].nextStepDueAt).toBeUndefined();
+    const completed = planActionSave({ prev: open, next: { ...open, completedAt: now }, now });
+    expect(completed.actions[0]).toMatchObject({ completedAt: now, updatedAt: now, open: false });
+    const reopened = planActionSave({ prev: open, next: open, now });
+    expect(reopened.actions[0].open).toBe(true);
+  });
+
+  it('leaves a new action without updatedAt', () => {
+    const set = planActionSave({ next: action('a9', '2026-12-03'), now });
+    expect(set.actions[0]).toMatchObject({ id: 'a9', open: true });
+    expect(set.actions[0].updatedAt).toBeUndefined();
   });
 });
 
 describe('client-written flags', () => {
-  const base = { actions: [] as ActionItem[], changedBy: 'st_1', now, newId };
+  const base = { existingActions: [] as ActionItem[], changedBy: 'st_1', now, newId };
   it('sets open on every action from its completion', () => {
     const set = planTouchpointSave({
       ...base,
       next: t('2026-11-26', ['p1'], 'tp'),
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1')]]),
       actionDrafts: [
         { text: 'Send deck', dueDate: '2026-12-01', ownerId: 'st_1' },
         { text: 'Done one', dueDate: '2026-12-02', ownerId: 'st_1', completedAt: now },
@@ -260,22 +208,10 @@ describe('client-written flags', () => {
     });
     expect(set.actions.map((a) => a.open)).toEqual([true, false]);
   });
-  it('sets open on a completed standalone action', () => {
-    const set = planActionSave({
-      next: action('a9', '2026-12-03', { completedAt: now }),
-      actions: [],
-      engagements: [],
-      stakeholders: new Map(),
-      now,
-    });
-    expect(set.actions[0].open).toBe(false);
-  });
   it('records answered and multi-valued fields on the saved touchpoint', () => {
     const set = planTouchpointSave({
       ...base,
       next: { ...t('2026-11-26', ['p1'], 'tp'), fields: { f1: ['a', 'b'], f2: [] } },
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1')]]),
     });
     expect(set.engagements[0]).toMatchObject({
       answeredFieldIds: ['f1'],
@@ -285,17 +221,8 @@ describe('client-written flags', () => {
 });
 
 describe('planActionDelete', () => {
-  it('deletes the action and refreshes its people', () => {
-    const open = action('a1', '2026-12-01');
-    const set = planActionDelete({
-      prev: open,
-      actions: [open],
-      engagements: [],
-      stakeholders: new Map([['p1', person('p1', { nextStepDueAt: '2026-12-01' })]]),
-    });
-    expect(set.deleteActionIds).toEqual(['a1']);
-    expect(set.stakeholders[0].nextStepDueAt).toBeUndefined();
-  });
+  it('deletes the action', () =>
+    expect(planActionDelete({ prev: action('a1', '2026-12-01') }).deleteActionIds).toEqual(['a1']));
 });
 
 describe('planStakeholderSave', () => {

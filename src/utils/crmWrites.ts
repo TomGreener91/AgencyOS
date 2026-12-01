@@ -6,8 +6,6 @@ export type CrmWriteSet = {
   deleteEngagementIds: string[];
   actions: ActionItem[];
   deleteActionIds: string[];
-  /** Recomputed people, applied in memory for instant display only; triggers own the stored values, so these are not persisted. */
-  stakeholders: Stakeholder[];
   levelHistory: LevelHistoryEntry[];
 };
 
@@ -25,7 +23,6 @@ const EMPTY: CrmWriteSet = {
   deleteEngagementIds: [],
   actions: [],
   deleteActionIds: [],
-  stakeholders: [],
   levelHistory: [],
 };
 
@@ -49,49 +46,22 @@ export const deriveStakeholderActivity = (
   };
 };
 
-const refreshActivity = (
-  ids: Iterable<string>,
-  engagements: Engagement[],
-  actions: ActionItem[],
-  original: Map<string, Stakeholder>,
-): Stakeholder[] => {
-  const result: Stakeholder[] = [];
-  for (const id of new Set(ids)) {
-    const before = original.get(id);
-    if (!before) continue;
-    const activity = deriveStakeholderActivity(id, engagements, actions);
-    if (
-      activity.lastTouchpointAt === before.lastTouchpointAt &&
-      activity.nextStepDueAt === before.nextStepDueAt
-    ) {
-      continue;
-    }
-    const { lastTouchpointAt: _last, nextStepDueAt: _next, ...rest } = before;
-    result.push({ ...rest, ...activity });
-  }
-  return result;
-};
-
 /** Stamps the open flag the server filters on, derived from completion. */
 const withOpenFlag = (action: ActionItem): ActionItem => ({ ...action, open: !action.completedAt });
 
-/** Replaces some actions in a list and removes others, returning the list as it will be saved. */
-const applyActions = (all: ActionItem[], upserts: ActionItem[], deleteIds: string[]) => {
-  const gone = new Set([...deleteIds, ...upserts.map((a) => a.id)]);
-  return [...all.filter((a) => !gone.has(a.id)), ...upserts];
-};
+const samePeople = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id) => b.includes(id));
 
 /**
- * Plans every write for creating or editing a touchpoint: the touchpoint, its actions, and affected people.
+ * Plans every write for creating or editing a touchpoint: the touchpoint and its actions.
  */
 export const planTouchpointSave = (input: {
   prev?: Engagement;
   next: Engagement;
-  engagements: Engagement[];
-  actions: ActionItem[];
+  /** The touchpoint's actions as stored, read by query. */
+  existingActions: ActionItem[];
   /** The touchpoint's actions as edited; omit to keep its existing actions as they are. */
   actionDrafts?: ActionDraft[];
-  stakeholders: Map<string, Stakeholder>;
   changedBy: string;
   now: string;
   newId: () => string;
@@ -101,9 +71,8 @@ export const planTouchpointSave = (input: {
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
   const saved: Engagement = { ...stamped, ...fieldAnswerIds(stamped.fields) };
-  const postEngagements = [...input.engagements.filter((e) => e.id !== next.id), saved];
 
-  const existing = input.actions.filter((a) => a.touchpointId === next.id);
+  const existing = input.existingActions.filter((a) => a.touchpointId === next.id);
   const byId = new Map(existing.map((a) => [a.id, a]));
   const people = next.stakeholderIds ?? [];
   const link = { touchpointId: next.id, clientId: next.clientId, stakeholderIds: [...people] };
@@ -125,104 +94,48 @@ export const planTouchpointSave = (input: {
           };
         })
     : existing
-        .filter(
-          (a) =>
-            a.clientId !== next.clientId ||
-            a.stakeholderIds.length !== people.length ||
-            a.stakeholderIds.some((id) => !people.includes(id)),
-        )
+        .filter((a) => a.clientId !== next.clientId || !samePeople(a.stakeholderIds, people))
         .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
   const upserts = rawUpserts.map(withOpenFlag);
   const kept = new Set(upserts.map((a) => a.id));
   const deleteActionIds = input.actionDrafts
     ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
     : [];
-  const postActions = applyActions(input.actions, upserts, deleteActionIds);
-
-  const affected = [
-    ...(prev?.stakeholderIds ?? []),
-    ...people,
-    ...existing.flatMap((a) => a.stakeholderIds),
-  ];
-  return {
-    ...EMPTY,
-    engagements: [saved],
-    actions: upserts,
-    deleteActionIds,
-    stakeholders: refreshActivity(affected, postEngagements, postActions, input.stakeholders),
-  };
+  return { ...EMPTY, engagements: [saved], actions: upserts, deleteActionIds };
 };
 
 /**
- * Plans the writes for deleting a touchpoint and its actions, recomputing the people involved.
+ * Plans the writes for deleting a touchpoint and its stored actions.
  */
 export const planTouchpointDelete = (input: {
   prev: Engagement;
-  engagements: Engagement[];
-  actions: ActionItem[];
-  stakeholders: Map<string, Stakeholder>;
-}): CrmWriteSet => {
-  const own = input.actions.filter((a) => a.touchpointId === input.prev.id);
-  const deleteActionIds = own.map((a) => a.id);
-  const postEngagements = input.engagements.filter((e) => e.id !== input.prev.id);
-  const postActions = applyActions(input.actions, [], deleteActionIds);
-  return {
-    ...EMPTY,
-    deleteEngagementIds: [input.prev.id],
-    deleteActionIds,
-    stakeholders: refreshActivity(
-      [...(input.prev.stakeholderIds ?? []), ...own.flatMap((a) => a.stakeholderIds)],
-      postEngagements,
-      postActions,
-      input.stakeholders,
-    ),
-  };
-};
+  existingActions: ActionItem[];
+}): CrmWriteSet => ({
+  ...EMPTY,
+  deleteEngagementIds: [input.prev.id],
+  deleteActionIds: input.existingActions
+    .filter((a) => a.touchpointId === input.prev.id)
+    .map((a) => a.id),
+});
 
 /**
- * Plans saving one action on its own (new, edited or completed), refreshing the people it involves.
+ * Plans saving one action on its own (new, edited or completed), keeping `open` in step with completion.
  */
 export const planActionSave = (input: {
   prev?: ActionItem;
   next: ActionItem;
-  actions: ActionItem[];
-  engagements: Engagement[];
-  stakeholders: Map<string, Stakeholder>;
   now: string;
-}): CrmWriteSet => {
-  const saved: ActionItem = withOpenFlag(
-    input.prev ? { ...input.next, updatedAt: input.now } : input.next,
-  );
-  const postActions = applyActions(input.actions, [saved], []);
-  return {
-    ...EMPTY,
-    actions: [saved],
-    stakeholders: refreshActivity(
-      [...(input.prev?.stakeholderIds ?? []), ...saved.stakeholderIds],
-      input.engagements,
-      postActions,
-      input.stakeholders,
-    ),
-  };
-};
-
-/**
- * Plans deleting one action, refreshing the people it involved.
- */
-export const planActionDelete = (input: {
-  prev: ActionItem;
-  actions: ActionItem[];
-  engagements: Engagement[];
-  stakeholders: Map<string, Stakeholder>;
 }): CrmWriteSet => ({
   ...EMPTY,
+  actions: [withOpenFlag(input.prev ? { ...input.next, updatedAt: input.now } : input.next)],
+});
+
+/**
+ * Plans deleting one action.
+ */
+export const planActionDelete = (input: { prev: ActionItem }): CrmWriteSet => ({
+  ...EMPTY,
   deleteActionIds: [input.prev.id],
-  stakeholders: refreshActivity(
-    input.prev.stakeholderIds,
-    input.engagements,
-    applyActions(input.actions, [], [input.prev.id]),
-    input.stakeholders,
-  ),
 });
 
 /**

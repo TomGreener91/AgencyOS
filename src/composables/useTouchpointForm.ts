@@ -1,14 +1,17 @@
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { useTagContext } from '@/composables/useTagContext';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
+import { useCrmActivityStore } from '@/stores/crmActivity.store';
+import { useToastStore } from '@/stores/toast.store';
 import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-import type { SelectOption } from '@/types';
+import type { Engagement, SelectOption } from '@/types';
 import { missingRequiredFields } from '@/utils/customFields';
 import { formatDateKey } from '@/utils/date';
 import { createEntityId } from '@/utils/id';
+import { logger } from '@/utils/logger';
 import { ancestorsOf, pathOf } from '@/utils/orgTree';
 import { collectTagAlerts } from '@/utils/tags';
 import {
@@ -26,12 +29,12 @@ import {
 export const useTouchpointForm = () => {
   const log = useTouchpointLogStore();
   const crmStore = useCrmStore();
+  const activity = useCrmActivityStore();
   const configLists = useConfigListsStore();
   const authStore = useAuthStore();
   const tagContext = useTagContext();
   const { isOpen, prefill, editingId } = storeToRefs(log);
-  const { stakeholders, stakeholderLookup, orgIndex, projects, engagementLookup, actions } =
-    storeToRefs(crmStore);
+  const { stakeholders, stakeholderLookup, orgIndex, projects } = storeToRefs(crmStore);
 
   const draft = ref<TouchpointDraft>(emptyDraft({}, formatDateKey(new Date()), ''));
   const errors = ref<string[]>([]);
@@ -40,22 +43,58 @@ export const useTouchpointForm = () => {
 
   const staffId = computed(() => authStore.currentUser?.id ?? '');
   const isEditing = computed(() => Boolean(editingId.value));
+  const prev = shallowRef<Engagement>();
+  const loading = ref(false);
 
-  watch(isOpen, (open) => {
+  /** Loads the edited touchpoint and its actions into the draft; closes the modal when it's gone. */
+  const loadExisting = async (touchpointId: string): Promise<boolean> => {
+    loading.value = true;
+    try {
+      const [existing, existingActions] = await Promise.all([
+        activity.touchpoint(touchpointId),
+        activity.actionsFor([touchpointId]),
+      ]);
+      if (editingId.value !== touchpointId) return false;
+      if (!existing) {
+        useToastStore().error('That touchpoint no longer exists.');
+        log.close();
+        return false;
+      }
+      prev.value = existing;
+      draft.value = draftFromEngagement(existing, existingActions);
+      return true;
+    } catch (err: unknown) {
+      logger.error('[crm] touchpoint load failed', err);
+      useToastStore().error('Unable to load the touchpoint.');
+      log.close();
+      return false;
+    } finally {
+      loading.value = false;
+    }
+  };
+
+  watch(isOpen, async (open) => {
     if (!open) return;
     void crmStore.ensureLoaded();
     errors.value = [];
-    const existing = editingId.value ? engagementLookup.value.get(editingId.value) : undefined;
+    prev.value = undefined;
     const defaultType = configLists.items('touchpointTypes')[0]?.id;
-    draft.value = existing
-      ? draftFromEngagement(existing, actions.value)
-      : emptyDraft(prefill.value, formatDateKey(new Date()), staffId.value, defaultType);
-    if (!existing && !draft.value.clientIdTouched) {
-      draft.value.clientId = defaultUnitFor(
-        draft.value.stakeholderIds,
-        stakeholderLookup.value,
-        orgIndex.value,
+    if (!editingId.value) {
+      draft.value = emptyDraft(
+        prefill.value,
+        formatDateKey(new Date()),
+        staffId.value,
+        defaultType,
       );
+      if (!draft.value.clientIdTouched) {
+        draft.value.clientId = defaultUnitFor(
+          draft.value.stakeholderIds,
+          stakeholderLookup.value,
+          orgIndex.value,
+        );
+      }
+    } else if (!(await loadExisting(editingId.value))) {
+      return;
     }
     externalNamesText.value = draft.value.externalAttendeeNames.join(', ');
   });
@@ -144,12 +183,12 @@ export const useTouchpointForm = () => {
       ...(missing.length ? [`Fill in: ${missing.join(', ')}.`] : []),
     ];
     if (errors.value.length) return false;
-    const prev = editingId.value ? engagementLookup.value.get(editingId.value) : undefined;
+    if (loading.value) return false;
     const engagement = draftToEngagement(draft.value, {
       id: createEntityId('eng'),
       createdBy: staffId.value,
       now: new Date().toISOString(),
-      prev,
+      prev: prev.value,
     });
     saving.value = true;
     const result = await crmStore.saveTouchpoint(engagement, draft.value.actions);
@@ -166,6 +205,7 @@ export const useTouchpointForm = () => {
     errors,
     saving,
     isEditing,
+    loading,
     externalNamesText,
     alerts,
     peopleOptions,
