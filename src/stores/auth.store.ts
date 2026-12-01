@@ -24,6 +24,7 @@ export const useAuthStore = defineStore('auth', () => {
   let unsubscribeAuth: (() => void) | null = null;
   let authReadyPromise: Promise<void> | null = null;
   let resolveAuthReady: (() => void) | null = null;
+  let hadSignedInUser = false;
 
   const isAdmin = computed<boolean>(() => isAdminStaff(currentUser.value));
 
@@ -116,6 +117,8 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           if (!firebaseUser) {
             currentUser.value = null;
+            // Another tab signed out and deleted the shared cache, which terminated this tab's Firestore client.
+            if (hadSignedInUser) window.location.reload();
             return;
           }
 
@@ -201,6 +204,7 @@ export const useAuthStore = defineStore('auth', () => {
             ...member,
             leaveAllowances,
           };
+          hadSignedInUser = true;
         } catch (err: unknown) {
           logger.error('Failed to initialize authenticated session:', err);
           authError.value =
@@ -231,6 +235,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Signs out, deletes the local Firestore cache, then reloads, because the terminated client cannot be reused.
    */
   const logout = async (): Promise<void> => {
+    hadSignedInUser = false;
     await logOut();
     try {
       await clearLocalCache();

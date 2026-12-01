@@ -412,7 +412,7 @@ The composite indexes serve the queries of the server [recompute helpers](#recom
 **Cleared on sign-out.** `logout()` in [`auth.store.ts`](../src/stores/auth.store.ts) awaits `logOut()`, then `clearLocalCache()` from `lib/firebase.ts`, which calls `terminate(db)` and then `clearIndexedDbPersistence(db)`. A failed clear is logged with `logger.error`, and the sign-out still completes. It then resets the session state and calls `window.location.reload()`, because a terminated `db` can't be used again.
 
 - Only `logout()` clears the cache. The auth listener's own sign-outs (no email, no staff record, an archived account) call `logOut()` directly and leave it in place.
-- Deleting the database terminates the Firestore client in any other open tab. That tab's Firestore calls fail until it is reloaded.
+- Deleting the database terminates the Firestore client in any other open tab. Each tab tracks whether it has had a signed-in staff member. When its auth listener then reports no user, it calls `window.location.reload()` and starts again with a fresh client, and the router sends it to the login page. A tab that has never had a member doesn't reload, so the first `null` at start-up and the listener's own refusals keep their error banner. `logout()` clears the flag before `logOut()`, so the signing-out tab reloads only after `clearLocalCache()` has finished.
 
 **Reference sync adapter.** [`services/referenceSync.service.ts`](../src/services/referenceSync.service.ts) implements the `ReferenceSource` contract that `startReferenceSync` in [`utils/referenceSync.ts`](../src/utils/referenceSync.ts) runs over. `referenceSource(name)` takes `clients`, `stakeholders` or `projects` (`ReferenceCollection`).
 
