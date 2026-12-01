@@ -1,24 +1,24 @@
 import {
-  EXTRA_ENGAGEMENTS,
+  EXTRA_TOUCHPOINTS,
   EXTRA_PURSUITS,
   EXTRA_ORGANISATIONS,
   EXTRA_IMPORTANCE,
-  EXTRA_STAKEHOLDERS,
+  EXTRA_PEOPLE,
   ORGANISATION_DETAILS,
 } from './crmSampleExtra';
 import type {
   ActionItem,
-  Client,
+  Organisation,
   ConfigItem,
   ConfigListKey,
   CustomFieldDefinition,
-  Engagement,
+  Touchpoint,
   Project,
-  Stakeholder,
+  Person,
 } from '../types';
 import { SEED_CUSTOM_FIELDS, type SeedFieldProps, withSeedFields } from './seedFields';
 import { seedActionsFrom, storedTouchpoint, type SeedTouchpoint } from './seedActions';
-import { deriveStakeholderActivity } from '../utils/crmWrites';
+import { derivePersonDates } from '../utils/crmWrites';
 import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
 import { latestImportance, type SeedImportance } from './seedLevels';
 import { pursuitProject, pursuitRelationship, type SeedPursuit } from './seedPursuits';
@@ -124,12 +124,12 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
   ],
   tagGroups: [
     item('tg_markers', 'Markers', 1, {
-      attrs: { selection: 'multi', appliesTo: ['stakeholder', 'project'] },
+      attrs: { selection: 'multi', appliesTo: ['person', 'project'] },
     }),
     item('tg_risk', 'Risk', 2, {
-      attrs: { selection: 'single', appliesTo: ['organisation', 'stakeholder'] },
+      attrs: { selection: 'single', appliesTo: ['organisation', 'person'] },
     }),
-    item('tg_stance', 'Stance', 3, { attrs: { selection: 'single', appliesTo: ['stakeholder'] } }),
+    item('tg_stance', 'Stance', 3, { attrs: { selection: 'single', appliesTo: ['person'] } }),
   ],
   tags: [
     item('tag_key', 'Key relationship', 1, {
@@ -157,7 +157,7 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
       parentId: 'tg_risk',
       icon: 'ban',
       color: 'red',
-      attrs: { alertLevel: 'danger', alertMessage: 'Engagement is not permitted.' },
+      attrs: { alertLevel: 'danger', alertMessage: 'Touchpoint is not permitted.' },
     }),
     item('tag_restricted', 'Restricted', 3, {
       parentId: 'tg_risk',
@@ -207,8 +207,12 @@ export const CONFIG_LISTS: Partial<Record<ConfigListKey, ConfigItem[]>> = {
 
 // --- ORGANISATION TREE ---
 
-const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps): Client =>
-  withSeedFields<Client>({
+const unit = (
+  id: string,
+  name: string,
+  extra: Partial<Organisation> & SeedFieldProps,
+): Organisation =>
+  withSeedFields<Organisation>({
     id,
     name,
     sectorId: '',
@@ -221,7 +225,7 @@ const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps)
     ...extra,
   });
 
-const CORE_ORGANISATIONS: Client[] = [
+const CORE_ORGANISATIONS: Organisation[] = [
   // Internal group
   unit('cl_acme', 'Acme Group', {
     relationship: 'internal',
@@ -270,7 +274,7 @@ const CORE_ORGANISATIONS: Client[] = [
   }),
 ];
 
-export const ORGANISATIONS: Client[] = [
+export const ORGANISATIONS: Organisation[] = [
   ...CORE_ORGANISATIONS.map((c) => ({ ...c, ...(ORGANISATION_DETAILS[c.id] ?? {}) })),
   ...EXTRA_ORGANISATIONS,
 ];
@@ -280,13 +284,13 @@ export const ORGANISATIONS: Client[] = [
 const person = (
   id: string,
   fullName: string,
-  clientId: string,
-  extra: Partial<Stakeholder> & SeedFieldProps,
-): Stakeholder =>
-  withSeedFields<Stakeholder>({
+  organisationId: string,
+  extra: Partial<Person> & SeedFieldProps,
+): Person =>
+  withSeedFields<Person>({
     id,
     fullName,
-    clientId,
+    organisationId,
     isMainContact: false,
     sectorIds: [],
     supportingOwnerIds: [],
@@ -300,7 +304,7 @@ const person = (
     ...extra,
   });
 
-const CORE_STAKEHOLDERS: Stakeholder[] = [
+const CORE_PEOPLE: Person[] = [
   person('pp_cc_1', 'Alex Morgan', 'cl_tech', {
     jobTitle: 'Chief Executive',
     email: 'alex.morgan@techcorp.example',
@@ -351,7 +355,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     leadershipLevelId: 'lvl_director',
     marketId: 'mkt_uk',
     tagIds: ['tag_key', 'tag_champion'],
-    connections: [{ stakeholderId: 'pp_riv_2', type: 'influences' }],
+    connections: [{ personId: 'pp_riv_2', type: 'influences' }],
     playbook: {
       pb_background: 'Leads the authority’s catchment resilience agenda.',
       pb_goal: 'Agree a pilot scope for the resilience programme.',
@@ -364,7 +368,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     cadence: 'quarterly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_manager',
-    connections: [{ stakeholderId: 'pp_riv_1', type: 'reports_to' }],
+    connections: [{ personId: 'pp_riv_1', type: 'reports_to' }],
   }),
   person('pp_riv_3', 'Taylor Nguyen', 'cl_riverside_corp', {
     jobTitle: 'Head of Procurement',
@@ -390,7 +394,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     cadence: 'quarterly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_head',
-    connections: [{ stakeholderId: 'pp_acme_1', type: 'reports_to' }],
+    connections: [{ personId: 'pp_acme_1', type: 'reports_to' }],
   }),
   person('pp_acme_3', 'Casey Ward', 'cl_acme_uk_wfin', {
     jobTitle: 'Finance Business Partner',
@@ -420,7 +424,7 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
   }),
 ];
 
-const BASE_STAKEHOLDERS: Stakeholder[] = [...CORE_STAKEHOLDERS, ...EXTRA_STAKEHOLDERS];
+const BASE_PEOPLE: Person[] = [...CORE_PEOPLE, ...EXTRA_PEOPLE];
 
 // --- TOUCHPOINTS ---
 
@@ -428,19 +432,19 @@ const touchpoint = (
   id: string,
   date: string,
   typeId: string,
-  clientId: string,
+  organisationId: string,
   subject: string,
   extra: Partial<SeedTouchpoint>,
 ): SeedTouchpoint => ({
   id,
-  clientId,
+  organisationId,
   date,
   typeId,
   subject,
   notes: subject,
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds: [],
+  personIds: [],
   projectIds: [],
   links: [],
   createdAt: at(date),
@@ -448,11 +452,11 @@ const touchpoint = (
   ...extra,
 });
 
-const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
+const CORE_TOUCHPOINTS: SeedTouchpoint[] = [
   touchpoint('eng_1', '2026-04-14', 'tpt_meeting', 'cl_tech', 'AI strategy session', {
     notes: 'Defined the core approach for the AI sprint.',
     internalAttendeeIds: ['st_4', 'st_9'],
-    stakeholderIds: ['pp_cc_1'],
+    personIds: ['pp_cc_1'],
     projectIds: ['prj_new_1'],
     actions: [
       {
@@ -466,21 +470,21 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
   touchpoint('eng_new_1', '2026-04-28', 'tpt_call', 'cl_health', 'Accessibility check', {
     notes: 'Reviewed the initial wireframes together.',
     internalAttendeeIds: ['st_3', 'st_1'],
-    stakeholderIds: ['pp_cc_3'],
+    personIds: ['pp_cc_3'],
   }),
   touchpoint('eng_new_2', '2026-05-02', 'tpt_intro', 'cl_auto', 'Introduction', {
     notes: 'Prospecting for the EV launch campaign.',
     internalAttendeeIds: ['st_9'],
-    stakeholderIds: ['pp_vel_1'],
+    personIds: ['pp_vel_1'],
   }),
   touchpoint('eng_retail_1', '2026-06-11', 'tpt_meeting', 'cl_retail', 'Loyalty programme review', {
     internalAttendeeIds: ['st_10'],
-    stakeholderIds: ['pp_cc_2'],
+    personIds: ['pp_cc_2'],
     projectIds: ['opp_retail_loyalty'],
   }),
   touchpoint('eng_acme_3', '2026-08-20', 'tpt_call', 'cl_acme_uk_rail', 'Rail digital twin idea', {
     internalAttendeeIds: ['st_9'],
-    stakeholderIds: ['pp_acme_4'],
+    personIds: ['pp_acme_4'],
   }),
   touchpoint(
     'eng_riv_1',
@@ -490,16 +494,16 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     'Introduction via sector event',
     {
       internalAttendeeIds: ['st_9'],
-      stakeholderIds: ['pp_riv_1'],
+      personIds: ['pp_riv_1'],
     },
   ),
   touchpoint('eng_riv_2', '2026-09-24', 'tpt_meeting', 'cl_riverside_flood', 'First meeting', {
     internalAttendeeIds: ['st_9', 'st_1'],
-    stakeholderIds: ['pp_riv_1'],
+    personIds: ['pp_riv_1'],
   }),
   touchpoint('eng_acme_1', '2026-10-02', 'tpt_meeting', 'cl_acme_uk', 'Quarterly catch-up', {
     internalAttendeeIds: ['st_10'],
-    stakeholderIds: ['pp_acme_1'],
+    personIds: ['pp_acme_1'],
   }),
   touchpoint(
     'eng_riv_3',
@@ -509,7 +513,7 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     'Resilience workshop',
     {
       internalAttendeeIds: ['st_9', 'st_1'],
-      stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
+      personIds: ['pp_riv_1', 'pp_riv_2'],
       shownProjectIds: ['prj_1', 'prj_new_1'],
     },
   ),
@@ -521,7 +525,7 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     'Framework procurement question',
     {
       internalAttendeeIds: ['st_10'],
-      stakeholderIds: ['pp_riv_3'],
+      personIds: ['pp_riv_3'],
     },
   ),
   touchpoint(
@@ -532,7 +536,7 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     'Introduced to Thames Area team',
     {
       internalAttendeeIds: ['st_9'],
-      stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
+      personIds: ['pp_riv_1', 'pp_riv_2'],
       projectIds: ['opp_riv_resilience'],
       actions: [
         {
@@ -545,29 +549,29 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
   ),
   touchpoint('eng_acme_2', '2026-11-18', 'tpt_workshop', 'cl_acme_uk_water', 'Joint bid planning', {
     internalAttendeeIds: ['st_10', 'st_9'],
-    stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
+    personIds: ['pp_acme_1', 'pp_acme_2'],
     projectIds: ['opp_acme_bid'],
     shownProjectIds: ['prj_2'],
     actions: [{ text: 'Draft the joint bid outline', dueDate: '2026-12-05', ownerId: 'st_10' }],
   }),
 ];
 
-const SEED_TOUCHPOINTS: SeedTouchpoint[] = [...CORE_ENGAGEMENTS, ...EXTRA_ENGAGEMENTS];
+const SEED_TOUCHPOINTS: SeedTouchpoint[] = [...CORE_TOUCHPOINTS, ...EXTRA_TOUCHPOINTS];
 
-export const ENGAGEMENTS: Engagement[] = SEED_TOUCHPOINTS.map(storedTouchpoint);
+export const TOUCHPOINTS: Touchpoint[] = SEED_TOUCHPOINTS.map(storedTouchpoint);
 
 // --- PURSUITS (seeded as projects) ---
 
 const opportunity = (
   id: string,
   name: string,
-  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
+  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'organisationId'>,
 ): SeedPursuit => ({
   id,
   name,
   stageId: 'os_target',
   strategicValue: 'medium',
-  stakeholderIds: [],
+  personIds: [],
   tagIds: [],
   createdAt: SEED_TIME,
   ...extra,
@@ -575,62 +579,62 @@ const opportunity = (
 
 const CORE_PURSUITS: SeedPursuit[] = [
   opportunity('opp_riv_resilience', 'Catchment resilience programme', {
-    clientId: 'cl_riverside_flood',
+    organisationId: 'cl_riverside_flood',
     stageId: 'os_active',
     strategicValue: 'high',
     estimatedValue: 250000,
-    stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
+    personIds: ['pp_riv_1', 'pp_riv_2'],
     involvedAt: '2026-11-12',
     leadStaffId: 'st_9',
     tagIds: ['tag_key_opp'],
     createdAt: at('2026-11-12'),
   }),
   opportunity('opp_riv_thames', 'Thames Area flood mapping', {
-    clientId: 'cl_riverside_thames',
+    organisationId: 'cl_riverside_thames',
     stageId: 'os_emerging',
     estimatedValue: 60000,
-    stakeholderIds: ['pp_riv_2'],
+    personIds: ['pp_riv_2'],
     leadStaffId: 'st_1',
     createdAt: at('2026-11-14'),
   }),
   opportunity('opp_acme_bid', 'Joint water framework bid', {
-    clientId: 'cl_acme_uk_water',
+    organisationId: 'cl_acme_uk_water',
     stageId: 'os_pursued',
     strategicValue: 'high',
     estimatedValue: 400000,
-    stakeholderIds: ['pp_acme_1', 'pp_acme_2'],
+    personIds: ['pp_acme_1', 'pp_acme_2'],
     involvedAt: '2026-11-18',
     leadStaffId: 'st_10',
     createdAt: at('2026-11-18'),
   }),
   opportunity('opp_tech_ai', 'AI discovery phase', {
-    clientId: 'cl_tech',
+    organisationId: 'cl_tech',
     stageId: 'os_won',
     estimatedValue: 85000,
-    stakeholderIds: ['pp_cc_1'],
+    personIds: ['pp_cc_1'],
     involvedAt: '2026-04-20',
     leadStaffId: 'st_9',
     createdAt: at('2026-04-01'),
   }),
   opportunity('opp_auto_ev', 'EV launch campaign', {
-    clientId: 'cl_auto',
+    organisationId: 'cl_auto',
     stageId: 'os_target',
-    stakeholderIds: ['pp_vel_1'],
+    personIds: ['pp_vel_1'],
     leadStaffId: 'st_9',
     actions: [{ text: 'Share EV launch case studies', dueDate: '2026-11-10', ownerId: 'st_9' }],
     createdAt: at('2026-05-02'),
   }),
   opportunity('opp_retail_loyalty', 'Loyalty experience redesign', {
-    clientId: 'cl_retail',
+    organisationId: 'cl_retail',
     stageId: 'os_lost',
     strategicValue: 'low',
     estimatedValue: 40000,
-    stakeholderIds: ['pp_cc_2'],
+    personIds: ['pp_cc_2'],
     leadStaffId: 'st_10',
     createdAt: at('2026-06-01'),
   }),
   opportunity('opp_acme_rail', 'Rail digital twin', {
-    clientId: 'cl_acme_uk_rail',
+    organisationId: 'cl_acme_uk_rail',
     stageId: 'os_target',
     strategicValue: 'low',
     leadStaffId: 'st_9',
@@ -653,55 +657,55 @@ export const ACTIONS: ActionItem[] = [
 
 const CORE_IMPORTANCE: SeedImportance[] = [
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_riv_1',
     date: '2026-09-25',
     importance: 4,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_riv_1',
     date: '2026-11-13',
     importance: 5,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_riv_2',
     date: '2026-10-16',
     importance: 3,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_cc_1',
     date: '2026-11-02',
     importance: 4,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_cc_2',
     date: '2026-06-12',
     importance: 3,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_cc_3',
     date: '2026-10-20',
     importance: 3,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_acme_1',
     date: '2026-11-03',
     importance: 5,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_acme_2',
     date: '2026-11-19',
     importance: 4,
   },
   {
-    subject: 'stakeholder',
+    subject: 'person',
     subjectId: 'pp_acme_4',
     date: '2026-08-21',
     importance: 2,
@@ -727,25 +731,25 @@ export const CUSTOM_FIELDS: CustomFieldDefinition[] = SEED_CUSTOM_FIELDS.map((fi
 
 const IMPORTANCE = latestImportance([...CORE_IMPORTANCE, ...EXTRA_IMPORTANCE]);
 
-export const STAKEHOLDERS: Stakeholder[] = BASE_STAKEHOLDERS.map((s) => ({
+export const PEOPLE: Person[] = BASE_PEOPLE.map((s) => ({
   ...s,
-  ...deriveStakeholderActivity(s.id, ENGAGEMENTS, ACTIONS),
+  ...derivePersonDates(s.id, TOUCHPOINTS, ACTIONS),
   relationshipLevel: s.relationshipLevel ?? 1,
-  importanceLevel: IMPORTANCE.get(`stakeholder:${s.id}`) ?? (s.isMainContact ? 3 : 2),
+  importanceLevel: IMPORTANCE.get(`person:${s.id}`) ?? (s.isMainContact ? 3 : 2),
 }));
 
 const ORG_INDEX = buildOrgIndex(ORGANISATIONS);
 
 /** Seeds an organisation's relationship level from the best relationship we hold anywhere inside it. */
-const bestRelationshipIn = (clientId: string): number => {
-  const units = descendantIdsOf(clientId, ORG_INDEX, { includeArchived: true });
-  const levels = STAKEHOLDERS.filter((s) => units.has(s.clientId)).map(
+const bestRelationshipIn = (organisationId: string): number => {
+  const units = descendantIdsOf(organisationId, ORG_INDEX, { includeArchived: true });
+  const levels = PEOPLE.filter((s) => units.has(s.organisationId)).map(
     (s) => s.relationshipLevel ?? 0,
   );
   return levels.length ? Math.max(...levels) : 1;
 };
 
-export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => ({
+export const CRM_ORGANISATIONS: Organisation[] = ORGANISATIONS.map((c) => ({
   ...c,
   relationshipLevel: c.relationshipLevel ?? bestRelationshipIn(c.id),
   importanceLevel: IMPORTANCE.get(`organisation:${c.id}`) ?? (c.parentId ? 2 : 3),

@@ -107,7 +107,7 @@
   import { getIcon } from '@/constants/icons';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmStore } from '@/stores/crm.store';
-  import type { Client } from '@/types';
+  import type { Organisation } from '@/types';
   import { formatRelativeDays } from '@/utils/format';
   import {
     ancestorsOf,
@@ -118,7 +118,7 @@
 
   const props = withDefaults(
     defineProps<{
-      unit: Client;
+      unit: Organisation;
       counts: { people: number; openPipeline: number; lastTouchedAt?: string };
       showPath?: boolean;
     }>(),
@@ -143,6 +143,6 @@
   const subUnitCount = computed(() => descendantIdsOf(props.unit.id, orgIndex.value).size - 1);
 
   const open = (): void => {
-    void router.push({ name: 'client-detail', params: { clientId: props.unit.id } });
+    void router.push({ name: 'organisation-detail', params: { organisationId: props.unit.id } });
   };
 </script>

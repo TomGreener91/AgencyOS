@@ -40,14 +40,14 @@ describe('legacyPermissionId', () => {
 const viewer: Permission = {
   id: 'perm_viewer',
   name: 'Viewer',
-  access: { engagements: { enabled: true, actions: {} }, crm: { enabled: false, actions: {} } },
+  access: { touchpoints: { enabled: true, actions: {} }, crm: { enabled: false, actions: {} } },
 };
 const editor: Permission = {
   id: 'perm_editor',
   name: 'Editor',
   access: {
-    engagements: { enabled: false, actions: { edit: true } },
-    crm: { enabled: true, actions: { create_client: true } },
+    touchpoints: { enabled: false, actions: { edit: true } },
+    crm: { enabled: true, actions: { create_organisation: true } },
   },
 };
 const roles = [viewer, editor];
@@ -61,7 +61,7 @@ describe('canAccess', () => {
     const none = staff({});
     expect(canAccess(none, roles, 'my_data')).toBe(true);
     expect(canAccess(none, roles, 'my_data', 'edit_avatar')).toBe(false);
-    expect(canAccess(none, roles, 'engagements')).toBe(false);
+    expect(canAccess(none, roles, 'touchpoints')).toBe(false);
   });
 
   it('fails a disabled or missing page', () => {
@@ -72,15 +72,15 @@ describe('canAccess', () => {
 
   it('requires the action flag for non-view actions', () => {
     const s = staff({ permissionIds: ['perm_viewer'] });
-    expect(canAccess(s, roles, 'engagements')).toBe(true);
-    expect(canAccess(s, roles, 'engagements', 'edit')).toBe(false);
+    expect(canAccess(s, roles, 'touchpoints')).toBe(true);
+    expect(canAccess(s, roles, 'touchpoints', 'edit')).toBe(false);
   });
 
   it('merges several roles: enabled and action flags combine', () => {
     const s = staff({ permissionIds: ['perm_viewer', 'perm_editor'] });
     expect(resolveRole(s, roles)?.id).toBe('merged');
-    expect(canAccess(s, roles, 'engagements', 'edit')).toBe(true);
-    expect(canAccess(s, roles, 'crm', 'create_client')).toBe(true);
+    expect(canAccess(s, roles, 'touchpoints', 'edit')).toBe(true);
+    expect(canAccess(s, roles, 'crm', 'create_organisation')).toBe(true);
   });
 
   it('uses the legacy permissionId and rejects null staff', () => {

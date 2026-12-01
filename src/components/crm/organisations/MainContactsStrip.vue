@@ -21,7 +21,7 @@
             aria-hidden="true"
           />
           <RouterLink
-            :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
+            :to="{ name: 'crm-person', params: { personId: person.id } }"
             class="crumb-link truncate text-sm font-bold text-slate-900"
           >
             {{ person.fullName }}
@@ -38,7 +38,7 @@
         >
           {{ person.email }}
         </a>
-        <RecencyIndicator class="mt-1.5" :stakeholder="person" />
+        <RecencyIndicator class="mt-1.5" :person="person" />
       </li>
     </ul>
   </AppCard>
@@ -53,17 +53,15 @@
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useCrmStore } from '@/stores/crm.store';
-  import type { Stakeholder } from '@/types';
+  import type { Person } from '@/types';
 
-  const props = withDefaults(defineProps<{ stakeholderIds: string[]; canAdd?: boolean }>(), {
+  const props = withDefaults(defineProps<{ personIds: string[]; canAdd?: boolean }>(), {
     canAdd: false,
   });
   const emit = defineEmits<{ add: [] }>();
-  const { stakeholderLookup } = storeToRefs(useCrmStore());
+  const { personLookup } = storeToRefs(useCrmStore());
 
   const people = computed(() =>
-    props.stakeholderIds
-      .map((id) => stakeholderLookup.value.get(id))
-      .filter((p): p is Stakeholder => Boolean(p)),
+    props.personIds.map((id) => personLookup.value.get(id)).filter((p): p is Person => Boolean(p)),
   );
 </script>

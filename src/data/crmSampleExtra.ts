@@ -1,4 +1,4 @@
-import type { Client, Stakeholder } from '../types';
+import type { Organisation, Person } from '../types';
 import type { SeedAction, SeedTouchpoint } from './seedActions';
 import { type SeedFieldProps, withSeedFields } from './seedFields';
 import type { SeedImportance } from './seedLevels';
@@ -12,8 +12,12 @@ const SEED_TIME = '2026-01-05T09:00:00.000Z';
 
 // --- ORGANISATIONS ---
 
-const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps): Client =>
-  withSeedFields<Client>({
+const unit = (
+  id: string,
+  name: string,
+  extra: Partial<Organisation> & SeedFieldProps,
+): Organisation =>
+  withSeedFields<Organisation>({
     id,
     name,
     sectorId: '',
@@ -26,7 +30,7 @@ const unit = (id: string, name: string, extra: Partial<Client> & SeedFieldProps)
     ...extra,
   });
 
-export const EXTRA_ORGANISATIONS: Client[] = [
+export const EXTRA_ORGANISATIONS: Organisation[] = [
   unit('cl_northgate', 'Northgate City Council', {
     relationship: 'external',
     marketId: 'mkt_uk',
@@ -88,7 +92,7 @@ export const EXTRA_ORGANISATIONS: Client[] = [
 ];
 
 /** Contact details added to core organisations so the details card is populated. */
-export const ORGANISATION_DETAILS: Record<string, Partial<Client>> = {
+export const ORGANISATION_DETAILS: Record<string, Partial<Organisation>> = {
   cl_riverside: {
     phone: '0118 000 0200',
     website: 'riverside-water.example',
@@ -115,13 +119,13 @@ export const ORGANISATION_DETAILS: Record<string, Partial<Client>> = {
 const person = (
   id: string,
   fullName: string,
-  clientId: string,
-  extra: Partial<Stakeholder> & SeedFieldProps,
-): Stakeholder =>
-  withSeedFields<Stakeholder>({
+  organisationId: string,
+  extra: Partial<Person> & SeedFieldProps,
+): Person =>
+  withSeedFields<Person>({
     id,
     fullName,
-    clientId,
+    organisationId,
     isMainContact: false,
     sectorIds: [],
     supportingOwnerIds: [],
@@ -135,7 +139,7 @@ const person = (
     ...extra,
   });
 
-export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
+export const EXTRA_PEOPLE: Person[] = [
   person('pp_ng_1', 'Harriet Cole', 'cl_northgate_highways', {
     jobTitle: 'Director of Highways',
     email: 'harriet.cole@northgate.example',
@@ -147,7 +151,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_director',
     marketId: 'mkt_uk',
-    connections: [{ stakeholderId: 'pp_ng_3', type: 'reports_to' }],
+    connections: [{ personId: 'pp_ng_3', type: 'reports_to' }],
     playbook: {
       pb_background: 'Runs a stretched highways team; budget pressure after the storm season.',
       pb_goal: 'Agree a scoped corridor resilience study.',
@@ -161,7 +165,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     cadence: 'quarterly',
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_head',
-    connections: [{ stakeholderId: 'pp_ng_1', type: 'works_with' }],
+    connections: [{ personId: 'pp_ng_1', type: 'works_with' }],
   }),
   person('pp_ng_3', 'Beth Lowry', 'cl_northgate', {
     jobTitle: 'Chief Executive',
@@ -172,7 +176,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     leadershipLevelId: 'lvl_exec',
     tagIds: ['tag_key'],
     connections: [
-      { stakeholderId: 'pp_ng_1', type: 'introduced_by', note: 'Via the corridor workshop' },
+      { personId: 'pp_ng_1', type: 'introduced_by', note: 'Via the corridor workshop' },
     ],
   }),
   person('pp_hr_1', 'Kwame Asante', 'cl_harbour', {
@@ -207,7 +211,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     cadence: 'bimonthly',
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_manager',
-    connections: [{ stakeholderId: 'pp_hr_1', type: 'reports_to' }],
+    connections: [{ personId: 'pp_hr_1', type: 'reports_to' }],
   }),
   person('pp_me_1', 'Felix Brandt', 'cl_meridian_offshore', {
     jobTitle: 'Head of Offshore Development',
@@ -250,7 +254,7 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     archetypeId: 'arc_sector',
     leadershipLevelId: 'lvl_director',
     tagIds: ['tag_key'],
-    connections: [{ stakeholderId: 'pp_acme_1', type: 'works_with' }],
+    connections: [{ personId: 'pp_acme_1', type: 'works_with' }],
   }),
   person('pp_acme_9', 'Sinead Walsh', 'cl_acme_eu_ireland', {
     jobTitle: 'Country Lead, Ireland',
@@ -261,14 +265,14 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     archetypeId: 'arc_market',
     leadershipLevelId: 'lvl_director',
     marketId: 'mkt_ie',
-    connections: [{ stakeholderId: 'pp_acme_1', type: 'introduced_by' }],
+    connections: [{ personId: 'pp_acme_1', type: 'introduced_by' }],
   }),
   person('pp_acme_10', 'Grace Lin', 'cl_acme_uk_digital', {
     jobTitle: 'Data Lead',
     ownerId: 'st_2',
     relationshipLevel: 1,
     leadershipLevelId: 'lvl_specialist',
-    connections: [{ stakeholderId: 'pp_acme_7', type: 'reports_to' }],
+    connections: [{ personId: 'pp_acme_7', type: 'reports_to' }],
   }),
   person('pp_acme_11', 'Marcus Webb', 'cl_acme_uk_finance', {
     jobTitle: 'Finance Director',
@@ -296,21 +300,21 @@ const tp = (
   id: string,
   date: string,
   typeId: string,
-  clientId: string,
+  organisationId: string,
   subject: string,
-  stakeholderIds: string[],
+  personIds: string[],
   internalAttendeeIds: string[],
   extra: Partial<SeedTouchpoint> = {},
 ): SeedTouchpoint => ({
   id,
-  clientId,
+  organisationId,
   date,
   typeId,
   subject,
   notes: `${subject}. Notes kept factual and work-related.`,
   internalAttendeeIds,
   externalAttendeeNames: [],
-  stakeholderIds,
+  personIds,
   projectIds: [],
   links: [],
   createdAt: at(date),
@@ -318,7 +322,7 @@ const tp = (
   ...extra,
 });
 
-export const EXTRA_ENGAGEMENTS: SeedTouchpoint[] = [
+export const EXTRA_TOUCHPOINTS: SeedTouchpoint[] = [
   tp(
     'tp_x1',
     '2026-09-15',
@@ -595,7 +599,7 @@ export const EXTRA_ENGAGEMENTS: SeedTouchpoint[] = [
 // --- IMPORTANCE RATINGS ---
 
 const personScore = (subjectId: string, date: string, importance: number): SeedImportance => ({
-  subject: 'stakeholder',
+  subject: 'person',
   subjectId,
   date,
   importance,
@@ -638,13 +642,13 @@ export const EXTRA_IMPORTANCE: SeedImportance[] = [
 const opportunity = (
   id: string,
   name: string,
-  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'clientId'>,
+  extra: Partial<SeedPursuit> & Pick<SeedPursuit, 'organisationId'>,
 ): SeedPursuit => ({
   id,
   name,
   stageId: 'os_target',
   strategicValue: 'medium',
-  stakeholderIds: [],
+  personIds: [],
   tagIds: [],
   createdAt: SEED_TIME,
   ...extra,
@@ -652,11 +656,11 @@ const opportunity = (
 
 export const EXTRA_PURSUITS: SeedPursuit[] = [
   opportunity('opp_ng_corridor', 'Corridor resilience study', {
-    clientId: 'cl_northgate_highways',
+    organisationId: 'cl_northgate_highways',
     stageId: 'os_active',
     strategicValue: 'high',
     estimatedValue: 180000,
-    stakeholderIds: ['pp_ng_1', 'pp_ng_2'],
+    personIds: ['pp_ng_1', 'pp_ng_2'],
     involvedAt: '2026-11-03',
     leadStaffId: 'st_10',
     tagIds: ['tag_key_opp'],
@@ -664,56 +668,56 @@ export const EXTRA_PURSUITS: SeedPursuit[] = [
     createdAt: at('2026-10-07'),
   }),
   opportunity('opp_ng_localplan', 'Local plan evidence support', {
-    clientId: 'cl_northgate_policy',
+    organisationId: 'cl_northgate_policy',
     stageId: 'os_emerging',
     estimatedValue: 45000,
-    stakeholderIds: ['pp_ng_2'],
+    personIds: ['pp_ng_2'],
     leadStaffId: 'st_1',
     actions: [{ text: 'Confirm the brief with Omar', dueDate: '2026-11-20', ownerId: 'st_1' }],
     createdAt: at('2026-11-11'),
   }),
   opportunity('opp_hr_stations', 'Station accessibility programme', {
-    clientId: 'cl_harbour',
+    organisationId: 'cl_harbour',
     stageId: 'os_pursued',
     strategicValue: 'high',
     estimatedValue: 320000,
-    stakeholderIds: ['pp_hr_1', 'pp_hr_2'],
+    personIds: ['pp_hr_1', 'pp_hr_2'],
     involvedAt: '2026-10-21',
     leadStaffId: 'st_9',
     tagIds: ['tag_key_opp'],
     createdAt: at('2026-10-21'),
   }),
   opportunity('opp_me_consent', 'Offshore consenting advisory', {
-    clientId: 'cl_meridian_offshore',
+    organisationId: 'cl_meridian_offshore',
     stageId: 'os_target',
     estimatedValue: 90000,
-    stakeholderIds: ['pp_me_1'],
+    personIds: ['pp_me_1'],
     leadStaffId: 'st_3',
     createdAt: at('2026-11-06'),
   }),
   opportunity('opp_acme_data', 'Joint data and digital offer', {
-    clientId: 'cl_acme_uk_digital',
+    organisationId: 'cl_acme_uk_digital',
     stageId: 'os_emerging',
     strategicValue: 'high',
     estimatedValue: 120000,
-    stakeholderIds: ['pp_acme_7', 'pp_acme_10'],
+    personIds: ['pp_acme_7', 'pp_acme_10'],
     involvedAt: '2026-10-28',
     leadStaffId: 'st_9',
     createdAt: at('2026-10-29'),
   }),
   opportunity('opp_acme_ie', 'Ireland water framework', {
-    clientId: 'cl_acme_eu_ireland',
+    organisationId: 'cl_acme_eu_ireland',
     stageId: 'os_target',
     estimatedValue: 150000,
-    stakeholderIds: ['pp_acme_9'],
+    personIds: ['pp_acme_9'],
     leadStaffId: 'st_10',
     createdAt: at('2026-11-14'),
   }),
   opportunity('opp_riv_mapping', 'Thames flood mapping, phase 1', {
-    clientId: 'cl_riverside_thames',
+    organisationId: 'cl_riverside_thames',
     stageId: 'os_won',
     estimatedValue: 60000,
-    stakeholderIds: ['pp_riv_2', 'pp_riv_1'],
+    personIds: ['pp_riv_2', 'pp_riv_1'],
     involvedAt: '2026-10-16',
     leadStaffId: 'st_1',
     createdAt: at('2026-10-01'),

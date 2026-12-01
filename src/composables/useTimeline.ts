@@ -7,13 +7,13 @@ import type { TimelineCursor, TimelineSubject } from '@/services/crmActivity.ser
 import { useCrmStore } from '@/stores/crm.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
-import type { Engagement } from '@/types';
+import type { Touchpoint } from '@/types';
 import { createCursorStack } from '@/utils/cursorStack';
 import { logger } from '@/utils/logger';
 import { descendantIdsOf } from '@/utils/orgTree';
 import type { CursorPage } from '@/utils/pagination';
 
-const EMPTY_PAGE: CursorPage<Engagement> = {
+const EMPTY_PAGE: CursorPage<Touchpoint> = {
   items: [],
   from: 0,
   to: 0,
@@ -23,15 +23,15 @@ const EMPTY_PAGE: CursorPage<Engagement> = {
 
 /** Builds the cache version for a subject: the newest `syncAt` of the records its timeline depends on. */
 export const useTimelineVersion = (subject: Ref<TimelineSubject | undefined>) => {
-  const { stakeholders, stakeholderLookup, orgIndex } = storeToRefs(useCrmStore());
+  const { people, personLookup, orgIndex } = storeToRefs(useCrmStore());
   return computed(() => {
     const s = subject.value;
     if (!s) return undefined;
-    if (s.kind === 'person') return stakeholderLookup.value.get(s.id)?.syncAt;
+    if (s.kind === 'person') return personLookup.value.get(s.id)?.syncAt;
     const units = s.includeSubUnits ? descendantIdsOf(s.id, orgIndex.value) : new Set([s.id]);
     const stamps = [
       ...[...units].map((id) => orgIndex.value.byId.get(id)?.syncAt),
-      ...stakeholders.value.filter((p) => units.has(p.clientId)).map((p) => p.syncAt),
+      ...people.value.filter((p) => units.has(p.organisationId)).map((p) => p.syncAt),
     ];
     return Math.max(0, ...stamps.map((stamp) => stamp ?? 0));
   });
@@ -48,7 +48,7 @@ export const useTimeline = (
   const { revision } = storeToRefs(activity);
   const version = useTimelineVersion(subject);
   const cursors = createCursorStack<TimelineCursor>();
-  const page = ref<CursorPage<Engagement>>(EMPTY_PAGE);
+  const page = ref<CursorPage<Touchpoint>>(EMPTY_PAGE);
   const loading = ref(false);
   const error = ref<string | null>(null);
   let nextCursor: TimelineCursor | undefined;

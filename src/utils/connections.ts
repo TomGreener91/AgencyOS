@@ -1,15 +1,15 @@
-import type { Stakeholder, StakeholderConnectionType } from '@/types';
+import type { Person, PersonConnectionType } from '@/types';
 
 export type ConnectionView = {
-  stakeholderId: string;
-  type: StakeholderConnectionType;
+  personId: string;
+  type: PersonConnectionType;
   direction: 'outgoing' | 'incoming';
   label: string;
   note?: string;
 };
 
 export const CONNECTION_LABELS: Record<
-  StakeholderConnectionType,
+  PersonConnectionType,
   { outgoing: string; incoming: string }
 > = {
   reports_to: { outgoing: 'Reports to', incoming: 'Manages' },
@@ -21,17 +21,17 @@ export const CONNECTION_LABELS: Record<
 /**
  * Lists a person's connections in both directions with readable labels, collapsing mutual "works with" links.
  */
-export const connectionsFor = (id: string, stakeholders: Stakeholder[]): ConnectionView[] => {
-  const known = new Set(stakeholders.map((s) => s.id));
-  const self = stakeholders.find((s) => s.id === id);
+export const connectionsFor = (id: string, people: Person[]): ConnectionView[] => {
+  const known = new Set(people.map((s) => s.id));
+  const self = people.find((s) => s.id === id);
   const result: ConnectionView[] = [];
   const seenWorksWith = new Set<string>();
 
   for (const c of self?.connections ?? []) {
-    if (!known.has(c.stakeholderId)) continue;
-    if (c.type === 'works_with') seenWorksWith.add(c.stakeholderId);
+    if (!known.has(c.personId)) continue;
+    if (c.type === 'works_with') seenWorksWith.add(c.personId);
     result.push({
-      stakeholderId: c.stakeholderId,
+      personId: c.personId,
       type: c.type,
       direction: 'outgoing',
       label: CONNECTION_LABELS[c.type].outgoing,
@@ -39,13 +39,13 @@ export const connectionsFor = (id: string, stakeholders: Stakeholder[]): Connect
     });
   }
 
-  for (const other of stakeholders) {
+  for (const other of people) {
     if (other.id === id) continue;
     for (const c of other.connections ?? []) {
-      if (c.stakeholderId !== id) continue;
+      if (c.personId !== id) continue;
       if (c.type === 'works_with' && seenWorksWith.has(other.id)) continue;
       result.push({
-        stakeholderId: other.id,
+        personId: other.id,
         type: c.type,
         direction: 'incoming',
         label: CONNECTION_LABELS[c.type].incoming,

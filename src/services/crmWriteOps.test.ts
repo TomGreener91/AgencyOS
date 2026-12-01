@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clientUpdate,
+  organisationUpdate,
   DELETE_FIELD,
   projectRelationshipUpdate,
-  stakeholderProfileUpdate,
+  personProfileUpdate,
   withoutServerFields,
 } from '@/services/crmWriteOps';
 import { proj } from '@/test/crmFixtures';
-import type { Client, Stakeholder } from '@/types';
+import type { Organisation, Person } from '@/types';
 
-const client: Client = {
+const organisation: Organisation = {
   id: 'cl_1',
   name: 'Water',
   sectorId: '',
@@ -25,7 +25,7 @@ const client: Client = {
 const person = {
   id: 'p1',
   fullName: 'Morgan',
-  clientId: 'uk',
+  organisationId: 'uk',
   isMainContact: true,
   sectorIds: [],
   supportingOwnerIds: [],
@@ -40,18 +40,20 @@ const person = {
   relationshipLevel: 3,
   importanceLevel: 5,
   jobTitle: undefined,
-} satisfies Stakeholder;
+} satisfies Person;
 
-describe('clientUpdate', () => {
+describe('organisationUpdate', () => {
   it('clears optional fields that were emptied, including moving to the top level', () => {
-    const payload = clientUpdate(client);
+    const payload = organisationUpdate(organisation);
     expect(payload.parentId).toBe(DELETE_FIELD);
     expect(payload.phone).toBe(DELETE_FIELD);
     expect(payload.importanceLevel).toBe(4);
     expect(payload.relationshipLevel).toBe(DELETE_FIELD);
   });
   it('never touches audit creation fields', () =>
-    expect(clientUpdate({ ...client, createdAt: 'x' })).not.toHaveProperty('createdAt'));
+    expect(organisationUpdate({ ...organisation, createdAt: 'x' })).not.toHaveProperty(
+      'createdAt',
+    ));
 });
 
 describe('withoutServerFields', () => {
@@ -67,9 +69,9 @@ describe('withoutServerFields', () => {
     ).toEqual({ id: 'p', name: 'X' }));
 });
 
-describe('stakeholderProfileUpdate', () => {
+describe('personProfileUpdate', () => {
   it('writes edited fields and levels, clears emptied ones, and leaves activity alone', () => {
-    const payload = stakeholderProfileUpdate(person);
+    const payload = personProfileUpdate(person);
     expect(payload.fullName).toBe('Morgan');
     expect(payload.jobTitle).toBe(DELETE_FIELD);
     expect(payload.playbook).toEqual({ a: 'b' });
@@ -79,7 +81,7 @@ describe('stakeholderProfileUpdate', () => {
     }
   });
   it('can limit the write to specific fields', () =>
-    expect(stakeholderProfileUpdate(person, ['playbook', 'updatedAt'])).toEqual({
+    expect(personProfileUpdate(person, ['playbook', 'updatedAt'])).toEqual({
       playbook: { a: 'b' },
       updatedAt: 'u',
     }));
@@ -89,10 +91,10 @@ describe('projectRelationshipUpdate', () => {
   it('writes only relationship fields, clearing emptied ones, never project delivery fields', () =>
     expect(
       projectRelationshipUpdate(
-        proj({ stakeholderIds: ['p1'], strategicValue: 'high', status: 'Active', name: 'X' }),
+        proj({ personIds: ['p1'], strategicValue: 'high', status: 'Active', name: 'X' }),
       ),
     ).toEqual({
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       involvedAt: DELETE_FIELD,
       strategicValue: 'high',
       leadStaffId: DELETE_FIELD,

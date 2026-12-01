@@ -19,7 +19,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 
 /** Whose touchpoints a timeline shows: one person, or a unit with or without its sub-units. */
 export type TimelineSubject =
@@ -35,7 +35,7 @@ export const OWN_OVERDUE_CAP = 200;
 const withId = <T>(snap: DocumentSnapshot): T => ({ ...snap.data(), id: snap.id }) as T;
 
 const subjectFilter = (subject: TimelineSubject): QueryConstraint => {
-  if (subject.kind === 'person') return where('stakeholderIds', 'array-contains', subject.id);
+  if (subject.kind === 'person') return where('personIds', 'array-contains', subject.id);
   return where(subject.includeSubUnits ? 'scopeIds' : 'unitIds', 'array-contains', subject.id);
 };
 
@@ -43,10 +43,10 @@ const subjectFilter = (subject: TimelineSubject): QueryConstraint => {
 export const fetchTimelinePage = async (
   subject: TimelineSubject,
   opts: { pageSize: number; after?: TimelineCursor },
-): Promise<{ items: Engagement[]; next?: TimelineCursor }> => {
+): Promise<{ items: Touchpoint[]; next?: TimelineCursor }> => {
   const snap = await getDocs(
     query(
-      collection(db, 'engagements'),
+      collection(db, 'touchpoints'),
       subjectFilter(subject),
       orderBy('date', 'desc'),
       orderBy(documentId(), 'desc'),
@@ -54,7 +54,7 @@ export const fetchTimelinePage = async (
       limit(opts.pageSize + 1),
     ),
   );
-  const rows = snap.docs.map((d) => withId<Engagement>(d));
+  const rows = snap.docs.map((d) => withId<Touchpoint>(d));
   const items = rows.slice(0, opts.pageSize);
   const last = items[items.length - 1];
   const next = rows.length > opts.pageSize && last ? { date: last.date, id: last.id } : undefined;
@@ -68,15 +68,15 @@ export const countTimeline = async (
 ): Promise<number> => {
   const bounds = range ? [where('date', '>=', range.from), where('date', '<=', range.to)] : [];
   const snap = await getCountFromServer(
-    query(collection(db, 'engagements'), subjectFilter(subject), ...bounds),
+    query(collection(db, 'touchpoints'), subjectFilter(subject), ...bounds),
   );
   return snap.data().count;
 };
 
 /** Reads one touchpoint, or `undefined` when it doesn't exist. */
-export const fetchTouchpoint = async (id: string): Promise<Engagement | undefined> => {
-  const snap = await getDoc(doc(db, 'engagements', id));
-  return snap.exists() ? withId<Engagement>(snap) : undefined;
+export const fetchTouchpoint = async (id: string): Promise<Touchpoint | undefined> => {
+  const snap = await getDoc(doc(db, 'touchpoints', id));
+  return snap.exists() ? withId<Touchpoint>(snap) : undefined;
 };
 
 /** Reads one action, or `undefined` when it doesn't exist. */
@@ -154,10 +154,10 @@ export const countFieldUsage = async (
 ): Promise<{ records: number; multiValued: number }> => {
   const [answered, multi] = await Promise.all([
     getCountFromServer(
-      query(collection(db, 'engagements'), where('answeredFieldIds', 'array-contains', fieldId)),
+      query(collection(db, 'touchpoints'), where('answeredFieldIds', 'array-contains', fieldId)),
     ),
     getCountFromServer(
-      query(collection(db, 'engagements'), where('multiValuedFieldIds', 'array-contains', fieldId)),
+      query(collection(db, 'touchpoints'), where('multiValuedFieldIds', 'array-contains', fieldId)),
     ),
   ]);
   return { records: answered.data().count, multiValued: multi.data().count };

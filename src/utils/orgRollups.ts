@@ -1,11 +1,11 @@
-import type { Project, Stakeholder } from '@/types';
+import type { Project, Person } from '@/types';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { projectOutcome } from '@/utils/pipeline';
 import { levelKey } from '@/utils/levels';
 
 export type RollupData = {
   index: OrgIndex;
-  stakeholders: Stakeholder[];
+  people: Person[];
   projects: Project[];
 };
 
@@ -45,9 +45,9 @@ export const computeOrgRollup = (
   opts: { includeDescendants: boolean; activity?: RollupActivity },
 ): OrgRollup => {
   const unitIds = opts.includeDescendants ? descendantIdsOf(unitId, data.index) : new Set([unitId]);
-  const people = data.stakeholders.filter((s) => !s.archived && unitIds.has(s.clientId));
+  const people = data.people.filter((s) => !s.archived && unitIds.has(s.organisationId));
 
-  const projects = data.projects.filter((p) => unitIds.has(p.clientId));
+  const projects = data.projects.filter((p) => unitIds.has(p.organisationId));
   const revenue = projects.reduce((sum, p) => sum + (p.approvedRevenue ?? 0), 0);
   const open = projects.filter((p) => projectOutcome(p) === 'open');
 
@@ -64,7 +64,7 @@ export const computeOrgRollup = (
     if (subUnits.length) {
       const covered = subUnits.filter((id) => {
         const subtree = descendantIdsOf(id, data.index);
-        return people.some((p) => subtree.has(p.clientId));
+        return people.some((p) => subtree.has(p.organisationId));
       }).length;
       coverage = { covered, total: subUnits.length };
     }
@@ -122,9 +122,9 @@ export const countsByUnit = (
       if (entry) entry.lastTouchedAt = latest(entry.lastTouchedAt, unit.lastTouchpointAt);
     }
   }
-  for (const person of data.stakeholders) {
+  for (const person of data.people) {
     if (person.archived) continue;
-    for (const id of chainOf(person.clientId)) {
+    for (const id of chainOf(person.organisationId)) {
       const entry = result.get(id);
       if (!entry) continue;
       entry.people += 1;
@@ -133,7 +133,7 @@ export const countsByUnit = (
   }
   for (const p of data.projects) {
     if (projectOutcome(p) !== 'open') continue;
-    for (const id of chainOf(p.clientId)) {
+    for (const id of chainOf(p.organisationId)) {
       const entry = result.get(id);
       if (entry) entry.openPipeline += 1;
     }

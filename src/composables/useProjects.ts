@@ -6,7 +6,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
-import type { Client, Project, ProjectStatus, Quote } from '@/types';
+import type { Organisation, Project, ProjectStatus, Quote } from '@/types';
 import { parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
 import { buildOrgIndex, pathOf } from '@/utils/orgTree';
@@ -30,7 +30,7 @@ export const useProjects = () => {
   const toastStore = useToastStore();
 
   const projects = ref<Project[]>([]);
-  const clients = ref<Client[]>([]);
+  const organisations = ref<Organisation[]>([]);
   const quotes = ref<Quote[]>([]);
   const loading = ref(true);
   const searchTerm = ref('');
@@ -38,7 +38,7 @@ export const useProjects = () => {
   const pipelineFilters = ref<Partial<PipelineFilters>>({});
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
-  const { stakeholderLookup } = storeToRefs(crmStore);
+  const { personLookup } = storeToRefs(crmStore);
   const canSeeRelationships = computed(() => authStore.hasAccess('crm', 'view'));
 
   const canCreateProject = computed(
@@ -48,7 +48,7 @@ export const useProjects = () => {
       authStore.hasAccess('projects', 'edit'),
   );
 
-  const clientLookup = computed(() => new Map(clients.value.map((c) => [c.id, c])));
+  const organisationLookup = computed(() => new Map(organisations.value.map((c) => [c.id, c])));
 
   const quotesByProject = computed(() => {
     const grouped = new Map<string, Quote[]>();
@@ -69,7 +69,7 @@ export const useProjects = () => {
     return { value: project.estimatedBudgetValue ?? 0, isEstimated: true };
   };
 
-  const orgIndex = computed(() => buildOrgIndex(clients.value));
+  const orgIndex = computed(() => buildOrgIndex(organisations.value));
 
   const filteredProjects = computed(() => {
     const q = normaliseSearchText(searchTerm.value);
@@ -77,13 +77,13 @@ export const useProjects = () => {
       if (statusFilter.value !== 'All' && project.status !== statusFilter.value) return false;
       if (!q) return true;
       const haystack = normaliseSearchText(
-        `${project.name} ${pathOf(project.clientId, orgIndex.value)}`,
+        `${project.name} ${pathOf(project.organisationId, orgIndex.value)}`,
       );
       return q.split(' ').every((token) => haystack.includes(token));
     });
     return filterPipeline(byStatus, pipelineFilters.value, {
       index: orgIndex.value,
-      stakeholders: stakeholderLookup.value,
+      people: personLookup.value,
       fieldDefs: configLists.customFields,
     }).sort((a, b) => {
       const pDiff = (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99);
@@ -97,13 +97,13 @@ export const useProjects = () => {
   const loadData = async (): Promise<void> => {
     loading.value = true;
     try {
-      const [loadedProjects, loadedClients, loadedQuotes] = await Promise.all([
+      const [loadedProjects, loadedOrganisations, loadedQuotes] = await Promise.all([
         dataService.getProjects(),
-        dataService.getClients(),
+        dataService.getOrganisations(),
         dataService.getQuotesByProject('all'),
       ]);
       projects.value = loadedProjects;
-      clients.value = loadedClients;
+      organisations.value = loadedOrganisations;
       quotes.value = loadedQuotes;
     } catch (err: unknown) {
       logger.error('Failed to load projects portfolio:', err);
@@ -148,8 +148,8 @@ export const useProjects = () => {
   return {
     page,
     setPage,
-    clients,
-    clientLookup,
+    organisations,
+    organisationLookup,
     filteredProjects,
     loading,
     searchTerm,

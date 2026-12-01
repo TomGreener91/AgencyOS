@@ -1,4 +1,4 @@
-import type { CustomFieldDefinition, Project, Stakeholder } from '@/types';
+import type { CustomFieldDefinition, Project, Person } from '@/types';
 import { matchesFieldFilters, parseFieldFilters, resolveFieldValues } from '@/utils/customFields';
 import type { FilterSchema } from '@/utils/filters';
 import { descendantIdsOf, pathOf, resolveInherited, type OrgIndex } from '@/utils/orgTree';
@@ -45,7 +45,7 @@ export const PIPELINE_FILTER_DEFAULTS: Partial<PipelineFilters> = { subUnits: tr
 
 export type PipelineFilterContext = {
   index: OrgIndex;
-  stakeholders: Map<string, Stakeholder>;
+  people: Map<string, Person>;
   fieldDefs?: CustomFieldDefinition[];
 };
 
@@ -81,13 +81,13 @@ export const filterPipeline = (
     const own = p.fields?.[fieldId] ?? [];
     const def = defs.get(fieldId);
     if (own.length || !def?.appliesTo.includes('organisation')) return own;
-    return resolveFieldValues(p.clientId, def, ctx.index).values;
+    return resolveFieldValues(p.organisationId, def, ctx.index).values;
   };
   const inherited = (p: Project, field: 'sectorId' | 'regionId') =>
-    resolveInherited(p.clientId, field, ctx.index).value;
+    resolveInherited(p.organisationId, field, ctx.index).value;
 
   return list.filter((p) => {
-    if (scope && !scope.has(p.clientId)) return false;
+    if (scope && !scope.has(p.organisationId)) return false;
     if (!anyOf(f.statuses, p.status)) return false;
     if (!anyOf(f.outcomes, projectOutcome(p))) return false;
     if (!anyOf(f.strategicValues, p.strategicValue)) return false;
@@ -97,14 +97,14 @@ export const filterPipeline = (
     if (!anyOf(f.regionIds, inherited(p, 'regionId'))) return false;
     if (f.tagIds?.length && !(p.tagIds ?? []).some((t) => f.tagIds?.includes(t))) return false;
     if (f.influenced && !p.influenced) return false;
-    if (f.singleThreaded && !isSingleThreaded(p, ctx.stakeholders)) return false;
+    if (f.singleThreaded && !isSingleThreaded(p, ctx.people)) return false;
     if (minEstimated !== undefined || maxEstimated !== undefined) {
       if (p.estimatedBudgetValue === undefined) return false;
       if (minEstimated !== undefined && p.estimatedBudgetValue < minEstimated) return false;
       if (maxEstimated !== undefined && p.estimatedBudgetValue > maxEstimated) return false;
     }
     if (q) {
-      const haystack = normaliseSearchText([p.name, pathOf(p.clientId, ctx.index)].join(' '));
+      const haystack = normaliseSearchText([p.name, pathOf(p.organisationId, ctx.index)].join(' '));
       if (!q.split(' ').every((t) => haystack.includes(t))) return false;
     }
     return true;

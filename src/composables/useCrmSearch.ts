@@ -5,8 +5,8 @@ import { useCrmStore } from '@/stores/crm.store';
 import { searchCrm, type CrmSearchResult } from '@/utils/crmSearch';
 
 const ROUTES: Record<CrmSearchResult['kind'], { name: string; param: string }> = {
-  person: { name: 'crm-person', param: 'stakeholderId' },
-  organisation: { name: 'client-detail', param: 'clientId' },
+  person: { name: 'crm-person', param: 'personId' },
+  organisation: { name: 'organisation-detail', param: 'organisationId' },
   project: { name: 'project-detail', param: 'projectId' },
 };
 
@@ -20,7 +20,7 @@ const isEditable = (target: EventTarget | null): boolean =>
 export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
   const router = useRouter();
   const crmStore = useCrmStore();
-  const { stakeholders, projects, orgIndex } = storeToRefs(crmStore);
+  const { people, projects, orgIndex } = storeToRefs(crmStore);
   const query = ref('');
   const highlighted = ref(0);
   const isOpen = ref(false);
@@ -32,7 +32,7 @@ export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
   const results = computed(() =>
     searchCrm(query.value, {
       index: orgIndex.value,
-      stakeholders: router.hasRoute(ROUTES.person.name) ? stakeholders.value : [],
+      people: router.hasRoute(ROUTES.person.name) ? people.value : [],
       projects: router.hasRoute(ROUTES.project.name) ? projects.value : [],
     }),
   );

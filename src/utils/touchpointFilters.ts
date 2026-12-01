@@ -1,4 +1,4 @@
-import type { Engagement } from '@/types';
+import type { Touchpoint } from '@/types';
 import type { FilterSchema } from '@/utils/filters';
 import { matchesTouchpoint } from '@/utils/touchpointQuery';
 
@@ -8,7 +8,7 @@ export type TouchpointFilters = {
   subUnits: boolean;
   typeIds: string[];
   staffIds: string[];
-  stakeholderIds: string[];
+  personIds: string[];
   shownProjectIds: string[];
   from: string;
   to: string;
@@ -21,7 +21,7 @@ export const TOUCHPOINT_FILTER_SCHEMA: FilterSchema<TouchpointFilters> = {
   subUnits: 'boolean',
   typeIds: 'string[]',
   staffIds: 'string[]',
-  stakeholderIds: 'string[]',
+  personIds: 'string[]',
   shownProjectIds: 'string[]',
   from: 'string',
   to: 'string',
@@ -34,9 +34,9 @@ export const TOUCHPOINT_FILTER_DEFAULTS: Partial<TouchpointFilters> = { subUnits
  * Filters touchpoints with the list's shared predicate (`matchesTouchpoint`), returning newest first.
  */
 export const filterTouchpoints = (
-  list: Engagement[],
+  list: Touchpoint[],
   f: Partial<TouchpointFilters>,
-): Engagement[] =>
+): Touchpoint[] =>
   list
     .filter((e) => matchesTouchpoint(e, f))
     .sort(

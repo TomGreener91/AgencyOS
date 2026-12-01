@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ActionItem, Client, Engagement, Project, Quote, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Quote, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import { db } from '../src/admin';
 import {
@@ -8,7 +8,7 @@ import {
   handleCustomFieldWritten,
   handleProjectWritten,
   handleQuoteVersionWritten,
-  handleStakeholderWritten,
+  handlePersonWritten,
   handleTouchpointTypeWritten,
   handleTouchpointWritten,
   handleUnitWritten,
@@ -27,8 +27,8 @@ const jobs = async (): Promise<Record<string, unknown>[]> =>
 // Document data as a trigger passes it: cast to the app type, with syncAt still a Timestamp.
 const asStored = <T>(data: Record<string, unknown>): T => data as T;
 
-const touchpoint = (over: Partial<Engagement> & Pick<Engagement, 'id'>): Engagement => ({
-  clientId: 'water',
+const touchpoint = (over: Partial<Touchpoint> & Pick<Touchpoint, 'id'>): Touchpoint => ({
+  organisationId: 'water',
   date: '2026-11-03',
   subject: 'Intro',
   notes: 'private notes',
@@ -41,7 +41,7 @@ const action = (over: Partial<ActionItem> & Pick<ActionItem, 'id'>): ActionItem 
   text: 'Call back',
   dueDate: '2026-11-05',
   ownerId: 'u1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   createdAt: '2026-11-01',
   createdBy: 'u1',
   ...over,
@@ -65,11 +65,11 @@ const later = Timestamp.fromMillis(2_000);
 // Water and rail sit under uk, under group. p1 belongs to rail.
 const seedTree = (): Promise<unknown> =>
   seed({
-    'clients/group': { id: 'group', name: 'Group' },
-    'clients/uk': { id: 'uk', name: 'UK', parentId: 'group' },
-    'clients/water': { id: 'water', name: 'Water', parentId: 'uk' },
-    'clients/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
-    'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'rail' },
+    'organisations/group': { id: 'group', name: 'Group' },
+    'organisations/uk': { id: 'uk', name: 'UK', parentId: 'group' },
+    'organisations/water': { id: 'water', name: 'Water', parentId: 'uk' },
+    'organisations/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
+    'people/p1': { id: 'p1', fullName: 'Ann', organisationId: 'rail' },
   });
 
 beforeEach(async () => {
@@ -78,36 +78,36 @@ beforeEach(async () => {
 
 describe('handleTouchpointWritten', () => {
   it('touchpoint create updates the person and unit', async () => {
-    const created = touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1'] });
+    const created = touchpoint({ id: 'e1', organisationId: 'water', personIds: ['p1'] });
     await seedTree();
     await seed({
-      'engagements/e1': created,
-      'projects/pr1': { id: 'pr1', name: 'Bid', stakeholderIds: ['p1'], involvedAt: '2026-12-01' },
+      'touchpoints/e1': created,
+      'projects/pr1': { id: 'pr1', name: 'Bid', personIds: ['p1'], involvedAt: '2026-12-01' },
     });
 
     await handleTouchpointWritten('e1', undefined, created);
 
-    expect(await read('engagements/e1')).toMatchObject({
+    expect(await read('touchpoints/e1')).toMatchObject({
       unitIds: ['rail', 'water'],
       scopeIds: ['group', 'rail', 'uk', 'water'],
       hasOpenActions: false,
     });
-    const person = await read('stakeholders/p1');
+    const person = await read('people/p1');
     expect(person).toMatchObject({
       lastTouchpointAt: '2026-11-03',
       firstTouchpointAt: '2026-11-03',
     });
     expect(person?.syncAt).toBeInstanceOf(Timestamp);
-    expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-11-03');
-    expect((await read('clients/rail'))?.lastTouchpointAt).toBe('2026-11-03');
+    expect((await read('organisations/water'))?.lastTouchpointAt).toBe('2026-11-03');
+    expect((await read('organisations/rail'))?.lastTouchpointAt).toBe('2026-11-03');
     expect((await read('projects/pr1'))?.influenced).toBe(true);
   });
 
   it('touchpoint derived-only change writes nothing', async () => {
-    const stored = touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1'] });
-    const person = { id: 'p1', fullName: 'Ann', clientId: 'rail', lastTouchpointAt: 'stale' };
+    const stored = touchpoint({ id: 'e1', organisationId: 'water', personIds: ['p1'] });
+    const person = { id: 'p1', fullName: 'Ann', organisationId: 'rail', lastTouchpointAt: 'stale' };
     await seedTree();
-    await seed({ 'stakeholders/p1': person, 'engagements/e1': stored });
+    await seed({ 'people/p1': person, 'touchpoints/e1': stored });
 
     await handleTouchpointWritten(
       'e1',
@@ -115,43 +115,47 @@ describe('handleTouchpointWritten', () => {
       { ...stored, unitIds: ['rail', 'water'], scopeIds: ['group', 'rail', 'uk', 'water'] },
     );
 
-    expect(await read('stakeholders/p1')).toEqual(person);
-    expect(await read('engagements/e1')).toEqual(stored);
-    expect(await read('clients/water')).toEqual({ id: 'water', name: 'Water', parentId: 'uk' });
+    expect(await read('people/p1')).toEqual(person);
+    expect(await read('touchpoints/e1')).toEqual(stored);
+    expect(await read('organisations/water')).toEqual({
+      id: 'water',
+      name: 'Water',
+      parentId: 'uk',
+    });
   });
 
   it("touchpoint delete clears the person's and unit's last touched", async () => {
     const deleted = touchpoint({
       id: 'e1',
-      clientId: 'water',
-      stakeholderIds: ['p1'],
+      organisationId: 'water',
+      personIds: ['p1'],
       unitIds: ['water'],
     });
     await seed({
-      'stakeholders/p1': {
+      'people/p1': {
         id: 'p1',
         fullName: 'Ann',
-        clientId: 'rail',
+        organisationId: 'rail',
         lastTouchpointAt: '2026-11-03',
         firstTouchpointAt: '2026-11-03',
       },
-      'clients/water': { id: 'water', name: 'Water', lastTouchpointAt: '2026-11-03' },
+      'organisations/water': { id: 'water', name: 'Water', lastTouchpointAt: '2026-11-03' },
     });
 
     await handleTouchpointWritten('e1', deleted, undefined);
 
-    const person = await read('stakeholders/p1');
+    const person = await read('people/p1');
     expect(person).toBeDefined();
     expect(person && 'lastTouchpointAt' in person).toBe(false);
     expect(person && 'firstTouchpointAt' in person).toBe(false);
-    const water = await read('clients/water');
+    const water = await read('organisations/water');
     expect(water && 'lastTouchpointAt' in water).toBe(false);
   });
 
   it("touchpoint subject change refreshes its actions' touchpointSubject", async () => {
     const renamed = touchpoint({ id: 'e1', subject: 'New' });
     await seed({
-      'engagements/e1': renamed,
+      'touchpoints/e1': renamed,
       'actions/a1': action({ id: 'a1', touchpointId: 'e1', touchpointSubject: 'Old' }),
       'actions/a2': action({ id: 'a2', touchpointId: 'e2', touchpointSubject: 'Other' }),
     });
@@ -163,10 +167,10 @@ describe('handleTouchpointWritten', () => {
   });
 
   it('touchpoint with no date resolves without throwing', async () => {
-    const { date: _date, ...rest } = touchpoint({ id: 'e1', stakeholderIds: ['p1'] });
-    const undated = asStored<Engagement>(rest);
+    const { date: _date, ...rest } = touchpoint({ id: 'e1', personIds: ['p1'] });
+    const undated = asStored<Touchpoint>(rest);
     await seedTree();
-    await seed({ 'engagements/e1': rest });
+    await seed({ 'touchpoints/e1': rest });
 
     await expect(handleTouchpointWritten('e1', undefined, undated)).resolves.toBeUndefined();
     await expect(handleTouchpointWritten('e1', undated, undefined)).resolves.toBeUndefined();
@@ -182,13 +186,13 @@ describe('handleActionWritten', () => {
       open: false,
     });
     await seed({
-      'stakeholders/p1': {
+      'people/p1': {
         id: 'p1',
         fullName: 'Ann',
-        clientId: 'rail',
+        organisationId: 'rail',
         nextStepDueAt: '2026-11-05',
       },
-      'engagements/e1': touchpoint({ id: 'e1', stakeholderIds: ['p1'], hasOpenActions: true }),
+      'touchpoints/e1': touchpoint({ id: 'e1', personIds: ['p1'], hasOpenActions: true }),
       'actions/a1': completed,
     });
 
@@ -198,15 +202,15 @@ describe('handleActionWritten', () => {
       completed,
     );
 
-    expect((await read('engagements/e1'))?.hasOpenActions).toBe(false);
-    const person = await read('stakeholders/p1');
+    expect((await read('touchpoints/e1'))?.hasOpenActions).toBe(false);
+    const person = await read('people/p1');
     expect(person).toBeDefined();
     expect(person && 'nextStepDueAt' in person).toBe(false);
     expect((await read('actions/a1'))?.completedOnTime).toBe(true);
   });
 
   it('action without an open flag gets one', async () => {
-    const legacy = action({ id: 'a1', stakeholderIds: [] });
+    const legacy = action({ id: 'a1', personIds: [] });
     await seed({ 'actions/a1': legacy });
 
     await handleActionWritten('a1', undefined, legacy);
@@ -215,66 +219,66 @@ describe('handleActionWritten', () => {
   });
 });
 
-describe('handleStakeholderWritten', () => {
-  it('stakeholder write without syncAt gets stamped', async () => {
-    const after = { id: 'p1', fullName: 'Annie', clientId: 'rail', syncAt: earlier };
-    await seed({ 'stakeholders/p1': after });
+describe('handlePersonWritten', () => {
+  it('person write without syncAt gets stamped', async () => {
+    const after = { id: 'p1', fullName: 'Annie', organisationId: 'rail', syncAt: earlier };
+    await seed({ 'people/p1': after });
 
-    await handleStakeholderWritten(
+    await handlePersonWritten(
       'p1',
-      asStored<Stakeholder>({ ...after, fullName: 'Ann' }),
-      asStored<Stakeholder>(after),
+      asStored<Person>({ ...after, fullName: 'Ann' }),
+      asStored<Person>(after),
     );
 
-    const stamp = (await read('stakeholders/p1'))?.syncAt;
+    const stamp = (await read('people/p1'))?.syncAt;
     expect(stamp).toBeInstanceOf(Timestamp);
     expect((stamp as Timestamp).toMillis()).toBeGreaterThan(earlier.toMillis());
     expect(await jobs()).toEqual([]);
   });
 
-  it('stakeholder stamp skips a person deleted since the write', async () => {
-    const after = { id: 'p1', fullName: 'Ann', clientId: 'rail' };
+  it('person stamp skips a person deleted since the write', async () => {
+    const after = { id: 'p1', fullName: 'Ann', organisationId: 'rail' };
 
-    await handleStakeholderWritten('p1', undefined, asStored<Stakeholder>(after));
+    await handlePersonWritten('p1', undefined, asStored<Person>(after));
 
-    expect((await db.doc('stakeholders/p1').get()).exists).toBe(false);
+    expect((await db.doc('people/p1').get()).exists).toBe(false);
   });
 
-  it('stakeholder unit move queues a restampPerson job', async () => {
-    const after = { id: 'p1', fullName: 'Ann', clientId: 'rail', syncAt: later };
-    await seed({ 'stakeholders/p1': after });
+  it('person unit move queues a restampPerson job', async () => {
+    const after = { id: 'p1', fullName: 'Ann', organisationId: 'rail', syncAt: later };
+    await seed({ 'people/p1': after });
 
-    await handleStakeholderWritten(
+    await handlePersonWritten(
       'p1',
-      asStored<Stakeholder>({ ...after, clientId: 'water', syncAt: earlier }),
-      asStored<Stakeholder>(after),
+      asStored<Person>({ ...after, organisationId: 'water', syncAt: earlier }),
+      asStored<Person>(after),
     );
 
     const queued = await jobs();
     expect(queued).toEqual([queuedJob('restampPerson', 'p1')]);
     expect(queued[0] && 'cursor' in queued[0]).toBe(false);
-    expect(((await read('stakeholders/p1'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
+    expect(((await read('people/p1'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
   });
 
   it("changing a person's answer queues restampFieldsPerson", async () => {
     const after = {
       id: 'p1',
       fullName: 'Ann',
-      clientId: 'rail',
+      organisationId: 'rail',
       fields: { m: ['uk'] },
       syncAt: later,
     };
-    await seed({ 'stakeholders/p1': after });
+    await seed({ 'people/p1': after });
 
-    await handleStakeholderWritten(
+    await handlePersonWritten(
       'p1',
-      asStored<Stakeholder>({ ...after, fields: { m: ['ie'] }, syncAt: earlier }),
-      asStored<Stakeholder>(after),
+      asStored<Person>({ ...after, fields: { m: ['ie'] }, syncAt: earlier }),
+      asStored<Person>(after),
     );
-    await handleStakeholderWritten(
+    await handlePersonWritten(
       'p1',
-      asStored<Stakeholder>({ ...after, fullName: 'Annie', syncAt: earlier }),
-      asStored<Stakeholder>(after),
+      asStored<Person>({ ...after, fullName: 'Annie', syncAt: earlier }),
+      asStored<Person>(after),
     );
 
     expect(await jobs()).toEqual([queuedJob('restampFieldsPerson', 'p1')]);
@@ -284,25 +288,25 @@ describe('handleStakeholderWritten', () => {
 describe('handleUnitWritten', () => {
   it('unit parent change queues a restampUnit job', async () => {
     const after = { id: 'water', name: 'Water', parentId: 'group', syncAt: later };
-    await seed({ 'clients/water': after });
+    await seed({ 'organisations/water': after });
 
     await handleUnitWritten(
       'water',
-      asStored<Client>({ ...after, parentId: 'uk', syncAt: earlier }),
-      asStored<Client>(after),
+      asStored<Organisation>({ ...after, parentId: 'uk', syncAt: earlier }),
+      asStored<Organisation>(after),
     );
 
     expect(await jobs()).toEqual([queuedJob('restampUnit', 'water')]);
-    expect(((await read('clients/water'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
+    expect(((await read('organisations/water'))?.syncAt as Timestamp).isEqual(later)).toBe(true);
   });
 
   it('unit move delivered twice with one eventId leaves one restampUnit job', async () => {
     const after = { id: 'water', name: 'Water', parentId: 'group', syncAt: later };
-    const before = asStored<Client>({ ...after, parentId: 'uk', syncAt: earlier });
-    await seed({ 'clients/water': after });
+    const before = asStored<Organisation>({ ...after, parentId: 'uk', syncAt: earlier });
+    await seed({ 'organisations/water': after });
 
-    await handleUnitWritten('water', before, asStored<Client>(after), 'event-1');
-    await handleUnitWritten('water', before, asStored<Client>(after), 'event-1');
+    await handleUnitWritten('water', before, asStored<Organisation>(after), 'event-1');
+    await handleUnitWritten('water', before, asStored<Organisation>(after), 'event-1');
 
     const queued = await db.collection('crmJobs').get();
     expect(queued.docs.map((doc) => doc.id)).toEqual(['restampUnit_water_event-1']);
@@ -317,12 +321,12 @@ describe('handleUnitWritten', () => {
       fields: { m: ['uk'] },
       syncAt: later,
     };
-    await seed({ 'clients/water': after });
+    await seed({ 'organisations/water': after });
 
     await handleUnitWritten(
       'water',
-      asStored<Client>({ ...after, fields: {}, syncAt: earlier }),
-      asStored<Client>(after),
+      asStored<Organisation>({ ...after, fields: {}, syncAt: earlier }),
+      asStored<Organisation>(after),
     );
 
     expect(await jobs()).toEqual([queuedJob('restampFieldsUnit', 'water')]);
@@ -334,7 +338,7 @@ describe('handleProjectWritten', () => {
     const after = {
       id: 'pr1',
       name: 'Won',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       involvedAt: '2026-02-01',
       influenced: false,
       approvedRevenue: 0,
@@ -342,7 +346,7 @@ describe('handleProjectWritten', () => {
     };
     await seed({
       'projects/pr1': after,
-      'engagements/t1': touchpoint({ id: 't1', date: '2026-01-05', stakeholderIds: ['p1'] }),
+      'touchpoints/t1': touchpoint({ id: 't1', date: '2026-01-05', personIds: ['p1'] }),
     });
 
     await handleProjectWritten(
@@ -381,7 +385,7 @@ describe('handleQuoteVersionWritten', () => {
       config: { upliftMultiplier: 1, contingencyPercent: 0, quoteDate: '2026-01-01' },
     };
     await seed({
-      'projects/pr1': { id: 'pr1', name: 'Won', stakeholderIds: [] },
+      'projects/pr1': { id: 'pr1', name: 'Won', personIds: [] },
       'projects/pr1/quotes/q1': { id: 'q1', projectId: 'pr1' },
       'projects/pr1/quotes/q1/versions/v1': version,
     });

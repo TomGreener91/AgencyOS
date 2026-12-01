@@ -18,7 +18,7 @@ export type CustomFieldDraft = Omit<CustomFieldDefinition, 'id' | 'order'> & { i
 const blankDraft = (): CustomFieldDraft => ({
   name: '',
   kind: 'single',
-  appliesTo: ['stakeholder'],
+  appliesTo: ['person'],
   required: false,
   filterable: true,
   showOnCards: false,
@@ -32,7 +32,7 @@ const blankDraft = (): CustomFieldDraft => ({
 export const useCustomFieldAdmin = () => {
   const store = useConfigListsStore();
   const crmStore = useCrmStore();
-  const { stakeholders, clients, projects } = storeToRefs(crmStore);
+  const { people, organisations, projects } = storeToRefs(crmStore);
   const saving = ref(false);
 
   onMounted(() => {
@@ -45,8 +45,8 @@ export const useCustomFieldAdmin = () => {
    */
   const usageOf = async (fieldId: string): Promise<FieldUsage> => {
     const reference = fieldUsage(fieldId, [
-      ...stakeholders.value,
-      ...clients.value,
+      ...people.value,
+      ...organisations.value,
       ...projects.value,
     ]);
     try {
@@ -139,7 +139,7 @@ export const useCustomFieldAdmin = () => {
 };
 
 export const RECORD_TYPES: Array<{ value: TaggableEntity; label: string }> = [
-  { value: 'stakeholder', label: 'People' },
+  { value: 'person', label: 'People' },
   { value: 'organisation', label: 'Organisations' },
   { value: 'project', label: 'Projects' },
   { value: 'touchpoint', label: 'Touchpoints' },

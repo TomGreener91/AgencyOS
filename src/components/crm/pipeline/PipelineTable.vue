@@ -34,7 +34,7 @@
                 >Influenced</span
               >
               <span
-                v-if="isSingleThreaded(p, stakeholderLookup)"
+                v-if="isSingleThreaded(p, personLookup)"
                 class="tag-chip bg-amber-50 text-amber-800"
                 title="Still being pursued, and relies on one relationship or none"
               >
@@ -43,7 +43,7 @@
               </span>
             </div>
             <p v-if="showUnit" class="mt-0.5 truncate text-xs text-slate-500">
-              {{ pathOf(p.clientId, orgIndex) }}
+              {{ pathOf(p.organisationId, orgIndex) }}
             </p>
           </td>
           <td class="px-6 py-4">
@@ -76,7 +76,7 @@
   import { RouterLink } from 'vue-router';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge, { type BadgeVariant } from '@/components/shared/ui/AppBadge.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Project } from '@/types';
   import { formatCurrency } from '@/utils/format';
@@ -88,8 +88,8 @@
     emptyText: 'No projects yet.',
   });
 
-  const { orgIndex, stakeholderLookup } = storeToRefs(useCrmStore());
-  const { staffName } = useStakeholderLabels();
+  const { orgIndex, personLookup } = storeToRefs(useCrmStore());
+  const { staffName } = usePersonLabels();
 
   const statusLabel = (p: Project): string => {
     if (p.status === 'Closed' && p.closureType) return `Closed · ${p.closureType}`;

@@ -4,24 +4,24 @@
     <ul v-else class="space-y-2">
       <li
         v-for="c in connections"
-        :key="`${c.direction}-${c.type}-${c.stakeholderId}`"
+        :key="`${c.direction}-${c.type}-${c.personId}`"
         class="group motion-lift flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2"
       >
         <Network class="motion-icon-pop h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
         <span class="text-sm text-slate-600">{{ c.label }}</span>
         <RouterLink
-          :to="{ name: 'crm-person', params: { stakeholderId: c.stakeholderId } }"
+          :to="{ name: 'crm-person', params: { personId: c.personId } }"
           class="crumb-link font-semibold text-slate-900"
         >
-          {{ nameOf(c.stakeholderId) }}
+          {{ nameOf(c.personId) }}
         </RouterLink>
         <span v-if="c.note" class="truncate text-xs text-slate-500">— {{ c.note }}</span>
         <button
           v-if="editable && c.direction === 'outgoing'"
           type="button"
           class="btn-ghost ms-auto p-1.5"
-          :aria-label="`Remove connection to ${nameOf(c.stakeholderId)}`"
-          @click="remove(c.stakeholderId, c.type)"
+          :aria-label="`Remove connection to ${nameOf(c.personId)}`"
+          @click="remove(c.personId, c.type)"
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
         </button>
@@ -50,7 +50,7 @@
         label="Relationship"
         :options="connectionTypeOptions"
         :model-value="type"
-        @update:model-value="(v) => (type = v as StakeholderConnectionType)"
+        @update:model-value="(v) => (type = v as PersonConnectionType)"
       />
       <label :for="`${id}-note`" class="block">
         <span class="label-base">Note</span>
@@ -82,49 +82,51 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmStore } from '@/stores/crm.store';
-  import type { StakeholderConnectionType } from '@/types';
+  import type { PersonConnectionType } from '@/types';
   import { CONNECTION_LABELS, connectionsFor } from '@/utils/connections';
   import { pathOf } from '@/utils/orgTree';
 
-  const props = defineProps<{ stakeholderId: string; editable: boolean }>();
+  const props = defineProps<{ personId: string; editable: boolean }>();
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { stakeholders, stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const { people, personLookup, orgIndex } = storeToRefs(crmStore);
   const targetIds = ref<string[]>([]);
-  const type = ref<StakeholderConnectionType>('works_with');
+  const type = ref<PersonConnectionType>('works_with');
   const note = ref('');
   const connectionTypeOptions: AppSelectOption[] = Object.entries(CONNECTION_LABELS).map(
     ([value, labels]) => ({ value, label: labels.outgoing }),
   );
 
-  const connections = computed(() => connectionsFor(props.stakeholderId, stakeholders.value));
+  const connections = computed(() => connectionsFor(props.personId, people.value));
   const nameOf = (personId: string): string =>
-    stakeholderLookup.value.get(personId)?.fullName ?? 'Unknown';
+    personLookup.value.get(personId)?.fullName ?? 'Unknown';
   const personOptions = computed(() =>
-    stakeholders.value
-      .filter((s) => !s.archived && s.id !== props.stakeholderId)
-      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) })),
+    people.value
+      .filter((s) => !s.archived && s.id !== props.personId)
+      .map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        subLabel: pathOf(s.organisationId, orgIndex.value),
+      })),
   );
 
-  const save = async (
-    next: { stakeholderId: string; type: StakeholderConnectionType; note?: string }[],
-  ) => {
-    const self = stakeholderLookup.value.get(props.stakeholderId);
-    if (self) await crmStore.saveStakeholder({ ...self, connections: next }, ['connections']);
+  const save = async (next: { personId: string; type: PersonConnectionType; note?: string }[]) => {
+    const self = personLookup.value.get(props.personId);
+    if (self) await crmStore.savePerson({ ...self, connections: next }, ['connections']);
   };
 
   const add = async (): Promise<void> => {
     const target = targetIds.value[0];
-    const self = stakeholderLookup.value.get(props.stakeholderId);
+    const self = personLookup.value.get(props.personId);
     if (!target || !self) return;
     const others = self.connections.filter(
-      (c) => !(c.stakeholderId === target && c.type === type.value),
+      (c) => !(c.personId === target && c.type === type.value),
     );
     await save([
       ...others,
       {
-        stakeholderId: target,
+        personId: target,
         type: type.value,
         ...(note.value.trim() ? { note: note.value.trim() } : {}),
       },
@@ -133,9 +135,9 @@
     note.value = '';
   };
 
-  const remove = async (target: string, kind: StakeholderConnectionType): Promise<void> => {
-    const self = stakeholderLookup.value.get(props.stakeholderId);
+  const remove = async (target: string, kind: PersonConnectionType): Promise<void> => {
+    const self = personLookup.value.get(props.personId);
     if (self)
-      await save(self.connections.filter((c) => !(c.stakeholderId === target && c.type === kind)));
+      await save(self.connections.filter((c) => !(c.personId === target && c.type === kind)));
   };
 </script>

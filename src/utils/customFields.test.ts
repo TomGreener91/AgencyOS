@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Client, CustomFieldDefinition } from '@/types';
+import type { Organisation, CustomFieldDefinition } from '@/types';
 import {
   breakdownByField,
   customFieldListKey,
@@ -17,12 +17,12 @@ const field = (id: string, extra: Partial<CustomFieldDefinition> = {}): CustomFi
   id,
   name: id,
   kind: 'single',
-  appliesTo: ['stakeholder', 'organisation'],
+  appliesTo: ['person', 'organisation'],
   order: 1,
   ...extra,
 });
 
-const unit = (id: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   sectorId: '',
@@ -46,11 +46,9 @@ describe('fieldsFor', () => {
     field('old', { archived: true }),
   ];
   it('lists active fields for a record type in order', () =>
-    expect(fieldsFor('stakeholder', defs).map((f) => f.id)).toEqual(['a', 'b']));
+    expect(fieldsFor('person', defs).map((f) => f.id)).toEqual(['a', 'b']));
   it('can include archived fields', () =>
-    expect(fieldsFor('stakeholder', defs, { includeArchived: true }).map((f) => f.id)).toContain(
-      'old',
-    ));
+    expect(fieldsFor('person', defs, { includeArchived: true }).map((f) => f.id)).toContain('old'));
 });
 
 describe('resolveFieldValues', () => {
@@ -100,12 +98,12 @@ describe('field filters in the URL', () => {
 describe('missingRequiredFields', () => {
   it('names required fields without an answer', () =>
     expect(
-      missingRequiredFields('stakeholder', [field('a', { required: true }), field('b')], {}),
+      missingRequiredFields('person', [field('a', { required: true }), field('b')], {}),
     ).toEqual(['a']));
   it('accepts answered required fields', () =>
-    expect(
-      missingRequiredFields('stakeholder', [field('a', { required: true })], { a: ['x'] }),
-    ).toEqual([]));
+    expect(missingRequiredFields('person', [field('a', { required: true })], { a: ['x'] })).toEqual(
+      [],
+    ));
 });
 
 describe('breakdownByField', () => {

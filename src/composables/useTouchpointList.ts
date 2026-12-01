@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 import { useListPages } from '@/composables/useListPages';
 import { PAGE_SIZE } from '@/composables/usePagination';
-import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+import { usePersonLabels } from '@/composables/usePersonLabels';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
@@ -26,8 +26,8 @@ export const useTouchpointList = () => {
   const crmStore = useCrmStore();
   const activity = useCrmActivityStore();
   const configLists = useConfigListsStore();
-  const { orgIndex, stakeholderLookup, projectLookup } = storeToRefs(crmStore);
-  const { staffName } = useStakeholderLabels();
+  const { orgIndex, personLookup, projectLookup } = storeToRefs(crmStore);
+  const { staffName } = usePersonLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     TOUCHPOINT_FILTER_SCHEMA,
     TOUCHPOINT_FILTER_DEFAULTS,
@@ -75,12 +75,12 @@ export const useTouchpointList = () => {
         label: `Team: ${staffName(id) ?? id}`,
       });
     }
-    for (const id of f.stakeholderIds ?? []) {
+    for (const id of f.personIds ?? []) {
       out.push({
         id: `person:${id}`,
-        key: 'stakeholderIds',
+        key: 'personIds',
         value: id,
-        label: `With: ${stakeholderLookup.value.get(id)?.fullName ?? id}`,
+        label: `With: ${personLookup.value.get(id)?.fullName ?? id}`,
       });
     }
     for (const id of f.shownProjectIds ?? []) {

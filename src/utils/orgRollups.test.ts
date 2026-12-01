@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, Project, Stakeholder } from '@/types';
+import type { Organisation, Project, Person } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
 
-const unit = (id: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   sectorId: '',
@@ -15,10 +15,10 @@ const unit = (id: string, extra: Partial<Client> = {}): Client => ({
   ...extra,
 });
 
-const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}): Stakeholder => ({
+const person = (id: string, organisationId: string, extra: Partial<Person> = {}): Person => ({
   id,
   fullName: id,
-  clientId,
+  organisationId,
   isMainContact: false,
   sectorIds: [],
   supportingOwnerIds: [],
@@ -32,9 +32,9 @@ const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}):
   ...extra,
 });
 
-const project = (id: string, clientId: string, approvedRevenue: number): Project => ({
+const project = (id: string, organisationId: string, approvedRevenue: number): Project => ({
   id,
-  clientId,
+  organisationId,
   name: id,
   description: '',
   status: 'Active',
@@ -47,27 +47,27 @@ const project = (id: string, clientId: string, approvedRevenue: number): Project
 const pipeline: Project[] = [
   proj({
     id: 'o1',
-    clientId: 'water',
+    organisationId: 'water',
     estimatedBudgetValue: 50000,
-    stakeholderIds: ['p2'],
+    personIds: ['p2'],
     involvedAt: '2026-11-10',
     influenced: true,
   }),
   proj({
     id: 'o2',
-    clientId: 'uk',
+    organisationId: 'uk',
     status: 'Quoting',
     estimatedBudgetValue: 30000,
-    stakeholderIds: [],
+    personIds: [],
   }),
   proj({
     id: 'o3',
-    clientId: 'flood',
+    organisationId: 'flood',
     status: 'Closed',
     closureType: 'Won',
     estimatedBudgetValue: 999,
   }),
-  proj({ id: 'o4', clientId: 'riv', estimatedBudgetValue: 7 }),
+  proj({ id: 'o4', organisationId: 'riv', estimatedBudgetValue: 7 }),
 ];
 
 const data: RollupData = {
@@ -80,7 +80,7 @@ const data: RollupData = {
     unit('arch', { parentId: 'uk', archived: true }),
     unit('riv', { lastTouchpointAt: '2026-11-25' }),
   ]),
-  stakeholders: [
+  people: [
     person('p1', 'uk', {
       isMainContact: true,
       relationshipLevel: 3,

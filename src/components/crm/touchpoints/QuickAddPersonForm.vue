@@ -11,7 +11,7 @@
         <input :id="`${id}-title`" v-model="jobTitle" type="text" class="input-base" />
       </label>
       <div class="md:col-span-2">
-        <OrgUnitPicker v-model="clientId" label="Organisation or department" required />
+        <OrgUnitPicker v-model="organisationId" label="Organisation or department" required />
       </div>
       <LevelSelect
         v-model="relationshipLevel"
@@ -41,14 +41,14 @@
   import { useCrmStore } from '@/stores/crm.store';
   import { createEntityId } from '@/utils/id';
 
-  const props = defineProps<{ defaultClientId?: string }>();
+  const props = defineProps<{ defaultOrganisationId?: string }>();
   const emit = defineEmits<{ added: [id: string]; cancel: [] }>();
 
   const id = useId();
   const crmStore = useCrmStore();
   const name = ref('');
   const jobTitle = ref('');
-  const clientId = ref<string | undefined>(props.defaultClientId);
+  const organisationId = ref<string | undefined>(props.defaultOrganisationId);
   const relationshipLevel = ref<number | undefined>(undefined);
   const importanceLevel = ref<number | undefined>(undefined);
   const error = ref<string | null>(null);
@@ -59,7 +59,7 @@
       error.value = 'Name is required.';
       return;
     }
-    if (!clientId.value) {
+    if (!organisationId.value) {
       error.value = 'Choose where they work.';
       return;
     }
@@ -69,10 +69,10 @@
     }
     error.value = null;
     saving.value = true;
-    const result = await crmStore.saveStakeholder({
+    const result = await crmStore.savePerson({
       id: createEntityId('pp'),
       fullName: name.value.trim(),
-      clientId: clientId.value,
+      organisationId: organisationId.value,
       jobTitle: jobTitle.value.trim() || undefined,
       isMainContact: false,
       relationshipLevel: relationshipLevel.value,

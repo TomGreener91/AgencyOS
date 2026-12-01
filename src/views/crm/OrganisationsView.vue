@@ -150,7 +150,7 @@
   import { PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
-  import type { Client } from '@/types';
+  import type { Organisation } from '@/types';
   import { normaliseSearchText } from '@/utils/text';
 
   const VIEWS = [
@@ -167,16 +167,16 @@
   const view = ref<'cards' | 'structure'>('cards');
 
   const formOpen = ref(false);
-  const formUnit = ref<Client | null>(null);
+  const formUnit = ref<Organisation | null>(null);
   const formParentId = ref<string | undefined>(undefined);
-  const archiveTarget = ref<Client | null>(null);
+  const archiveTarget = ref<Organisation | null>(null);
 
   const openCreate = (parentId?: string): void => {
     formUnit.value = null;
     formParentId.value = parentId;
     formOpen.value = true;
   };
-  const openEdit = (unit: Client): void => {
+  const openEdit = (unit: Organisation): void => {
     formUnit.value = unit;
     formParentId.value = undefined;
     formOpen.value = true;
@@ -186,7 +186,7 @@
     ...useOrganisationTree(),
     openCreate,
     openEdit,
-    requestArchive: (unit: Client) => (archiveTarget.value = unit),
+    requestArchive: (unit: Organisation) => (archiveTarget.value = unit),
   };
   provide(ORGANISATION_TREE_KEY, tree);
 

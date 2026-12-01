@@ -4,7 +4,7 @@
 // - Otherwise every figure is a count(), except under a unit scope, where the staff and field
 //   breakdowns can't add a second array-contains. Then the scope's touchpoints in the range are read
 //   once and every touchpoint figure is grouped from them in memory (readScoped).
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import { fieldValueKey, isCompletedOnTime } from '@/utils/crmDerived';
 import { NO_VALUE } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
@@ -100,7 +100,7 @@ const nonZero = (counts: Record<string, number>): Record<string, number> =>
 /** Groups touchpoints already narrowed to the scope into every touchpoint figure. */
 export function touchpointFigures(
   records: ReadonlyArray<
-    Pick<Engagement, 'id' | 'date' | 'typeId' | 'internalAttendeeIds' | 'fieldValueKeys'>
+    Pick<Touchpoint, 'id' | 'date' | 'typeId' | 'internalAttendeeIds' | 'fieldValueKeys'>
   >,
   input: InsightsActivityInput,
 ): Pick<
@@ -151,7 +151,7 @@ export function stepFigures(
 
 /** Computes every activity figure from records already narrowed to the scope or people, de-duplicated by id. */
 export function activityFromRecords(
-  touchpoints: ReadonlyArray<Engagement>,
+  touchpoints: ReadonlyArray<Touchpoint>,
   actions: ReadonlyArray<ActionItem>,
   input: InsightsActivityInput,
 ): InsightsActivity {

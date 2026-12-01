@@ -7,12 +7,12 @@ import * as activityService from '@/services/crmActivity.service';
 import type { TimelineCursor, TimelineSubject } from '@/services/crmActivity.service';
 import * as listsService from '@/services/crmLists.service';
 import type { ActionsPageInput, ListPage, TouchpointsPageInput } from '@/services/crmLists.service';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import { createActivityCache, type ActivityCache } from '@/utils/activityCache';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 
 type Version = string | number | undefined;
-type TimelinePage = { items: Engagement[]; next?: TimelineCursor };
+type TimelinePage = { items: Touchpoint[]; next?: TimelineCursor };
 
 const subjectKey = (subject: TimelineSubject): string =>
   `${subject.kind}:${subject.id}:${subject.kind === 'unit' ? subject.includeSubUnits : false}`;
@@ -28,10 +28,10 @@ const byDueDate = (a: ActionItem, b: ActionItem): number => a.dueDate.localeComp
 export const useCrmActivityStore = defineStore('crmActivity', () => {
   const pages = createActivityCache<TimelinePage>();
   const counts = createActivityCache<number>();
-  const touchpoints = createActivityCache<Engagement>();
+  const touchpoints = createActivityCache<Touchpoint>();
   const actions = createActivityCache<ActionItem>();
   const actionLists = createActivityCache<ActionItem[]>();
-  const touchpointLists = createActivityCache<ListPage<Engagement>>();
+  const touchpointLists = createActivityCache<ListPage<Touchpoint>>();
   const actionPages = createActivityCache<ListPage<ActionItem>>();
   /** Bumps on every local write, so open timelines reload from their first page. */
   const revision = ref(0);
@@ -114,7 +114,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
   };
 
   /** Reads one Touchpoints list page (cached by request for five minutes) and caches its rows. */
-  const touchpointsPage = async (input: TouchpointsPageInput): Promise<ListPage<Engagement>> => {
+  const touchpointsPage = async (input: TouchpointsPageInput): Promise<ListPage<Touchpoint>> => {
     const page = await cached(touchpointLists, JSON.stringify(input), undefined, () =>
       listsService.queryTouchpointsPage(input),
     );
@@ -132,7 +132,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
   };
 
   /** Returns a touchpoint from cache or Firestore; `undefined` when it doesn't exist. */
-  const touchpoint = async (id: string): Promise<Engagement | undefined> => {
+  const touchpoint = async (id: string): Promise<Touchpoint | undefined> => {
     const hit = touchpoints.get(id);
     if (hit) return hit;
     const found = await activityService.fetchTouchpoint(id);
@@ -199,24 +199,21 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
    * Applies this browser's committed write: patches cached records and drops affected pages and counts.
    */
   const noteWriteSet = (set: CrmWriteSet): void => {
-    const deletedTouchpoints = set.deleteEngagementIds.map((id) => touchpoints.get(id));
+    const deletedTouchpoints = set.deleteTouchpointIds.map((id) => touchpoints.get(id));
     const deletedActions = new Set(set.deleteActionIds);
     const people = new Set([
-      ...set.engagements.flatMap((e) => [
-        ...(e.stakeholderIds ?? []),
-        ...(touchpoints.get(e.id)?.stakeholderIds ?? []),
+      ...set.touchpoints.flatMap((e) => [
+        ...(e.personIds ?? []),
+        ...(touchpoints.get(e.id)?.personIds ?? []),
       ]),
-      ...deletedTouchpoints.flatMap((e) => e?.stakeholderIds ?? []),
-      ...set.actions.flatMap((a) => [
-        ...a.stakeholderIds,
-        ...(actions.get(a.id)?.stakeholderIds ?? []),
-      ]),
-      ...set.deleteActionIds.flatMap((id) => actions.get(id)?.stakeholderIds ?? []),
+      ...deletedTouchpoints.flatMap((e) => e?.personIds ?? []),
+      ...set.actions.flatMap((a) => [...a.personIds, ...(actions.get(a.id)?.personIds ?? [])]),
+      ...set.deleteActionIds.flatMap((id) => actions.get(id)?.personIds ?? []),
     ]);
 
     patchActionLists(set.actions, deletedActions);
-    for (const e of set.engagements) touchpoints.set(e.id, e);
-    for (const id of set.deleteEngagementIds) {
+    for (const e of set.touchpoints) touchpoints.set(e.id, e);
+    for (const id of set.deleteTouchpointIds) {
       touchpoints.delete(id);
       actionLists.delete(id);
     }

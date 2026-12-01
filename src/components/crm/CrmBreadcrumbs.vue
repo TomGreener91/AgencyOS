@@ -9,7 +9,7 @@
       <li v-for="unit in trail" :key="unit.id" class="flex items-center gap-1">
         <ChevronRight class="h-3.5 w-3.5 text-slate-400 rtl:-scale-x-100" aria-hidden="true" />
         <RouterLink
-          :to="{ name: 'client-detail', params: { clientId: unit.id } }"
+          :to="{ name: 'organisation-detail', params: { organisationId: unit.id } }"
           class="crumb-link"
         >
           {{ unit.name }}
@@ -33,8 +33,8 @@
   import { ancestorsOf } from '@/utils/orgTree';
 
   const props = withDefaults(
-    defineProps<{ clientId?: string; current?: string; includeUnit?: boolean }>(),
-    { clientId: undefined, current: undefined, includeUnit: true },
+    defineProps<{ organisationId?: string; current?: string; includeUnit?: boolean }>(),
+    { organisationId: undefined, current: undefined, includeUnit: true },
   );
 
   const { orgIndex } = storeToRefs(useCrmStore());
@@ -43,8 +43,8 @@
   const rootLabel = computed(() => `${crm.value.organisationLabel}s`);
 
   const trail = computed(() => {
-    if (!props.clientId) return [];
-    const unit = orgIndex.value.byId.get(props.clientId);
+    if (!props.organisationId) return [];
+    const unit = orgIndex.value.byId.get(props.organisationId);
     if (!unit) return [];
     const ancestors = ancestorsOf(unit.id, orgIndex.value);
     return props.includeUnit ? [...ancestors, unit] : ancestors;

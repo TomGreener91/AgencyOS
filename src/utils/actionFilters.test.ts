@@ -20,21 +20,25 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
   text: `Action ${id}`,
   dueDate,
   ownerId: 'st_1',
-  stakeholderIds: [],
+  personIds: [],
   createdAt: '',
   createdBy: '',
   ...extra,
 });
 
 const list = [
-  action('late', '2026-11-20', { clientId: 'flood', ...inUnit('flood') }),
-  action('soon', '2026-11-30', { ownerId: 'st_2', clientId: 'riv', ...inUnit('riv') }),
+  action('late', '2026-11-20', { organisationId: 'flood', ...inUnit('flood') }),
+  action('soon', '2026-11-30', { ownerId: 'st_2', organisationId: 'riv', ...inUnit('riv') }),
   // No unit of its own: its person p1 is in flood, so the triggers stamp flood's scope.
-  action('today', '2026-11-27', { stakeholderIds: ['p1'], ...inUnit('flood') }),
-  action('later', '2027-01-15', { text: 'Send the bid outline', clientId: 'uk', ...inUnit('uk') }),
+  action('today', '2026-11-27', { personIds: ['p1'], ...inUnit('flood') }),
+  action('later', '2027-01-15', {
+    text: 'Send the bid outline',
+    organisationId: 'uk',
+    ...inUnit('uk'),
+  }),
   action('done', '2026-11-10', {
     completedAt: '2026-11-09T10:00:00.000Z',
-    clientId: 'uk',
+    organisationId: 'uk',
     ...inUnit('uk'),
   }),
 ];

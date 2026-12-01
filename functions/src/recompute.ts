@@ -1,5 +1,5 @@
 import type { DocumentData, DocumentReference } from 'firebase-admin/firestore';
-import type { ActionItem, Engagement, Project, Quote } from '@/types';
+import type { ActionItem, Touchpoint, Project, Quote } from '@/types';
 import {
   derivePersonActivity,
   fieldValueKeysFor,
@@ -15,7 +15,7 @@ import { writeIfChanged } from './writes';
 // Firestore's cap on the values one array-contains-any filter may list.
 const ARRAY_CONTAINS_ANY_LIMIT = 30;
 
-const engagements = () => db.collection('engagements');
+const touchpoints = () => db.collection('touchpoints');
 const actions = () => db.collection('actions');
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
@@ -41,16 +41,16 @@ const readDoc = async (collection: string, id: string): Promise<StoredDoc | null
  * for the unit roll-ups.
  */
 export async function recomputeTouchpoint(id: string): Promise<{ unitIds: string[] } | null> {
-  const stored = await readDoc('engagements', id);
+  const stored = await readDoc('touchpoints', id);
   if (!stored) return null;
-  const touchpoint = stored.data as Partial<Engagement>;
+  const touchpoint = stored.data as Partial<Touchpoint>;
   const [ctx, openActions] = await Promise.all([
     loadTouchpointContext(touchpoint),
     actions().where('touchpointId', '==', id).where('open', '==', true).limit(1).get(),
   ]);
   const { unitIds, scopeIds } = scopeFieldsFor(touchpoint, ctx.scope);
   const fieldValueKeys = fieldValueKeysFor(
-    { clientId: touchpoint.clientId ?? '', stakeholderIds: touchpoint.stakeholderIds },
+    { organisationId: touchpoint.organisationId ?? '', personIds: touchpoint.personIds },
     ctx.fields,
   );
   await writeIfChanged(
@@ -69,7 +69,7 @@ export async function recomputeAction(id: string): Promise<void> {
   const action = stored.data as Partial<ActionItem>;
   const [ctx, touchpoint] = await Promise.all([
     loadScopeContext([action]),
-    action.touchpointId ? engagements().doc(action.touchpointId).get() : undefined,
+    action.touchpointId ? touchpoints().doc(action.touchpointId).get() : undefined,
   ]);
   await writeIfChanged(
     stored.ref,
@@ -90,7 +90,7 @@ export async function recomputeAction(id: string): Promise<void> {
 /** Copies a touchpoint's subject onto its linked actions after the subject changes. */
 export async function refreshActionSubjects(touchpointId: string): Promise<void> {
   const [touchpoint, linked] = await Promise.all([
-    engagements().doc(touchpointId).get(),
+    touchpoints().doc(touchpointId).get(),
     actions().where('touchpointId', '==', touchpointId).get(),
   ]);
   const touchpointSubject = stringField(touchpoint, 'subject');
@@ -102,9 +102,9 @@ export async function refreshActionSubjects(touchpointId: string): Promise<void>
 }
 
 const recomputePerson = async (id: string, meetingTypes: ReadonlySet<string>): Promise<void> => {
-  const stored = await readDoc('stakeholders', id);
+  const stored = await readDoc('people', id);
   if (!stored) return;
-  const theirs = engagements().where('stakeholderIds', 'array-contains', id);
+  const theirs = touchpoints().where('personIds', 'array-contains', id);
   const [last, first, firstMeetings, nextStep] = await Promise.all([
     theirs.orderBy('date', 'desc').limit(1).get(),
     theirs.orderBy('date', 'asc').limit(1).get(),
@@ -114,7 +114,7 @@ const recomputePerson = async (id: string, meetingTypes: ReadonlySet<string>): P
       ),
     ),
     actions()
-      .where('stakeholderIds', 'array-contains', id)
+      .where('personIds', 'array-contains', id)
       .where('open', '==', true)
       .orderBy('dueDate', 'asc')
       .limit(1)
@@ -124,7 +124,7 @@ const recomputePerson = async (id: string, meetingTypes: ReadonlySet<string>): P
   const activity = derivePersonActivity(
     id,
     [last, first, ...firstMeetings].flatMap((result) =>
-      result.docs.map((doc) => doc.data() as Engagement),
+      result.docs.map((doc) => doc.data() as Touchpoint),
     ),
     nextStep.docs.map((doc) => doc.data() as ActionItem),
     (typeId) => !!typeId && meetingTypes.has(typeId),
@@ -151,9 +151,9 @@ export async function recomputePeople(ids: readonly string[]): Promise<void> {
 }
 
 const recomputeUnit = async (id: string): Promise<void> => {
-  const stored = await readDoc('clients', id);
+  const stored = await readDoc('organisations', id);
   if (!stored) return;
-  const latest = await engagements()
+  const latest = await touchpoints()
     .where('unitIds', 'array-contains', id)
     .orderBy('date', 'desc')
     .limit(1)
@@ -168,18 +168,18 @@ export async function recomputeUnits(ids: readonly string[]): Promise<void> {
 }
 
 const influencingTouchpoints = async (
-  project: Pick<Project, 'involvedAt' | 'stakeholderIds'>,
-): Promise<Engagement[]> => {
+  project: Pick<Project, 'involvedAt' | 'personIds'>,
+): Promise<Touchpoint[]> => {
   const { involvedAt } = project;
-  const people = unique(project.stakeholderIds ?? []);
+  const people = unique(project.personIds ?? []);
   if (!involvedAt || people.length === 0) return [];
   for (const group of chunks(people, ARRAY_CONTAINS_ANY_LIMIT)) {
-    const found = await engagements()
-      .where('stakeholderIds', 'array-contains-any', group)
+    const found = await touchpoints()
+      .where('personIds', 'array-contains-any', group)
       .where('date', '<=', involvedAt)
       .limit(1)
       .get();
-    if (!found.empty) return found.docs.map((doc) => doc.data() as Engagement);
+    if (!found.empty) return found.docs.map((doc) => doc.data() as Touchpoint);
   }
   return [];
 };
@@ -214,7 +214,7 @@ export async function recomputeProjects(ids: readonly string[]): Promise<void> {
 export async function recomputeProjectsOfPeople(personIds: readonly string[]): Promise<void> {
   const results = await Promise.all(
     unique(personIds).map((id) =>
-      db.collection('projects').where('stakeholderIds', 'array-contains', id).select().get(),
+      db.collection('projects').where('personIds', 'array-contains', id).select().get(),
     ),
   );
   await recomputeProjects(results.flatMap((result) => result.docs.map((doc) => doc.id)));

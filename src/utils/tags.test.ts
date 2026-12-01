@@ -16,15 +16,15 @@ const groups: ConfigItem[] = [
     id: 'risk',
     name: 'Risk',
     order: 1,
-    attrs: { selection: 'single', appliesTo: ['organisation', 'stakeholder'] },
+    attrs: { selection: 'single', appliesTo: ['organisation', 'person'] },
   },
   {
     id: 'markers',
     name: 'Markers',
     order: 2,
-    attrs: { selection: 'multi', appliesTo: ['stakeholder'] },
+    attrs: { selection: 'multi', appliesTo: ['person'] },
   },
-  { id: 'old', name: 'Old', order: 3, archived: true, attrs: { appliesTo: ['stakeholder'] } },
+  { id: 'old', name: 'Old', order: 3, archived: true, attrs: { appliesTo: ['person'] } },
 ];
 
 const tags: ConfigItem[] = [
@@ -50,15 +50,15 @@ describe('tagsApplicableTo', () => {
   it('filters by entity and archived groups', () =>
     expect(tagsApplicableTo('organisation', ctx).map((t) => t.id)).toEqual(['restricted', 'nogo']));
   it('orders by group order then tag order', () =>
-    expect(tagsApplicableTo('stakeholder', ctx).map((t) => t.id)).toEqual([
+    expect(tagsApplicableTo('person', ctx).map((t) => t.id)).toEqual([
       'restricted',
       'nogo',
       'key',
     ]));
   it('keeps a current tag from an archived group', () =>
-    expect(tagsApplicableTo('stakeholder', ctx, ['legacy']).map((t) => t.id)).toContain('legacy'));
+    expect(tagsApplicableTo('person', ctx, ['legacy']).map((t) => t.id)).toContain('legacy'));
   it('keeps a current archived tag', () =>
-    expect(tagsApplicableTo('stakeholder', ctx, ['gone']).map((t) => t.id)).toContain('gone'));
+    expect(tagsApplicableTo('person', ctx, ['gone']).map((t) => t.id)).toContain('gone'));
   it('defaults appliesTo to every entity when unset', () => {
     const open: TagContext = {
       tags: new Map([['t', { id: 't', name: 'T', order: 1, parentId: 'g' }]]),

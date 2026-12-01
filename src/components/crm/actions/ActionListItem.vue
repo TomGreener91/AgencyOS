@@ -49,10 +49,10 @@
             {{ action.touchpointSubject || 'Touchpoint' }}
           </button>
         </template>
-        <template v-if="action.clientId && unitName">
+        <template v-if="action.organisationId && unitName">
           <span aria-hidden="true">·</span>
           <RouterLink
-            :to="{ name: 'client-detail', params: { clientId: action.clientId } }"
+            :to="{ name: 'organisation-detail', params: { organisationId: action.organisationId } }"
             class="crumb-link"
             @click.stop
             >{{ unitName }}</RouterLink
@@ -61,7 +61,7 @@
         <template v-for="person in people" :key="person.id">
           <span aria-hidden="true">·</span>
           <RouterLink
-            :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
+            :to="{ name: 'crm-person', params: { personId: person.id } }"
             class="crumb-link"
             @click.stop
             >{{ person.fullName }}</RouterLink
@@ -100,12 +100,12 @@
   import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
   import AppButton from '@/components/shared/ui/AppButton.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmActivityStore } from '@/stores/crmActivity.store';
   import { useToastStore } from '@/stores/toast.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import type { ActionItem, Stakeholder } from '@/types';
+  import type { ActionItem, Person } from '@/types';
   import { isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
   import { logger } from '@/utils/logger';
@@ -114,21 +114,23 @@
   const emit = defineEmits<{ edit: [id: string]; delete: [action: ActionItem] }>();
 
   const crmStore = useCrmStore();
-  const { stakeholderLookup, orgIndex } = storeToRefs(crmStore);
+  const { personLookup, orgIndex } = storeToRefs(crmStore);
   const activity = useCrmActivityStore();
   const touchpointLog = useTouchpointLogStore();
   const toast = useToastStore();
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const busy = ref(false);
 
   const canOpen = computed(() => props.canEdit || Boolean(props.action.touchpointId));
   const unitName = computed(() =>
-    props.action.clientId ? orgIndex.value.byId.get(props.action.clientId)?.name : undefined,
+    props.action.organisationId
+      ? orgIndex.value.byId.get(props.action.organisationId)?.name
+      : undefined,
   );
   const people = computed(() =>
-    props.action.stakeholderIds
-      .map((id) => stakeholderLookup.value.get(id))
-      .filter((s): s is Stakeholder => Boolean(s)),
+    props.action.personIds
+      .map((id) => personLookup.value.get(id))
+      .filter((s): s is Person => Boolean(s)),
   );
   const dueClass = computed(() =>
     !props.action.completedAt && isOverdue(props.action.dueDate, new Date())

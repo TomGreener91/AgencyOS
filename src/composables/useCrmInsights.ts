@@ -229,14 +229,12 @@ export const useCrmInsights = () => {
       ...(a.touchpointId ? { touchpointId: a.touchpointId } : {}),
       sourceLabel:
         a.touchpointSubject ||
-        (a.clientId && rollupData.value.index.byId.get(a.clientId)?.name) ||
+        (a.organisationId && rollupData.value.index.byId.get(a.organisationId)?.name) ||
         '—',
     })),
   );
 
-  const coverPeople = computed(() =>
-    peopleCover(data.value.stakeholders, DEFAULT_CRM_SETTINGS, now),
-  );
+  const coverPeople = computed(() => peopleCover(data.value.people, DEFAULT_CRM_SETTINGS, now));
   const coverOrganisations = computed(() =>
     organisationCover(
       rollupData.value.index,

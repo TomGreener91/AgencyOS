@@ -73,7 +73,7 @@ const actionChecks = (
       const text = normaliseSearchText(`${a.text} ${a.touchpointSubject ?? ''}`);
       return words.every(
         (word, i) =>
-          text.includes(word) || a.stakeholderIds.some((id) => ctx.nameMatches?.[i]?.includes(id)),
+          text.includes(word) || a.personIds.some((id) => ctx.nameMatches?.[i]?.includes(id)),
       );
     };
   }
@@ -88,7 +88,7 @@ export const matchesAction = (
 ): boolean => Object.values(actionChecks(f, ctx)).every((check) => check(a));
 
 /**
- * Plans the Actions list query: scope, owner and status in Firestore (status through the client-set
+ * Plans the Actions list query: scope, owner and status in Firestore (status through the organisation-set
  * `open`), due date ascending or done by `completedAt` descending; search and extra owners residual.
  */
 export const planActionQuery = (

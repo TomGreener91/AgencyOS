@@ -1,14 +1,14 @@
 // A small CRM for the Insights parity tests, shared by the pure tests and the emulator tests. Its
-// derived fields are stamped with the same pure helpers the triggers and the client use, so the
+// derived fields are stamped with the same pure helpers the triggers and the organisation use, so the
 // callable's counts can be compared with today's browser functions over the same arrays.
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import type {
   ActionItem,
-  Client,
+  Organisation,
   ConfigItem,
   CustomFieldDefinition,
-  Engagement,
-  Stakeholder,
+  Touchpoint,
+  Person,
 } from '@/types';
 import {
   fieldValueKeysFor,
@@ -49,25 +49,25 @@ export const marketField: CustomFieldDefinition = {
   id: 'market',
   name: 'Market',
   kind: 'multi',
-  appliesTo: ['stakeholder', 'organisation'],
+  appliesTo: ['person', 'organisation'],
   reportable: true,
   inheritInTree: true,
   order: 0,
 };
 
-const unit = (id: string, parentId?: string, market?: string[]): Client =>
+const unit = (id: string, parentId?: string, market?: string[]): Organisation =>
   ({
     id,
     name: id,
     ...(parentId ? { parentId } : {}),
     ...(market ? { fields: { market } } : {}),
-  }) as Client;
+  }) as Organisation;
 
-const person = (id: string, clientId: string, ownerId: string, extra: Partial<Stakeholder> = {}) =>
+const person = (id: string, organisationId: string, ownerId: string, extra: Partial<Person> = {}) =>
   ({
     id,
     fullName: id,
-    clientId,
+    organisationId,
     ownerId,
     isMainContact: false,
     sectorIds: [],
@@ -80,7 +80,7 @@ const person = (id: string, clientId: string, ownerId: string, extra: Partial<St
     createdBy: 'st_a',
     updatedAt: '2026-01-01',
     ...extra,
-  }) as Stakeholder;
+  }) as Person;
 
 const units = [
   unit('group'),
@@ -105,15 +105,15 @@ const types: ConfigItem[] = [
 const touchpoint = (
   id: string,
   date: string,
-  clientId: string,
-  stakeholderIds: string[],
+  organisationId: string,
+  personIds: string[],
   typeId: string | undefined,
   internalAttendeeIds: string[],
-): Engagement => ({
+): Touchpoint => ({
   id,
   date,
-  clientId,
-  stakeholderIds,
+  organisationId,
+  personIds,
   ...(typeId ? { typeId } : {}),
   internalAttendeeIds,
   externalAttendeeNames: [],
@@ -135,16 +135,16 @@ const rawTouchpoints = [
 const action = (
   id: string,
   dueDate: string,
-  stakeholderIds: string[],
-  clientId?: string,
+  personIds: string[],
+  organisationId?: string,
   completedAt?: string,
 ): ActionItem => ({
   id,
   text: id,
   dueDate,
   ownerId: 'st_a',
-  stakeholderIds,
-  ...(clientId ? { clientId } : {}),
+  personIds,
+  ...(organisationId ? { organisationId } : {}),
   ...(completedAt ? { completedAt } : {}),
   createdAt: '2026-10-01',
   createdBy: 'st_a',
@@ -163,7 +163,7 @@ const peopleById = new Map(people.map((p) => [p.id, p]));
 const scopeCtx = scopeContextFromIndex(index, peopleById);
 const fieldCtx = fieldValueKeysFromIndex(index, peopleById, [marketField]);
 
-/** The fixture's records, with derived and client-set fields stamped as on save. */
+/** The fixture's records, with derived and organisation-set fields stamped as on save. */
 export const parityRecords = {
   units,
   people,
@@ -184,9 +184,9 @@ export const parityRecords = {
 /** The fixture as the Insights page holds it today. */
 export const parityData: InsightsRecords = {
   index,
-  stakeholders: people,
+  people: people,
   projects: [],
-  engagements: parityRecords.touchpoints,
+  touchpoints: parityRecords.touchpoints,
   actions: parityRecords.actions,
   touchpointTypes: new Map(types.map((t) => [t.id, t])),
   settings: DEFAULT_CRM_SETTINGS,

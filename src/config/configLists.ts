@@ -10,7 +10,7 @@ import type {
 const defineConfigList = (definition: ConfigListDefinition): ConfigListDefinition => definition;
 
 const TAGGABLE_ENTITY_OPTIONS: Array<ConfigOption & { value: TaggableEntity }> = [
-  { value: 'stakeholder', label: 'People' },
+  { value: 'person', label: 'People' },
   { value: 'organisation', label: 'Organisations' },
   { value: 'project', label: 'Projects' },
   { value: 'touchpoint', label: 'Touchpoints' },

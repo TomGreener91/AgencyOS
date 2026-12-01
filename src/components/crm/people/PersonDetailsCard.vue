@@ -52,7 +52,7 @@
       </div>
       <div class="flex justify-between gap-2">
         <dt class="text-slate-600">Last touched</dt>
-        <dd><RecencyIndicator :stakeholder="person" /></dd>
+        <dd><RecencyIndicator :person="person" /></dd>
       </div>
       <div v-if="person.nextStepDueAt" class="flex justify-between gap-2">
         <dt class="text-slate-600">Next step due</dt>
@@ -63,7 +63,7 @@
           {{ formatDate(person.nextStepDueAt) }}
         </dd>
       </div>
-      <CustomFieldList entity="stakeholder" :values="person.fields" />
+      <CustomFieldList entity="person" :values="person.fields" />
     </dl>
   </AppCard>
 </template>
@@ -75,13 +75,13 @@
   import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
-  import type { Stakeholder } from '@/types';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
+  import type { Person } from '@/types';
   import { CADENCE_LABELS, isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
 
-  const props = defineProps<{ person: Stakeholder }>();
-  const { unitPath, staffName } = useStakeholderLabels();
+  const props = defineProps<{ person: Person }>();
+  const { unitPath, staffName } = usePersonLabels();
   const now = new Date();
 
   const supporting = computed(() =>
@@ -104,7 +104,10 @@
     {
       label: 'Organisation',
       value: unitPath(props.person),
-      route: { name: 'client-detail', params: { clientId: props.person.clientId } },
+      route: {
+        name: 'organisation-detail',
+        params: { organisationId: props.person.organisationId },
+      },
       icon: Building2,
     },
     {

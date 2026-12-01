@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ActionItem, Engagement, Quote } from '@/types';
+import type { ActionItem, Touchpoint, Quote } from '@/types';
 import type { CustomFieldDefinition } from '@/types/config';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 import { db } from '../src/admin';
@@ -22,8 +22,8 @@ const seed = (docs: Record<string, object>): Promise<unknown> =>
 const read = async (path: string): Promise<Record<string, unknown> | undefined> =>
   (await db.doc(path).get()).data();
 
-const touchpoint = (over: Partial<Engagement> & Pick<Engagement, 'id'>): Engagement => ({
-  clientId: 'water',
+const touchpoint = (over: Partial<Touchpoint> & Pick<Touchpoint, 'id'>): Touchpoint => ({
+  organisationId: 'water',
   date: '2026-11-01',
   subject: 'Intro',
   notes: 'private notes',
@@ -36,7 +36,7 @@ const action = (over: Partial<ActionItem> & Pick<ActionItem, 'id'>): ActionItem 
   text: 'Call back',
   dueDate: '2026-11-05',
   ownerId: 'u1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   createdAt: '2026-11-01',
   createdBy: 'u1',
   ...over,
@@ -69,11 +69,11 @@ const quoteVersion = (id: string, version: number, hours: number): Quote => ({
 // Task 2's tree: water and rail sit under uk, under group. p1 belongs to rail.
 const seedTree = (): Promise<unknown> =>
   seed({
-    'clients/group': { id: 'group', name: 'Group' },
-    'clients/uk': { id: 'uk', name: 'UK', parentId: 'group' },
-    'clients/water': { id: 'water', name: 'Water', parentId: 'uk' },
-    'clients/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
-    'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'rail' },
+    'organisations/group': { id: 'group', name: 'Group' },
+    'organisations/uk': { id: 'uk', name: 'UK', parentId: 'group' },
+    'organisations/water': { id: 'water', name: 'Water', parentId: 'uk' },
+    'organisations/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
+    'people/p1': { id: 'p1', fullName: 'Ann', organisationId: 'rail' },
   });
 
 // Task 3's fixture, plus the touchpoint types it names.
@@ -86,30 +86,30 @@ const seedActivity = (): Promise<unknown> =>
       order: 1,
       attrs: { countsAsMeeting: true },
     },
-    'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'rail' },
-    'engagements/t1': touchpoint({
+    'people/p1': { id: 'p1', fullName: 'Ann', organisationId: 'rail' },
+    'touchpoints/t1': touchpoint({
       id: 't1',
       date: '2026-03-01',
       typeId: 'call',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
     }),
-    'engagements/t2': touchpoint({
+    'touchpoints/t2': touchpoint({
       id: 't2',
       date: '2026-01-05',
       typeId: 'call',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
     }),
-    'engagements/t3': touchpoint({
+    'touchpoints/t3': touchpoint({
       id: 't3',
       date: '2026-02-10',
       typeId: 'meeting',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
     }),
-    'engagements/t4': touchpoint({
+    'touchpoints/t4': touchpoint({
       id: 't4',
       date: '2025-12-01',
       typeId: 'meeting',
-      stakeholderIds: ['p2'],
+      personIds: ['p2'],
     }),
     'actions/a1': action({ id: 'a1', dueDate: '2026-04-01', open: true }),
     'actions/a2': action({
@@ -128,12 +128,12 @@ describe('recomputeTouchpoint', () => {
   it("stamps scope from the unit and its people's units", async () => {
     await seedTree();
     await seed({
-      'engagements/e1': touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1'] }),
+      'touchpoints/e1': touchpoint({ id: 'e1', organisationId: 'water', personIds: ['p1'] }),
     });
 
     expect(await recomputeTouchpoint('e1')).toEqual({ unitIds: ['rail', 'water'] });
 
-    const stored = await read('engagements/e1');
+    const stored = await read('touchpoints/e1');
     expect(stored).toMatchObject({
       scopeIds: ['group', 'rail', 'uk', 'water'],
       unitIds: ['rail', 'water'],
@@ -145,7 +145,7 @@ describe('recomputeTouchpoint', () => {
   it('sets hasOpenActions for an open linked action', async () => {
     await seedTree();
     await seed({
-      'engagements/e1': touchpoint({ id: 'e1', stakeholderIds: ['p1'] }),
+      'touchpoints/e1': touchpoint({ id: 'e1', personIds: ['p1'] }),
       'actions/a1': action({ id: 'a1', touchpointId: 'e1', open: true }),
       'actions/a2': action({
         id: 'a2',
@@ -157,7 +157,7 @@ describe('recomputeTouchpoint', () => {
 
     await recomputeTouchpoint('e1');
 
-    expect((await read('engagements/e1'))?.hasOpenActions).toBe(true);
+    expect((await read('touchpoints/e1'))?.hasOpenActions).toBe(true);
   });
 
   it('recomputeTouchpoint writes answer keys from people then unit', async () => {
@@ -168,39 +168,39 @@ describe('recomputeTouchpoint', () => {
       id,
       name: id,
       kind: 'multi',
-      appliesTo: ['stakeholder', 'organisation'],
+      appliesTo: ['person', 'organisation'],
       order: 0,
       ...over,
     });
     await seedTree();
     await seed({
       'configurations/master/customFields/market': field('market', { inheritInTree: true }),
-      'configurations/master/customFields/skills': field('skills', { appliesTo: ['stakeholder'] }),
+      'configurations/master/customFields/skills': field('skills', { appliesTo: ['person'] }),
       'configurations/master/customFields/budget': field('budget', { appliesTo: ['project'] }),
-      'clients/group': { id: 'group', name: 'Group', fields: { market: ['uk'] } },
-      'stakeholders/p1': {
+      'organisations/group': { id: 'group', name: 'Group', fields: { market: ['uk'] } },
+      'people/p1': {
         id: 'p1',
         fullName: 'Ann',
-        clientId: 'rail',
+        organisationId: 'rail',
         fields: { market: ['fr'] },
       },
-      'stakeholders/p2': { id: 'p2', fullName: 'Bo', clientId: 'rail', fields: { skills: ['x'] } },
-      'engagements/e1': touchpoint({ id: 'e1', clientId: 'water', stakeholderIds: ['p1', 'p2'] }),
-      'engagements/e2': touchpoint({ id: 'e2', clientId: 'water', stakeholderIds: ['p2'] }),
-      'engagements/e3': touchpoint({ id: 'e3', clientId: 'gone' }),
+      'people/p2': { id: 'p2', fullName: 'Bo', organisationId: 'rail', fields: { skills: ['x'] } },
+      'touchpoints/e1': touchpoint({ id: 'e1', organisationId: 'water', personIds: ['p1', 'p2'] }),
+      'touchpoints/e2': touchpoint({ id: 'e2', organisationId: 'water', personIds: ['p2'] }),
+      'touchpoints/e3': touchpoint({ id: 'e3', organisationId: 'gone' }),
     });
 
     await Promise.all(['e1', 'e2', 'e3'].map((id) => recomputeTouchpoint(id)));
 
-    expect((await read('engagements/e1'))?.fieldValueKeys).toEqual(['market:fr', 'skills:x']);
+    expect((await read('touchpoints/e1'))?.fieldValueKeys).toEqual(['market:fr', 'skills:x']);
     // No person answers market, so the unit's answer, inherited from group, applies.
-    expect((await read('engagements/e2'))?.fieldValueKeys).toEqual(['market:uk', 'skills:x']);
-    expect((await read('engagements/e3'))?.fieldValueKeys).toEqual(['market:', 'skills:']);
+    expect((await read('touchpoints/e2'))?.fieldValueKeys).toEqual(['market:uk', 'skills:x']);
+    expect((await read('touchpoints/e3'))?.fieldValueKeys).toEqual(['market:', 'skills:']);
   });
 
   it('returns null for a missing touchpoint', async () => {
     expect(await recomputeTouchpoint('ghost')).toBeNull();
-    expect((await db.doc('engagements/ghost').get()).exists).toBe(false);
+    expect((await db.doc('touchpoints/ghost').get()).exists).toBe(false);
   });
 });
 
@@ -208,11 +208,11 @@ describe('recomputeAction', () => {
   it('derives open, scope and the touchpoint subject without stamping', async () => {
     await seedTree();
     await seed({
-      'engagements/e1': touchpoint({ id: 'e1', subject: 'Kick-off' }),
+      'touchpoints/e1': touchpoint({ id: 'e1', subject: 'Kick-off' }),
       'actions/a1': action({
         id: 'a1',
-        clientId: 'water',
-        stakeholderIds: ['p1'],
+        organisationId: 'water',
+        personIds: ['p1'],
         touchpointId: 'e1',
       }),
     });
@@ -233,7 +233,7 @@ describe('recomputeAction', () => {
     await seed({
       'actions/a1': action({
         id: 'a1',
-        stakeholderIds: [],
+        personIds: [],
         completedAt: '2026-11-02',
         open: true,
         touchpointSubject: 'Old',
@@ -251,7 +251,7 @@ describe('recomputeAction', () => {
 describe('refreshActionSubjects', () => {
   it("copies the touchpoint's subject onto its actions only", async () => {
     await seed({
-      'engagements/e1': touchpoint({ id: 'e1', subject: 'New' }),
+      'touchpoints/e1': touchpoint({ id: 'e1', subject: 'New' }),
       'actions/a1': action({ id: 'a1', touchpointId: 'e1', touchpointSubject: 'Old' }),
       'actions/a2': action({ id: 'a2', touchpointId: 'e1', touchpointSubject: 'Old' }),
       'actions/a3': action({ id: 'a3', touchpointId: 'e2', touchpointSubject: 'Other' }),
@@ -271,7 +271,7 @@ describe('recomputePeople', () => {
 
     await recomputePeople(['p1']);
 
-    const stored = await read('stakeholders/p1');
+    const stored = await read('people/p1');
     expect(stored).toMatchObject({
       lastTouchpointAt: '2026-03-01',
       firstTouchpointAt: '2026-01-05',
@@ -283,10 +283,10 @@ describe('recomputePeople', () => {
 
   it('removes fields when nothing remains', async () => {
     await seed({
-      'stakeholders/p1': {
+      'people/p1': {
         id: 'p1',
         fullName: 'Ann',
-        clientId: 'rail',
+        organisationId: 'rail',
         lastTouchpointAt: '2026-01-01',
         firstTouchpointAt: '2026-01-01',
         firstMeetingAt: '2026-01-01',
@@ -296,7 +296,7 @@ describe('recomputePeople', () => {
 
     await recomputePeople(['p1']);
 
-    const stored = await read('stakeholders/p1');
+    const stored = await read('people/p1');
     expect(stored).toBeDefined();
     for (const field of [
       'lastTouchpointAt',
@@ -313,9 +313,9 @@ describe('recomputePeople', () => {
     await seedActivity();
 
     await recomputePeople(['p1']);
-    const first = (await read('stakeholders/p1'))?.syncAt;
+    const first = (await read('people/p1'))?.syncAt;
     await recomputePeople(['p1']);
-    const second = (await read('stakeholders/p1'))?.syncAt;
+    const second = (await read('people/p1'))?.syncAt;
 
     expect(first).toBeInstanceOf(Timestamp);
     expect((second as Timestamp).isEqual(first as Timestamp)).toBe(true);
@@ -324,7 +324,7 @@ describe('recomputePeople', () => {
   it('skips a missing person', async () => {
     await recomputePeople(['ghost']);
 
-    expect((await db.doc('stakeholders/ghost').get()).exists).toBe(false);
+    expect((await db.doc('people/ghost').get()).exists).toBe(false);
   });
 });
 
@@ -332,16 +332,21 @@ describe('recomputeUnits', () => {
   it('uses touchpoints whose unitIds include the unit', async () => {
     await seedTree();
     await seed({
-      'clients/uk': { id: 'uk', name: 'UK', parentId: 'group', lastTouchpointAt: '2026-01-01' },
-      'engagements/e1': touchpoint({
+      'organisations/uk': {
+        id: 'uk',
+        name: 'UK',
+        parentId: 'group',
+        lastTouchpointAt: '2026-01-01',
+      },
+      'touchpoints/e1': touchpoint({
         id: 'e1',
-        clientId: 'water',
+        organisationId: 'water',
         unitIds: ['rail', 'water'],
         date: '2026-03-01',
       }),
-      'engagements/e2': touchpoint({
+      'touchpoints/e2': touchpoint({
         id: 'e2',
-        clientId: 'water',
+        organisationId: 'water',
         unitIds: ['water'],
         date: '2026-05-01',
       }),
@@ -349,13 +354,13 @@ describe('recomputeUnits', () => {
 
     await recomputeUnits(['rail', 'water', 'uk', 'ghost']);
 
-    const rail = await read('clients/rail');
+    const rail = await read('organisations/rail');
     expect(rail?.lastTouchpointAt).toBe('2026-03-01');
     expect(rail?.syncAt).toBeInstanceOf(Timestamp);
-    expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-05-01');
-    const uk = await read('clients/uk');
+    expect((await read('organisations/water'))?.lastTouchpointAt).toBe('2026-05-01');
+    const uk = await read('organisations/uk');
     expect(uk && 'lastTouchpointAt' in uk).toBe(false);
-    expect((await db.doc('clients/ghost').get()).exists).toBe(false);
+    expect((await db.doc('organisations/ghost').get()).exists).toBe(false);
   });
 });
 
@@ -363,18 +368,18 @@ describe('recomputeProjects', () => {
   it('sets influenced and approvedRevenue', async () => {
     const versions = [quoteVersion('v1', 1, 10), quoteVersion('v2', 2, 15)];
     await seed({
-      'projects/pr1': { id: 'pr1', name: 'Won', stakeholderIds: ['p1'], involvedAt: '2026-02-01' },
+      'projects/pr1': { id: 'pr1', name: 'Won', personIds: ['p1'], involvedAt: '2026-02-01' },
       'projects/pr2': {
         id: 'pr2',
         name: 'Too late',
-        stakeholderIds: ['p1'],
+        personIds: ['p1'],
         involvedAt: '2026-01-01',
       },
-      'projects/pr3': { id: 'pr3', name: 'Never involved', stakeholderIds: ['p1'] },
+      'projects/pr3': { id: 'pr3', name: 'Never involved', personIds: ['p1'] },
       'projects/pr1/quotes/q1': { id: 'q1', projectId: 'pr1' },
       'projects/pr1/quotes/q1/versions/v1': versions[0],
       'projects/pr1/quotes/q1/versions/v2': versions[1],
-      'engagements/t1': touchpoint({ id: 't1', date: '2026-01-05', stakeholderIds: ['p1'] }),
+      'touchpoints/t1': touchpoint({ id: 't1', date: '2026-01-05', personIds: ['p1'] }),
     });
 
     await recomputeProjects(['pr1', 'pr2', 'pr3']);
@@ -394,10 +399,10 @@ describe('recomputeProjects', () => {
       'projects/pr1': {
         id: 'pr1',
         name: 'Crowded',
-        stakeholderIds: people,
+        personIds: people,
         involvedAt: '2026-02-01',
       },
-      'engagements/t1': touchpoint({ id: 't1', date: '2026-01-05', stakeholderIds: ['p30'] }),
+      'touchpoints/t1': touchpoint({ id: 't1', date: '2026-01-05', personIds: ['p30'] }),
     });
 
     await recomputeProjects(['pr1']);
@@ -409,9 +414,9 @@ describe('recomputeProjects', () => {
 describe('recomputeProjectsOfPeople', () => {
   it('recomputes every project that lists one of the people', async () => {
     await seed({
-      'projects/pr1': { id: 'pr1', name: 'One', stakeholderIds: ['p1'] },
-      'projects/pr2': { id: 'pr2', name: 'Two', stakeholderIds: ['p2', 'p1'] },
-      'projects/pr3': { id: 'pr3', name: 'Three', stakeholderIds: ['p3'] },
+      'projects/pr1': { id: 'pr1', name: 'One', personIds: ['p1'] },
+      'projects/pr2': { id: 'pr2', name: 'Two', personIds: ['p2', 'p1'] },
+      'projects/pr3': { id: 'pr3', name: 'Three', personIds: ['p3'] },
     });
 
     await recomputeProjectsOfPeople(['p1', 'p1']);
@@ -421,14 +426,14 @@ describe('recomputeProjectsOfPeople', () => {
     expect(await read('projects/pr3')).toEqual({
       id: 'pr3',
       name: 'Three',
-      stakeholderIds: ['p3'],
+      personIds: ['p3'],
     });
   });
 });
 
 describe('writeIfChanged', () => {
   it('does nothing for a missing document', async () => {
-    const ref = db.doc('stakeholders/ghost');
+    const ref = db.doc('people/ghost');
 
     expect(await writeIfChanged(ref, {}, { lastTouchpointAt: '2026-01-01' }, { stamp: true })).toBe(
       false,

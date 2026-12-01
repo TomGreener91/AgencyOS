@@ -29,7 +29,7 @@
         </label>
 
         <div class="md:col-span-2">
-          <OrgUnitPicker v-model="clientId" label="Organisation" required />
+          <OrgUnitPicker v-model="organisationId" label="Organisation" required />
         </div>
 
         <label :for="descId" class="block md:col-span-2">
@@ -134,8 +134,8 @@
   import type { Project } from '@/types';
   import { formatDateKey } from '@/utils/date';
 
-  const props = withDefaults(defineProps<{ isOpen: boolean; presetClientId?: string }>(), {
-    presetClientId: undefined,
+  const props = withDefaults(defineProps<{ isOpen: boolean; presetOrganisationId?: string }>(), {
+    presetOrganisationId: undefined,
   });
 
   const emit = defineEmits<{ close: []; created: [project: Project] }>();
@@ -153,11 +153,11 @@
   const externalId = useId();
 
   const formError = ref<string | null>(null);
-  const clientId = ref<string | undefined>(undefined);
+  const organisationId = ref<string | undefined>(undefined);
 
   const emptyForm = (): NewProjectPayload => ({
     name: '',
-    clientId: '',
+    organisationId: '',
     description: '',
     startDate: formatDateKey(new Date()),
     dueDate: '',
@@ -175,7 +175,7 @@
       if (!open) return;
       formError.value = null;
       form.value = emptyForm();
-      clientId.value = props.presetClientId;
+      organisationId.value = props.presetOrganisationId;
     },
     { immediate: true },
   );
@@ -184,7 +184,7 @@
     formError.value = null;
     const res = await createProject({
       ...form.value,
-      clientId: clientId.value ?? '',
+      organisationId: organisationId.value ?? '',
       estimatedBudgetValue: Number(form.value.estimatedBudgetValue) || 0,
       defaultUpliftMultiplier: Number(form.value.defaultUpliftMultiplier) || 1.6,
     });

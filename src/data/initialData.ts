@@ -1,6 +1,6 @@
 import type {
   Sector,
-  Client,
+  Organisation,
   Team,
   Staff,
   Project,
@@ -32,13 +32,13 @@ export const PERMISSIONS: Permission[] = [
         actions: {
           view: true,
           view_details: true,
-          create_client: true,
-          edit_client: true,
-          archive_client: true,
+          create_organisation: true,
+          edit_organisation: true,
+          archive_organisation: true,
           manage_contacts: true,
         },
       },
-      engagements: {
+      touchpoints: {
         enabled: true,
         actions: { view: true, create: true, edit: true, delete: true },
       },
@@ -104,7 +104,7 @@ export const PERMISSIONS: Permission[] = [
       dashboard: { enabled: true, actions: { view: true } },
       my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
       crm: { enabled: true, actions: { view: true, view_details: true } },
-      engagements: { enabled: true, actions: { view: true, create: true, edit: true } },
+      touchpoints: { enabled: true, actions: { view: true, create: true, edit: true } },
       projects: { enabled: true, actions: { view: true, edit_project: true, create_quote: true } },
       resources: { enabled: true, actions: { view: true, manage_allocations: true } },
       hardware: {
@@ -131,7 +131,7 @@ export const PERMISSIONS: Permission[] = [
       dashboard: { enabled: true, actions: { view: true } },
       my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
       crm: { enabled: true, actions: { view: true } },
-      engagements: { enabled: true, actions: { view: true, create: true } },
+      touchpoints: { enabled: true, actions: { view: true, create: true } },
       projects: { enabled: true, actions: { view: true } },
       resources: { enabled: true, actions: { view: true } },
       hardware: { enabled: true, actions: { view: true, checkout: true, checkin: true } },
@@ -500,8 +500,8 @@ export const STAFF_HISTORY: StaffHistory[] = STAFF.map((s) => ({
   targetUtilization: 0.8,
 }));
 
-// --- CLIENTS ---
-const EXTERNAL_CLIENT = {
+// --- ORGANISATIONS ---
+const EXTERNAL_ORGANISATION = {
   relationship: 'external' as const,
   relationshipLevel: 2,
   importanceLevel: 3,
@@ -509,9 +509,9 @@ const EXTERNAL_CLIENT = {
   updatedAt: '2026-01-05T09:00:00.000Z',
 };
 
-export const CLIENTS: Client[] = [
+export const ORGANISATIONS: Organisation[] = [
   {
-    ...EXTERNAL_CLIENT,
+    ...EXTERNAL_ORGANISATION,
     id: 'cl_tech',
     name: 'TechCorp Industries',
     sectorId: 'sec_tech',
@@ -523,7 +523,7 @@ export const CLIENTS: Client[] = [
     tagIds: [],
   },
   {
-    ...EXTERNAL_CLIENT,
+    ...EXTERNAL_ORGANISATION,
     id: 'cl_retail',
     name: 'RetailGiant Ltd',
     sectorId: 'sec_retail',
@@ -535,7 +535,7 @@ export const CLIENTS: Client[] = [
     tagIds: [],
   },
   {
-    ...EXTERNAL_CLIENT,
+    ...EXTERNAL_ORGANISATION,
     id: 'cl_fin',
     name: 'FinancePlus Bank',
     sectorId: 'sec_fin',
@@ -547,7 +547,7 @@ export const CLIENTS: Client[] = [
     tagIds: [],
   },
   {
-    ...EXTERNAL_CLIENT,
+    ...EXTERNAL_ORGANISATION,
     id: 'cl_health',
     name: 'MediCare Systems',
     sectorId: 'sec_health',
@@ -559,7 +559,7 @@ export const CLIENTS: Client[] = [
     tagIds: ['tag_watch'],
   },
   {
-    ...EXTERNAL_CLIENT,
+    ...EXTERNAL_ORGANISATION,
     id: 'cl_auto',
     name: 'Velocity Motors',
     sectorId: 'sec_tech',
@@ -580,7 +580,7 @@ const BASE_PROJECTS: Project[] = [
   // Existing Historical
   {
     id: 'prj_1',
-    clientId: 'cl_tech',
+    organisationId: 'cl_tech',
     name: 'Q4 Brand Audit',
     description: 'Comprehensive brand review.',
     status: 'Closed',
@@ -593,7 +593,7 @@ const BASE_PROJECTS: Project[] = [
   },
   {
     id: 'prj_2',
-    clientId: 'cl_retail',
+    organisationId: 'cl_retail',
     name: 'Holiday Campaign 2025',
     description: 'Christmas social & digital push.',
     status: 'Closed',
@@ -608,7 +608,7 @@ const BASE_PROJECTS: Project[] = [
   // Active Projects starting 3 weeks ago
   {
     id: 'prj_new_1',
-    clientId: 'cl_tech',
+    organisationId: 'cl_tech',
     name: 'AI Integration Sprint',
     description: 'Implementing LLM wrappers for internal tools.',
     status: 'Active',
@@ -620,7 +620,7 @@ const BASE_PROJECTS: Project[] = [
   },
   {
     id: 'prj_new_2',
-    clientId: 'cl_retail',
+    organisationId: 'cl_retail',
     name: 'Summer Refresh Lookbook',
     description: 'Digital assets for summer collection.',
     status: 'Active',
@@ -632,7 +632,7 @@ const BASE_PROJECTS: Project[] = [
   },
   {
     id: 'prj_new_3',
-    clientId: 'cl_health',
+    organisationId: 'cl_health',
     name: 'Patient Portal UI Redesign',
     description: 'Accessibility-first mobile redesign.',
     status: 'Active',
@@ -644,7 +644,7 @@ const BASE_PROJECTS: Project[] = [
   },
   {
     id: 'prj_new_4',
-    clientId: 'cl_acme_uk_wfin',
+    organisationId: 'cl_acme_uk_wfin',
     name: 'Compliance Dashboard',
     description: 'Internal tracking for new regulations.',
     status: 'Active',
@@ -658,7 +658,7 @@ const BASE_PROJECTS: Project[] = [
   // Quoting
   {
     id: 'prj_6',
-    clientId: 'cl_fin',
+    organisationId: 'cl_fin',
     name: '2026 Strategy Roadmap',
     description: 'Annual strategic planning.',
     status: 'Quoting',
@@ -670,7 +670,7 @@ const BASE_PROJECTS: Project[] = [
   },
   {
     id: 'prj_lead_1',
-    clientId: 'cl_auto',
+    organisationId: 'cl_auto',
     name: 'Electric Launch Assets',
     description: 'CGI and social campaign.',
     status: 'Lead',
@@ -823,7 +823,7 @@ export const PROJECTS: Project[] = [
 ];
 
 // --- CRM (organisation tree, people, touchpoints, config) ---
-export { ACTIONS, CONFIG_LISTS, CUSTOM_FIELDS, ENGAGEMENTS, STAKEHOLDERS } from './crmSeed';
+export { ACTIONS, CONFIG_LISTS, CUSTOM_FIELDS, TOUCHPOINTS, PEOPLE } from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [

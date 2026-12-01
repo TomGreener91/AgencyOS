@@ -112,10 +112,10 @@
       </label>
 
       <OrgUnitPicker
-        :model-value="editForm.clientId || undefined"
+        :model-value="editForm.organisationId || undefined"
         label="Organisation"
         required
-        @update:model-value="(id) => (editForm.clientId = id ?? '')"
+        @update:model-value="(id) => (editForm.organisationId = id ?? '')"
       />
 
       <label :for="editDescId" class="block">
@@ -446,7 +446,7 @@
 
   const editForm = ref<EditProjectPayload>({
     name: '',
-    clientId: '',
+    organisationId: '',
     description: '',
     startDate: props.defaultToday,
     dueDate: '',
@@ -480,7 +480,7 @@
       editProjectError.value = null;
       editForm.value = {
         name: props.project.name,
-        clientId: props.project.clientId,
+        organisationId: props.project.organisationId,
         description: props.project.description,
         startDate: props.project.startDate,
         dueDate: props.project.dueDate ?? '',

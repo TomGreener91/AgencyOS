@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, Project, Stakeholder } from '@/types';
+import type { Organisation, Project, Person } from '@/types';
 import { normaliseSearchText, searchCrm } from '@/utils/crmSearch';
 import { buildOrgIndex } from '@/utils/orgTree';
 
-const unit = (id: string, name: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, name: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name,
   sectorId: '',
@@ -28,11 +28,16 @@ const index = buildOrgIndex([
   unit('old', 'Old Water Co', { archived: true }),
 ]);
 
-const person = (id: string, fullName: string, clientId: string, extra: Partial<Stakeholder> = {}) =>
+const person = (
+  id: string,
+  fullName: string,
+  organisationId: string,
+  extra: Partial<Person> = {},
+) =>
   ({
     id,
     fullName,
-    clientId,
+    organisationId,
     isMainContact: false,
     sectorIds: [],
     supportingOwnerIds: [],
@@ -44,16 +49,18 @@ const person = (id: string, fullName: string, clientId: string, extra: Partial<S
     createdBy: '',
     updatedAt: '',
     ...extra,
-  }) satisfies Stakeholder;
+  }) satisfies Person;
 
-const stakeholders: Stakeholder[] = [
+const people: Person[] = [
   person('p1', 'Zoë Ångström', 'flood', { jobTitle: 'Head of Resilience' }),
   person('p2', 'Archie Ash', 'riv', { archived: true }),
 ];
 
-const projects: Project[] = [proj({ id: 'o1', name: 'Catchment programme', clientId: 'flood' })];
+const projects: Project[] = [
+  proj({ id: 'o1', name: 'Catchment programme', organisationId: 'flood' }),
+];
 
-const src = { stakeholders, index, projects };
+const src = { people, index, projects };
 
 describe('normaliseSearchText', () => {
   it('strips diacritics, case and extra whitespace', () =>

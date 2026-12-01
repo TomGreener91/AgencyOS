@@ -1,11 +1,11 @@
 {
   "indexes": [
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {
@@ -15,11 +15,11 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {
@@ -29,11 +29,11 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {
@@ -47,7 +47,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -65,7 +65,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {
@@ -79,7 +79,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -93,7 +93,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -107,7 +107,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -175,7 +175,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -189,7 +189,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -203,7 +203,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -221,7 +221,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -239,11 +239,11 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {
@@ -257,7 +257,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -275,7 +275,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -293,7 +293,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -555,7 +555,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -569,7 +569,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -583,7 +583,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -601,7 +601,7 @@
       ]
     },
     {
-      "collectionGroup": "engagements",
+      "collectionGroup": "touchpoints",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -669,7 +669,7 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "stakeholderIds",
+          "fieldPath": "personIds",
           "arrayConfig": "CONTAINS"
         },
         {

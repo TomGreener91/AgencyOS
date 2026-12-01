@@ -35,10 +35,10 @@
         </div>
         <div v-else class="min-w-0 text-sm">
           <RouterLink
-            :to="{ name: 'crm-person', params: { stakeholderId: item.stakeholderId } }"
+            :to="{ name: 'crm-person', params: { personId: item.personId } }"
             class="crumb-link font-semibold text-slate-900"
           >
-            {{ stakeholderLookup.get(item.stakeholderId)?.fullName ?? 'Unknown' }}
+            {{ personLookup.get(item.personId)?.fullName ?? 'Unknown' }}
           </RouterLink>
           <p class="text-xs text-amber-700">
             {{
@@ -74,11 +74,11 @@
   const props = withDefaults(defineProps<{ limit?: number }>(), { limit: 8 });
 
   const { items } = useCrmReminders();
-  const { stakeholderLookup } = storeToRefs(useCrmStore());
+  const { personLookup } = storeToRefs(useCrmStore());
   const touchpointLog = useTouchpointLogStore();
 
   const visible = computed(() => items.value.slice(0, props.limit));
   const keyOf = (item: ReminderItem): string =>
-    item.kind === 'action' ? `action-${item.id}` : `inactive-${item.stakeholderId}`;
+    item.kind === 'action' ? `action-${item.id}` : `inactive-${item.personId}`;
   const myActions = { name: 'crm-actions', query: { mine: '1' } };
 </script>

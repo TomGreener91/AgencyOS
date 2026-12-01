@@ -1,4 +1,4 @@
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import {
   actionEffects,
@@ -60,10 +60,10 @@ const queueJob = async (kind: CrmJobKind, subjectId: string, eventId?: string): 
 /** Recomputes a touchpoint's derived fields, its people, units and their projects, and its actions. */
 export async function handleTouchpointWritten(
   id: string,
-  before?: Engagement,
-  after?: Engagement,
+  before?: Touchpoint,
+  after?: Touchpoint,
 ): Promise<void> {
-  if (isDerivedOnlyChange('engagements', before, after)) return;
+  if (isDerivedOnlyChange('touchpoints', before, after)) return;
   // A unit query sees the new unitIds only once recomputeTouchpoint's write has committed.
   const restamped = after ? await recomputeTouchpoint(id) : null;
   const effects = touchpointEffects(before, after, restamped?.unitIds);
@@ -91,13 +91,13 @@ export async function handleActionWritten(
  * Stamps a person's missed syncAt. Queues a restamp of their records when they change unit, or of
  * their touchpoints' answer keys when their answers change.
  */
-export async function handleStakeholderWritten(
+export async function handlePersonWritten(
   id: string,
-  before?: Stakeholder,
-  after?: Stakeholder,
+  before?: Person,
+  after?: Person,
   eventId?: string,
 ): Promise<void> {
-  await stampIfMissed('stakeholders', id, before, after);
+  await stampIfMissed('people', id, before, after);
   if (movedUnit(before, after)) await queueJob('restampPerson', id, eventId);
   else if (fieldsChanged(before, after)) await queueJob('restampFieldsPerson', id, eventId);
 }
@@ -108,11 +108,11 @@ export async function handleStakeholderWritten(
  */
 export async function handleUnitWritten(
   id: string,
-  before?: Client,
-  after?: Client,
+  before?: Organisation,
+  after?: Organisation,
   eventId?: string,
 ): Promise<void> {
-  await stampIfMissed('clients', id, before, after);
+  await stampIfMissed('organisations', id, before, after);
   if (movedParent(before, after)) await queueJob('restampUnit', id, eventId);
   else if (fieldsChanged(before, after)) await queueJob('restampFieldsUnit', id, eventId);
 }

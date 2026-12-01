@@ -35,7 +35,7 @@
 <script setup lang="ts">
   import { CheckCircle2, Circle } from 'lucide-vue-next';
   import { computed, ref } from 'vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import type { ActionItem } from '@/types';
   import { isOverdue } from '@/utils/cadence';
@@ -46,7 +46,7 @@
   });
 
   const crmStore = useCrmStore();
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const busy = ref(false);
 
   const overdue = computed(() => isOverdue(props.action.dueDate, new Date()));

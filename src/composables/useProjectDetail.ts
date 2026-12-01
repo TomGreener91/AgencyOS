@@ -7,7 +7,7 @@ import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import type {
   Allocation,
-  Client,
+  Organisation,
   Project,
   ProjectClosureType,
   ProjectExpense,
@@ -29,7 +29,7 @@ import { calculateApprovedProjectBudget, calculateQuoteValues } from '@/utils/pr
 
 export interface EditProjectPayload {
   name: string;
-  clientId: string;
+  organisationId: string;
   description: string;
   startDate: string;
   dueDate: string;
@@ -80,7 +80,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
   const { staffList, staffHistory } = storeToRefs(staffStore);
 
   const project = ref<Project | null>(null);
-  const client = ref<Client | null>(null);
+  const organisation = ref<Organisation | null>(null);
   const allocations = ref<Allocation[]>([]);
   const quotes = ref<Quote[]>([]);
   const expenses = ref<ProjectExpense[]>([]);
@@ -137,10 +137,10 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     loading.value = true;
 
     try {
-      const [loadedProject, allClients, projAllocs, projQuotes, projExpenses, templates] =
+      const [loadedProject, allOrganisations, projAllocs, projQuotes, projExpenses, templates] =
         await Promise.all([
           dataService.getProjectById(id),
-          dataService.getClients(),
+          dataService.getOrganisations(),
           dataService.getAllocationsByProject(id),
           dataService.getQuotesByProject(id),
           dataService.getProjectExpenses(id),
@@ -152,8 +152,8 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       if (seq !== loadSequence) return;
 
       project.value = loadedProject ?? null;
-      client.value = loadedProject
-        ? (allClients.find((c) => c.id === loadedProject.clientId) ?? null)
+      organisation.value = loadedProject
+        ? (allOrganisations.find((c) => c.id === loadedProject.organisationId) ?? null)
         : null;
       allocations.value = projAllocs;
       quotes.value = projQuotes;
@@ -377,13 +377,13 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     if (!payload.name.trim() || !payload.startDate) {
       return { ok: false, error: 'Project name and start date are required.' };
     }
-    if (!payload.clientId) return { ok: false, error: 'Please select an organisation.' };
+    if (!payload.organisationId) return { ok: false, error: 'Please select an organisation.' };
 
     processing.value = true;
     try {
       const updated: Project = {
         ...project.value,
-        clientId: payload.clientId,
+        organisationId: payload.organisationId,
         name: payload.name.trim(),
         description: payload.description.trim(),
         startDate: payload.startDate,
@@ -396,8 +396,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         isExternal: payload.isExternal,
       };
       await dataService.updateProject(updated);
-      if (updated.clientId !== project.value.clientId) {
-        client.value = (await dataService.getClientById(updated.clientId)) ?? null;
+      if (updated.organisationId !== project.value.organisationId) {
+        organisation.value =
+          (await dataService.getOrganisationById(updated.organisationId)) ?? null;
       }
       project.value = updated;
       toastStore.success('Project details updated.');
@@ -647,7 +648,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
 
   return {
     project,
-    client,
+    organisation,
     allocations,
     quoteGroups,
     expenses,

@@ -24,7 +24,7 @@ const stopReminderListeners = (): void => {
 export const useCrmReminders = () => {
   const authStore = useAuthStore();
   const crmStore = useCrmStore();
-  const { stakeholders, isLoaded } = storeToRefs(crmStore);
+  const { people, isLoaded } = storeToRefs(crmStore);
   const overdueActions = shallowRef<ActionItem[]>([]);
   const todayKey = ref(formatDateKey(new Date()));
   let unsubscribe: (() => void) | null = null;
@@ -77,7 +77,7 @@ export const useCrmReminders = () => {
     return myReminders(
       staffId.value,
       {
-        stakeholders: stakeholders.value,
+        people: people.value,
         actions: overdueActions.value,
         settings: DEFAULT_CRM_SETTINGS,
       },

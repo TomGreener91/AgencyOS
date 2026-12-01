@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as service from '@/services/crmActivity.service';
 import * as lists from '@/services/crmLists.service';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 
 vi.mock('@/services/crmActivity.service', () => ({
   fetchTimelinePage: vi.fn(),
@@ -21,15 +21,15 @@ vi.mock('@/services/crmLists.service', () => ({
   queryActionsPage: vi.fn(),
 }));
 
-const touchpoint = (id: string, stakeholderIds: string[]): Engagement => ({
+const touchpoint = (id: string, personIds: string[]): Touchpoint => ({
   id,
-  clientId: 'uk',
+  organisationId: 'uk',
   date: '2026-11-20',
   subject: 'Catch-up',
   notes: '',
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds,
+  personIds,
   projectIds: [],
   links: [],
 });
@@ -39,15 +39,15 @@ const action = (id: string, touchpointId: string): ActionItem => ({
   text: id,
   dueDate: '2026-12-01',
   ownerId: 'st_1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   touchpointId,
   createdAt: '2026-11-01T00:00:00.000Z',
   createdBy: 'st_1',
 });
 
 const emptySet = {
-  engagements: [],
-  deleteEngagementIds: [],
+  touchpoints: [],
+  deleteTouchpointIds: [],
   actions: [],
   deleteActionIds: [],
 };
@@ -82,7 +82,7 @@ describe('crmActivity store', () => {
     const other = { kind: 'person', id: 'p2' } as const;
     await store.timelinePage(person, 0, undefined, 1);
     await store.timelinePage(other, 0, undefined, 1);
-    store.noteWriteSet({ ...emptySet, engagements: [touchpoint('t2', ['p1'])] });
+    store.noteWriteSet({ ...emptySet, touchpoints: [touchpoint('t2', ['p1'])] });
     await store.timelinePage(person, 0, undefined, 1);
     await store.timelinePage(other, 0, undefined, 1);
     expect(service.fetchTimelinePage).toHaveBeenCalledTimes(3);

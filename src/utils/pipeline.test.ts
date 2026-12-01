@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { approvedQuote, proj } from '@/test/crmFixtures';
-import type { Engagement, Stakeholder } from '@/types';
+import type { Touchpoint, Person } from '@/types';
 import { isInfluenced, isSingleThreaded, projectOutcome, projectRevenue } from '@/utils/pipeline';
 
-const tp = (date: string, stakeholderIds: string[]): Engagement => ({
+const tp = (date: string, personIds: string[]): Touchpoint => ({
   id: `t-${date}`,
-  clientId: 'c',
+  organisationId: 'c',
   date,
   subject: '',
   notes: '',
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds,
+  personIds,
 });
 
-const people = new Map<string, Stakeholder>(
+const people = new Map<string, Person>(
   [
     { id: 'p1', archived: false },
     { id: 'p2', archived: false },
     { id: 'gone', archived: true },
-  ].map((p) => [p.id, p as Stakeholder]),
+  ].map((p) => [p.id, p as Person]),
 );
 
 describe('projectOutcome', () => {
@@ -59,13 +59,13 @@ describe('isSingleThreaded', () => {
   it('flags open projects with one person', () =>
     expect(isSingleThreaded(proj(), people)).toBe(true));
   it('flags open projects with nobody', () =>
-    expect(isSingleThreaded(proj({ stakeholderIds: [] }), people)).toBe(true));
+    expect(isSingleThreaded(proj({ personIds: [] }), people)).toBe(true));
   it('ignores won projects', () =>
-    expect(isSingleThreaded(proj({ status: 'Active', stakeholderIds: [] }), people)).toBe(false));
+    expect(isSingleThreaded(proj({ status: 'Active', personIds: [] }), people)).toBe(false));
   it('does not count archived people', () =>
-    expect(isSingleThreaded(proj({ stakeholderIds: ['p1', 'gone'] }), people)).toBe(true));
+    expect(isSingleThreaded(proj({ personIds: ['p1', 'gone'] }), people)).toBe(true));
   it('clears with two active people', () =>
-    expect(isSingleThreaded(proj({ stakeholderIds: ['p1', 'p2'] }), people)).toBe(false));
+    expect(isSingleThreaded(proj({ personIds: ['p1', 'p2'] }), people)).toBe(false));
 });
 
 describe('projectRevenue', () => {

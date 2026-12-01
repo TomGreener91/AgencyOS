@@ -5,7 +5,7 @@ import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useListPages } from '@/composables/useListPages';
 import { PAGE_SIZE } from '@/composables/usePagination';
-import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+import { usePersonLabels } from '@/composables/usePersonLabels';
 import { useUrlFilters } from '@/composables/useUrlFilters';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
@@ -30,9 +30,9 @@ export const useActionList = () => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const activity = useCrmActivityStore();
-  const { stakeholders, orgIndex, isLoaded } = storeToRefs(crmStore);
+  const { people, orgIndex, isLoaded } = storeToRefs(crmStore);
   const { revision } = storeToRefs(activity);
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
     ACTION_FILTER_SCHEMA,
     ACTION_FILTER_DEFAULTS,
@@ -48,7 +48,7 @@ export const useActionList = () => {
 
   // Waits for the people to load, so a name search doesn't first run without its matches.
   const request = computed(() =>
-    isLoaded.value ? buildActionsQuery(filters.value, stakeholders.value) : undefined,
+    isLoaded.value ? buildActionsQuery(filters.value, people.value) : undefined,
   );
 
   const { page, truncated, loading, error, next, prev } = useListPages(

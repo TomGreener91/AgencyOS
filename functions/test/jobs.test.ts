@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
 import { db } from '../src/admin';
 import { handleJobWritten, startBackfill } from '../src/jobs';
@@ -53,8 +53,8 @@ const queueJob = async (id: string, kind: CrmJobKind, subjectId?: string): Promi
   return job as unknown as CrmJob;
 };
 
-const touchpoint = (over: Partial<Engagement> & Pick<Engagement, 'id'>): Engagement => ({
-  clientId: 'water',
+const touchpoint = (over: Partial<Touchpoint> & Pick<Touchpoint, 'id'>): Touchpoint => ({
+  organisationId: 'water',
   date: '2026-11-03',
   subject: 'Intro',
   notes: 'private notes',
@@ -67,7 +67,7 @@ const action = (over: Partial<ActionItem> & Pick<ActionItem, 'id'>): ActionItem 
   text: 'Call back',
   dueDate: '2026-11-20',
   ownerId: 'u1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   createdAt: '2026-11-01',
   createdBy: 'u1',
   ...over,
@@ -81,10 +81,10 @@ describe('handleJobWritten', () => {
   it('backfill fills completedOnTime, direction and answer keys', async () => {
     const first = touchpoint({
       id: 'e1',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       fields: { f1: ['a', 'b'], f2: ['c'] },
     });
-    const second = touchpoint({ id: 'e2', date: '2026-11-10', stakeholderIds: ['p1'] });
+    const second = touchpoint({ id: 'e2', date: '2026-11-10', personIds: ['p1'] });
     // Stored before open flags existed, so only the actions stage can give them.
     const legacyAction = action({ id: 'a1', touchpointId: 'e1' });
     const doneLate = action({ id: 'a2', dueDate: '2026-11-05', completedAt: '2026-11-07' });
@@ -95,13 +95,13 @@ describe('handleJobWritten', () => {
         appliesTo: ['organisation'],
         order: 0,
       },
-      'clients/water': { id: 'water', name: 'Water', fields: { market: ['uk'] } },
+      'organisations/water': { id: 'water', name: 'Water', fields: { market: ['uk'] } },
       // No touchpoint names this unit, so no recompute writes it and only the stamp pass can.
-      'clients/quiet': { id: 'quiet', name: 'Quiet' },
-      'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'water' },
-      'projects/pr1': { id: 'pr1', name: 'Bid', stakeholderIds: ['p1'], involvedAt: '2026-12-01' },
-      'engagements/e1': first,
-      'engagements/e2': second,
+      'organisations/quiet': { id: 'quiet', name: 'Quiet' },
+      'people/p1': { id: 'p1', fullName: 'Ann', organisationId: 'water' },
+      'projects/pr1': { id: 'pr1', name: 'Bid', personIds: ['p1'], involvedAt: '2026-12-01' },
+      'touchpoints/e1': first,
+      'touchpoints/e2': second,
       'actions/a1': legacyAction,
       'actions/a2': doneLate,
     });
@@ -111,7 +111,7 @@ describe('handleJobWritten', () => {
 
     expect(job).toMatchObject({ state: 'done', stage: 5, processed: 10 });
     expect(job && 'cursor' in job).toBe(false);
-    expect(await read('engagements/e1')).toMatchObject({
+    expect(await read('touchpoints/e1')).toMatchObject({
       unitIds: ['water'],
       scopeIds: ['water'],
       hasOpenActions: true,
@@ -119,7 +119,7 @@ describe('handleJobWritten', () => {
       multiValuedFieldIds: ['f1'],
       fieldValueKeys: ['market:uk'],
     });
-    expect(await read('engagements/e2')).toMatchObject({
+    expect(await read('touchpoints/e2')).toMatchObject({
       hasOpenActions: false,
       answeredFieldIds: [],
       multiValuedFieldIds: [],
@@ -133,14 +133,19 @@ describe('handleJobWritten', () => {
       touchpointSubject: 'Intro',
     });
     expect(await read('actions/a2')).toMatchObject({ open: false, completedOnTime: false });
-    expect(await read('stakeholders/p1')).toMatchObject({
+    expect(await read('people/p1')).toMatchObject({
       firstTouchpointAt: '2026-11-03',
       lastTouchpointAt: '2026-11-10',
       nextStepDueAt: '2026-11-20',
     });
-    expect((await read('clients/water'))?.lastTouchpointAt).toBe('2026-11-10');
+    expect((await read('organisations/water'))?.lastTouchpointAt).toBe('2026-11-10');
     expect(await read('projects/pr1')).toMatchObject({ influenced: true, approvedRevenue: 0 });
-    for (const path of ['clients/water', 'clients/quiet', 'stakeholders/p1', 'projects/pr1']) {
+    for (const path of [
+      'organisations/water',
+      'organisations/quiet',
+      'people/p1',
+      'projects/pr1',
+    ]) {
       expect((await read(path))?.syncAt, path).toBeInstanceOf(Timestamp);
     }
   });
@@ -150,23 +155,23 @@ describe('handleJobWritten', () => {
       'configurations/master/customFields/market': {
         name: 'Market',
         kind: 'multi',
-        appliesTo: ['stakeholder'],
+        appliesTo: ['person'],
         order: 0,
       },
-      'clients/water': { id: 'water', name: 'Water' },
-      'stakeholders/p1': {
+      'organisations/water': { id: 'water', name: 'Water' },
+      'people/p1': {
         id: 'p1',
         fullName: 'Ann',
-        clientId: 'water',
+        organisationId: 'water',
         fields: { market: ['ie'] },
       },
       ...Object.fromEntries(
         ['e1', 'e2', 'e3'].map((id) => [
-          `engagements/${id}`,
-          touchpoint({ id, stakeholderIds: ['p1'], fieldValueKeys: ['market:uk'] }),
+          `touchpoints/${id}`,
+          touchpoint({ id, personIds: ['p1'], fieldValueKeys: ['market:uk'] }),
         ]),
       ),
-      'engagements/other': touchpoint({ id: 'other', fieldValueKeys: ['market:uk'] }),
+      'touchpoints/other': touchpoint({ id: 'other', fieldValueKeys: ['market:uk'] }),
     });
     await queueJob('j1', 'restampFieldsPerson', 'p1');
 
@@ -174,9 +179,9 @@ describe('handleJobWritten', () => {
 
     expect(job).toMatchObject({ state: 'done', stage: 0, processed: 3 });
     for (const id of ['e1', 'e2', 'e3']) {
-      expect((await read(`engagements/${id}`))?.fieldValueKeys, id).toEqual(['market:ie']);
+      expect((await read(`touchpoints/${id}`))?.fieldValueKeys, id).toEqual(['market:ie']);
     }
-    expect((await read('engagements/other'))?.fieldValueKeys).toEqual(['market:uk']);
+    expect((await read('touchpoints/other'))?.fieldValueKeys).toEqual(['market:uk']);
   });
 
   it('restampFieldsUnit rewrites the answer keys under the unit, with inherited answers', async () => {
@@ -188,16 +193,16 @@ describe('handleJobWritten', () => {
         inheritInTree: true,
         order: 0,
       },
-      'clients/uk': { id: 'uk', name: 'UK', fields: { market: ['gb'] } },
-      'clients/water': { id: 'water', name: 'Water', parentId: 'uk' },
-      'engagements/e1': touchpoint({ id: 'e1', scopeIds: ['uk', 'water'], fieldValueKeys: [] }),
-      'engagements/other': touchpoint({ id: 'other', clientId: 'x', scopeIds: ['x'] }),
+      'organisations/uk': { id: 'uk', name: 'UK', fields: { market: ['gb'] } },
+      'organisations/water': { id: 'water', name: 'Water', parentId: 'uk' },
+      'touchpoints/e1': touchpoint({ id: 'e1', scopeIds: ['uk', 'water'], fieldValueKeys: [] }),
+      'touchpoints/other': touchpoint({ id: 'other', organisationId: 'x', scopeIds: ['x'] }),
     });
     await queueJob('j1', 'restampFieldsUnit', 'uk');
 
     expect(await runJob('j1')).toMatchObject({ state: 'done', processed: 1 });
-    expect((await read('engagements/e1'))?.fieldValueKeys).toEqual(['market:gb']);
-    expect((await read('engagements/other'))?.fieldValueKeys).toBeUndefined();
+    expect((await read('touchpoints/e1'))?.fieldValueKeys).toEqual(['market:gb']);
+    expect((await read('touchpoints/other'))?.fieldValueKeys).toBeUndefined();
   });
 
   it('restampFieldsAll rewrites every touchpoint with the none key for a new field', async () => {
@@ -205,57 +210,57 @@ describe('handleJobWritten', () => {
       'configurations/master/customFields/market': {
         name: 'Market',
         kind: 'single',
-        appliesTo: ['stakeholder'],
+        appliesTo: ['person'],
         order: 0,
       },
-      'clients/water': { id: 'water', name: 'Water' },
+      'organisations/water': { id: 'water', name: 'Water' },
       ...Object.fromEntries(
-        ['e1', 'e2', 'e3'].map((id) => [`engagements/${id}`, touchpoint({ id })]),
+        ['e1', 'e2', 'e3'].map((id) => [`touchpoints/${id}`, touchpoint({ id })]),
       ),
     });
     await queueJob('j1', 'restampFieldsAll', 'market');
 
     expect(await runJob('j1')).toMatchObject({ state: 'done', processed: 3 });
     for (const id of ['e1', 'e2', 'e3']) {
-      expect((await read(`engagements/${id}`))?.fieldValueKeys, id).toEqual(['market:']);
+      expect((await read(`touchpoints/${id}`))?.fieldValueKeys, id).toEqual(['market:']);
     }
   });
 
   it('backfill stamps a reference document whose syncAt is a map', async () => {
     // An old full write can turn the Timestamp into a plain map, which the delta query can't order.
     await seed({
-      'clients/quiet': { id: 'quiet', name: 'Quiet', syncAt: { seconds: 1, nanoseconds: 0 } },
+      'organisations/quiet': { id: 'quiet', name: 'Quiet', syncAt: { seconds: 1, nanoseconds: 0 } },
     });
     await queueJob('j1', 'backfill');
 
     const job = await runJob('j1');
 
     expect(job).toMatchObject({ state: 'done' });
-    expect((await read('clients/quiet'))?.syncAt).toBeInstanceOf(Timestamp);
+    expect((await read('organisations/quiet'))?.syncAt).toBeInstanceOf(Timestamp);
   });
 
   it('restampUnit rewrites scopeIds across several chunks', async () => {
     const staleScope = { unitIds: ['water'], scopeIds: ['group', 'uk', 'water'] };
     // Water has moved from uk to eu.
     await seed({
-      'clients/group': { id: 'group', name: 'Group' },
-      'clients/uk': { id: 'uk', name: 'UK', parentId: 'group' },
-      'clients/eu': { id: 'eu', name: 'EU', parentId: 'group' },
-      'clients/water': { id: 'water', name: 'Water', parentId: 'eu' },
-      'clients/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
+      'organisations/group': { id: 'group', name: 'Group' },
+      'organisations/uk': { id: 'uk', name: 'UK', parentId: 'group' },
+      'organisations/eu': { id: 'eu', name: 'EU', parentId: 'group' },
+      'organisations/water': { id: 'water', name: 'Water', parentId: 'eu' },
+      'organisations/rail': { id: 'rail', name: 'Rail', parentId: 'uk' },
       ...Object.fromEntries(
         ['e1', 'e2', 'e3', 'e4', 'e5'].map((id) => [
-          `engagements/${id}`,
+          `touchpoints/${id}`,
           touchpoint({ id, ...staleScope }),
         ]),
       ),
-      'engagements/other': touchpoint({
+      'touchpoints/other': touchpoint({
         id: 'other',
-        clientId: 'rail',
+        organisationId: 'rail',
         unitIds: ['rail'],
         scopeIds: ['group', 'rail', 'uk'],
       }),
-      'actions/a1': action({ id: 'a1', clientId: 'water', stakeholderIds: [], ...staleScope }),
+      'actions/a1': action({ id: 'a1', organisationId: 'water', personIds: [], ...staleScope }),
     });
     await queueJob('j1', 'restampUnit', 'water');
 
@@ -264,10 +269,10 @@ describe('handleJobWritten', () => {
     // Five touchpoints in chunks of two take three steps, then one for the action.
     expect(job).toMatchObject({ state: 'done', stage: 1, step: 4, processed: 6 });
     for (const id of ['e1', 'e2', 'e3', 'e4', 'e5']) {
-      expect((await read(`engagements/${id}`))?.scopeIds, id).toEqual(['eu', 'group', 'water']);
+      expect((await read(`touchpoints/${id}`))?.scopeIds, id).toEqual(['eu', 'group', 'water']);
     }
     expect((await read('actions/a1'))?.scopeIds).toEqual(['eu', 'group', 'water']);
-    expect((await read('engagements/other'))?.scopeIds).toEqual(['group', 'rail', 'uk']);
+    expect((await read('touchpoints/other'))?.scopeIds).toEqual(['group', 'rail', 'uk']);
   });
 
   it("meetingType recomputes the first meeting of the type's people", async () => {
@@ -278,24 +283,24 @@ describe('handleJobWritten', () => {
         order: 1,
         attrs: { countsAsMeeting: true },
       },
-      'stakeholders/p1': { id: 'p1', fullName: 'Ann', clientId: 'water' },
-      'engagements/e1': touchpoint({ id: 'e1', typeId: 'meeting', stakeholderIds: ['p1'] }),
+      'people/p1': { id: 'p1', fullName: 'Ann', organisationId: 'water' },
+      'touchpoints/e1': touchpoint({ id: 'e1', typeId: 'meeting', personIds: ['p1'] }),
     });
     await queueJob('j1', 'meetingType', 'meeting');
 
     const job = await runJob('j1');
 
     expect(job).toMatchObject({ state: 'done', processed: 1 });
-    expect((await read('stakeholders/p1'))?.firstMeetingAt).toBe('2026-11-03');
+    expect((await read('people/p1'))?.firstMeetingAt).toBe('2026-11-03');
   });
 
   it('a duplicate event for an old step does nothing', async () => {
     const scoped = { unitIds: ['water'], scopeIds: ['water'] };
     await seed({
-      'clients/water': { id: 'water', name: 'Water' },
-      'engagements/e1': touchpoint({ id: 'e1', ...scoped }),
-      'engagements/e2': touchpoint({ id: 'e2', ...scoped }),
-      'engagements/e3': touchpoint({ id: 'e3', ...scoped }),
+      'organisations/water': { id: 'water', name: 'Water' },
+      'touchpoints/e1': touchpoint({ id: 'e1', ...scoped }),
+      'touchpoints/e2': touchpoint({ id: 'e2', ...scoped }),
+      'touchpoints/e3': touchpoint({ id: 'e3', ...scoped }),
     });
     const queued = await queueJob('j1', 'restampUnit', 'water');
     const opts = { chunkSize: CHUNK_SIZE };

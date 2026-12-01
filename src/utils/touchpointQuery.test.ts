@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Engagement } from '@/types';
+import type { Touchpoint } from '@/types';
 import type { FieldClause, QueryClause } from '@/utils/queryPlan';
 import type { TouchpointFilters } from '@/utils/touchpointFilters';
 import {
@@ -9,15 +9,15 @@ import {
   type DriverKind,
 } from '@/utils/touchpointQuery';
 
-const tp = (id: string, extra: Partial<Engagement> = {}): Engagement => ({
+const tp = (id: string, extra: Partial<Touchpoint> = {}): Touchpoint => ({
   id,
-  clientId: 'uk',
+  organisationId: 'uk',
   date: '2026-11-10',
   subject: `Subject ${id}`,
   notes: '',
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds: [],
+  personIds: [],
   typeId: 'meeting',
   createdBy: 'st_1',
   unitIds: ['uk'],
@@ -27,8 +27,8 @@ const tp = (id: string, extra: Partial<Engagement> = {}): Engagement => ({
 
 // Evaluates a plan's where clauses in memory, as Firestore would, to check the plan partitions
 // the filters between the query and the residual without losing or adding matches.
-const field = (e: Engagement, name: string): unknown => (e as Record<string, unknown>)[name];
-const holds = (e: Engagement, c: FieldClause): boolean => {
+const field = (e: Touchpoint, name: string): unknown => (e as Record<string, unknown>)[name];
+const holds = (e: Touchpoint, c: FieldClause): boolean => {
   const v = field(e, c.field);
   switch (c.op) {
     case '==':
@@ -45,15 +45,15 @@ const holds = (e: Engagement, c: FieldClause): boolean => {
       return Array.isArray(v) && (c.value as unknown[]).some((x) => v.includes(x));
   }
 };
-const passesWhere = (e: Engagement, where: QueryClause[]): boolean =>
+const passesWhere = (e: Touchpoint, where: QueryClause[]): boolean =>
   where.every((c) => ('or' in c ? c.or.some((d) => holds(e, d)) : holds(e, c)));
 
-const sample: Engagement[] = [
+const sample: Touchpoint[] = [
   tp('a', { internalAttendeeIds: ['st_9'] }),
   tp('b', { createdBy: 'st_9', date: '2026-10-01' }),
   tp('c', { createdBy: 'st_9', unitIds: ['riv'], scopeIds: ['riv'] }),
-  tp('d', { stakeholderIds: ['p1'], typeId: 'call', hasOpenActions: true }),
-  tp('e', { stakeholderIds: ['p2'], internalAttendeeIds: ['st_9'], notes: 'bid outline' }),
+  tp('d', { personIds: ['p1'], typeId: 'call', hasOpenActions: true }),
+  tp('e', { personIds: ['p2'], internalAttendeeIds: ['st_9'], notes: 'bid outline' }),
   tp('f', { unitIds: ['flood'], scopeIds: ['flood', 'grp', 'uk'], shownProjectIds: ['prj'] }),
 ];
 
@@ -62,7 +62,7 @@ const filterCases: Partial<TouchpointFilters>[] = [
   { scope: 'uk' },
   { scope: 'uk', subUnits: false },
   { scope: 'uk', staffIds: ['st_9'], from: '2026-11-01', to: '2026-11-30' },
-  { stakeholderIds: ['p1', 'p2'], staffIds: ['st_9'] },
+  { personIds: ['p1', 'p2'], staffIds: ['st_9'] },
   { staffIds: ['st_9'], typeIds: ['meeting'] },
   { typeIds: ['meeting', 'call'], openActions: true },
   { q: 'bid', shownProjectIds: ['prj'] },
@@ -147,8 +147,8 @@ describe('planTouchpointQuery', () => {
       op: 'array-contains',
       value: 'uk',
     });
-    expect(planTouchpointQuery({ stakeholderIds: ['p1', 'p2'] }).where[0]).toEqual({
-      field: 'stakeholderIds',
+    expect(planTouchpointQuery({ personIds: ['p1', 'p2'] }).where[0]).toEqual({
+      field: 'personIds',
       op: 'array-contains-any',
       value: ['p1', 'p2'],
     });
@@ -156,8 +156,8 @@ describe('planTouchpointQuery', () => {
 
   it('drops drivers past Firestore disjunction limits to the residual', () => {
     const staffIds = Array.from({ length: 16 }, (_, i) => `st_${i}`);
-    const stakeholderIds = Array.from({ length: 31 }, (_, i) => `p_${i}`);
-    const plan = planTouchpointQuery({ staffIds, stakeholderIds });
+    const personIds = Array.from({ length: 31 }, (_, i) => `p_${i}`);
+    const plan = planTouchpointQuery({ staffIds, personIds });
     expect(plan.candidates).toEqual([]);
     expect(plan.where).toEqual([]);
     expect(plan.exact).toBe(false);

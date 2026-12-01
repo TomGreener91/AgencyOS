@@ -163,10 +163,10 @@
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useStaffStore } from '@/stores/staff.store';
-  import type { Client } from '@/types';
+  import type { Organisation } from '@/types';
 
   const props = withDefaults(
-    defineProps<{ isOpen: boolean; unit?: Client | null; parentId?: string }>(),
+    defineProps<{ isOpen: boolean; unit?: Organisation | null; parentId?: string }>(),
     { unit: null, parentId: undefined },
   );
   const emit = defineEmits<{ close: []; saved: [id: string] }>();

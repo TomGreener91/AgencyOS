@@ -1,7 +1,7 @@
 <template>
   <AppModal
     :is-open="isOpen"
-    :title="stakeholder ? `Edit ${stakeholder.fullName}` : 'New person'"
+    :title="person ? `Edit ${person.fullName}` : 'New person'"
     max-width="max-w-3xl"
     :close-on-backdrop="!saving"
     @close="emit('close')"
@@ -31,7 +31,7 @@
       </label>
 
       <div class="md:col-span-2">
-        <OrgUnitPicker v-model="draft.clientId" label="Organisation or department" required />
+        <OrgUnitPicker v-model="draft.organisationId" label="Organisation or department" required />
       </div>
 
       <label :for="`${id}-email`" class="block">
@@ -118,11 +118,11 @@
       />
 
       <div class="md:col-span-2">
-        <CustomFieldsEditor v-model="draft.fields" entity="stakeholder" />
+        <CustomFieldsEditor v-model="draft.fields" entity="person" />
       </div>
 
       <div class="md:col-span-2">
-        <AppTagPicker v-model="draft.tagIds" entity="stakeholder" />
+        <AppTagPicker v-model="draft.tagIds" entity="person" />
       </div>
     </form>
 
@@ -133,7 +133,7 @@
         </button>
         <button :form="id" type="submit" class="btn-primary" :disabled="saving">
           <AppLoader v-if="saving" :size="16" label="Saving" color-class="text-white" />
-          <span>{{ stakeholder ? 'Save changes' : 'Add person' }}</span>
+          <span>{{ person ? 'Save changes' : 'Add person' }}</span>
         </button>
       </div>
     </template>
@@ -151,19 +151,19 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
-  import { useStakeholderForm } from '@/composables/useStakeholderForm';
-  import type { ContactCadence, Stakeholder } from '@/types';
+  import { usePersonForm } from '@/composables/usePersonForm';
+  import type { ContactCadence, Person } from '@/types';
   import { CADENCE_LABELS } from '@/utils/cadence';
 
   const props = withDefaults(
-    defineProps<{ isOpen: boolean; stakeholder?: Stakeholder | null; presetClientId?: string }>(),
-    { stakeholder: null, presetClientId: undefined },
+    defineProps<{ isOpen: boolean; person?: Person | null; presetOrganisationId?: string }>(),
+    { person: null, presetOrganisationId: undefined },
   );
   const emit = defineEmits<{ close: []; saved: [id: string] }>();
 
   const id = useId();
-  const options = useCrmFilterOptions('stakeholder');
-  const { draft, error, saving, reset, save } = useStakeholderForm();
+  const options = useCrmFilterOptions('person');
+  const { draft, error, saving, reset, save } = usePersonForm();
 
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
     options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
@@ -178,7 +178,7 @@
   watch(
     () => props.isOpen,
     (open) => {
-      if (open) reset(props.stakeholder, props.presetClientId);
+      if (open) reset(props.person, props.presetOrganisationId);
     },
     { immediate: true },
   );

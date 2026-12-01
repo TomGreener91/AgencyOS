@@ -9,7 +9,7 @@ import {
 } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
-import type { Engagement, Staff } from '@/types';
+import type { Touchpoint, Staff } from '@/types';
 import { fieldAnswerIds, SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
 import {
   advanceJob,
@@ -120,13 +120,13 @@ const restampReferences =
     await stampUnsynced(collection, idsWithoutSync(docs));
   };
 
-const restampPeople = restampReferences('stakeholders', recomputePeople);
+const restampPeople = restampReferences('people', recomputePeople);
 
 const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
   touchpoint: async (docs) => {
     const unitIds: string[] = [];
     await forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
-      const stored = doc.data() as Partial<Engagement>;
+      const stored = doc.data() as Partial<Touchpoint>;
       unitIds.push(...(stored.unitIds ?? []));
       const restamped = await recomputeTouchpoint(doc.id);
       if (!restamped) return;
@@ -139,24 +139,24 @@ const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
   action: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeAction(doc.id)),
   openActions: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeTouchpoint(doc.id)),
   person: async (docs, stage) => {
-    if (stage.collection === 'stakeholders') return restampPeople(docs, stage);
+    if (stage.collection === 'people') return restampPeople(docs, stage);
     // Over touchpoints (a meetingType job), the people are the ones those touchpoints list.
     const personIds = docs.flatMap(
-      (doc) => (doc.data() as Partial<Engagement>).stakeholderIds?.filter((id) => !!id) ?? [],
+      (doc) => (doc.data() as Partial<Touchpoint>).personIds?.filter((id) => !!id) ?? [],
     );
     await recomputeLimited(personIds, recomputePeople);
-    await stampUnsynced('stakeholders', personIds);
+    await stampUnsynced('people', personIds);
   },
-  unit: restampReferences('clients', recomputeUnits),
+  unit: restampReferences('organisations', recomputeUnits),
   project: restampReferences('projects', recomputeProjects),
 };
 
 // Kinds left out (backfill, restampFieldsAll) read the whole collection.
 const SUBJECT_FILTERS: Partial<Record<CrmJobKind, { field: string; op: WhereFilterOp }>> = {
   restampUnit: { field: 'scopeIds', op: 'array-contains' },
-  restampPerson: { field: 'stakeholderIds', op: 'array-contains' },
+  restampPerson: { field: 'personIds', op: 'array-contains' },
   meetingType: { field: 'typeId', op: '==' },
-  restampFieldsPerson: { field: 'stakeholderIds', op: 'array-contains' },
+  restampFieldsPerson: { field: 'personIds', op: 'array-contains' },
   restampFieldsUnit: { field: 'scopeIds', op: 'array-contains' },
 };
 

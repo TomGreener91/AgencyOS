@@ -147,7 +147,7 @@
   const { count: reminderCount } = useCrmReminders();
   const canLogTouchpoint = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
   );
   const openTouchpointLog = (): void => {
     touchpointLog.open();

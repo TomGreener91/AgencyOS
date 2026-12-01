@@ -47,7 +47,7 @@
           </div>
 
           <p class="text-sm text-slate-600">
-            {{ client?.name ?? 'Unknown Client' }}
+            {{ organisation?.name ?? 'Unknown Organisation' }}
             <span v-if="project.description"> • {{ project.description }}</span>
           </p>
 
@@ -663,7 +663,7 @@
 
   const {
     project,
-    client,
+    organisation,
     allocations,
     quoteGroups,
     expenses,

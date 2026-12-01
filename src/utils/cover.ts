@@ -1,4 +1,4 @@
-import type { Client, CrmSettings, CustomFieldDefinition, Stakeholder } from '@/types';
+import type { Organisation, CrmSettings, CustomFieldDefinition, Person } from '@/types';
 import { isInactive } from '@/utils/cadence';
 import { matchesFieldFilters, resolveFieldValues } from '@/utils/customFields';
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
@@ -10,7 +10,7 @@ import {
   type OrgIndex,
 } from '@/utils/orgTree';
 
-export type OrganisationCoverRow = { unit: Client; lastTouchedAt?: string; overdue: boolean };
+export type OrganisationCoverRow = { unit: Organisation; lastTouchedAt?: string; overdue: boolean };
 
 type CoverOptions = { overdueOnly?: boolean; fieldDefs?: CustomFieldDefinition[] };
 
@@ -23,12 +23,12 @@ const anyOf = (wanted: string[] | undefined, value: string | undefined): boolean
  * Lists every owned, active person for relationship cover, never-touched and longest since contact first.
  */
 export const peopleCover = (
-  stakeholders: Stakeholder[],
+  people: Person[],
   settings: CrmSettings,
   now: Date,
   options: CoverOptions = {},
-): Stakeholder[] =>
-  stakeholders
+): Person[] =>
+  people
     .filter((s) => !s.archived && s.ownerId)
     .filter((s) => !options.overdueOnly || isInactive(s, settings, now))
     .sort((a, b) => byOldestTouch(a.lastTouchpointAt, b.lastTouchpointAt));

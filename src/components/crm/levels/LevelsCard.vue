@@ -43,7 +43,7 @@
   const KINDS: LevelKind[] = ['relationship', 'importance'];
 
   const description = computed(() =>
-    props.subjectType === 'stakeholder'
+    props.subjectType === 'person'
       ? 'How well we know them, and how much they matter to us.'
       : 'How well we know this organisation, and how much it matters to us.',
   );

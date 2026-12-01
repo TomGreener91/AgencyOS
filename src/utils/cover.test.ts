@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import type { Client, CustomFieldDefinition, Stakeholder } from '@/types';
+import type { Organisation, CustomFieldDefinition, Person } from '@/types';
 import { organisationCover, peopleCover } from '@/utils/cover';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -11,12 +11,12 @@ const market: CustomFieldDefinition = {
   id: 'market',
   name: 'Market',
   kind: 'single',
-  appliesTo: ['stakeholder', 'organisation'],
+  appliesTo: ['person', 'organisation'],
   inheritInTree: true,
   order: 1,
 };
 
-const unit = (id: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   sectorId: '',
@@ -68,8 +68,8 @@ describe('organisationCover', () => {
 });
 
 describe('peopleCover', () => {
-  const person = (id: string, extra: Partial<Stakeholder>): Stakeholder =>
-    ({ id, fullName: id, ownerId: 'st_1', ...extra }) as Stakeholder;
+  const person = (id: string, extra: Partial<Person>): Person =>
+    ({ id, fullName: id, ownerId: 'st_1', ...extra }) as Person;
   const people = [
     person('recent', { lastTouchpointAt: '2026-11-25' }),
     person('lapsed', { lastTouchpointAt: '2026-07-01' }),

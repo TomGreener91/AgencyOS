@@ -1,4 +1,4 @@
-import type { ContactCadence, CrmSettings, Stakeholder } from '@/types';
+import type { ContactCadence, CrmSettings, Person } from '@/types';
 import { diffCalendarDays, parseLocalDate } from '@/utils/date';
 
 /** Days in each generic contact-frequency option. */
@@ -34,10 +34,10 @@ export const isOverdue = (dueDate: string | undefined, now: Date): boolean => {
 /**
  * Returns how many days a person can go without contact: their cadence, else the workspace threshold.
  */
-export const contactWindowDays = (s: Stakeholder, settings: CrmSettings): number =>
+export const contactWindowDays = (s: Person, settings: CrmSettings): number =>
   s.cadence ? CADENCE_DAYS[s.cadence] : settings.inactiveAfterDays;
 
-const daysSinceTouch = (s: Stakeholder, now: Date): number | undefined => {
+const daysSinceTouch = (s: Person, now: Date): number | undefined => {
   if (!s.lastTouchpointAt) return undefined;
   const last = parseLocalDate(s.lastTouchpointAt);
   return Number.isNaN(last.getTime()) ? undefined : diffCalendarDays(last, now);
@@ -46,7 +46,7 @@ const daysSinceTouch = (s: Stakeholder, now: Date): number | undefined => {
 /**
  * Reports whether a person is past their contact window (never-touched counts as inactive).
  */
-export const isInactive = (s: Stakeholder, settings: CrmSettings, now: Date): boolean => {
+export const isInactive = (s: Person, settings: CrmSettings, now: Date): boolean => {
   const days = daysSinceTouch(s, now);
   return days === undefined || days > contactWindowDays(s, settings);
 };
@@ -54,7 +54,7 @@ export const isInactive = (s: Stakeholder, settings: CrmSettings, now: Date): bo
 /**
  * Returns 1 for touched today, fading linearly to 0 at the end of the contact window (0 if never touched).
  */
-export const recencyRatio = (s: Stakeholder, settings: CrmSettings, now: Date): number => {
+export const recencyRatio = (s: Person, settings: CrmSettings, now: Date): number => {
   const days = daysSinceTouch(s, now);
   if (days === undefined) return 0;
   return Math.min(1, Math.max(0, 1 - days / contactWindowDays(s, settings)));

@@ -1,13 +1,13 @@
 import { ref } from 'vue';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { ContactCadence, CustomFieldValues, Stakeholder } from '@/types';
+import type { ContactCadence, CustomFieldValues, Person } from '@/types';
 import { missingRequiredFields } from '@/utils/customFields';
 import { createEntityId } from '@/utils/id';
 
-export type StakeholderDraft = {
+export type PersonDraft = {
   fullName: string;
-  clientId?: string;
+  organisationId?: string;
   jobTitle: string;
   email: string;
   phone: string;
@@ -27,9 +27,9 @@ export type StakeholderDraft = {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const blank = (clientId?: string): StakeholderDraft => ({
+const blank = (organisationId?: string): PersonDraft => ({
   fullName: '',
-  clientId,
+  organisationId,
   jobTitle: '',
   email: '',
   phone: '',
@@ -44,24 +44,24 @@ const blank = (clientId?: string): StakeholderDraft => ({
 /**
  * Validates and saves a person; journey stage changes go through the stage-history path.
  */
-export const useStakeholderForm = () => {
+export const usePersonForm = () => {
   const configLists = useConfigListsStore();
   const crmStore = useCrmStore();
-  const draft = ref<StakeholderDraft>(blank());
-  const editing = ref<Stakeholder | null>(null);
+  const draft = ref<PersonDraft>(blank());
+  const editing = ref<Person | null>(null);
   const error = ref<string | null>(null);
   const saving = ref(false);
 
   /**
    * Resets the form for a new person (optionally in a unit) or for editing an existing one.
    */
-  const reset = (person?: Stakeholder | null, presetClientId?: string): void => {
+  const reset = (person?: Person | null, presetOrganisationId?: string): void => {
     editing.value = person ?? null;
     error.value = null;
     draft.value = person
       ? {
           fullName: person.fullName,
-          clientId: person.clientId,
+          organisationId: person.organisationId,
           jobTitle: person.jobTitle ?? '',
           email: person.email ?? '',
           phone: person.phone ?? '',
@@ -78,15 +78,15 @@ export const useStakeholderForm = () => {
           fields: { ...(person.fields ?? {}) },
           tagIds: [...person.tagIds],
         }
-      : blank(presetClientId);
+      : blank(presetOrganisationId);
   };
 
-  const validate = (d: StakeholderDraft): string | null => {
+  const validate = (d: PersonDraft): string | null => {
     if (!d.fullName.trim()) return 'Name is required.';
-    if (!d.clientId) return 'Choose the organisation or department they belong to.';
+    if (!d.organisationId) return 'Choose the organisation or department they belong to.';
     if (d.relationshipLevel === undefined) return 'Choose a level of relationship.';
     if (d.importanceLevel === undefined) return 'Choose a level of importance.';
-    const missing = missingRequiredFields('stakeholder', configLists.customFields, d.fields);
+    const missing = missingRequiredFields('person', configLists.customFields, d.fields);
     if (missing.length) return `Fill in: ${missing.join(', ')}.`;
     if (d.email.trim() && !EMAIL.test(d.email.trim())) return 'Enter a valid email address.';
     if (d.profileUrl.trim() && !/^https?:\/\//i.test(d.profileUrl.trim())) {
@@ -104,7 +104,7 @@ export const useStakeholderForm = () => {
     if (error.value) return null;
     const base = editing.value;
     const trimmed = (value: string): string | undefined => value.trim() || undefined;
-    const record: Stakeholder = {
+    const record: Person = {
       ...(base ?? {
         id: createEntityId('pp'),
         connections: [],
@@ -115,7 +115,7 @@ export const useStakeholderForm = () => {
         updatedAt: '',
       }),
       fullName: d.fullName.trim(),
-      clientId: d.clientId as string,
+      organisationId: d.organisationId as string,
       jobTitle: trimmed(d.jobTitle),
       email: trimmed(d.email),
       phone: trimmed(d.phone),
@@ -134,7 +134,7 @@ export const useStakeholderForm = () => {
     };
     saving.value = true;
     try {
-      const result = await crmStore.saveStakeholder(record);
+      const result = await crmStore.savePerson(record);
       if (!result.ok) {
         error.value = result.error ?? 'Unable to save.';
         return null;

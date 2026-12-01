@@ -1,7 +1,7 @@
 // The Touchpoints list's filter predicate and Firestore query plan, shared by the browser and the
 // `queryTouchpoints` callable. Scope reads the trigger-stamped `scopeIds` / `unitIds` and "open
 // actions" reads `hasOpenActions`, so matching needs no reference data.
-import type { Engagement } from '@/types';
+import type { Touchpoint } from '@/types';
 import {
   MAX_DISJUNCTS,
   residualOf,
@@ -22,15 +22,15 @@ export const DRIVER_ORDER: readonly DriverKind[] = ['scope', 'people', 'staff'];
 const MAX_STAFF_DRIVER_IDS = MAX_DISJUNCTS / 2;
 
 type CheckKey = DriverKind | 'types' | 'shown' | 'from' | 'to' | 'openActions' | 'q';
-type Check = (e: Engagement) => boolean;
+type Check = (e: Touchpoint) => boolean;
 
 /** A touchpoint query plan, plus the driver it used and every driver the filters allow. */
-export type TouchpointQueryPlan = QueryPlan<Engagement> & {
+export type TouchpointQueryPlan = QueryPlan<Touchpoint> & {
   driver?: DriverKind;
   candidates: DriverKind[];
 };
 
-const searchText = (e: Engagement): string => normaliseSearchText(`${e.subject} ${e.notes}`);
+const searchText = (e: Touchpoint): string => normaliseSearchText(`${e.subject} ${e.notes}`);
 
 const touchpointChecks = (f: Partial<TouchpointFilters>): Partial<Record<CheckKey, Check>> => {
   const checks: Partial<Record<CheckKey, Check>> = {};
@@ -38,8 +38,8 @@ const touchpointChecks = (f: Partial<TouchpointFilters>): Partial<Record<CheckKe
   if (scope) {
     checks.scope = (e) => (f.subUnits === false ? e.unitIds : e.scopeIds)?.includes(scope) ?? false;
   }
-  const people = f.stakeholderIds;
-  if (people?.length) checks.people = (e) => people.some((id) => e.stakeholderIds?.includes(id));
+  const people = f.personIds;
+  if (people?.length) checks.people = (e) => people.some((id) => e.personIds?.includes(id));
   const staff = f.staffIds;
   if (staff?.length) {
     checks.staff = (e) =>
@@ -62,12 +62,12 @@ const touchpointChecks = (f: Partial<TouchpointFilters>): Partial<Record<CheckKe
 };
 
 /** Whether a touchpoint passes every set filter of the Touchpoints list. */
-export const matchesTouchpoint = (e: Engagement, f: Partial<TouchpointFilters>): boolean =>
+export const matchesTouchpoint = (e: Touchpoint, f: Partial<TouchpointFilters>): boolean =>
   Object.values(touchpointChecks(f)).every((check) => check(e));
 
 /** Lists the array filters that are set and small enough to drive the query, in preference order. */
 const driverCandidates = (f: Partial<TouchpointFilters>): DriverKind[] => {
-  const people = f.stakeholderIds?.length ?? 0;
+  const people = f.personIds?.length ?? 0;
   const staff = f.staffIds?.length ?? 0;
   const usable: Record<DriverKind, boolean> = {
     scope: Boolean(f.scope),
@@ -86,7 +86,7 @@ const driverClause = (kind: DriverKind, f: Partial<TouchpointFilters>): QueryCla
     };
   }
   if (kind === 'people') {
-    return { field: 'stakeholderIds', op: 'array-contains-any', value: f.stakeholderIds };
+    return { field: 'personIds', op: 'array-contains-any', value: f.personIds };
   }
   return {
     or: (f.staffIds ?? []).flatMap((id): FieldClause[] => [

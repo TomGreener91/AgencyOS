@@ -109,10 +109,10 @@
 
   const topOrgBars = computed<BarItem[]>(() =>
     props.insights.topOrgs(orgMetric.value, orgDepth.value).map((entry) => ({
-      id: entry.clientId,
-      label: orgIndex.value.byId.get(entry.clientId)?.name ?? 'Unknown',
+      id: entry.organisationId,
+      label: orgIndex.value.byId.get(entry.organisationId)?.name ?? 'Unknown',
       value: entry.value,
-      to: { name: 'client-detail', params: { clientId: entry.clientId } },
+      to: { name: 'organisation-detail', params: { organisationId: entry.organisationId } },
     })),
   );
   const orgFormat = (value: number): string => {

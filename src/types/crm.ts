@@ -5,8 +5,7 @@ export type OrganisationRelationship = 'external' | 'internal';
 export type ContactCadence =
   'weekly' | 'monthly' | 'bimonthly' | 'quarterly' | 'half_yearly' | 'yearly';
 
-export type StakeholderConnectionType =
-  'reports_to' | 'influences' | 'introduced_by' | 'works_with';
+export type PersonConnectionType = 'reports_to' | 'influences' | 'introduced_by' | 'works_with';
 
 export type ResourceLink = { id: string; label: string; url: string };
 
@@ -18,8 +17,8 @@ export type ActionItem = {
   ownerId: string;
   completedAt?: string;
   touchpointId?: string;
-  clientId?: string;
-  stakeholderIds: string[];
+  organisationId?: string;
+  personIds: string[];
   createdAt: string;
   createdBy: string;
   updatedAt?: string;
@@ -35,16 +34,16 @@ export type ActionItem = {
   touchpointSubject?: string;
 };
 
-export type StakeholderConnection = {
-  stakeholderId: string;
-  type: StakeholderConnectionType;
+export type PersonConnection = {
+  personId: string;
+  type: PersonConnectionType;
   note?: string;
 };
 
-export type Stakeholder = {
+export type Person = {
   id: string;
   fullName: string;
-  clientId: string;
+  organisationId: string;
   isMainContact: boolean;
   jobTitle?: string;
   email?: string;
@@ -57,7 +56,7 @@ export type Stakeholder = {
   cadence?: ContactCadence;
   tagIds: string[];
   fields?: CustomFieldValues;
-  connections: StakeholderConnection[];
+  connections: PersonConnection[];
   playbook: Record<string, string>;
   links: ResourceLink[];
   relationshipLevel?: number;
@@ -79,6 +78,6 @@ export type Stakeholder = {
 /** The two required 0–5 ratings every person and organisation carries. */
 export type LevelKind = 'relationship' | 'importance';
 
-export type LevelSubject = 'stakeholder' | 'organisation';
+export type LevelSubject = 'person' | 'organisation';
 
 export type StrategicValue = 'low' | 'medium' | 'high';

@@ -1,7 +1,7 @@
 <template>
   <component
     :is="linkable ? RouterLink : 'div'"
-    v-bind="linkable ? { to: { name: 'crm-person', params: { stakeholderId: person.id } } } : {}"
+    v-bind="linkable ? { to: { name: 'crm-person', params: { personId: person.id } } } : {}"
     class="card-surface group motion-lift block border-s-4 p-3"
     :style="{
       borderInlineStartColor: person.archived
@@ -21,7 +21,7 @@
       <LevelDots kind="importance" :value="person.importanceLevel" />
     </div>
     <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <RecencyIndicator :stakeholder="person" />
+      <RecencyIndicator :person="person" />
       <span v-if="ownerName" class="truncate text-slate-500">{{ ownerName }}</span>
     </div>
   </component>
@@ -35,9 +35,9 @@
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import { useStaffStore } from '@/stores/staff.store';
-  import type { Stakeholder } from '@/types';
+  import type { Person } from '@/types';
 
-  const props = defineProps<{ person: Stakeholder }>();
+  const props = defineProps<{ person: Person }>();
 
   const router = useRouter();
   const { staffList } = storeToRefs(useStaffStore());

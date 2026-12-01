@@ -5,8 +5,8 @@ export type ActionFormDraft = {
   text: string;
   dueDate: string;
   ownerId: string;
-  clientId?: string;
-  stakeholderIds: string[];
+  organisationId?: string;
+  personIds: string[];
   done: boolean;
 };
 
@@ -17,8 +17,8 @@ export const draftFromAction = (a: ActionItem): ActionFormDraft => ({
   text: a.text,
   dueDate: a.dueDate,
   ownerId: a.ownerId,
-  ...(a.clientId ? { clientId: a.clientId } : {}),
-  stakeholderIds: [...a.stakeholderIds],
+  ...(a.organisationId ? { organisationId: a.organisationId } : {}),
+  personIds: [...a.personIds],
   done: Boolean(a.completedAt),
 });
 
@@ -42,10 +42,10 @@ export const actionFromDraft = (
   const links = prev?.touchpointId
     ? {
         touchpointId: prev.touchpointId,
-        ...(prev.clientId ? { clientId: prev.clientId } : {}),
-        stakeholderIds: prev.stakeholderIds,
+        ...(prev.organisationId ? { organisationId: prev.organisationId } : {}),
+        personIds: prev.personIds,
       }
-    : { ...(d.clientId ? { clientId: d.clientId } : {}), stakeholderIds: d.stakeholderIds };
+    : { ...(d.organisationId ? { organisationId: d.organisationId } : {}), personIds: d.personIds };
   const completedAt = d.done ? (prev?.completedAt ?? meta.now) : undefined;
   return {
     id: prev?.id ?? meta.id,

@@ -1,76 +1,76 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CLIENTS,
+  ORGANISATIONS,
   CONFIG_LISTS,
   CUSTOM_FIELDS,
   ACTIONS,
-  ENGAGEMENTS,
+  TOUCHPOINTS,
   PROJECTS,
   STAFF,
-  STAKEHOLDERS,
+  PEOPLE,
 } from '@/data/initialData';
 import { ancestorsOf, buildOrgIndex, wouldCreateCycle } from '@/utils/orgTree';
 
 const ids = (list: { id: string }[] = []): Set<string> => new Set(list.map((i) => i.id));
 
 describe('seed data integrity', () => {
-  const idx = buildOrgIndex(CLIENTS);
+  const idx = buildOrgIndex(ORGANISATIONS);
 
   it('resolves every organisation parent and has no cycles', () => {
-    for (const c of CLIENTS) {
+    for (const c of ORGANISATIONS) {
       if (c.parentId) expect(idx.byId.has(c.parentId), c.id).toBe(true);
       expect(wouldCreateCycle(c.id, c.parentId, idx), c.id).toBe(false);
     }
   });
 
   it('has an internal group at least four levels deep', () => {
-    const depth = Math.max(...CLIENTS.map((c) => ancestorsOf(c.id, idx).length + 1));
+    const depth = Math.max(...ORGANISATIONS.map((c) => ancestorsOf(c.id, idx).length + 1));
     expect(depth).toBeGreaterThanOrEqual(4);
-    expect(CLIENTS.some((c) => !c.parentId && c.relationship === 'internal')).toBe(true);
+    expect(ORGANISATIONS.some((c) => !c.parentId && c.relationship === 'internal')).toBe(true);
   });
 
   it('has duplicate department names under different parents', () => {
-    const finance = CLIENTS.filter((c) => c.name === 'Finance');
+    const finance = ORGANISATIONS.filter((c) => c.name === 'Finance');
     expect(new Set(finance.map((c) => c.parentId)).size).toBeGreaterThanOrEqual(2);
   });
 
   it('links people, touchpoints and projects to real records', () => {
-    const units = ids(CLIENTS);
-    const people = ids(STAKEHOLDERS);
+    const units = ids(ORGANISATIONS);
+    const people = ids(PEOPLE);
     const projects = ids(PROJECTS);
     const staff = ids(STAFF);
     const touchpointTypes = ids(CONFIG_LISTS.touchpointTypes);
-    for (const s of STAKEHOLDERS) {
-      expect(units.has(s.clientId), s.id).toBe(true);
+    for (const s of PEOPLE) {
+      expect(units.has(s.organisationId), s.id).toBe(true);
       if (s.ownerId) expect(staff.has(s.ownerId), s.id).toBe(true);
-      s.connections.forEach((c) => expect(people.has(c.stakeholderId), s.id).toBe(true));
+      s.connections.forEach((c) => expect(people.has(c.personId), s.id).toBe(true));
     }
-    for (const e of ENGAGEMENTS) {
-      expect(units.has(e.clientId), e.id).toBe(true);
-      e.stakeholderIds?.forEach((id) => expect(people.has(id), e.id).toBe(true));
+    for (const e of TOUCHPOINTS) {
+      expect(units.has(e.organisationId), e.id).toBe(true);
+      e.personIds?.forEach((id) => expect(people.has(id), e.id).toBe(true));
       e.projectIds?.forEach((id) => expect(projects.has(id), e.id).toBe(true));
       e.shownProjectIds?.forEach((id) => expect(projects.has(id), e.id).toBe(true));
       e.internalAttendeeIds.forEach((id) => expect(staff.has(id), e.id).toBe(true));
       expect(touchpointTypes.has(e.typeId ?? ''), e.id).toBe(true);
     }
-    const touchpoints = ids(ENGAGEMENTS);
+    const touchpoints = ids(TOUCHPOINTS);
     for (const a of ACTIONS) {
       expect(staff.has(a.ownerId), a.id).toBe(true);
-      if (a.clientId) expect(units.has(a.clientId), a.id).toBe(true);
+      if (a.organisationId) expect(units.has(a.organisationId), a.id).toBe(true);
       if (a.touchpointId) expect(touchpoints.has(a.touchpointId), a.id).toBe(true);
-      a.stakeholderIds.forEach((id) => expect(people.has(id), a.id).toBe(true));
+      a.personIds.forEach((id) => expect(people.has(id), a.id).toBe(true));
     }
     expect(new Set(ACTIONS.map((a) => a.id)).size).toBe(ACTIONS.length);
     for (const p of PROJECTS) {
-      expect(units.has(p.clientId), p.id).toBe(true);
-      p.stakeholderIds?.forEach((id) => expect(people.has(id), p.id).toBe(true));
+      expect(units.has(p.organisationId), p.id).toBe(true);
+      p.personIds?.forEach((id) => expect(people.has(id), p.id).toBe(true));
       if (p.leadStaffId) expect(staff.has(p.leadStaffId), p.id).toBe(true);
     }
   });
 
   it('only references existing config items', () => {
     const tagIds = ids(CONFIG_LISTS.tags);
-    [...CLIENTS, ...STAKEHOLDERS, ...PROJECTS].forEach((r) =>
+    [...ORGANISATIONS, ...PEOPLE, ...PROJECTS].forEach((r) =>
       (r.tagIds ?? []).forEach((t) => expect(tagIds.has(t), r.id).toBe(true)),
     );
   });
@@ -78,8 +78,8 @@ describe('seed data integrity', () => {
   it('answers only defined custom fields, with values from their options', () => {
     const defs = new Map(CUSTOM_FIELDS.map((f) => [f.id, f]));
     const records = [
-      ...STAKEHOLDERS.map((r) => ['stakeholder', r] as const),
-      ...CLIENTS.map((r) => ['organisation', r] as const),
+      ...PEOPLE.map((r) => ['person', r] as const),
+      ...ORGANISATIONS.map((r) => ['organisation', r] as const),
       ...PROJECTS.map((r) => ['project', r] as const),
     ];
     for (const [type, record] of records) {
@@ -95,8 +95,8 @@ describe('seed data integrity', () => {
   it('rates every active person and organisation 0–5 on both levels', () => {
     const valid = (v: number | undefined): boolean => v !== undefined && v >= 0 && v <= 5;
     for (const r of [
-      ...STAKEHOLDERS.filter((p) => !p.archived),
-      ...CLIENTS.filter((c) => !c.archived),
+      ...PEOPLE.filter((p) => !p.archived),
+      ...ORGANISATIONS.filter((c) => !c.archived),
     ]) {
       expect(valid(r.relationshipLevel) && valid(r.importanceLevel), r.id).toBe(true);
     }
@@ -113,21 +113,19 @@ describe('seed data integrity', () => {
   });
 
   it('includes the scenarios the CRM screens rely on', () => {
-    expect(
-      STAKEHOLDERS.filter((s) => s.isMainContact && !s.archived).length,
-    ).toBeGreaterThanOrEqual(2);
-    expect(STAKEHOLDERS.some((s) => s.archived)).toBe(true);
+    expect(PEOPLE.filter((s) => s.isMainContact && !s.archived).length).toBeGreaterThanOrEqual(2);
+    expect(PEOPLE.some((s) => s.archived)).toBe(true);
     expect(ACTIONS.some((a) => a.touchpointId && !a.completedAt)).toBe(true);
     expect(ACTIONS.some((a) => !a.touchpointId)).toBe(true);
     expect(ACTIONS.some((a) => a.completedAt)).toBe(true);
-    expect(CLIENTS.some((c) => c.tagIds?.includes('tag_restricted'))).toBe(true);
-    expect(PROJECTS.filter((p) => p.stakeholderIds?.length).length).toBeGreaterThanOrEqual(6);
+    expect(ORGANISATIONS.some((c) => c.tagIds?.includes('tag_restricted'))).toBe(true);
+    expect(PROJECTS.filter((p) => p.personIds?.length).length).toBeGreaterThanOrEqual(6);
     expect(PROJECTS.some((p) => p.status === 'Closed' && p.closureType === 'Lost')).toBe(true);
-    expect(PROJECTS.some((p) => idx.byId.get(p.clientId)?.parentId)).toBe(true);
+    expect(PROJECTS.some((p) => idx.byId.get(p.organisationId)?.parentId)).toBe(true);
   });
 
   it('uses no names from the original real-person seed', () => {
-    const text = JSON.stringify({ STAKEHOLDERS, ENGAGEMENTS });
+    const text = JSON.stringify({ PEOPLE, TOUCHPOINTS });
     expect(text).not.toMatch(/Elon|Jeff B\.|Dr\. Gregory/);
   });
 });

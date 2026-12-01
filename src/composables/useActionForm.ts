@@ -24,13 +24,13 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
   const crmStore = useCrmStore();
   const activity = useCrmActivityStore();
   const authStore = useAuthStore();
-  const { stakeholders, orgIndex } = storeToRefs(crmStore);
+  const { people, orgIndex } = storeToRefs(crmStore);
 
   const blank = (): ActionFormDraft => ({
     text: '',
     dueDate: '',
     ownerId: authStore.currentUser?.id ?? '',
-    stakeholderIds: [],
+    personIds: [],
     done: false,
   });
 
@@ -72,9 +72,13 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
   });
 
   const peopleOptions = computed<SelectOption[]>(() =>
-    stakeholders.value
-      .filter((s) => !s.archived || draft.value.stakeholderIds.includes(s.id))
-      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) }))
+    people.value
+      .filter((s) => !s.archived || draft.value.personIds.includes(s.id))
+      .map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        subLabel: pathOf(s.organisationId, orgIndex.value),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
 

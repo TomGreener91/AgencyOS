@@ -96,7 +96,7 @@
           @update:model-value="(v) => emit('update', 'tagIds', v)"
         />
         <CustomFieldFilters
-          entity="stakeholder"
+          entity="person"
           :model-value="parseFieldFilters(filters.fields)"
           @update:model-value="(v) => emit('update', 'fields', serializeFieldFilters(v))"
         />
@@ -151,21 +151,18 @@
   import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
   import { countActiveFilters } from '@/utils/filters';
   import {
-    STAKEHOLDER_FILTER_DEFAULTS,
-    STAKEHOLDER_FILTER_SCHEMA,
-    type StakeholderFilters,
-  } from '@/utils/stakeholderFilters';
+    PERSON_FILTER_DEFAULTS,
+    PERSON_FILTER_SCHEMA,
+    type PersonFilters,
+  } from '@/utils/personFilters';
 
   const props = withDefaults(
-    defineProps<{ filters: Partial<StakeholderFilters>; hideScope?: boolean }>(),
+    defineProps<{ filters: Partial<PersonFilters>; hideScope?: boolean }>(),
     { hideScope: false },
   );
 
   const emit = defineEmits<{
-    update: [
-      key: keyof StakeholderFilters,
-      value: StakeholderFilters[keyof StakeholderFilters] | undefined,
-    ];
+    update: [key: keyof PersonFilters, value: PersonFilters[keyof PersonFilters] | undefined];
   }>();
 
   const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
@@ -185,13 +182,13 @@
 
   const id = useId();
   const open = ref(false);
-  const options = useCrmFilterOptions('stakeholder');
+  const options = useCrmFilterOptions('person');
 
   const activeCount = computed(() =>
     countActiveFilters(
       { ...props.filters, q: undefined },
-      STAKEHOLDER_FILTER_SCHEMA,
-      STAKEHOLDER_FILTER_DEFAULTS,
+      PERSON_FILTER_SCHEMA,
+      PERSON_FILTER_DEFAULTS,
     ),
   );
 </script>

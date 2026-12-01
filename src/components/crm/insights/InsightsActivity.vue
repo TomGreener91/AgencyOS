@@ -56,7 +56,7 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { BreakdownMeasure, CrmInsights } from '@/composables/useCrmInsights';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { customFieldListKey, NO_VALUE } from '@/utils/customFields';
   import { formatCurrency } from '@/utils/format';
@@ -64,7 +64,7 @@
   const props = defineProps<{ insights: CrmInsights }>();
 
   const configLists = useConfigListsStore();
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const fieldId = ref('');
   const measure = ref<BreakdownMeasure>('touchpoints');
   const fieldSelectOptions = computed<AppSelectOption[]>(() =>

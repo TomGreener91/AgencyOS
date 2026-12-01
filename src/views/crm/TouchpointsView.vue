@@ -92,9 +92,9 @@
           <AppSearchableSelect
             label="With"
             :options="peopleOptions"
-            :model-value="filters.stakeholderIds ?? []"
+            :model-value="filters.personIds ?? []"
             placeholder="Anyone"
-            @update:model-value="(v) => setFilter('stakeholderIds', v)"
+            @update:model-value="(v) => setFilter('personIds', v)"
           />
           <AppSearchableSelect
             label="Project shown"
@@ -193,13 +193,16 @@
                 </td>
                 <td class="px-6 py-4 align-top font-bold text-slate-900">
                   <RouterLink
-                    v-if="eng.clientId"
-                    :to="{ name: 'client-detail', params: { clientId: eng.clientId } }"
+                    v-if="eng.organisationId"
+                    :to="{
+                      name: 'organisation-detail',
+                      params: { organisationId: eng.organisationId },
+                    }"
                     class="crumb-link"
-                    :title="pathOf(eng.clientId, orgIndex)"
+                    :title="pathOf(eng.organisationId, orgIndex)"
                     @click.stop
                   >
-                    {{ orgIndex.byId.get(eng.clientId)?.name ?? 'Unknown' }}
+                    {{ orgIndex.byId.get(eng.organisationId)?.name ?? 'Unknown' }}
                   </RouterLink>
                 </td>
                 <td class="px-6 py-4 align-top">
@@ -219,15 +222,14 @@
                   </div>
                 </td>
                 <td class="px-6 py-4 align-top text-xs text-slate-700">
-                  <template v-for="(person, i) in eng.stakeholderIds ?? []" :key="person">
+                  <template v-for="(person, i) in eng.personIds ?? []" :key="person">
                     <RouterLink
-                      :to="{ name: 'crm-person', params: { stakeholderId: person } }"
+                      :to="{ name: 'crm-person', params: { personId: person } }"
                       class="crumb-link font-medium"
                       @click.stop
-                      >{{ stakeholderLookup.get(person)?.fullName ?? 'Unknown' }}</RouterLink><span
+                      >{{ personLookup.get(person)?.fullName ?? 'Unknown' }}</RouterLink><span
                       v-if="
-                        i < (eng.stakeholderIds?.length ?? 0) - 1 ||
-                        eng.externalAttendeeNames.length
+                        i < (eng.personIds?.length ?? 0) - 1 || eng.externalAttendeeNames.length
                       "
                       >,
                     </span>
@@ -310,7 +312,7 @@
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { useTouchpointList } from '@/composables/useTouchpointList';
   import { useAuthStore } from '@/stores/auth.store';
@@ -322,12 +324,12 @@
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { orgIndex, stakeholderLookup, stakeholders, projects } = storeToRefs(crmStore);
+  const { orgIndex, personLookup, people, projects } = storeToRefs(crmStore);
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const {
     filters,
     setFilter,
@@ -347,18 +349,22 @@
 
   const canLog = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
   );
   const typeName = (typeId?: string): string =>
     (typeId && configLists.lookup('touchpointTypes').get(typeId)?.name) || 'Touchpoint';
   const projectOptions = computed(() =>
     projects.value
-      .map((p) => ({ id: p.id, label: p.name, subLabel: pathOf(p.clientId, orgIndex.value) }))
+      .map((p) => ({ id: p.id, label: p.name, subLabel: pathOf(p.organisationId, orgIndex.value) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
   const peopleOptions = computed(() =>
-    stakeholders.value
+    people.value
       .filter((s) => !s.archived)
-      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) })),
+      .map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        subLabel: pathOf(s.organisationId, orgIndex.value),
+      })),
   );
 </script>

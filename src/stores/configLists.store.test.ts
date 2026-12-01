@@ -14,7 +14,7 @@ const market: CustomFieldDefinition = {
   id: 'market',
   name: 'Market',
   kind: 'single',
-  appliesTo: ['stakeholder'],
+  appliesTo: ['person'],
   order: 1,
   options: [{ id: 'uk', name: 'United Kingdom', order: 1 }],
 };

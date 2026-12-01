@@ -44,7 +44,11 @@
             <dt class="text-slate-600">{{ row.label }}</dt>
             <dd class="text-end font-medium text-slate-900">{{ row.value || '—' }}</dd>
           </div>
-          <CustomFieldList entity="project" :values="project.fields" :unit-id="project.clientId" />
+          <CustomFieldList
+            entity="project"
+            :values="project.fields"
+            :unit-id="project.organisationId"
+          />
         </dl>
       </div>
     </div>
@@ -75,7 +79,7 @@
   const emit = defineEmits<{ updated: [project: Project] }>();
 
   const RELATIONSHIP_KEYS = [
-    'stakeholderIds',
+    'personIds',
     'involvedAt',
     'strategicValue',
     'leadStaffId',

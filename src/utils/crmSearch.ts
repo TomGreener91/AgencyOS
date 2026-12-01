@@ -1,4 +1,4 @@
-import type { Project, Stakeholder } from '@/types';
+import type { Project, Person } from '@/types';
 import { ancestorsOf, pathOf, type OrgIndex } from '@/utils/orgTree';
 import { normaliseSearchText } from '@/utils/text';
 
@@ -43,7 +43,7 @@ const unitPath = (id: string | undefined, index: OrgIndex): string | undefined =
  */
 export const searchCrm = (
   query: string,
-  sources: { stakeholders: Stakeholder[]; index: OrgIndex; projects: Project[] },
+  sources: { people: Person[]; index: OrgIndex; projects: Project[] },
   limit = 8,
 ): CrmSearchResult[] => {
   const q = normaliseSearchText(query);
@@ -64,10 +64,10 @@ export const searchCrm = (
           haystack: [...ancestors, unit.name].join(' › '),
         };
       }),
-    ...sources.stakeholders
+    ...sources.people
       .filter((s) => !s.archived)
       .map((s) => {
-        const path = unitPath(s.clientId, index);
+        const path = unitPath(s.organisationId, index);
         return {
           kind: 'person' as const,
           id: s.id,
@@ -77,7 +77,7 @@ export const searchCrm = (
         };
       }),
     ...sources.projects.map((p) => {
-      const path = unitPath(p.clientId, index);
+      const path = unitPath(p.organisationId, index);
       return {
         kind: 'project' as const,
         id: p.id,

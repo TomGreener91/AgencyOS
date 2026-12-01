@@ -1,7 +1,7 @@
 import { storeToRefs } from 'pinia';
 import { computed, ref } from 'vue';
 import { useActivityTouchpoint } from '@/composables/useActivityRecord';
-import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+import { usePersonLabels } from '@/composables/usePersonLabels';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
@@ -18,45 +18,45 @@ export const useTouchpointView = () => {
   const configLists = useConfigListsStore();
   const log = useTouchpointLogStore();
   const { viewingId } = storeToRefs(log);
-  const { stakeholderLookup, projectLookup, orgIndex } = storeToRefs(crmStore);
-  const { staffName } = useStakeholderLabels();
+  const { personLookup, projectLookup, orgIndex } = storeToRefs(crmStore);
+  const { staffName } = usePersonLabels();
   const update = ref('');
   const saving = ref(false);
 
-  const { record: engagement, loading } = useActivityTouchpoint(viewingId);
+  const { record: touchpoint, loading } = useActivityTouchpoint(viewingId);
   const type = computed(() =>
-    engagement.value?.typeId
-      ? configLists.lookup('touchpointTypes').get(engagement.value.typeId)
+    touchpoint.value?.typeId
+      ? configLists.lookup('touchpointTypes').get(touchpoint.value.typeId)
       : undefined,
   );
   const unitPath = computed(() =>
-    engagement.value?.clientId ? pathOf(engagement.value.clientId, orgIndex.value) : '',
+    touchpoint.value?.organisationId ? pathOf(touchpoint.value.organisationId, orgIndex.value) : '',
   );
   const people = computed(() => [
-    ...(engagement.value?.stakeholderIds ?? []).map((id) => ({
+    ...(touchpoint.value?.personIds ?? []).map((id) => ({
       id,
-      name: stakeholderLookup.value.get(id)?.fullName ?? 'Someone',
+      name: personLookup.value.get(id)?.fullName ?? 'Someone',
     })),
-    ...(engagement.value?.externalAttendeeNames ?? []).map((name) => ({ id: undefined, name })),
+    ...(touchpoint.value?.externalAttendeeNames ?? []).map((name) => ({ id: undefined, name })),
   ]);
   const team = computed(() =>
-    (engagement.value?.internalAttendeeIds ?? []).map((id) => staffName(id) ?? 'Unknown'),
+    (touchpoint.value?.internalAttendeeIds ?? []).map((id) => staffName(id) ?? 'Unknown'),
   );
   const projectsFrom = (ids: string[] | undefined) =>
     (ids ?? []).flatMap((id) => {
       const p = projectLookup.value.get(id);
       return p ? [p] : [];
     });
-  const projects = computed(() => projectsFrom(engagement.value?.projectIds));
-  const shownProjects = computed(() => projectsFrom(engagement.value?.shownProjectIds));
+  const projects = computed(() => projectsFrom(touchpoint.value?.projectIds));
+  const shownProjects = computed(() => projectsFrom(touchpoint.value?.shownProjectIds));
   const canEdit = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
   );
 
   /** Appends the typed update to the touchpoint's notes and saves it. */
   const addUpdate = async (): Promise<void> => {
-    const current = engagement.value;
+    const current = touchpoint.value;
     if (!current || !update.value.trim() || saving.value) return;
     saving.value = true;
     const author = authStore.currentUser?.fullName ?? 'Unknown';
@@ -68,11 +68,11 @@ export const useTouchpointView = () => {
 
   /** Switches from the view to the edit form. */
   const edit = (): void => {
-    if (engagement.value) log.openEdit(engagement.value.id);
+    if (touchpoint.value) log.openEdit(touchpoint.value.id);
   };
 
   return {
-    engagement,
+    touchpoint,
     loading,
     type,
     unitPath,

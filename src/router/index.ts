@@ -58,13 +58,13 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/crm/people',
     name: 'crm-people',
-    component: () => import('@/views/crm/StakeholdersView.vue'),
+    component: () => import('@/views/crm/PeopleView.vue'),
     meta: { permission: 'crm', navKey: 'crm', title: 'People' },
   },
   {
-    path: '/crm/people/:stakeholderId',
+    path: '/crm/people/:personId',
     name: 'crm-person',
-    component: () => import('@/views/crm/StakeholderDetailView.vue'),
+    component: () => import('@/views/crm/PersonDetailView.vue'),
     props: true,
     meta: { permission: 'crm', navKey: 'crm', crmTab: 'crm-people', title: 'Person' },
   },
@@ -75,8 +75,8 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'crm', navKey: 'crm', title: 'Organisations' },
   },
   {
-    path: '/crm/organisations/:clientId',
-    name: 'client-detail',
+    path: '/crm/organisations/:organisationId',
+    name: 'organisation-detail',
     component: () => import('@/views/crm/OrganisationDetailView.vue'),
     props: true,
     meta: { permission: 'crm', navKey: 'crm', crmTab: 'crm-organisations', title: 'Organisation' },
@@ -97,17 +97,20 @@ const routes: RouteRecordRaw[] = [
     path: '/crm/touchpoints',
     name: 'crm-touchpoints',
     component: () => import('@/views/crm/TouchpointsView.vue'),
-    meta: { permission: 'engagements', navKey: 'crm', title: 'Touchpoints' },
+    meta: { permission: 'touchpoints', navKey: 'crm', title: 'Touchpoints' },
   },
   {
     path: '/crm/actions',
     name: 'crm-actions',
     component: () => import('@/views/crm/ActionsView.vue'),
-    meta: { permission: 'engagements', navKey: 'crm', title: 'Actions' },
+    meta: { permission: 'touchpoints', navKey: 'crm', title: 'Actions' },
   },
   {
-    path: '/crm/:clientId(cl[^/]*)',
-    redirect: (to) => ({ name: 'client-detail', params: { clientId: to.params.clientId } }),
+    path: '/crm/:organisationId(cl[^/]*)',
+    redirect: (to) => ({
+      name: 'organisation-detail',
+      params: { organisationId: to.params.organisationId },
+    }),
   },
   {
     path: '/engagements',

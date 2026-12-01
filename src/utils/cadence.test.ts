@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
-import type { Stakeholder } from '@/types';
+import type { Person } from '@/types';
 import { contactWindowDays, isInactive, isOverdue, recencyRatio } from '@/utils/cadence';
 
 const settings = DEFAULT_CRM_SETTINGS;
 const now = new Date(2026, 10, 27, 10, 0);
-const person = (extra: Partial<Stakeholder>): Stakeholder => extra as Stakeholder;
+const person = (extra: Partial<Person>): Person => extra as Person;
 
 describe('isOverdue', () => {
   it('is not overdue on the due date', () => expect(isOverdue('2026-11-27', now)).toBe(false));

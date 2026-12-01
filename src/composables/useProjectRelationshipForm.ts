@@ -5,7 +5,7 @@ import { missingRequiredFields } from '@/utils/customFields';
 import { useConfigListsStore } from '@/stores/configLists.store';
 
 export type ProjectRelationshipDraft = {
-  stakeholderIds: string[];
+  personIds: string[];
   strategicValue?: StrategicValue;
   leadStaffId?: string;
   involvedAt: string;
@@ -14,7 +14,7 @@ export type ProjectRelationshipDraft = {
 };
 
 const draftFrom = (p: Project): ProjectRelationshipDraft => ({
-  stakeholderIds: [...(p.stakeholderIds ?? [])],
+  personIds: [...(p.personIds ?? [])],
   strategicValue: p.strategicValue,
   leadStaffId: p.leadStaffId,
   involvedAt: p.involvedAt ?? '',
@@ -51,7 +51,7 @@ export const useProjectRelationshipForm = () => {
     }
     const record: Project = {
       ...prev,
-      stakeholderIds: d.stakeholderIds,
+      personIds: d.personIds,
       strategicValue: d.strategicValue,
       leadStaffId: d.leadStaffId,
       involvedAt: d.involvedAt || undefined,

@@ -1,5 +1,5 @@
 import { CONFIG_LISTS } from '@/config/configLists';
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition, CustomFieldValues } from '@/types/config';
 import { readAttr } from '@/utils/configItems';
 import { resolveFieldValues } from '@/utils/customFields';
@@ -7,19 +7,19 @@ import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
 import { syncAtMillis } from '@/utils/referenceSync';
 
 /** The CRM collections whose documents carry values derived by Cloud Functions. */
-export type CrmCollection = 'engagements' | 'actions' | 'stakeholders' | 'clients' | 'projects';
+export type CrmCollection = 'touchpoints' | 'actions' | 'people' | 'organisations' | 'projects';
 
 /** The collections that touchpoints and actions point at, whose derived fields trigger maintains. */
-export const REFERENCE_COLLECTIONS = ['clients', 'stakeholders', 'projects'] as const;
+export const REFERENCE_COLLECTIONS = ['organisations', 'people', 'projects'] as const;
 
 export type ReferenceCollection = (typeof REFERENCE_COLLECTIONS)[number];
 
 /** Fields only triggers may write, so a change touching just these is never a user edit. */
 export const TRIGGER_OWNED_FIELDS: Record<CrmCollection, readonly string[]> = {
-  engagements: ['scopeIds', 'unitIds', 'hasOpenActions', 'fieldValueKeys'],
+  touchpoints: ['scopeIds', 'unitIds', 'hasOpenActions', 'fieldValueKeys'],
   actions: ['scopeIds', 'unitIds', 'touchpointSubject'],
-  stakeholders: ['lastTouchpointAt', 'nextStepDueAt', 'firstTouchpointAt', 'firstMeetingAt'],
-  clients: ['lastTouchpointAt'],
+  people: ['lastTouchpointAt', 'nextStepDueAt', 'firstTouchpointAt', 'firstMeetingAt'],
+  organisations: ['lastTouchpointAt'],
   projects: ['influenced', 'approvedRevenue'],
 };
 
@@ -99,7 +99,7 @@ export function isDerivedOnlyChange(
 
 /** Resolves the organisation units a record belongs to, so scope can be derived without the index. */
 export type ScopeContext = {
-  personUnit: (stakeholderId: string) => string | undefined;
+  personUnit: (personId: string) => string | undefined;
   ancestorIds: (unitId: string) => string[];
 };
 
@@ -107,13 +107,13 @@ const sortedUnique = (ids: Iterable<string>): string[] => [...new Set(ids)].sort
 
 /** Derives the units a touchpoint or action belongs to and the wider scope that includes their ancestors. */
 export function scopeFieldsFor(
-  record: { clientId?: string; stakeholderIds?: string[] },
+  record: { organisationId?: string; personIds?: string[] },
   ctx: ScopeContext,
 ): { unitIds: string[]; scopeIds: string[] } {
   const units: string[] = [];
-  if (record.clientId) units.push(record.clientId);
-  for (const stakeholderId of record.stakeholderIds ?? []) {
-    const unit = ctx.personUnit(stakeholderId);
+  if (record.organisationId) units.push(record.organisationId);
+  for (const personId of record.personIds ?? []) {
+    const unit = ctx.personUnit(personId);
     if (unit) units.push(unit);
   }
   const scope = new Set(units);
@@ -140,10 +140,10 @@ export function ancestorIdsFrom(
 /** Adapts the org index and a people lookup into a ScopeContext for browser-side derivation. */
 export function scopeContextFromIndex(
   index: OrgIndex,
-  people: ReadonlyMap<string, Pick<Stakeholder, 'clientId'>>,
+  people: ReadonlyMap<string, Pick<Person, 'organisationId'>>,
 ): ScopeContext {
   return {
-    personUnit: (stakeholderId) => people.get(stakeholderId)?.clientId,
+    personUnit: (personId) => people.get(personId)?.organisationId,
     ancestorIds: (unitId) => ancestorsOf(unitId, index).map((unit) => unit.id),
   };
 }
@@ -158,9 +158,9 @@ export type PersonActivity = {
 
 /** Derives a person's first/last touchpoint, first meeting and earliest open action due date. */
 export function derivePersonActivity(
-  stakeholderId: string,
-  touchpoints: ReadonlyArray<Pick<Engagement, 'date' | 'typeId' | 'stakeholderIds'>>,
-  actions: ReadonlyArray<Pick<ActionItem, 'dueDate' | 'completedAt' | 'stakeholderIds'>>,
+  personId: string,
+  touchpoints: ReadonlyArray<Pick<Touchpoint, 'date' | 'typeId' | 'personIds'>>,
+  actions: ReadonlyArray<Pick<ActionItem, 'dueDate' | 'completedAt' | 'personIds'>>,
   isMeetingType: (typeId?: string) => boolean,
 ): PersonActivity {
   let lastTouchpointAt: string | undefined;
@@ -168,7 +168,7 @@ export function derivePersonActivity(
   let firstMeetingAt: string | undefined;
   let nextStepDueAt: string | undefined;
   for (const touchpoint of touchpoints) {
-    if (!touchpoint.stakeholderIds?.includes(stakeholderId)) continue;
+    if (!touchpoint.personIds?.includes(personId)) continue;
     const { date } = touchpoint;
     if (!lastTouchpointAt || date > lastTouchpointAt) lastTouchpointAt = date;
     if (!firstTouchpointAt || date < firstTouchpointAt) firstTouchpointAt = date;
@@ -177,7 +177,7 @@ export function derivePersonActivity(
     }
   }
   for (const action of actions) {
-    if (action.completedAt || !action.stakeholderIds?.includes(stakeholderId)) continue;
+    if (action.completedAt || !action.personIds?.includes(personId)) continue;
     if (!nextStepDueAt || action.dueDate < nextStepDueAt) nextStepDueAt = action.dueDate;
   }
   return {
@@ -204,13 +204,13 @@ const nonEmptySorted = (...lists: Array<readonly (string | undefined)[]>): strin
 
 /** Lists the people and units a touchpoint write affects, so triggers recompute only those. */
 export function touchpointEffects(
-  before?: Engagement,
-  after?: Engagement,
+  before?: Touchpoint,
+  after?: Touchpoint,
   afterUnitIds: readonly string[] = [],
 ): { personIds: string[]; unitIds: string[]; subjectChanged: boolean } {
-  const beforeUnits = before ? (before.unitIds ?? [before.clientId]) : [];
+  const beforeUnits = before ? (before.unitIds ?? [before.organisationId]) : [];
   return {
-    personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
+    personIds: nonEmptySorted(before?.personIds ?? [], after?.personIds ?? []),
     unitIds: nonEmptySorted(beforeUnits, afterUnitIds),
     subjectChanged: !!before && !!after && before.subject !== after.subject,
   };
@@ -222,7 +222,7 @@ export function actionEffects(
   after?: ActionItem,
 ): { personIds: string[]; touchpointIds: string[] } {
   return {
-    personIds: nonEmptySorted(before?.stakeholderIds ?? [], after?.stakeholderIds ?? []),
+    personIds: nonEmptySorted(before?.personIds ?? [], after?.personIds ?? []),
     touchpointIds: nonEmptySorted([before?.touchpointId, after?.touchpointId]),
   };
 }
@@ -234,14 +234,14 @@ export function isCompletedOnTime(action: Pick<ActionItem, 'completedAt' | 'dueD
 
 /** What a touchpoint's answer keys are worked out from: its people's answers, else its unit's. */
 export type FieldValueContext = {
-  people: ReadonlyMap<string, Pick<Stakeholder, 'fields'>>;
+  people: ReadonlyMap<string, Pick<Person, 'fields'>>;
   unitValues: (unitId: string, field: CustomFieldDefinition) => string[];
   fields: readonly CustomFieldDefinition[];
 };
 
 /** The fields a touchpoint carries answer keys for: those answered by people or organisations. */
 export function isAnswerKeyField(field: Pick<CustomFieldDefinition, 'appliesTo'>): boolean {
-  return field.appliesTo.includes('stakeholder') || field.appliesTo.includes('organisation');
+  return field.appliesTo.includes('person') || field.appliesTo.includes('organisation');
 }
 
 /** Builds the `fieldId:value` token Insights counts a touchpoint's answer by; an empty value means none. */
@@ -252,16 +252,16 @@ export const fieldValueKey = (fieldId: string, value = ''): string => `${fieldId
  * `fieldId:` when it has none. The answer is its people's, or failing that its unit's, as Insights has it.
  */
 export function fieldValueKeysFor(
-  e: Pick<Engagement, 'clientId' | 'stakeholderIds'>,
+  e: Pick<Touchpoint, 'organisationId' | 'personIds'>,
   ctx: FieldValueContext,
 ): string[] {
   const keys: string[] = [];
   for (const field of ctx.fields) {
     if (!isAnswerKeyField(field)) continue;
-    const fromPeople = (e.stakeholderIds ?? []).flatMap(
+    const fromPeople = (e.personIds ?? []).flatMap(
       (id) => ctx.people.get(id)?.fields?.[field.id] ?? [],
     );
-    const values = fromPeople.length ? fromPeople : ctx.unitValues(e.clientId, field);
+    const values = fromPeople.length ? fromPeople : ctx.unitValues(e.organisationId, field);
     if (values.length === 0) keys.push(fieldValueKey(field.id));
     else for (const value of values) keys.push(fieldValueKey(field.id, value));
   }
@@ -271,7 +271,7 @@ export function fieldValueKeysFor(
 /** Adapts the org index and people lookup into a FieldValueContext for browser-side derivation. */
 export function fieldValueKeysFromIndex(
   index: OrgIndex,
-  people: ReadonlyMap<string, Pick<Stakeholder, 'fields'>>,
+  people: ReadonlyMap<string, Pick<Person, 'fields'>>,
   fields: readonly CustomFieldDefinition[],
 ): FieldValueContext {
   return {
@@ -335,14 +335,14 @@ export function fieldAnswerIds(fields?: CustomFieldValues): {
 
 /** Detects a person moving to another unit, which changes both units' roll-ups. */
 export function movedUnit(
-  before?: Pick<Stakeholder, 'clientId'>,
-  after?: Pick<Stakeholder, 'clientId'>,
+  before?: Pick<Person, 'organisationId'>,
+  after?: Pick<Person, 'organisationId'>,
 ): boolean {
-  return !!before && !!after && before.clientId !== after.clientId;
+  return !!before && !!after && before.organisationId !== after.organisationId;
 }
 
 /** Detects a unit being re-parented, which changes its ancestors' scope. */
-export function movedParent(before?: Client, after?: Client): boolean {
+export function movedParent(before?: Organisation, after?: Organisation): boolean {
   return !!before && !!after && (before.parentId ?? undefined) !== (after.parentId ?? undefined);
 }
 
@@ -351,8 +351,8 @@ export function influenceInputsChanged(before?: Project, after?: Project): boole
   if (!after) return false;
   if (!before) return true;
   if (before.involvedAt !== after.involvedAt) return true;
-  const was = new Set(before.stakeholderIds ?? []);
-  const now = new Set(after.stakeholderIds ?? []);
+  const was = new Set(before.personIds ?? []);
+  const now = new Set(after.personIds ?? []);
   return was.size !== now.size || [...now].some((id) => !was.has(id));
 }
 

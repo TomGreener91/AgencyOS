@@ -53,12 +53,12 @@
       </p>
       <template v-else>
         <OrgUnitPicker
-          v-model="draft.clientId"
+          v-model="draft.organisationId"
           label="Organisation (optional)"
           placeholder="Organisation or department"
         />
         <AppSearchableSelect
-          v-model="draft.stakeholderIds"
+          v-model="draft.personIds"
           label="People (optional)"
           :options="peopleOptions"
           placeholder="Who is this about?"

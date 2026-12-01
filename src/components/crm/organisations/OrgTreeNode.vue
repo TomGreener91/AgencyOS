@@ -23,7 +23,7 @@
         aria-hidden="true"
       />
       <RouterLink
-        :to="{ name: 'client-detail', params: { clientId: unit.id } }"
+        :to="{ name: 'organisation-detail', params: { organisationId: unit.id } }"
         class="focus-visible:ring-primary min-w-0 truncate rounded font-semibold text-slate-900 hover:text-blue-700 focus-visible:ring-2 focus-visible:outline-none"
       >
         {{ unit.name }}
@@ -94,10 +94,10 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import { ORGANISATION_TREE_KEY } from '@/composables/useOrganisationTree';
   import { getIcon } from '@/constants/icons';
-  import type { Client } from '@/types';
+  import type { Organisation } from '@/types';
   import { formatRelativeDays } from '@/utils/format';
 
-  const props = defineProps<{ unit: Client; depth: number }>();
+  const props = defineProps<{ unit: Organisation; depth: number }>();
 
   const tree = inject(ORGANISATION_TREE_KEY)!;
   const now = new Date();

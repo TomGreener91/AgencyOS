@@ -4,7 +4,7 @@
       <AppStatCard
         color="blue"
         title="People"
-        :value="insights.kpis.value.activeStakeholders"
+        :value="insights.kpis.value.activePeople"
         :subtitle="`${insights.kpis.value.activeRelationships} contacted recently`"
       />
       <AppStatCard
@@ -97,14 +97,14 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { formatDate } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
   const touchpointLog = useTouchpointLogStore();
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const completion = computed(() => {
     const value = props.insights.kpis.value.nextStepCompletion;
     return value === null ? '—' : `${Math.round(value * 100)}%`;

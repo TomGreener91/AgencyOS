@@ -42,7 +42,7 @@ const action = (id: string, extra: Partial<ActionItem> = {}): ActionItem => ({
   text: `Action ${id}`,
   dueDate: '2026-11-20',
   ownerId: 'st_1',
-  stakeholderIds: [],
+  personIds: [],
   createdAt: '',
   createdBy: '',
   open: true,
@@ -80,7 +80,7 @@ describe('matchesAction', () => {
     const a = action('a', {
       text: 'Send bid',
       touchpointSubject: 'Kick-off',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
     });
     const words = searchWords('  Kick-off   ANN ');
     expect(words).toEqual(['kick-off', 'ann']);
@@ -151,7 +151,7 @@ describe('planActionQuery', () => {
     const f: Partial<ActionFilters> = { q: 'ann' };
     const plan = planActionQuery(f, { ...ctx, nameMatches: [['p1']] });
     expect(plan.exact).toBe(false);
-    expect(plan.residual(action('a', { stakeholderIds: ['p1'] }))).toBe(true);
+    expect(plan.residual(action('a', { personIds: ['p1'] }))).toBe(true);
     expect(plan.residual(action('a'))).toBe(false);
   });
 });

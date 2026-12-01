@@ -10,8 +10,8 @@ const fromTouchpoint: ActionItem = {
   dueDate: '2026-12-01',
   ownerId: 'st_1',
   touchpointId: 'tp',
-  clientId: 'uk',
-  stakeholderIds: ['p1'],
+  organisationId: 'uk',
+  personIds: ['p1'],
   createdAt: '2026-11-20T09:00:00.000Z',
   createdBy: 'st_2',
 };
@@ -19,7 +19,7 @@ const fromTouchpoint: ActionItem = {
 describe('validateActionDraft', () => {
   it('needs text, a due date and an owner', () =>
     expect(
-      validateActionDraft({ text: ' ', dueDate: '', ownerId: '', stakeholderIds: [], done: false }),
+      validateActionDraft({ text: ' ', dueDate: '', ownerId: '', personIds: [], done: false }),
     ).toEqual(['Describe the action.', 'Choose a due date.', 'Choose an owner.']));
   it('accepts a complete draft', () =>
     expect(
@@ -27,7 +27,7 @@ describe('validateActionDraft', () => {
         text: 'Call',
         dueDate: '2026-12-01',
         ownerId: 'st_1',
-        stakeholderIds: [],
+        personIds: [],
         done: false,
       }),
     ).toEqual([]));
@@ -41,8 +41,8 @@ describe('actionFromDraft', () => {
           text: ' Call Robin ',
           dueDate: '2026-12-02',
           ownerId: 'st_1',
-          clientId: 'riv',
-          stakeholderIds: ['p3'],
+          organisationId: 'riv',
+          personIds: ['p3'],
           done: false,
         },
         { id: 'new', now },
@@ -52,13 +52,13 @@ describe('actionFromDraft', () => {
       text: 'Call Robin',
       dueDate: '2026-12-02',
       ownerId: 'st_1',
-      clientId: 'riv',
-      stakeholderIds: ['p3'],
+      organisationId: 'riv',
+      personIds: ['p3'],
       createdAt: now,
       createdBy: '',
     }));
   it('keeps a touchpoint action’s links and history', () => {
-    const draft = { ...draftFromAction(fromTouchpoint), clientId: 'other', stakeholderIds: [] };
+    const draft = { ...draftFromAction(fromTouchpoint), organisationId: 'other', personIds: [] };
     expect(actionFromDraft(draft, { prev: fromTouchpoint, id: 'x', now })).toEqual(fromTouchpoint);
   });
   it('stamps completion when ticked, keeps it while ticked and clears it when reopened', () => {

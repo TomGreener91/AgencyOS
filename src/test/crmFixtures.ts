@@ -3,14 +3,14 @@ import type { Project, Quote } from '@/types';
 /** Builds a minimal pre-sale project for unit tests. */
 export const proj = (extra: Partial<Project> = {}): Project => ({
   id: 'pr1',
-  clientId: 'c',
+  organisationId: 'c',
   name: 'Project',
   description: '',
   status: 'Lead',
   startDate: '',
   dueDate: '',
   defaultUpliftMultiplier: 1,
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   ...extra,
 });
 

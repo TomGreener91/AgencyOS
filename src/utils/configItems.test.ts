@@ -38,7 +38,9 @@ describe('findDuplicateByName', () => {
   it('ignores the item being edited', () =>
     expect(findDuplicateByName([a], 'Beta', 'a')).toBeUndefined());
   it('collapses inner whitespace', () =>
-    expect(findDuplicateByName([{ ...a, name: 'Key  Client' }], 'key client')?.id).toBe('a'));
+    expect(findDuplicateByName([{ ...a, name: 'Key  Organisation' }], 'key organisation')?.id).toBe(
+      'a',
+    ));
 });
 
 describe('resolveConfigLabel', () => {

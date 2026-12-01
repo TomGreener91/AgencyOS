@@ -220,7 +220,7 @@
 
   const canEdit = computed(
     () =>
-      authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit'),
+      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
   );
   const emptyMessage = computed(() =>
     filters.value.status === 'done' ? 'Nothing completed yet.' : 'Nothing to do here — nice.',

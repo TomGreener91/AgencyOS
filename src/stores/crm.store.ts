@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ReferenceCollection } from '@/utils/crmDerived';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
 import { createEntityId } from '@/utils/id';
@@ -29,16 +29,16 @@ const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
  * Holds the CRM's reference records (organisation tree, people, projects) and every CRM write; activity is read through the crmActivity store.
  */
 export const useCrmStore = defineStore('crm', () => {
-  const clients = shallowRef<Client[]>([]);
-  const stakeholders = shallowRef<Stakeholder[]>([]);
+  const organisations = shallowRef<Organisation[]>([]);
+  const people = shallowRef<Person[]>([]);
   const projects = shallowRef<Project[]>([]);
   const isLoaded = ref(false);
   let loadPromise: Promise<void> | null = null;
   let referenceSyncs: ReferenceSync[] = [];
   let syncFailureShown = false;
 
-  const orgIndex = computed(() => buildOrgIndex(clients.value));
-  const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
+  const orgIndex = computed(() => buildOrgIndex(organisations.value));
+  const personLookup = computed(() => new Map(people.value.map((s) => [s.id, s])));
   const projectLookup = computed(() => new Map(projects.value.map((p) => [p.id, p])));
 
   const fail = (message: string, err: unknown): CrmActionResult => {
@@ -52,7 +52,7 @@ export const useCrmStore = defineStore('crm', () => {
     if (!staffId) return null;
     return {
       activity: useCrmActivityStore(),
-      stakeholders: stakeholderLookup.value,
+      people: personLookup.value,
       currentStaffId: staffId,
       now: () => new Date(),
       newId: createEntityId,
@@ -100,8 +100,8 @@ export const useCrmStore = defineStore('crm', () => {
   const startReferenceSyncs = (): ReferenceSync[] => {
     if (referenceSyncs.length === 0) {
       referenceSyncs = [
-        syncReference('clients', clients),
-        syncReference('stakeholders', stakeholders),
+        syncReference('organisations', organisations),
+        syncReference('people', people),
         syncReference('projects', projects),
       ];
       useAuthStore().onBeforeSignOut(stopReferenceSyncs);
@@ -131,34 +131,34 @@ export const useCrmStore = defineStore('crm', () => {
   /**
    * Creates or updates an organisation unit.
    */
-  const saveClient = async (client: Client): Promise<CrmActionResult> => {
+  const saveOrganisation = async (organisation: Organisation): Promise<CrmActionResult> => {
     if (!context()) return notSignedIn();
     const now = new Date().toISOString();
-    const prev = clients.value.find((c) => c.id === client.id);
-    const record: Client = prev
-      ? { ...client, updatedAt: now }
-      : { ...client, createdAt: client.createdAt ?? now, updatedAt: now };
+    const prev = organisations.value.find((c) => c.id === organisation.id);
+    const record: Organisation = prev
+      ? { ...organisation, updatedAt: now }
+      : { ...organisation, createdAt: organisation.createdAt ?? now, updatedAt: now };
     try {
-      await crmService.saveClientRecord(record, prev);
-      clients.value = upsert(clients.value, [record]);
+      await crmService.saveOrganisationRecord(record, prev);
+      organisations.value = upsert(organisations.value, [record]);
       return { ok: true, id: record.id };
     } catch (err: unknown) {
-      return fail(`Unable to save "${client.name}".`, err);
+      return fail(`Unable to save "${organisation.name}".`, err);
     }
   };
 
   /**
    * Creates or updates a person; pass `fields` to write only those fields.
    */
-  const saveStakeholder = async (
-    next: Stakeholder,
-    fields?: readonly (keyof Stakeholder)[],
+  const savePerson = async (
+    next: Person,
+    fields?: readonly (keyof Person)[],
   ): Promise<CrmActionResult> => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      const saved = await crmService.saveStakeholderRecord(next, ctx, fields);
-      stakeholders.value = upsert(stakeholders.value, [saved]);
+      const saved = await crmService.savePersonRecord(next, ctx, fields);
+      people.value = upsert(people.value, [saved]);
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.fullName}".`, err);
@@ -169,7 +169,7 @@ export const useCrmStore = defineStore('crm', () => {
    * Logs or edits a touchpoint (and its actions, when given) and refreshes the people it affects.
    */
   const saveTouchpoint = async (
-    next: Engagement,
+    next: Touchpoint,
     actionDrafts?: ActionDraft[],
   ): Promise<CrmActionResult> => {
     const ctx = context();
@@ -253,17 +253,17 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   return {
-    clients,
-    stakeholders,
+    organisations,
+    people,
     projects,
     isLoaded,
     orgIndex,
-    stakeholderLookup,
+    personLookup,
     projectLookup,
     ensureLoaded,
     stopReferenceSyncs,
-    saveClient,
-    saveStakeholder,
+    saveOrganisation,
+    savePerson,
     saveTouchpoint,
     deleteTouchpoint,
     saveAction,

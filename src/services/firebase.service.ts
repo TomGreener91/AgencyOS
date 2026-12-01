@@ -21,10 +21,10 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { CONFIG_LIST_KEYS } from '@/config/configLists';
 import { db, storage } from '@/lib/firebase';
 import {
-  clientUpdate,
+  organisationUpdate,
   DELETE_FIELD,
   projectRelationshipUpdate,
-  stakeholderProfileUpdate,
+  personProfileUpdate,
   withoutServerFields,
   type UpdatePayload,
 } from '@/services/crmWriteOps';
@@ -36,12 +36,12 @@ import type {
 } from '@/services/types';
 import type {
   Allocation,
-  Client,
+  Organisation,
   ConfigItem,
   ConfigListKey,
   CustomFieldListKey,
   CustomFieldDefinition,
-  Engagement,
+  Touchpoint,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -57,7 +57,7 @@ import type {
   Staff,
   StaffHistory,
   StaffRole,
-  Stakeholder,
+  Person,
   Team,
   Timesheet,
 } from '@/types';
@@ -163,10 +163,9 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async wipeDatabase(): Promise<void> {
     const rootCollections = [
-      'clients',
-      'engagements',
-      'stakeholders',
-      'levelHistory',
+      'organisations',
+      'touchpoints',
+      'people',
       'actions',
       'opportunities',
       'staff',
@@ -185,6 +184,11 @@ export class FirebaseDataProvider implements IDataProvider {
       'rateCard',
       'leave',
       'rate_card',
+      // Retired CRM collections, still wiped so older data goes too.
+      'clients',
+      'stakeholders',
+      'engagements',
+      'levelHistory',
       'crmDigests',
     ];
     const configSubCollections = [
@@ -259,123 +263,120 @@ export class FirebaseDataProvider implements IDataProvider {
     }
   }
 
-  // --- Clients ---
+  // --- Organisations ---
 
   /**
-   * Lists all CRM clients.
+   * Lists all CRM organisations.
    */
-  async getClients(): Promise<Client[]> {
+  async getOrganisations(): Promise<Organisation[]> {
     return this.handleCommand(
-      getDocs(collection(db, 'clients')).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Client>(d.data())),
+      getDocs(collection(db, 'organisations')).then((s) =>
+        s.docs.map((d) => this.withSyncMillis<Organisation>(d.data())),
       ),
       'list',
-      'clients',
+      'organisations',
     );
   }
 
   /**
-   * Retrieves a single CRM client by ID.
+   * Retrieves a single CRM organisation by ID.
    */
-  async getClientById(id: string): Promise<Client | undefined> {
+  async getOrganisationById(id: string): Promise<Organisation | undefined> {
     return this.handleCommand(
-      getDoc(doc(db, 'clients', id)).then((d) =>
-        d.exists() ? this.withSyncMillis<Client>(d.data()) : undefined,
+      getDoc(doc(db, 'organisations', id)).then((d) =>
+        d.exists() ? this.withSyncMillis<Organisation>(d.data()) : undefined,
       ),
       'get',
-      `clients/${id}`,
+      `organisations/${id}`,
     );
   }
 
   /**
-   * Persists a new CRM client document.
+   * Persists a new CRM organisation document.
    */
-  async addClient(client: Client): Promise<Client> {
-    const sanitized = { ...this.sanitizeRecord(client), syncAt: serverTimestamp() };
+  async addOrganisation(organisation: Organisation): Promise<Organisation> {
+    const sanitized = { ...this.sanitizeRecord(organisation), syncAt: serverTimestamp() };
     await this.handleCommand(
-      setDoc(doc(db, 'clients', client.id), sanitized),
+      setDoc(doc(db, 'organisations', organisation.id), sanitized),
       'create',
-      `clients/${client.id}`,
+      `organisations/${organisation.id}`,
     );
-    return client;
+    return organisation;
   }
 
   /**
-   * Updates an existing CRM client document.
+   * Updates an existing CRM organisation document.
    */
-  async updateClient(client: Client): Promise<Client> {
+  async updateOrganisation(organisation: Organisation): Promise<Organisation> {
     await this.handleCommand(
-      updateDoc(doc(db, 'clients', client.id), {
-        ...this.toFirestoreUpdate(clientUpdate(client)),
+      updateDoc(doc(db, 'organisations', organisation.id), {
+        ...this.toFirestoreUpdate(organisationUpdate(organisation)),
         syncAt: serverTimestamp(),
       }),
       'update',
-      `clients/${client.id}`,
+      `organisations/${organisation.id}`,
     );
-    return client;
+    return organisation;
   }
 
-  // --- Engagements ---
+  // --- Touchpoints ---
 
   /**
-   * Persists a new client engagement log.
+   * Persists a new organisation touchpoint log.
    */
-  async addEngagement(engagement: Engagement): Promise<Engagement> {
-    const sanitized = this.sanitizeRecord(engagement);
+  async addTouchpoint(touchpoint: Touchpoint): Promise<Touchpoint> {
+    const sanitized = this.sanitizeRecord(touchpoint);
     await this.handleCommand(
-      setDoc(doc(db, 'engagements', engagement.id), sanitized),
+      setDoc(doc(db, 'touchpoints', touchpoint.id), sanitized),
       'create',
-      `engagements/${engagement.id}`,
+      `touchpoints/${touchpoint.id}`,
     );
-    return engagement;
+    return touchpoint;
   }
 
   // --- CRM relationships ---
 
   /**
-   * Lists every stakeholder record.
+   * Lists every person record.
    */
-  async getStakeholders(): Promise<Stakeholder[]> {
+  async getPeople(): Promise<Person[]> {
     return this.handleCommand(
-      getDocs(collection(db, 'stakeholders')).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Stakeholder>(d.data())),
+      getDocs(collection(db, 'people')).then((s) =>
+        s.docs.map((d) => this.withSyncMillis<Person>(d.data())),
       ),
       'list',
-      'stakeholders',
+      'people',
     );
   }
 
   /**
-   * Creates a stakeholder record.
+   * Creates a person record.
    */
-  async saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder> {
+  async savePerson(person: Person): Promise<Person> {
     await this.handleCommand(
-      setDoc(doc(db, 'stakeholders', stakeholder.id), {
-        ...this.sanitizeRecord(stakeholder),
+      setDoc(doc(db, 'people', person.id), {
+        ...this.sanitizeRecord(person),
         syncAt: serverTimestamp(),
       }),
       'save',
-      `stakeholders/${stakeholder.id}`,
+      `people/${person.id}`,
     );
-    return stakeholder;
+    return person;
   }
 
   /**
    * Updates a person's profile fields (or only the given ones) without touching scores, activity or stage.
    */
-  async updateStakeholder(
-    stakeholder: Stakeholder,
-    fields?: readonly (keyof Stakeholder)[],
-  ): Promise<Stakeholder> {
+  async updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person> {
     await this.handleCommand(
-      updateDoc(doc(db, 'stakeholders', stakeholder.id), {
-        ...this.toFirestoreUpdate(stakeholderProfileUpdate(stakeholder, fields)),
+      updateDoc(doc(db, 'people', person.id), {
+        ...this.toFirestoreUpdate(personProfileUpdate(person, fields)),
         syncAt: serverTimestamp(),
       }),
       'update',
-      `stakeholders/${stakeholder.id}`,
+      `people/${person.id}`,
     );
-    return stakeholder;
+    return person;
   }
 
   /**
@@ -397,14 +398,14 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
     const ops: BatchOp[] = [
-      ...set.engagements.map<BatchOp>((e) => ({
+      ...set.touchpoints.map<BatchOp>((e) => ({
         type: 'set',
-        ref: doc(db, 'engagements', e.id),
+        ref: doc(db, 'touchpoints', e.id),
         data: this.sanitizeRecord(e),
       })),
-      ...set.deleteEngagementIds.map<BatchOp>((id) => ({
+      ...set.deleteTouchpointIds.map<BatchOp>((id) => ({
         type: 'delete',
-        ref: doc(db, 'engagements', id),
+        ref: doc(db, 'touchpoints', id),
       })),
       ...set.actions.map<BatchOp>((a) => ({
         type: 'set',
@@ -436,13 +437,13 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Lists projects linked to a specific client.
+   * Lists projects linked to a specific organisation.
    */
-  async getProjectsByClient(clientId: string): Promise<Project[]> {
+  async getProjectsByOrganisation(organisationId: string): Promise<Project[]> {
     return this.handleCommand(
-      getDocs(query(collection(db, 'projects'), where('clientId', '==', clientId))).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Project>(d.data())),
-      ),
+      getDocs(
+        query(collection(db, 'projects'), where('organisationId', '==', organisationId)),
+      ).then((s) => s.docs.map((d) => this.withSyncMillis<Project>(d.data()))),
       'list',
       'projects',
     );
@@ -1681,9 +1682,9 @@ export class FirebaseDataProvider implements IDataProvider {
       }
     };
 
-    addSimpleCollection('clients', data.CLIENTS);
-    addSimpleCollection('engagements', data.ENGAGEMENTS);
-    addSimpleCollection('stakeholders', data.STAKEHOLDERS);
+    addSimpleCollection('organisations', data.ORGANISATIONS);
+    addSimpleCollection('touchpoints', data.TOUCHPOINTS);
+    addSimpleCollection('people', data.PEOPLE);
 
     addSimpleCollection('actions', data.ACTIONS);
     addSimpleCollection('projects', data.PROJECTS);

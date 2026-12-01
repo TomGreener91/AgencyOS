@@ -39,7 +39,7 @@ describe('activityFromRecords', () => {
       const data = scopeInsightsRecords(parityData, scope);
       const activity = activityFromRecords(
         // Duplicates, as overlapping id chunks return them, are counted once.
-        [...data.engagements, ...data.engagements],
+        [...data.touchpoints, ...data.touchpoints],
         data.actions,
         parityInput(scope),
       );

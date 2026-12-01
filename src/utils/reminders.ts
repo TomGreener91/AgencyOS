@@ -1,4 +1,4 @@
-import type { ActionItem, CrmSettings, Stakeholder } from '@/types';
+import type { ActionItem, CrmSettings, Person } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 
 export type ReminderItem =
@@ -9,14 +9,14 @@ export type ReminderItem =
       dueDate: string;
       touchpointId?: string;
     }
-  | { kind: 'inactive'; stakeholderId: string; lastTouchpointAt?: string };
+  | { kind: 'inactive'; personId: string; lastTouchpointAt?: string };
 
 /**
  * Builds a staff member's to-do list: their overdue actions, then the people they own that need contact.
  */
 export const myReminders = (
   staffId: string,
-  data: { stakeholders: Stakeholder[]; actions: ActionItem[]; settings: CrmSettings },
+  data: { people: Person[]; actions: ActionItem[]; settings: CrmSettings },
   now: Date,
 ): ReminderItem[] => {
   const overdue: ReminderItem[] = data.actions
@@ -30,12 +30,12 @@ export const myReminders = (
       ...(a.touchpointId ? { touchpointId: a.touchpointId } : {}),
     }));
 
-  const inactive: ReminderItem[] = data.stakeholders
+  const inactive: ReminderItem[] = data.people
     .filter((s) => !s.archived && s.ownerId === staffId && isInactive(s, data.settings, now))
     .sort((a, b) => (a.lastTouchpointAt ?? '').localeCompare(b.lastTouchpointAt ?? ''))
     .map((s) => ({
       kind: 'inactive' as const,
-      stakeholderId: s.id,
+      personId: s.id,
       lastTouchpointAt: s.lastTouchpointAt,
     }));
 

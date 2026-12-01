@@ -16,8 +16,8 @@ export const seedSampleData = async (options: { wipe: boolean }): Promise<void> 
     PERMISSIONS: data.PERMISSIONS,
     ROLES: data.ROLES,
     STAFF: data.STAFF,
-    CLIENTS: data.CLIENTS,
-    ENGAGEMENTS: data.ENGAGEMENTS,
+    ORGANISATIONS: data.ORGANISATIONS,
+    TOUCHPOINTS: data.TOUCHPOINTS,
     ACTIONS: data.ACTIONS,
     PROJECTS: data.PROJECTS,
     ALLOCATIONS: data.ALLOCATIONS,
@@ -30,7 +30,7 @@ export const seedSampleData = async (options: { wipe: boolean }): Promise<void> 
     STAFF_HISTORY: data.STAFF_HISTORY,
     CONFIG_LISTS: data.CONFIG_LISTS,
     CUSTOM_FIELDS: data.CUSTOM_FIELDS,
-    STAKEHOLDERS: data.STAKEHOLDERS,
+    PEOPLE: data.PEOPLE,
   };
   await dataService.seedDatabase(dataset);
 };

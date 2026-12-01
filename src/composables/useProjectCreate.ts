@@ -9,7 +9,7 @@ import { logger } from '@/utils/logger';
 
 export interface NewProjectPayload {
   name: string;
-  clientId: string;
+  organisationId: string;
   description: string;
   startDate: string;
   dueDate: string;
@@ -44,7 +44,7 @@ export const useProjectCreate = () => {
     }
     if (processing.value) return { ok: false, error: 'Another operation is in progress.' };
     if (!payload.name.trim()) return { ok: false, error: 'Project name is required.' };
-    if (!payload.clientId) return { ok: false, error: 'Please select an organisation.' };
+    if (!payload.organisationId) return { ok: false, error: 'Please select an organisation.' };
     if (!payload.startDate) return { ok: false, error: 'Start date is required.' };
 
     processing.value = true;
@@ -58,7 +58,7 @@ export const useProjectCreate = () => {
           : 1.6;
       const created: Project = {
         id: createEntityId('prj'),
-        clientId: payload.clientId,
+        organisationId: payload.organisationId,
         name: payload.name.trim(),
         description: payload.description.trim(),
         status: 'Lead',

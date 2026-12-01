@@ -5,11 +5,11 @@ import type { SeedAction } from './seedActions';
 export type SeedPursuit = {
   id: string;
   name: string;
-  clientId: string;
+  organisationId: string;
   stageId: 'os_target' | 'os_emerging' | 'os_pursued' | 'os_active' | 'os_won' | 'os_lost';
   strategicValue: StrategicValue;
   estimatedValue?: number;
-  stakeholderIds: string[];
+  personIds: string[];
   involvedAt?: string;
   leadStaffId?: string;
   tagIds: string[];
@@ -30,7 +30,7 @@ const STATUS_FOR_STAGE: Record<SeedPursuit['stageId'], ProjectStatus> = {
 /** The relationship fields a pursuit adds to a project. */
 export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
   strategicValue: p.strategicValue,
-  stakeholderIds: p.stakeholderIds,
+  personIds: p.personIds,
   tagIds: p.tagIds,
   ...(p.involvedAt ? { involvedAt: p.involvedAt } : {}),
   ...(p.leadStaffId ? { leadStaffId: p.leadStaffId } : {}),
@@ -39,7 +39,7 @@ export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
 /** Converts a sample pursuit into a project at the matching status. */
 export const pursuitProject = (p: SeedPursuit): Project => ({
   id: p.id,
-  clientId: p.clientId,
+  organisationId: p.organisationId,
   name: p.name,
   description: p.notes ?? '',
   status: STATUS_FOR_STAGE[p.stageId],

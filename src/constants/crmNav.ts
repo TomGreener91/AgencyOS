@@ -17,7 +17,7 @@ export const CRM_NAV: CrmNavItem[] = [
     routeName: 'crm-touchpoints',
     label: 'Touchpoints',
     icon: 'message-square',
-    permission: 'engagements',
+    permission: 'touchpoints',
   },
-  { routeName: 'crm-actions', label: 'Actions', icon: 'circle-check', permission: 'engagements' },
+  { routeName: 'crm-actions', label: 'Actions', icon: 'circle-check', permission: 'touchpoints' },
 ];

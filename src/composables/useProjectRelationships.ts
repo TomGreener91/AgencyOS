@@ -1,9 +1,9 @@
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, type Ref } from 'vue';
-import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+import { usePersonLabels } from '@/composables/usePersonLabels';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Project, Stakeholder } from '@/types';
+import type { Project, Person } from '@/types';
 import { formatDate } from '@/utils/format';
 import { isSingleThreaded } from '@/utils/pipeline';
 
@@ -13,20 +13,20 @@ import { isSingleThreaded } from '@/utils/pipeline';
 export const useProjectRelationships = (project: Ref<Project>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
-  const { stakeholderLookup } = storeToRefs(crmStore);
-  const { staffName } = useStakeholderLabels();
+  const { personLookup } = storeToRefs(crmStore);
+  const { staffName } = usePersonLabels();
 
   onMounted(() => {
     void crmStore.ensureLoaded();
   });
 
   const people = computed(() =>
-    (project.value.stakeholderIds ?? [])
-      .map((id) => stakeholderLookup.value.get(id))
-      .filter((s): s is Stakeholder => Boolean(s)),
+    (project.value.personIds ?? [])
+      .map((id) => personLookup.value.get(id))
+      .filter((s): s is Person => Boolean(s)),
   );
   const influenced = computed(() => Boolean(project.value.influenced));
-  const singleThreaded = computed(() => isSingleThreaded(project.value, stakeholderLookup.value));
+  const singleThreaded = computed(() => isSingleThreaded(project.value, personLookup.value));
   const details = computed(() => {
     const p = project.value;
     return [
@@ -40,7 +40,9 @@ export const useProjectRelationships = (project: Ref<Project>) => {
     ];
   });
   const canEdit = computed(
-    () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
+    () =>
+      authStore.hasAccess('crm', 'edit_organisation') ||
+      authStore.hasAccess('crm', 'create_organisation'),
   );
 
   return { people, influenced, singleThreaded, details, canEdit };

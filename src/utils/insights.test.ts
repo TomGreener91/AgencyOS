@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import { proj } from '@/test/crmFixtures';
-import type { ActionItem, Client, ConfigItem, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, ConfigItem, Touchpoint, Project, Person } from '@/types';
 import { periodRange } from '@/utils/date';
 import {
   activityByField,
@@ -28,7 +28,7 @@ import { buildOrgIndex } from '@/utils/orgTree';
 const now = new Date(2026, 10, 27, 12);
 const nov = periodRange('month', now);
 
-const unit = (id: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   sectorId: '',
@@ -39,10 +39,10 @@ const unit = (id: string, extra: Partial<Client> = {}): Client => ({
   ...extra,
 });
 
-const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}): Stakeholder => ({
+const person = (id: string, organisationId: string, extra: Partial<Person> = {}): Person => ({
   id,
   fullName: id,
-  clientId,
+  organisationId,
   isMainContact: false,
   sectorIds: [],
   supportingOwnerIds: [],
@@ -60,11 +60,11 @@ const tp = (
   id: string,
   date: string,
   typeId: string,
-  clientId: string,
-  extra: Partial<Engagement> = {},
-): Engagement => ({
+  organisationId: string,
+  extra: Partial<Touchpoint> = {},
+): Touchpoint => ({
   id,
-  clientId,
+  organisationId,
   date,
   typeId,
   subject: id,
@@ -74,9 +74,9 @@ const tp = (
   ...extra,
 });
 
-const project = (id: string, clientId: string, approvedRevenue: number): Project => ({
+const project = (id: string, organisationId: string, approvedRevenue: number): Project => ({
   id,
-  clientId,
+  organisationId,
   name: id,
   description: '',
   status: 'Active',
@@ -91,7 +91,7 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
   text: id,
   dueDate,
   ownerId: 'st_1',
-  stakeholderIds: [],
+  personIds: [],
   createdAt: '',
   createdBy: '',
   ...extra,
@@ -100,18 +100,18 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
 const data: InsightsRecords = {
   actions: [
     action('x', '2026-11-20', {
-      clientId: 'uk',
-      stakeholderIds: ['p1'],
+      organisationId: 'uk',
+      personIds: ['p1'],
       completedAt: '2026-11-19T10:00:00.000Z',
     }),
-    action('y', '2026-11-25', { clientId: 'uk', stakeholderIds: ['p2'], ownerId: 'st_2' }),
+    action('y', '2026-11-25', { organisationId: 'uk', personIds: ['p2'], ownerId: 'st_2' }),
   ],
   index: buildOrgIndex([
     unit('grp', { relationship: 'internal' }),
     unit('uk', { parentId: 'grp', fields: { market: ['mkt_uk'] } }),
     unit('riv', { relationship: 'external', importanceLevel: 4, relationshipLevel: 1 }),
   ]),
-  stakeholders: [
+  people: [
     person('p1', 'uk', {
       relationshipLevel: 3,
       importanceLevel: 4,
@@ -135,49 +135,49 @@ const data: InsightsRecords = {
     }),
     person('p4', 'riv', { fields: { market: ['mkt_eu'] } }),
   ],
-  engagements: [
+  touchpoints: [
     tp('e1', '2026-11-03', 'intro', 'uk', {
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       internalAttendeeIds: ['st_1'],
     }),
     tp('e2', '2026-11-17', 'meeting', 'uk', {
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       internalAttendeeIds: ['st_1', 'st_2'],
     }),
     tp('e3', '2026-11-05', 'intro', 'uk', {
-      stakeholderIds: ['p2'],
+      personIds: ['p2'],
       internalAttendeeIds: ['st_2'],
     }),
-    tp('e4', '2026-10-10', 'call', 'riv', { stakeholderIds: ['p3'] }),
-    tp('e5', '2026-11-12', 'call', 'riv', { stakeholderIds: ['p3'] }),
+    tp('e4', '2026-10-10', 'call', 'riv', { personIds: ['p3'] }),
+    tp('e5', '2026-11-12', 'call', 'riv', { personIds: ['p3'] }),
   ],
   projects: [
     project('projA', 'uk', 15000),
     project('projB', 'riv', 4000),
     proj({
       id: 'o1',
-      clientId: 'uk',
+      organisationId: 'uk',
       createdAt: '2026-11-04T10:00:00.000Z',
       involvedAt: '2026-11-10',
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       influenced: true,
       estimatedBudgetValue: 50000,
     }),
     proj({
       id: 'o2',
-      clientId: 'riv',
+      organisationId: 'riv',
       createdAt: '2026-11-15T10:00:00.000Z',
-      stakeholderIds: ['p3'],
+      personIds: ['p3'],
     }),
     proj({
       id: 'o3',
-      clientId: 'uk',
+      organisationId: 'uk',
       status: 'Closed',
       closureType: 'Won',
       createdAt: '2026-11-20T10:00:00.000Z',
-      stakeholderIds: [],
+      personIds: [],
     }),
-    proj({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
+    proj({ id: 'o4', organisationId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
   ],
   touchpointTypes: new Map<string, ConfigItem>([
     ['intro', { id: 'intro', name: 'Intro', order: 1, attrs: { countsAsIntroduction: true } }],
@@ -190,7 +190,7 @@ const data: InsightsRecords = {
 describe('computeKpis', () => {
   const kpis = computeKpis(data, nov, now);
   it('counts people and active relationships', () =>
-    expect([kpis.activeStakeholders, kpis.activeRelationships]).toEqual([4, 3]));
+    expect([kpis.activePeople, kpis.activeRelationships]).toEqual([4, 3]));
   it('counts identified vs influenced', () =>
     expect([kpis.projectsIdentified, kpis.projectsInfluenced]).toEqual([3, 1]));
   it('sums the estimated value of influenced projects', () =>
@@ -220,7 +220,7 @@ describe('medianDaysToFirstMeeting', () => {
     expect(
       medianDaysToFirstMeeting({
         ...data,
-        stakeholders: data.stakeholders.map((s) => ({ ...s, firstMeetingAt: undefined })),
+        people: data.people.map((s) => ({ ...s, firstMeetingAt: undefined })),
       }),
     ).toBeNull());
 });
@@ -237,7 +237,7 @@ describe('activity', () => {
         id: 'market',
         name: 'Market',
         kind: 'single',
-        appliesTo: ['stakeholder', 'organisation'],
+        appliesTo: ['person', 'organisation'],
         inheritInTree: true,
         order: 1,
       }),
@@ -250,19 +250,19 @@ describe('activity', () => {
 describe('topOrganisations', () => {
   it('ranks top-level organisations by revenue', () =>
     expect(topOrganisations(data, { depth: 0, metric: 'revenue', limit: 2, now })).toEqual([
-      { clientId: 'grp', value: 15000 },
-      { clientId: 'riv', value: 4000 },
+      { organisationId: 'grp', value: 15000 },
+      { organisationId: 'riv', value: 4000 },
     ]));
   it('ranks by organisation importance, skipping unrated', () =>
     expect(topOrganisations(data, { depth: 0, metric: 'importance', limit: 5, now })).toEqual([
-      { clientId: 'riv', value: 4 },
+      { organisationId: 'riv', value: 4 },
     ]));
 });
 
 describe('mapPoints', () => {
   it('plots importance across and relationship up on 0–1 axes, omitting the unrated', () => {
     const points = mapPoints(data, now);
-    expect(points.map((p) => p.stakeholderId)).toEqual(['p1', 'p3']);
+    expect(points.map((p) => p.personId)).toEqual(['p1', 'p3']);
     expect(points[0]).toMatchObject({ x: 0.8, y: 0.6 });
   });
 });
@@ -270,14 +270,14 @@ describe('mapPoints', () => {
 describe('scopeInsightsData', () => {
   it('scopes data to an organisation subtree', () => {
     const scoped = scopeInsightsData(data, { scope: 'riv', subUnits: true });
-    expect(scoped.stakeholders.map((s) => s.id)).toEqual(['p3', 'p4']);
+    expect(scoped.people.map((s) => s.id)).toEqual(['p3', 'p4']);
     expect(scoped.projects.map((p) => p.id)).toEqual(['projB', 'o2']);
     expect(
-      scopeInsightsRecords(data, { scope: 'riv', subUnits: true }).engagements.map((e) => e.id),
+      scopeInsightsRecords(data, { scope: 'riv', subUnits: true }).touchpoints.map((e) => e.id),
     ).toEqual(['e4', 'e5']);
   });
   it('leaves data untouched without filters', () =>
-    expect(scopeInsightsData(data, { subUnits: true }).stakeholders).toHaveLength(4));
+    expect(scopeInsightsData(data, { subUnits: true }).people).toHaveLength(4));
 });
 
 describe('scopeActions', () => {
@@ -293,7 +293,7 @@ const marketField = {
   id: 'market',
   name: 'Market',
   kind: 'single' as const,
-  appliesTo: ['stakeholder' as const, 'organisation' as const],
+  appliesTo: ['person' as const, 'organisation' as const],
   inheritInTree: true,
   order: 1,
 };

@@ -5,7 +5,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import type { Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import {
   activityFromRecords,
   countedTypeIds,
@@ -145,7 +145,7 @@ const readByIds = async <T>(
   reader: Reader,
 ): Promise<T[]> => (await Promise.all(chunks(ids, IN_LIMIT).map((c) => read(c, reader)))).flat();
 
-const engagements = () => db.collection('engagements');
+const touchpoints = () => db.collection('touchpoints');
 const actions = () => db.collection('actions');
 
 const scopeField = (scope: NonNullable<InsightsActivityInput['scope']>): string =>
@@ -157,7 +157,7 @@ const countTouchpointFigures = async (
   bounds: Bounds,
   usage: Usage,
 ) => {
-  const inPeriod = inRange(engagements(), 'date', bounds);
+  const inPeriod = inRange(touchpoints(), 'date', bounds);
   const typeIds = countedTypeIds(input);
   const [total, typeCounts, staffCounts, fieldCounts] = await Promise.all([
     count(inPeriod, usage),
@@ -231,31 +231,21 @@ const readPeopleActivity = async (
   reader: Reader,
 ): Promise<InsightsActivity> => {
   const people = input.personIds ?? [];
-  const [touchpoints, steps] = await Promise.all([
-    readByIds<Engagement>(
+  const [touchpointRecords, steps] = await Promise.all([
+    readByIds<Touchpoint>(
       people,
       (c, r) =>
-        readInRange(
-          engagements().where('stakeholderIds', 'array-contains-any', c),
-          'date',
-          bounds,
-          r,
-        ),
+        readInRange(touchpoints().where('personIds', 'array-contains-any', c), 'date', bounds, r),
       reader,
     ),
     readByIds<ActionItem>(
       people,
       (c, r) =>
-        readInRange(
-          actions().where('stakeholderIds', 'array-contains-any', c),
-          'dueDate',
-          bounds,
-          r,
-        ),
+        readInRange(actions().where('personIds', 'array-contains-any', c), 'dueDate', bounds, r),
       reader,
     ),
   ]);
-  return activityFromRecords(touchpoints, steps, input);
+  return activityFromRecords(touchpointRecords, steps, input);
 };
 
 /** Serves the Insights activity figures for the filters, to a caller with access to the page. */
@@ -278,8 +268,8 @@ export async function handleCrmInsights(
   } else {
     const [touchpointPart, steps] = await Promise.all([
       input.scope
-        ? readInRange<Engagement>(
-            engagements().where(scopeField(input.scope), 'array-contains', input.scope.unitId),
+        ? readInRange<Touchpoint>(
+            touchpoints().where(scopeField(input.scope), 'array-contains', input.scope.unitId),
             'date',
             bounds,
             reader,

@@ -7,7 +7,7 @@ import { useCrmStore } from '@/stores/crm.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
 import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-import type { Engagement, SelectOption } from '@/types';
+import type { Touchpoint, SelectOption } from '@/types';
 import { missingRequiredFields } from '@/utils/customFields';
 import { formatDateKey } from '@/utils/date';
 import { createEntityId } from '@/utils/id';
@@ -16,8 +16,8 @@ import { ancestorsOf, pathOf } from '@/utils/orgTree';
 import { collectTagAlerts } from '@/utils/tags';
 import {
   defaultUnitFor,
-  draftFromEngagement,
-  draftToEngagement,
+  draftFromTouchpoint,
+  draftToTouchpoint,
   emptyDraft,
   validateTouchpointDraft,
   type TouchpointDraft,
@@ -34,7 +34,7 @@ export const useTouchpointForm = () => {
   const authStore = useAuthStore();
   const tagContext = useTagContext();
   const { isOpen, prefill, editingId } = storeToRefs(log);
-  const { stakeholders, stakeholderLookup, orgIndex, projects } = storeToRefs(crmStore);
+  const { people, personLookup, orgIndex, projects } = storeToRefs(crmStore);
 
   const draft = ref<TouchpointDraft>(emptyDraft({}, formatDateKey(new Date()), ''));
   const errors = ref<string[]>([]);
@@ -43,7 +43,7 @@ export const useTouchpointForm = () => {
 
   const staffId = computed(() => authStore.currentUser?.id ?? '');
   const isEditing = computed(() => Boolean(editingId.value));
-  const prev = shallowRef<Engagement>();
+  const prev = shallowRef<Touchpoint>();
   const loading = ref(false);
 
   /** Loads the edited touchpoint and its actions into the draft; closes the modal when it's gone. */
@@ -64,7 +64,7 @@ export const useTouchpointForm = () => {
         return false;
       }
       prev.value = existing;
-      draft.value = draftFromEngagement(existing, existingActions);
+      draft.value = draftFromTouchpoint(existing, existingActions);
       return true;
     } catch (err: unknown) {
       if (ticket !== request) return false;
@@ -92,10 +92,10 @@ export const useTouchpointForm = () => {
         staffId.value,
         defaultType,
       );
-      if (!draft.value.clientIdTouched) {
-        draft.value.clientId = defaultUnitFor(
-          draft.value.stakeholderIds,
-          stakeholderLookup.value,
+      if (!draft.value.organisationIdTouched) {
+        draft.value.organisationId = defaultUnitFor(
+          draft.value.personIds,
+          personLookup.value,
           orgIndex.value,
         );
       }
@@ -106,10 +106,10 @@ export const useTouchpointForm = () => {
   });
 
   watch(
-    () => [...draft.value.stakeholderIds],
+    () => [...draft.value.personIds],
     (ids) => {
-      if (!draft.value.clientIdTouched) {
-        draft.value.clientId = defaultUnitFor(ids, stakeholderLookup.value, orgIndex.value);
+      if (!draft.value.organisationIdTouched) {
+        draft.value.organisationId = defaultUnitFor(ids, personLookup.value, orgIndex.value);
       }
     },
   );
@@ -129,31 +129,35 @@ export const useTouchpointForm = () => {
    * Records a manual unit choice so it stops following the selected people.
    */
   const setUnit = (id: string | undefined): void => {
-    draft.value.clientId = id;
-    draft.value.clientIdTouched = true;
+    draft.value.organisationId = id;
+    draft.value.organisationIdTouched = true;
   };
 
   const alertTagIds = computed(() => {
     const unitIds = [
-      ...draft.value.stakeholderIds.map((id) => stakeholderLookup.value.get(id)?.clientId),
-      draft.value.clientId,
+      ...draft.value.personIds.map((id) => personLookup.value.get(id)?.organisationId),
+      draft.value.organisationId,
     ].filter((id): id is string => Boolean(id));
     const unitTags = unitIds.flatMap((id) =>
       [...ancestorsOf(id, orgIndex.value), orgIndex.value.byId.get(id)].flatMap(
         (u) => u?.tagIds ?? [],
       ),
     );
-    const personTags = draft.value.stakeholderIds.flatMap(
-      (id) => stakeholderLookup.value.get(id)?.tagIds ?? [],
+    const personTags = draft.value.personIds.flatMap(
+      (id) => personLookup.value.get(id)?.tagIds ?? [],
     );
     return [...personTags, ...unitTags];
   });
   const alerts = computed(() => collectTagAlerts(alertTagIds.value, tagContext.value));
 
   const peopleOptions = computed<SelectOption[]>(() =>
-    stakeholders.value
-      .filter((s) => !s.archived || draft.value.stakeholderIds.includes(s.id))
-      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) }))
+    people.value
+      .filter((s) => !s.archived || draft.value.personIds.includes(s.id))
+      .map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        subLabel: pathOf(s.organisationId, orgIndex.value),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
   const shownProjectOptions = computed<SelectOption[]>(() =>
@@ -161,7 +165,7 @@ export const useTouchpointForm = () => {
       .map((p) => ({
         id: p.id,
         label: p.name,
-        subLabel: `${p.closureType ?? p.status} · ${pathOf(p.clientId, orgIndex.value)}`,
+        subLabel: `${p.closureType ?? p.status} · ${pathOf(p.organisationId, orgIndex.value)}`,
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
@@ -171,7 +175,7 @@ export const useTouchpointForm = () => {
       .map((p) => ({
         id: p.id,
         label: p.name,
-        subLabel: `${p.status} · ${pathOf(p.clientId, orgIndex.value)}`,
+        subLabel: `${p.status} · ${pathOf(p.organisationId, orgIndex.value)}`,
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
@@ -190,14 +194,14 @@ export const useTouchpointForm = () => {
     ];
     if (errors.value.length) return false;
     if (loading.value || (isEditing.value && !prev.value)) return false;
-    const engagement = draftToEngagement(draft.value, {
+    const touchpoint = draftToTouchpoint(draft.value, {
       id: createEntityId('eng'),
       createdBy: staffId.value,
       now: new Date().toISOString(),
       prev: prev.value,
     });
     saving.value = true;
-    const result = await crmStore.saveTouchpoint(engagement, draft.value.actions);
+    const result = await crmStore.saveTouchpoint(touchpoint, draft.value.actions);
     saving.value = false;
     if (!result.ok) {
       errors.value = [result.error ?? 'Unable to save the touchpoint.'];

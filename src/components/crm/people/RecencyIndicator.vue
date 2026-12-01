@@ -13,18 +13,18 @@
 <script setup lang="ts">
   import { computed } from 'vue';
   import { useCrmSettings } from '@/composables/useCrmSettings';
-  import type { Stakeholder } from '@/types';
+  import type { Person } from '@/types';
   import { contactWindowDays, isInactive, recencyRatio } from '@/utils/cadence';
   import { formatRelativeDays } from '@/utils/format';
 
-  const props = defineProps<{ stakeholder: Stakeholder }>();
+  const props = defineProps<{ person: Person }>();
   const { crm } = useCrmSettings();
   const now = new Date();
 
-  const ratio = computed(() => recencyRatio(props.stakeholder, crm.value, now));
-  const inactive = computed(() => isInactive(props.stakeholder, crm.value, now));
-  const label = computed(() => formatRelativeDays(props.stakeholder.lastTouchpointAt, now));
+  const ratio = computed(() => recencyRatio(props.person, crm.value, now));
+  const inactive = computed(() => isInactive(props.person, crm.value, now));
+  const label = computed(() => formatRelativeDays(props.person.lastTouchpointAt, now));
   const title = computed(
-    () => `Contact window: ${contactWindowDays(props.stakeholder, crm.value)} days`,
+    () => `Contact window: ${contactWindowDays(props.person, crm.value)} days`,
   );
 </script>

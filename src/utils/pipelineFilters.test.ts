@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, CustomFieldDefinition, Project, Stakeholder } from '@/types';
+import type { Organisation, CustomFieldDefinition, Project, Person } from '@/types';
 import { filterPipeline } from '@/utils/pipelineFilters';
 import { buildOrgIndex } from '@/utils/orgTree';
 
-const unit = (id: string, parentId?: string, extra: Partial<Client> = {}): Client => ({
+const unit = (id: string, parentId?: string, extra: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   parentId,
@@ -20,7 +20,7 @@ const market: CustomFieldDefinition = {
   id: 'market',
   name: 'Market',
   kind: 'single',
-  appliesTo: ['stakeholder', 'organisation'],
+  appliesTo: ['person', 'organisation'],
   inheritInTree: true,
   order: 1,
 };
@@ -31,7 +31,7 @@ const ctx = {
     unit('uk', 'grp'),
     unit('riv'),
   ]),
-  stakeholders: new Map<string, Stakeholder>(['p1', 'p2'].map((id) => [id, { id } as Stakeholder])),
+  people: new Map<string, Person>(['p1', 'p2'].map((id) => [id, { id } as Person])),
   fieldDefs: [market],
 };
 
@@ -39,9 +39,9 @@ const list: Project[] = [
   proj({
     id: 'o1',
     name: 'Catchment programme',
-    clientId: 'uk',
+    organisationId: 'uk',
     estimatedBudgetValue: 80000,
-    stakeholderIds: ['p1', 'p2'],
+    personIds: ['p1', 'p2'],
     involvedAt: '2026-10-05',
     influenced: true,
     strategicValue: 'high',
@@ -50,13 +50,19 @@ const list: Project[] = [
   proj({
     id: 'o2',
     name: 'Mapping',
-    clientId: 'grp',
+    organisationId: 'grp',
     status: 'Quoting',
     estimatedBudgetValue: 30000,
-    stakeholderIds: ['p1'],
+    personIds: ['p1'],
   }),
-  proj({ id: 'o3', name: 'Framework', clientId: 'riv', status: 'Active', stakeholderIds: [] }),
-  proj({ id: 'o4', name: 'Old idea', clientId: 'riv', status: 'Closed', closureType: 'Lost' }),
+  proj({ id: 'o3', name: 'Framework', organisationId: 'riv', status: 'Active', personIds: [] }),
+  proj({
+    id: 'o4',
+    name: 'Old idea',
+    organisationId: 'riv',
+    status: 'Closed',
+    closureType: 'Lost',
+  }),
 ];
 
 const ids = (items: Project[]): string[] => items.map((o) => o.id);

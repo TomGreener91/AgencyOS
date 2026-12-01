@@ -3,7 +3,7 @@ import { computed, ref, type InjectionKey } from 'vue';
 import { useCrmRollupData } from '@/composables/useCrmRollupData';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Client } from '@/types';
+import type { Organisation } from '@/types';
 import { countsByUnit } from '@/utils/orgRollups';
 import { filterTreeIds, resolveRelationship } from '@/utils/orgTree';
 
@@ -21,15 +21,17 @@ export const useOrganisationTree = () => {
   const expanded = ref(new Set<string>());
 
   const canEdit = computed(
-    () => authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client'),
+    () =>
+      authStore.hasAccess('crm', 'edit_organisation') ||
+      authStore.hasAccess('crm', 'create_organisation'),
   );
 
   const matches = computed(() => filterTreeIds(query.value, orgIndex.value));
 
-  const isVisible = (unit: Client): boolean =>
+  const isVisible = (unit: Organisation): boolean =>
     matches.value.has(unit.id) && (showArchived.value || !unit.archived);
 
-  const childrenOf = (id: string | null): Client[] =>
+  const childrenOf = (id: string | null): Organisation[] =>
     (orgIndex.value.children.get(id) ?? []).filter(isVisible);
 
   const roots = computed(() => {
@@ -60,8 +62,8 @@ export const useOrganisationTree = () => {
   /**
    * Archives or restores a unit (records keep their reference either way).
    */
-  const toggleArchived = (unit: Client): Promise<{ ok: boolean }> =>
-    crmStore.saveClient({ ...unit, archived: !unit.archived });
+  const toggleArchived = (unit: Organisation): Promise<{ ok: boolean }> =>
+    crmStore.saveOrganisation({ ...unit, archived: !unit.archived });
 
   return {
     query,
@@ -78,8 +80,8 @@ export const useOrganisationTree = () => {
 
 export type OrganisationTree = ReturnType<typeof useOrganisationTree> & {
   openCreate: (parentId?: string) => void;
-  openEdit: (unit: Client) => void;
-  requestArchive: (unit: Client) => void;
+  openEdit: (unit: Organisation) => void;
+  requestArchive: (unit: Organisation) => void;
 };
 
 export const ORGANISATION_TREE_KEY: InjectionKey<OrganisationTree> = Symbol('organisationTree');

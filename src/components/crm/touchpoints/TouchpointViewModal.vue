@@ -1,11 +1,11 @@
 <template>
   <AppModal
-    :is-open="Boolean(engagement)"
-    :title="engagement?.subject ?? 'Touchpoint'"
+    :is-open="Boolean(touchpoint)"
+    :title="touchpoint?.subject ?? 'Touchpoint'"
     max-width="max-w-2xl"
     @close="close()"
   >
-    <div v-if="engagement" class="space-y-5">
+    <div v-if="touchpoint" class="space-y-5">
       <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <span class="tag-chip" :class="typeClasses">
           <component
@@ -15,12 +15,15 @@
           />
           {{ type?.name ?? 'Touchpoint' }}
         </span>
-        <span>{{ formatDate(engagement.date) }}</span>
-        <AppTagIcons :tag-ids="engagement.tagIds ?? []" />
-        <template v-if="engagement.clientId">
+        <span>{{ formatDate(touchpoint.date) }}</span>
+        <AppTagIcons :tag-ids="touchpoint.tagIds ?? []" />
+        <template v-if="touchpoint.organisationId">
           <span aria-hidden="true">•</span>
           <RouterLink
-            :to="{ name: 'client-detail', params: { clientId: engagement.clientId } }"
+            :to="{
+              name: 'organisation-detail',
+              params: { organisationId: touchpoint.organisationId },
+            }"
             class="crumb-link"
             @click="close()"
           >
@@ -32,7 +35,7 @@
       <section>
         <h3 class="label-base">Notes</h3>
         <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
-          {{ engagement.notes || 'No notes.' }}
+          {{ touchpoint.notes || 'No notes.' }}
         </p>
       </section>
 
@@ -43,7 +46,7 @@
             <template v-for="(person, i) in people" :key="`${person.id ?? ''}-${person.name}`">
               <RouterLink
                 v-if="person.id"
-                :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
+                :to="{ name: 'crm-person', params: { personId: person.id } }"
                 class="crumb-link"
                 @click="close()"
                 >{{ person.name }}</RouterLink
@@ -71,16 +74,16 @@
             >
           </dd>
         </div>
-        <CustomFieldList entity="touchpoint" :values="engagement.fields" />
-        <div v-if="engagement.createdBy">
+        <CustomFieldList entity="touchpoint" :values="touchpoint.fields" />
+        <div v-if="touchpoint.createdBy">
           <dt class="label-base">Logged by</dt>
-          <dd class="text-slate-800">{{ staffName(engagement.createdBy) ?? 'Unknown' }}</dd>
+          <dd class="text-slate-800">{{ staffName(touchpoint.createdBy) ?? 'Unknown' }}</dd>
         </div>
       </dl>
 
-      <TouchpointActions :actions="actionsOf(engagement.id)" :can-complete="canEdit" />
-      <ul v-if="engagement.links?.length" class="flex flex-wrap gap-3">
-        <li v-for="link in engagement.links" :key="link.id">
+      <TouchpointActions :actions="actionsOf(touchpoint.id)" :can-complete="canEdit" />
+      <ul v-if="touchpoint.links?.length" class="flex flex-wrap gap-3">
+        <li v-for="link in touchpoint.links" :key="link.id">
           <a
             :href="link.url"
             target="_blank"
@@ -139,7 +142,7 @@
 
   const id = useId();
   const {
-    engagement,
+    touchpoint,
     type,
     unitPath,
     people,
@@ -155,7 +158,7 @@
     close,
   } = useTouchpointView();
   const { actionsOf } = useTouchpointActions(
-    computed(() => (engagement.value ? [engagement.value.id] : [])),
+    computed(() => (touchpoint.value ? [touchpoint.value.id] : [])),
   );
 
   const projectGroups = computed(() =>

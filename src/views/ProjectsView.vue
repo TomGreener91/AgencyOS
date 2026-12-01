@@ -18,7 +18,7 @@
       <div class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
         <div class="flex flex-col gap-2 md:flex-row md:items-center">
           <label :for="searchInputId" class="relative block flex-1">
-            <span class="sr-only">Search projects or clients</span>
+            <span class="sr-only">Search projects or organisations</span>
             <Search
               class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
@@ -27,7 +27,7 @@
               :id="searchInputId"
               v-model="searchTerm"
               type="text"
-              placeholder="Search projects or clients..."
+              placeholder="Search projects or organisations..."
               class="input-base border-0 bg-transparent py-1.5 ps-9 pe-3 shadow-none focus:bg-slate-50 focus:ring-0"
             />
           </label>
@@ -108,7 +108,7 @@
           </div>
         </div>
         <p class="mt-0.5 truncate text-xs text-slate-500">
-          {{ pathOf(project.clientId, orgIndex) || 'Unknown organisation' }}
+          {{ pathOf(project.organisationId, orgIndex) || 'Unknown organisation' }}
         </p>
 
         <p class="mt-2 line-clamp-2 text-xs text-slate-600">
@@ -122,14 +122,18 @@
             >Influenced</span
           >
           <span
-            v-if="isSingleThreaded(project, stakeholderLookup)"
+            v-if="isSingleThreaded(project, personLookup)"
             class="tag-chip bg-amber-50 text-amber-800"
             title="Still being pursued, and relies on one relationship or none"
           >
             <TriangleAlert class="h-3 w-3" aria-hidden="true" />
             Single-threaded
           </span>
-          <CustomFieldChips entity="project" :values="project.fields" :unit-id="project.clientId" />
+          <CustomFieldChips
+            entity="project"
+            :values="project.fields"
+            :unit-id="project.organisationId"
+          />
         </div>
 
         <div class="mt-auto pt-3">
@@ -218,7 +222,7 @@
   const panelOpen = ref(false);
   const panelId = useId();
   const listId = `${useId()}-list`;
-  const { stakeholderLookup } = storeToRefs(useCrmStore());
+  const { personLookup } = storeToRefs(useCrmStore());
 
   /** Status, with the outcome for closed projects. */
   const statusLabel = (project: Project): string => {

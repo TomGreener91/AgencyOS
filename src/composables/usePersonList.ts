@@ -13,13 +13,13 @@ import { levelLabel } from '@/utils/levels';
 import type { FilterChip } from '@/utils/filters';
 import { pathOf } from '@/utils/orgTree';
 import {
-  filterStakeholders,
-  STAKEHOLDER_FILTER_DEFAULTS,
-  STAKEHOLDER_FILTER_SCHEMA,
-  type StakeholderFilters,
-} from '@/utils/stakeholderFilters';
+  filterPeople,
+  PERSON_FILTER_DEFAULTS,
+  PERSON_FILTER_SCHEMA,
+  type PersonFilters,
+} from '@/utils/personFilters';
 
-const FLAG_LABELS: Partial<Record<keyof StakeholderFilters, string>> = {
+const FLAG_LABELS: Partial<Record<keyof PersonFilters, string>> = {
   mainOnly: 'Main contacts',
   overdue: 'Overdue action',
   inactive: 'Inactive',
@@ -27,7 +27,7 @@ const FLAG_LABELS: Partial<Record<keyof StakeholderFilters, string>> = {
 };
 
 const LIST_FIELDS: Array<
-  [keyof StakeholderFilters, string, ConfigListKey | 'sectors' | 'regions' | 'staff']
+  [keyof PersonFilters, string, ConfigListKey | 'sectors' | 'regions' | 'staff']
 > = [
   ['relationshipLevels', 'Relationship', 'relationshipLevels'],
   ['importanceLevels', 'Importance', 'importanceLevels'],
@@ -40,17 +40,17 @@ const LIST_FIELDS: Array<
 /**
  * Drives the People list: URL-synced filters, filtered and sorted results, and removable filter chips.
  */
-export const useStakeholderList = () => {
+export const usePersonList = () => {
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
   const configStore = useConfigStore();
-  const { stakeholders, orgIndex } = storeToRefs(crmStore);
+  const { people, orgIndex } = storeToRefs(crmStore);
   const { sectors, regions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(useStaffStore());
   const fieldChips = useFieldFilterChips();
   const { filters, setFilter, setFilters, clearAll, activeCount } = useUrlFilters(
-    STAKEHOLDER_FILTER_SCHEMA,
-    STAKEHOLDER_FILTER_DEFAULTS,
+    PERSON_FILTER_SCHEMA,
+    PERSON_FILTER_DEFAULTS,
   );
 
   onMounted(() => {
@@ -59,7 +59,7 @@ export const useStakeholderList = () => {
   });
 
   const results = computed(() =>
-    filterStakeholders(stakeholders.value, filters.value, {
+    filterPeople(people.value, filters.value, {
       index: orgIndex.value,
       settings: DEFAULT_CRM_SETTINGS,
       now: new Date(),
@@ -113,7 +113,7 @@ export const useStakeholderList = () => {
     }
     result.push(...fieldChips.chipsFor(f.fields));
     for (const [key, label] of Object.entries(FLAG_LABELS)) {
-      if (f[key as keyof StakeholderFilters]) result.push({ id: key, key, label });
+      if (f[key as keyof PersonFilters]) result.push({ id: key, key, label });
     }
     return result;
   });
@@ -122,7 +122,7 @@ export const useStakeholderList = () => {
    * Removes one chip's filter (a single value for multi-value filters).
    */
   const removeChip = (chip: FilterChip): void => {
-    const key = chip.key as keyof StakeholderFilters;
+    const key = chip.key as keyof PersonFilters;
     if (key === 'fields' && chip.value !== undefined) {
       setFilter('fields', fieldChips.without(filters.value.fields, chip.value));
       return;

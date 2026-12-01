@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Engagement } from '@/types';
+import type { Touchpoint } from '@/types';
 import { filterTouchpoints } from '@/utils/touchpointFilters';
 
 // Scope fields as the triggers stamp them, for the tree grp > uk > flood, and riv.
@@ -9,39 +9,39 @@ const SCOPE: Record<string, string[]> = {
   riv: ['riv'],
 };
 
-const tp = (id: string, date: string, extra: Partial<Engagement> = {}): Engagement => {
-  const clientId = extra.clientId ?? 'uk';
+const tp = (id: string, date: string, extra: Partial<Touchpoint> = {}): Touchpoint => {
+  const organisationId = extra.organisationId ?? 'uk';
   return {
     id,
-    clientId,
+    organisationId,
     date,
     subject: `Subject ${id}`,
     notes: '',
     internalAttendeeIds: [],
     externalAttendeeNames: [],
-    stakeholderIds: [],
+    personIds: [],
     typeId: 'meeting',
     createdAt: `${date}T09:00:00.000Z`,
     createdBy: 'st_1',
-    unitIds: [clientId],
-    scopeIds: SCOPE[clientId],
+    unitIds: [organisationId],
+    scopeIds: SCOPE[organisationId],
     ...extra,
   };
 };
 
-const list: Engagement[] = [
-  tp('t1', '2026-11-01', { internalAttendeeIds: ['st_2'], stakeholderIds: ['p1'] }),
+const list: Touchpoint[] = [
+  tp('t1', '2026-11-01', { internalAttendeeIds: ['st_2'], personIds: ['p1'] }),
   tp('t2', '2026-11-10', {
-    clientId: 'riv',
+    organisationId: 'riv',
     createdBy: 'st_2',
     typeId: 'call',
     shownProjectIds: ['prj_a'],
   }),
-  tp('t3', '2026-11-20', { clientId: 'flood', projectIds: ['prj_a'], hasOpenActions: true }),
-  tp('t4', '2026-11-20', { clientId: 'flood', createdAt: '2026-11-20T08:00:00.000Z' }),
+  tp('t3', '2026-11-20', { organisationId: 'flood', projectIds: ['prj_a'], hasOpenActions: true }),
+  tp('t4', '2026-11-20', { organisationId: 'flood', createdAt: '2026-11-20T08:00:00.000Z' }),
 ];
 
-const ids = (items: Engagement[]): string[] => items.map((e) => e.id);
+const ids = (items: Touchpoint[]): string[] => items.map((e) => e.id);
 
 describe('filterTouchpoints', () => {
   it('returns newest first, tie-broken by creation time', () =>
@@ -56,8 +56,8 @@ describe('filterTouchpoints', () => {
     expect(ids(filterTouchpoints(list, { scope: 'uk', subUnits: false }))).toEqual(['t1']));
   it("includes a touchpoint logged elsewhere that involves the unit's people (behaviour change 1)", () => {
     const elsewhere = tp('t5', '2026-11-25', {
-      clientId: 'riv',
-      stakeholderIds: ['p_uk'],
+      organisationId: 'riv',
+      personIds: ['p_uk'],
       unitIds: ['riv', 'uk'],
       scopeIds: ['grp', 'riv', 'uk'],
     });
@@ -72,7 +72,7 @@ describe('filterTouchpoints', () => {
     expect(ids(filterTouchpoints(list, { from: '2026-11-01', to: '2026-11-01' }))).toEqual(['t1']));
   it('filters by type and person', () => {
     expect(ids(filterTouchpoints(list, { typeIds: ['call'] }))).toEqual(['t2']);
-    expect(ids(filterTouchpoints(list, { stakeholderIds: ['p1'] }))).toEqual(['t1']);
+    expect(ids(filterTouchpoints(list, { personIds: ['p1'] }))).toEqual(['t1']);
   });
   it('filters open next steps', () =>
     expect(ids(filterTouchpoints(list, { openActions: true }))).toEqual(['t3']));

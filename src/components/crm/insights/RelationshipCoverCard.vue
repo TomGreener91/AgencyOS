@@ -46,9 +46,9 @@
       </div>
     </template>
 
-    <StakeholderTable
+    <PersonTable
       v-if="kind === 'people'"
-      :stakeholders="visiblePeople"
+      :people="visiblePeople"
       empty-text="No owned relationships within these filters."
     />
     <div v-else class="overflow-x-auto">
@@ -70,7 +70,7 @@
           <tr v-for="row in visibleOrganisations" :key="row.unit.id" class="hover:bg-slate-50">
             <td class="px-6 py-3">
               <RouterLink
-                :to="{ name: 'client-detail', params: { clientId: row.unit.id } }"
+                :to="{ name: 'organisation-detail', params: { organisationId: row.unit.id } }"
                 class="crumb-link font-semibold text-slate-900"
               >
                 {{ row.unit.name }}
@@ -105,19 +105,19 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
   import { RouterLink } from 'vue-router';
-  import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
+  import PersonTable from '@/components/crm/people/PersonTable.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
-  import type { Stakeholder } from '@/types';
+  import type { Person } from '@/types';
   import { isInactive } from '@/utils/cadence';
   import type { OrganisationCoverRow } from '@/utils/cover';
   import { formatRelativeDays } from '@/utils/format';
   import { pathOf } from '@/utils/orgTree';
 
-  const props = defineProps<{ people: Stakeholder[]; organisations: OrganisationCoverRow[] }>();
+  const props = defineProps<{ people: Person[]; organisations: OrganisationCoverRow[] }>();
 
   const KINDS = [
     { value: 'people', label: 'People', icon: Users },
@@ -128,7 +128,7 @@
   const now = new Date();
   const { orgIndex } = storeToRefs(useCrmStore());
   const { crm } = useCrmSettings();
-  const { staffName } = useStakeholderLabels();
+  const { staffName } = usePersonLabels();
   const kind = ref<'people' | 'organisations'>('people');
   const overdueOnly = ref(false);
 

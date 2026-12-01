@@ -8,7 +8,7 @@ export type CrmJobKind =
   | 'restampFieldsAll';
 
 export type JobStage = {
-  collection: 'engagements' | 'actions' | 'stakeholders' | 'clients' | 'projects';
+  collection: 'touchpoints' | 'actions' | 'people' | 'organisations' | 'projects';
   task: 'touchpoint' | 'action' | 'openActions' | 'person' | 'unit' | 'project';
 };
 
@@ -31,25 +31,25 @@ export type CrmJob = {
 export const JOB_CHUNK_SIZE = 400;
 
 const RESTAMP_STAGES: readonly JobStage[] = [
-  { collection: 'engagements', task: 'touchpoint' },
+  { collection: 'touchpoints', task: 'touchpoint' },
   { collection: 'actions', task: 'action' },
 ];
 
 const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
   backfill: [
-    { collection: 'engagements', task: 'touchpoint' },
+    { collection: 'touchpoints', task: 'touchpoint' },
     { collection: 'actions', task: 'action' },
-    { collection: 'engagements', task: 'openActions' },
-    { collection: 'stakeholders', task: 'person' },
-    { collection: 'clients', task: 'unit' },
+    { collection: 'touchpoints', task: 'openActions' },
+    { collection: 'people', task: 'person' },
+    { collection: 'organisations', task: 'unit' },
     { collection: 'projects', task: 'project' },
   ],
   restampUnit: RESTAMP_STAGES,
   restampPerson: RESTAMP_STAGES,
-  meetingType: [{ collection: 'engagements', task: 'person' }],
-  restampFieldsPerson: [{ collection: 'engagements', task: 'touchpoint' }],
-  restampFieldsUnit: [{ collection: 'engagements', task: 'touchpoint' }],
-  restampFieldsAll: [{ collection: 'engagements', task: 'touchpoint' }],
+  meetingType: [{ collection: 'touchpoints', task: 'person' }],
+  restampFieldsPerson: [{ collection: 'touchpoints', task: 'touchpoint' }],
+  restampFieldsUnit: [{ collection: 'touchpoints', task: 'touchpoint' }],
+  restampFieldsAll: [{ collection: 'touchpoints', task: 'touchpoint' }],
 };
 
 /** Returns the ordered collection passes a job kind must complete. */

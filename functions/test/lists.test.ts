@@ -1,6 +1,6 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import type { ListPage } from '@/utils/queryPlan';
 import { db } from '../src/admin';
 import { handleQueryActions, handleQueryTouchpoints } from '../src/lists';
@@ -31,15 +31,15 @@ const day = (n: number): string =>
 const touchpoint = (
   id: string,
   n: number,
-  over: Partial<Engagement> = {},
-): Omit<Engagement, 'id'> => ({
-  clientId: 'uk',
+  over: Partial<Touchpoint> = {},
+): Omit<Touchpoint, 'id'> => ({
+  organisationId: 'uk',
   date: day(n),
   subject: `Subject ${id}`,
   notes: '',
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds: [],
+  personIds: [],
   typeId: 'meeting',
   createdBy: 'st_1',
   unitIds: ['uk'],
@@ -51,7 +51,7 @@ const action = (id: string, over: Partial<ActionItem> = {}): Omit<ActionItem, 'i
   text: `Action ${id}`,
   dueDate: '2026-11-20',
   ownerId: 'st_ann',
-  stakeholderIds: [],
+  personIds: [],
   createdAt: '2026-11-01T09:00:00.000Z',
   createdBy: 'st_ann',
   open: true,
@@ -80,7 +80,7 @@ beforeEach(async () => {
     'staff/st_bob': { name: 'Bob', email: DENIED, permissionIds: ['perm_projects'] },
     'configurations/master/permissions/perm_crm': {
       name: 'CRM',
-      access: { engagements: { enabled: true, actions: {} } },
+      access: { touchpoints: { enabled: true, actions: {} } },
     },
     'configurations/master/permissions/perm_projects': {
       name: 'Projects',
@@ -92,10 +92,10 @@ beforeEach(async () => {
 describe('handleQueryTouchpoints', () => {
   it('returns scoped results newest first, with an exact total', async () => {
     await seed({
-      'engagements/t1': touchpoint('t1', 1),
-      'engagements/t2': touchpoint('t2', 5),
-      'engagements/t3': touchpoint('t3', 3, { unitIds: ['riv'], scopeIds: ['riv'] }),
-      'engagements/t4': touchpoint('t4', 9, {
+      'touchpoints/t1': touchpoint('t1', 1),
+      'touchpoints/t2': touchpoint('t2', 5),
+      'touchpoints/t3': touchpoint('t3', 3, { unitIds: ['riv'], scopeIds: ['riv'] }),
+      'touchpoints/t4': touchpoint('t4', 9, {
         unitIds: ['flood'],
         scopeIds: ['flood', 'grp', 'uk'],
       }),
@@ -114,13 +114,13 @@ describe('handleQueryTouchpoints', () => {
       const id = `t${String(n).padStart(3, '0')}`;
       const hit = n % 3 !== 0;
       if (hit) matching.push(id);
-      docs[`engagements/${id}`] = touchpoint(id, n % 10, { notes: hit ? 'bid' : 'other' });
+      docs[`touchpoints/${id}`] = touchpoint(id, n % 10, { notes: hit ? 'bid' : 'other' });
     }
     await seed(docs);
     const seen: string[] = [];
     let cursor;
     for (let call = 0; call < 5; call += 1) {
-      const page: ListPage<Engagement> = await handleQueryTouchpoints(
+      const page: ListPage<Touchpoint> = await handleQueryTouchpoints(
         ALLOWED,
         input({ q: 'bid' }, { pageSize: 80, cursor }),
       );
@@ -136,16 +136,16 @@ describe('handleQueryTouchpoints', () => {
 
   it('reads the smaller side: scope + staff drives by the staff member', async () => {
     const docs: Record<string, object> = {};
-    for (let n = 0; n < 20; n += 1) docs[`engagements/s${n}`] = touchpoint(`s${n}`, n);
-    docs['engagements/s3'] = touchpoint('s3', 3, { internalAttendeeIds: ['st_9'] });
-    docs['engagements/s7'] = touchpoint('s7', 7, { createdBy: 'st_9' });
-    docs['engagements/s9'] = touchpoint('s9', 9, { internalAttendeeIds: ['st_9'] });
-    docs['engagements/x1'] = touchpoint('x1', 4, {
+    for (let n = 0; n < 20; n += 1) docs[`touchpoints/s${n}`] = touchpoint(`s${n}`, n);
+    docs['touchpoints/s3'] = touchpoint('s3', 3, { internalAttendeeIds: ['st_9'] });
+    docs['touchpoints/s7'] = touchpoint('s7', 7, { createdBy: 'st_9' });
+    docs['touchpoints/s9'] = touchpoint('s9', 9, { internalAttendeeIds: ['st_9'] });
+    docs['touchpoints/x1'] = touchpoint('x1', 4, {
       createdBy: 'st_9',
       unitIds: ['riv'],
       scopeIds: ['riv'],
     });
-    docs['engagements/x2'] = touchpoint('x2', 8, {
+    docs['touchpoints/x2'] = touchpoint('x2', 8, {
       internalAttendeeIds: ['st_9'],
       unitIds: ['riv'],
       scopeIds: ['riv'],
@@ -161,9 +161,9 @@ describe('handleQueryTouchpoints', () => {
 
   it('applies residual filters, with a total only when the plan is exact', async () => {
     await seed({
-      'engagements/a': touchpoint('a', 10, { notes: 'bid outline' }),
-      'engagements/b': touchpoint('b', 11),
-      'engagements/c': touchpoint('c', 40),
+      'touchpoints/a': touchpoint('a', 10, { notes: 'bid outline' }),
+      'touchpoints/b': touchpoint('b', 11),
+      'touchpoints/c': touchpoint('c', 40),
     });
     const searched = await handleQueryTouchpoints(ALLOWED, input({ q: 'bid' }));
     expect(ids(searched)).toEqual(['a']);
@@ -176,7 +176,7 @@ describe('handleQueryTouchpoints', () => {
 
   it('pages an exact plan by one look-ahead row', async () => {
     const docs: Record<string, object> = {};
-    for (let n = 0; n < 4; n += 1) docs[`engagements/e${n}`] = touchpoint(`e${n}`, n);
+    for (let n = 0; n < 4; n += 1) docs[`touchpoints/e${n}`] = touchpoint(`e${n}`, n);
     await seed(docs);
     const first = await handleQueryTouchpoints(ALLOWED, input({}, { pageSize: 2 }));
     expect(ids(first)).toEqual(['e3', 'e2']);
@@ -191,7 +191,7 @@ describe('handleQueryTouchpoints', () => {
 
   it('reports truncated when the scan cap is hit', async () => {
     const docs: Record<string, object> = {};
-    for (let n = 0; n < 6; n += 1) docs[`engagements/m${n}`] = touchpoint(`m${n}`, n);
+    for (let n = 0; n < 6; n += 1) docs[`touchpoints/m${n}`] = touchpoint(`m${n}`, n);
     await seed(docs);
     const page = await handleQueryTouchpoints(ALLOWED, input({ q: 'nomatch' }), { scanCap: 3 });
     expect(page.items).toEqual([]);
@@ -220,7 +220,7 @@ describe('handleQueryActions', () => {
   beforeEach(() =>
     seed({
       'actions/a1': action('a1', { text: 'Send the bid', dueDate: '2026-11-10' }),
-      'actions/a2': action('a2', { stakeholderIds: ['p_ann'], dueDate: '2026-11-25' }),
+      'actions/a2': action('a2', { personIds: ['p_ann'], dueDate: '2026-11-25' }),
       'actions/a3': action('a3', { ownerId: 'st_bob', dueDate: '2026-11-15' }),
       'actions/a4': action('a4', { dueDate: '2026-12-05' }),
       'actions/a5': action('a5', {

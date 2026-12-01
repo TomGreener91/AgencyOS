@@ -2,10 +2,10 @@ import type {
   ActionItem,
   CustomFieldDefinition,
   Allocation,
-  Client,
+  Organisation,
   ConfigItem,
   ConfigListKey,
-  Engagement,
+  Touchpoint,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -19,7 +19,7 @@ import type {
   Region,
   Sector,
   Staff,
-  Stakeholder,
+  Person,
   StaffHistory,
   StaffRole,
   Team,
@@ -38,8 +38,8 @@ export type StaffLeaveAllowanceRecord = LeaveAllowance & {
 };
 
 export interface SeedDataset {
-  CLIENTS?: Client[];
-  ENGAGEMENTS?: Engagement[];
+  ORGANISATIONS?: Organisation[];
+  TOUCHPOINTS?: Touchpoint[];
   STAFF?: Staff[];
   PROJECTS?: Project[];
   ALLOCATIONS?: Allocation[];
@@ -59,27 +59,24 @@ export interface SeedDataset {
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
   CUSTOM_FIELDS?: CustomFieldDefinition[];
-  STAKEHOLDERS?: Stakeholder[];
+  PEOPLE?: Person[];
   ACTIONS?: ActionItem[];
 }
 
 export interface IDataProvider {
-  // Clients
-  getClients(): Promise<Client[]>;
-  getClientById(id: string): Promise<Client | undefined>;
-  addClient(client: Client): Promise<Client>;
-  updateClient(client: Client): Promise<Client>;
+  // Organisations
+  getOrganisations(): Promise<Organisation[]>;
+  getOrganisationById(id: string): Promise<Organisation | undefined>;
+  addOrganisation(organisation: Organisation): Promise<Organisation>;
+  updateOrganisation(organisation: Organisation): Promise<Organisation>;
 
-  // Engagements
-  addEngagement(engagement: Engagement): Promise<Engagement>;
+  // Touchpoints
+  addTouchpoint(touchpoint: Touchpoint): Promise<Touchpoint>;
 
   // CRM relationships
-  getStakeholders(): Promise<Stakeholder[]>;
-  saveStakeholder(stakeholder: Stakeholder): Promise<Stakeholder>;
-  updateStakeholder(
-    stakeholder: Stakeholder,
-    fields?: readonly (keyof Stakeholder)[],
-  ): Promise<Stakeholder>;
+  getPeople(): Promise<Person[]>;
+  savePerson(person: Person): Promise<Person>;
+  updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person>;
   updateProjectRelationship(project: Project): Promise<void>;
   getCustomFields(): Promise<CustomFieldDefinition[]>;
   saveCustomField(field: CustomFieldDefinition): Promise<void>;
@@ -88,7 +85,7 @@ export interface IDataProvider {
 
   // Projects
   getProjects(): Promise<Project[]>;
-  getProjectsByClient(clientId: string): Promise<Project[]>;
+  getProjectsByOrganisation(organisationId: string): Promise<Project[]>;
   getProjectById(id: string): Promise<Project | undefined>;
   addProject(project: Project): Promise<Project>;
   updateProject(project: Project): Promise<Project>;

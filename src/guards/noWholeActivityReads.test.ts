@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const sourceDirs = ['src', join('functions', 'src')];
 
-const WHOLE_READERS = /getAllEngagements|getActions\(/;
+const WHOLE_READERS = /getAllTouchpoints|getActions\(/;
 const UNQUERIED_READ =
-  /(?:getDocs|onSnapshot)\(\s*collection\(\s*db\s*,\s*['"](?:engagements|actions)['"]/;
+  /(?:getDocs|onSnapshot)\(\s*collection\(\s*db\s*,\s*['"](?:touchpoints|actions)['"]/;
 
 const isSource = (name: string): boolean =>
   /\.(ts|vue)$/.test(name) && !/\.(test|spec)\.ts$/.test(name);

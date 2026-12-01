@@ -57,7 +57,7 @@ export type ConfigListDefinition = {
   attrs: ConfigAttrDefinition[];
 };
 
-export type TaggableEntity = 'stakeholder' | 'organisation' | 'project' | 'touchpoint';
+export type TaggableEntity = 'person' | 'organisation' | 'project' | 'touchpoint';
 
 /** A field an admin adds to people, organisations, projects or touchpoints, with its own list of values. */
 export type CustomFieldDefinition = {

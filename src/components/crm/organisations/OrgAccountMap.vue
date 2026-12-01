@@ -10,7 +10,7 @@
         <header class="mb-2 flex items-center justify-between gap-2">
           <RouterLink
             v-if="column.unitId"
-            :to="{ name: 'client-detail', params: { clientId: column.unitId } }"
+            :to="{ name: 'organisation-detail', params: { organisationId: column.unitId } }"
             class="crumb-link truncate text-sm font-bold text-slate-800"
           >
             {{ column.title }}
@@ -33,25 +33,25 @@
   import { RouterLink } from 'vue-router';
   import PersonCard from '@/components/crm/organisations/PersonCard.vue';
   import { useCrmStore } from '@/stores/crm.store';
-  import type { Stakeholder } from '@/types';
+  import type { Person } from '@/types';
   import { descendantIdsOf } from '@/utils/orgTree';
 
   const props = defineProps<{ unitId: string }>();
 
-  const { orgIndex, stakeholders } = storeToRefs(useCrmStore());
+  const { orgIndex, people } = storeToRefs(useCrmStore());
 
-  const byName = (a: Stakeholder, b: Stakeholder): number =>
+  const byName = (a: Person, b: Person): number =>
     Number(b.isMainContact) - Number(a.isMainContact) || a.fullName.localeCompare(b.fullName);
 
   const columns = computed(() => {
     const index = orgIndex.value;
     const unit = index.byId.get(props.unitId);
-    const active = stakeholders.value.filter((s) => !s.archived);
+    const active = people.value.filter((s) => !s.archived);
     const direct = {
       id: 'self',
       unitId: undefined as string | undefined,
       title: `Directly in ${unit?.name ?? 'this unit'}`,
-      people: active.filter((s) => s.clientId === props.unitId).sort(byName),
+      people: active.filter((s) => s.organisationId === props.unitId).sort(byName),
     };
     const children = (index.children.get(props.unitId) ?? [])
       .filter((child) => !child.archived)
@@ -61,7 +61,7 @@
           id: child.id,
           unitId: child.id,
           title: child.name,
-          people: active.filter((s) => subtree.has(s.clientId)).sort(byName),
+          people: active.filter((s) => subtree.has(s.organisationId)).sort(byName),
         };
       });
     return [direct, ...children];

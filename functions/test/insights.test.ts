@@ -47,7 +47,7 @@ beforeEach(async () => {
       name: 'Projects',
       access: { projects: { enabled: true, actions: {} } },
     },
-    ...byPath('engagements', parityRecords.touchpoints),
+    ...byPath('touchpoints', parityRecords.touchpoints),
     ...byPath('actions', parityRecords.actions),
   });
 });

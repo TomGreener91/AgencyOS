@@ -61,7 +61,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           if (!firebaseUser) {
             currentUser.value = null;
-            // Another tab signed out and deleted the shared cache, which terminated this tab's Firestore client.
+            // Another tab signed out and deleted the shared cache, which terminated this tab's Firestore organisation.
             if (hadSignedInUser) window.location.reload();
             return;
           }
@@ -215,7 +215,7 @@ export const useAuthStore = defineStore('auth', () => {
   };
 
   /**
-   * Stops live listeners, signs out, deletes the local Firestore cache, then reloads, because the terminated client cannot be reused.
+   * Stops live listeners, signs out, deletes the local Firestore cache, then reloads, because the terminated organisation cannot be reused.
    */
   const logout = async (): Promise<void> => {
     hadSignedInUser = false;

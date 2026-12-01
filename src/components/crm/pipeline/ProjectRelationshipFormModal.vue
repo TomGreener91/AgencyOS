@@ -22,7 +22,7 @@
 
       <div class="md:col-span-2">
         <AppSearchableSelect
-          v-model="draft.stakeholderIds"
+          v-model="draft.personIds"
           label="Came from"
           :options="peopleOptions"
           placeholder="Who did this project come through?"
@@ -102,7 +102,7 @@
   const emit = defineEmits<{ close: []; saved: [project: Project] }>();
 
   const id = useId();
-  const { stakeholders, orgIndex } = storeToRefs(useCrmStore());
+  const { people, orgIndex } = storeToRefs(useCrmStore());
   const options = useCrmFilterOptions('project');
   const { draft, error, saving, reset, save } = useProjectRelationshipForm();
 
@@ -116,9 +116,13 @@
   );
 
   const peopleOptions = computed(() =>
-    stakeholders.value
-      .filter((s) => !s.archived || draft.value?.stakeholderIds.includes(s.id))
-      .map((s) => ({ id: s.id, label: s.fullName, subLabel: pathOf(s.clientId, orgIndex.value) }))
+    people.value
+      .filter((s) => !s.archived || draft.value?.personIds.includes(s.id))
+      .map((s) => ({
+        id: s.id,
+        label: s.fullName,
+        subLabel: pathOf(s.organisationId, orgIndex.value),
+      }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   );
 

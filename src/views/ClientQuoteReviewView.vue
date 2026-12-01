@@ -34,11 +34,11 @@
 
       <!-- Header Card -->
       <AppCard class="text-center">
-        <h1>{{ client?.name ?? 'Client' }} Quote Review</h1>
+        <h1>{{ organisation?.name ?? 'Organisation' }} Quote Review</h1>
         <p class="muted mx-auto mt-2 max-w-2xl">
           Please review the estimate below for
           <strong class="text-slate-900">{{ project.name }}</strong>. This quote outlines the
-          proposed resources, timeline, and client investment.
+          proposed resources, timeline, and organisation investment.
         </p>
         <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
           <AppBadge :variant="statusVariant">Status: {{ quote.status }}</AppBadge>
@@ -58,7 +58,7 @@
         </div>
 
         <div class="space-y-8">
-          <!-- Scope Sections (Uplifted Client-Facing Rates) -->
+          <!-- Scope Sections (Uplifted Organisation-Facing Rates) -->
           <section v-for="section in displaySections" :key="section.id" class="space-y-3">
             <h3 class="text-sm font-bold tracking-wider text-slate-700 uppercase">
               {{ section.name }}
@@ -247,7 +247,7 @@
   import { dataService } from '@/services/data.service';
   import { useAuthStore } from '@/stores/auth.store';
   import { useToastStore } from '@/stores/toast.store';
-  import type { Client, Project, Quote } from '@/types';
+  import type { Organisation, Project, Quote } from '@/types';
   import { logger } from '@/utils/logger';
   import { calculateQuoteValues, roundCurrency, roundToQuarter } from '@/utils/project';
 
@@ -258,7 +258,7 @@
   const quoteId = computed(() => String(route.params.quoteId ?? ''));
   const quote = ref<Quote | null>(null);
   const project = ref<Project | null>(null);
-  const client = ref<Client | null>(null);
+  const organisation = ref<Organisation | null>(null);
   const loading = ref(true);
   const isApproving = ref(false);
   let loadSequence = 0;
@@ -287,20 +287,20 @@
       if (!loadedQuote) {
         quote.value = null;
         project.value = null;
-        client.value = null;
+        organisation.value = null;
         return;
       }
 
       const loadedProject = await dataService.getProjectById(loadedQuote.projectId);
-      const loadedClient = loadedProject
-        ? await dataService.getClientById(loadedProject.clientId)
+      const loadedOrganisation = loadedProject
+        ? await dataService.getOrganisationById(loadedProject.organisationId)
         : undefined;
 
       if (seq !== loadSequence) return;
 
       quote.value = loadedQuote;
       project.value = loadedProject ?? null;
-      client.value = loadedClient ?? null;
+      organisation.value = loadedOrganisation ?? null;
     } catch (err: unknown) {
       if (seq !== loadSequence) return;
       logger.error('Failed to load quote review:', err);

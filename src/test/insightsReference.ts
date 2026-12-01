@@ -2,7 +2,7 @@
 // in-memory arrays. The app no longer holds those arrays; the parity tests keep these as the oracle
 // the callable's counts are compared with.
 import { CONFIG_LISTS } from '@/config/configLists';
-import type { ActionItem, CustomFieldDefinition, Engagement } from '@/types';
+import type { ActionItem, CustomFieldDefinition, Touchpoint } from '@/types';
 import { readAttr } from '@/utils/configItems';
 import { breakdownByField, resolveFieldValues } from '@/utils/customFields';
 import { parseLocalDate } from '@/utils/date';
@@ -15,7 +15,7 @@ import {
 
 /** Insights reference data plus the whole activity arrays the browser used to hold. */
 export type InsightsRecords = InsightsData & {
-  engagements: Engagement[];
+  touchpoints: Touchpoint[];
   actions: ActionItem[];
 };
 
@@ -41,8 +41,8 @@ export const scopeInsightsRecords = (data: InsightsRecords, s: InsightsScope): I
   return {
     ...data,
     ...scopeInsightsData(data, s),
-    engagements: data.engagements.filter((e) => match.involves(e.clientId, e.stakeholderIds)),
-    actions: data.actions.filter((a) => match.involves(a.clientId, a.stakeholderIds)),
+    touchpoints: data.touchpoints.filter((e) => match.involves(e.organisationId, e.personIds)),
+    actions: data.actions.filter((a) => match.involves(a.organisationId, a.personIds)),
   };
 };
 
@@ -53,7 +53,7 @@ export const activityKpis = (data: InsightsRecords, range: Range) => {
     (a) => a.completedAt && a.completedAt.slice(0, 10) <= a.dueDate,
   ).length;
   return {
-    introductions: data.engagements.filter(
+    introductions: data.touchpoints.filter(
       (e) => inRange(e.date, range) && isIntroduction(data, e.typeId),
     ).length,
     nextStepCompletion: steps.length ? completedOnTime / steps.length : null,
@@ -63,7 +63,7 @@ export const activityKpis = (data: InsightsRecords, range: Range) => {
 /** Touchpoints and introductions per staff member in the period, busiest first. */
 export const activityByStaff = (data: InsightsRecords, range: Range) => {
   const counts = new Map<string, { staffId: string; touchpoints: number; introductions: number }>();
-  for (const e of data.engagements) {
+  for (const e of data.touchpoints) {
     if (!inRange(e.date, range)) continue;
     const intro = isIntroduction(data, e.typeId);
     for (const staffId of e.internalAttendeeIds) {
@@ -85,19 +85,19 @@ export const activityByField = (
   field: CustomFieldDefinition,
 ) =>
   breakdownByField(
-    data.engagements
+    data.touchpoints
       .filter((e) => inRange(e.date, range))
       .map((e) => {
         const fromPeople = [
           ...new Set(
-            data.stakeholders
-              .filter((s) => e.stakeholderIds?.includes(s.id))
+            data.people
+              .filter((s) => e.personIds?.includes(s.id))
               .flatMap((s) => s.fields?.[field.id] ?? []),
           ),
         ];
         const values = fromPeople.length
           ? fromPeople
-          : resolveFieldValues(e.clientId, field, data.index).values;
+          : resolveFieldValues(e.organisationId, field, data.index).values;
         return { values, weight: 1 };
       }),
   );
@@ -105,7 +105,7 @@ export const activityByField = (
 /** Touchpoints per touchpoint type in the period, busiest first. */
 export const activityByType = (data: InsightsRecords, range: Range) =>
   breakdownByField(
-    data.engagements
+    data.touchpoints
       .filter((e) => inRange(e.date, range))
       .map((e) => ({ values: e.typeId ? [e.typeId] : [], weight: 1 })),
   );

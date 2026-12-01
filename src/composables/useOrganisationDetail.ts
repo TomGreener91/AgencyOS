@@ -6,7 +6,7 @@ import { useTagContext } from '@/composables/useTagContext';
 import { useUnitActivityCounts } from '@/composables/useUnitActivityCounts';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Client, Project, ResourceLink, LevelKind } from '@/types';
+import type { Organisation, Project, ResourceLink, LevelKind } from '@/types';
 import { formatDateRangeLabel, type DateRangeValue } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
@@ -20,7 +20,7 @@ import { inheritedAlertSources } from '@/utils/tags';
 /**
  * Drives the organisation page: the unit, its ancestors and children, roll-ups, projects and alerts.
  */
-export const useOrganisationDetail = (clientId: Ref<string>) => {
+export const useOrganisationDetail = (organisationId: Ref<string>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const { orgIndex, projects, isLoaded } = storeToRefs(crmStore);
@@ -30,37 +30,38 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const includeDescendants = ref(true);
   const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
   const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
-  const { activity } = useUnitActivityCounts(clientId, includeDescendants, dateRange);
+  const { activity } = useUnitActivityCounts(organisationId, includeDescendants, dateRange);
 
-  const { record: unit } = useReferenceRecord<Client>(
-    'clients',
-    clientId,
-    () => orgIndex.value.byId.get(clientId.value),
+  const { record: unit } = useReferenceRecord<Organisation>(
+    'organisations',
+    organisationId,
+    () => orgIndex.value.byId.get(organisationId.value),
     () => isLoaded.value,
   );
-  const ancestors = computed(() => ancestorsOf(clientId.value, orgIndex.value));
+  const ancestors = computed(() => ancestorsOf(organisationId.value, orgIndex.value));
   const children = computed(() =>
-    (orgIndex.value.children.get(clientId.value) ?? []).filter((c) => !c.archived),
+    (orgIndex.value.children.get(organisationId.value) ?? []).filter((c) => !c.archived),
   );
-  const relationship = computed(() => resolveRelationship(clientId.value, orgIndex.value));
+  const relationship = computed(() => resolveRelationship(organisationId.value, orgIndex.value));
   const scopeIds = computed(() =>
     includeDescendants.value
-      ? descendantIdsOf(clientId.value, orgIndex.value)
-      : new Set([clientId.value]),
+      ? descendantIdsOf(organisationId.value, orgIndex.value)
+      : new Set([organisationId.value]),
   );
 
   // A unit fetched before the store loaded isn't held, and saving it would take the create path.
-  const isHeld = computed(() => orgIndex.value.byId.has(clientId.value));
+  const isHeld = computed(() => orgIndex.value.byId.has(organisationId.value));
   const canEdit = computed(
     () =>
       isLoaded.value &&
       isHeld.value &&
-      (authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client')),
+      (authStore.hasAccess('crm', 'edit_organisation') ||
+        authStore.hasAccess('crm', 'create_organisation')),
   );
 
   const rollup = computed(() =>
     unit.value
-      ? computeOrgRollup(clientId.value, rollupData.value, {
+      ? computeOrgRollup(organisationId.value, rollupData.value, {
           includeDescendants: includeDescendants.value,
           activity: activity.value,
         })
@@ -77,15 +78,15 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   ]);
 
   const inherited = (field: 'sectorId' | 'regionId') =>
-    resolveInherited(clientId.value, field, orgIndex.value);
+    resolveInherited(organisationId.value, field, orgIndex.value);
 
   const scopedProjects = computed<Array<Project & { revenue: number; unitName: string }>>(() =>
     projects.value
-      .filter((p) => scopeIds.value.has(p.clientId))
+      .filter((p) => scopeIds.value.has(p.organisationId))
       .map((p) => ({
         ...p,
         revenue: p.approvedRevenue ?? 0,
-        unitName: orgIndex.value.byId.get(p.clientId)?.name ?? '',
+        unitName: orgIndex.value.byId.get(p.organisationId)?.name ?? '',
       })),
   );
 
@@ -94,14 +95,15 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
    */
   const saveLinks = async (links: ResourceLink[]): Promise<void> => {
     if (!unit.value) return;
-    await crmStore.saveClient({ ...unit.value, links });
+    await crmStore.saveOrganisation({ ...unit.value, links });
   };
 
   /**
    * Archives or restores the unit; people, projects and touchpoints keep their link.
    */
   const toggleArchived = async (): Promise<void> => {
-    if (unit.value) await crmStore.saveClient({ ...unit.value, archived: !unit.value.archived });
+    if (unit.value)
+      await crmStore.saveOrganisation({ ...unit.value, archived: !unit.value.archived });
   };
 
   /**
@@ -110,7 +112,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   const setLevel = async (kind: LevelKind, value: number): Promise<void> => {
     if (!unit.value) return;
     const field = kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel';
-    await crmStore.saveClient({ ...unit.value, [field]: value });
+    await crmStore.saveOrganisation({ ...unit.value, [field]: value });
   };
 
   return {

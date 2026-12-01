@@ -21,7 +21,11 @@
           <ArrowLeft class="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
           <span>{{ backLink.label }}</span>
         </RouterLink>
-        <CrmBreadcrumbs v-if="ancestors.length > 1" :client-id="unit.id" :include-unit="false" />
+        <CrmBreadcrumbs
+          v-if="ancestors.length > 1"
+          :organisation-id="unit.id"
+          :include-unit="false"
+        />
       </div>
 
       <div class="@container rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -93,7 +97,7 @@
               v-if="canLog"
               type="button"
               class="btn-secondary group"
-              @click="touchpointLog.open({ clientId: unit.id })"
+              @click="touchpointLog.open({ organisationId: unit.id })"
             >
               <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
               <span>Log Touchpoint</span>
@@ -154,7 +158,7 @@
             <button
               type="button"
               class="btn-secondary px-3 py-1.5 text-xs"
-              @click="touchpointLog.open({ clientId: unit.id })"
+              @click="touchpointLog.open({ organisationId: unit.id })"
             >
               <MessageSquarePlus class="h-3.5 w-3.5" aria-hidden="true" />
               <span>Log Touchpoint</span>
@@ -179,8 +183,8 @@
               <span>Add Person</span>
             </button>
           </template>
-          <StakeholderTable
-            :stakeholders="peoplePage.items"
+          <PersonTable
+            :people="peoplePage.items"
             :show-unit="includeDescendants && children.length > 0"
             empty-text="No people recorded here yet."
           />
@@ -206,7 +210,7 @@
       <div class="space-y-6">
         <OrgDetailsCard :unit="unit" />
         <MainContactsStrip
-          :stakeholder-ids="rollup?.mainContactIds ?? []"
+          :person-ids="rollup?.mainContactIds ?? []"
           :can-add="canEdit"
           @add="personOpen = true"
         />
@@ -238,7 +242,7 @@
               class="group flex items-center justify-between gap-3 py-2.5"
             >
               <RouterLink
-                :to="{ name: 'client-detail', params: { clientId: child.id } }"
+                :to="{ name: 'organisation-detail', params: { organisationId: child.id } }"
                 class="crumb-link truncate text-sm font-semibold text-slate-900"
               >
                 {{ child.name }}
@@ -266,14 +270,14 @@
       :parent-id="unitFormParent"
       @close="unitFormOpen = false"
     />
-    <StakeholderFormModal
+    <PersonFormModal
       :is-open="personOpen"
-      :preset-client-id="unit.id"
+      :preset-organisation-id="unit.id"
       @close="personOpen = false"
     />
     <ProjectCreateModal
       :is-open="projectOpen"
-      :preset-client-id="unit.id"
+      :preset-organisation-id="unit.id"
       @close="projectOpen = false"
     />
   </AppPageLayout>
@@ -291,8 +295,8 @@
   import OrgProjectsCard from '@/components/crm/organisations/OrgProjectsCard.vue';
   import OrgRollupCards from '@/components/crm/organisations/OrgRollupCards.vue';
   import OrgUnitFormModal from '@/components/crm/organisations/OrgUnitFormModal.vue';
-  import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
-  import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
+  import PersonFormModal from '@/components/crm/people/PersonFormModal.vue';
+  import PersonTable from '@/components/crm/people/PersonTable.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import LevelsCard from '@/components/crm/levels/LevelsCard.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
@@ -313,10 +317,10 @@
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
-  import type { Client } from '@/types';
+  import type { Organisation } from '@/types';
   import { formatDate } from '@/utils/format';
 
-  const props = defineProps<{ clientId: string }>();
+  const props = defineProps<{ organisationId: string }>();
 
   const crmStore = useCrmStore();
   const touchpointLog = useTouchpointLogStore();
@@ -324,7 +328,7 @@
   const { crm } = useCrmSettings();
   const periodId = useId();
   const subUnitsId = useId();
-  const clientId = toRef(props, 'clientId');
+  const organisationId = toRef(props, 'organisationId');
   const {
     unit,
     ancestors,
@@ -344,14 +348,14 @@
     saveLinks,
     toggleArchived,
     setLevel,
-  } = useOrganisationDetail(clientId);
+  } = useOrganisationDetail(organisationId);
   const canLog = computed(
     () =>
       crmStore.isLoaded &&
       isHeld.value &&
-      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
+      (authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit')),
   );
-  const { contextParts, countsFor } = useOrganisationHeader(clientId);
+  const { contextParts, countsFor } = useOrganisationHeader(organisationId);
   const { canCreateProject: canCreateProjectByRole } = useProjectCreate();
   const canCreateProject = computed(
     () => crmStore.isLoaded && isHeld.value && canCreateProjectByRole.value,
@@ -363,14 +367,14 @@
     const parent = ancestors.value.at(-1);
     return parent
       ? {
-          to: { name: 'client-detail', params: { clientId: parent.id } },
+          to: { name: 'organisation-detail', params: { organisationId: parent.id } },
           label: `Back to ${parent.name}`,
         }
       : { to: { name: 'crm-organisations' }, label: 'Back to Organisations' };
   });
   const scopedPeople = computed(() =>
-    crmStore.stakeholders
-      .filter((s) => !s.archived && scopeIds.value.has(s.clientId))
+    crmStore.people
+      .filter((s) => !s.archived && scopeIds.value.has(s.organisationId))
       .sort(
         (a, b) =>
           Number(b.isMainContact) - Number(a.isMainContact) || a.fullName.localeCompare(b.fullName),
@@ -381,12 +385,12 @@
   });
 
   const unitFormOpen = ref(false);
-  const unitFormTarget = ref<Client | null>(null);
+  const unitFormTarget = ref<Organisation | null>(null);
   const unitFormParent = ref<string | undefined>(undefined);
   const projectOpen = ref(false);
   const personOpen = ref(false);
 
-  const openUnitForm = (target: Client | null, parentId?: string): void => {
+  const openUnitForm = (target: Organisation | null, parentId?: string): void => {
     unitFormTarget.value = target;
     unitFormParent.value = parentId;
     unitFormOpen.value = true;

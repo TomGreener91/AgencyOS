@@ -35,11 +35,11 @@
   import type { BarItem } from '@/components/crm/insights/types';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
-  const { relationshipLabel } = useStakeholderLabels();
+  const { relationshipLabel } = usePersonLabels();
   const spreadBars = computed<BarItem[]>(() => {
     const spread = props.insights.spread.value;
     return [

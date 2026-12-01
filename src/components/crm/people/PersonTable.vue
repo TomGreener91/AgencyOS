@@ -1,7 +1,7 @@
 <template>
   <div>
     <p
-      v-if="stakeholders.length === 0"
+      v-if="people.length === 0"
       class="muted rounded-xl border border-dashed border-slate-300 p-6 text-center"
     >
       {{ emptyText }}
@@ -24,7 +24,7 @@
         </thead>
         <tbody class="divide-y divide-slate-100">
           <tr
-            v-for="person in stakeholders"
+            v-for="person in people"
             :key="person.id"
             class="group hover:bg-slate-50"
             :class="person.archived ? 'opacity-60' : ''"
@@ -34,9 +34,7 @@
                 <component
                   :is="linkable ? RouterLink : 'span'"
                   v-bind="
-                    linkable
-                      ? { to: { name: 'crm-person', params: { stakeholderId: person.id } } }
-                      : {}
+                    linkable ? { to: { name: 'crm-person', params: { personId: person.id } } } : {}
                   "
                   class="crumb-link font-semibold text-slate-900"
                 >
@@ -74,7 +72,7 @@
                 show-name
               />
             </td>
-            <td class="px-6 py-4"><RecencyIndicator :stakeholder="person" /></td>
+            <td class="px-6 py-4"><RecencyIndicator :person="person" /></td>
             <td class="px-6 py-4">
               <span
                 v-if="person.nextStepDueAt"
@@ -94,7 +92,7 @@
       </table>
 
       <ul class="space-y-2 p-3 md:hidden">
-        <li v-for="person in stakeholders" :key="person.id">
+        <li v-for="person in people" :key="person.id">
           <PersonCard :person="person" />
         </li>
       </ul>
@@ -110,18 +108,18 @@
   import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
-  import type { Stakeholder } from '@/types';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
+  import type { Person } from '@/types';
   import { isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
 
-  withDefaults(
-    defineProps<{ stakeholders: Stakeholder[]; showUnit?: boolean; emptyText?: string }>(),
-    { showUnit: true, emptyText: 'No people match these filters.' },
-  );
+  withDefaults(defineProps<{ people: Person[]; showUnit?: boolean; emptyText?: string }>(), {
+    showUnit: true,
+    emptyText: 'No people match these filters.',
+  });
 
   const router = useRouter();
   const now = new Date();
   const linkable = computed(() => router.hasRoute('crm-person'));
-  const { unitPath, staffName } = useStakeholderLabels();
+  const { unitPath, staffName } = usePersonLabels();
 </script>

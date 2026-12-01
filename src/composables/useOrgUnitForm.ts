@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useConfigStore } from '@/stores/config.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Client, CustomFieldValues, OrganisationRelationship } from '@/types';
+import type { Organisation, CustomFieldValues, OrganisationRelationship } from '@/types';
 import {
   customFieldListKey,
   missingRequiredFields,
@@ -20,7 +20,7 @@ export type OrgUnitDraft = {
   importanceLevel?: number;
   sectorId: string;
   regionId?: string;
-  status: Client['status'];
+  status: Organisation['status'];
   contactEmail: string;
   phone: string;
   website: string;
@@ -40,7 +40,7 @@ export const useOrgUnitForm = () => {
   const configLists = useConfigListsStore();
   const { sectors, regions } = storeToRefs(useConfigStore());
   const draft = ref<OrgUnitDraft>(blank());
-  const editing = ref<Client | null>(null);
+  const editing = ref<Organisation | null>(null);
   const error = ref<string | null>(null);
   const saving = ref(false);
 
@@ -64,7 +64,7 @@ export const useOrgUnitForm = () => {
   /**
    * Resets the form for a new unit (optionally under a parent) or for editing an existing one.
    */
-  const reset = (unit?: Client, parentId?: string): void => {
+  const reset = (unit?: Organisation, parentId?: string): void => {
     editing.value = unit ?? null;
     error.value = null;
     draft.value = unit
@@ -153,7 +153,7 @@ export const useOrgUnitForm = () => {
       return null;
     }
     const d = draft.value;
-    const record: Client = {
+    const record: Organisation = {
       ...(editing.value ?? {}),
       id,
       name,
@@ -173,7 +173,7 @@ export const useOrgUnitForm = () => {
       fields: d.fields,
     };
     saving.value = true;
-    const result = await crmStore.saveClient(record);
+    const result = await crmStore.saveOrganisation(record);
     saving.value = false;
     if (!result.ok) {
       error.value = result.error ?? 'Unable to save.';

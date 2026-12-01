@@ -1,11 +1,11 @@
-import type { ActionItem, CustomFieldValues, Engagement, ResourceLink, Stakeholder } from '@/types';
+import type { ActionItem, CustomFieldValues, Touchpoint, ResourceLink, Person } from '@/types';
 import type { ActionDraft } from '@/utils/crmWrites';
 import { lowestCommonAncestor, type OrgIndex } from '@/utils/orgTree';
 import { hasDangerAlert, type TagAlert } from '@/utils/tags';
 
 export type TouchpointPrefill = {
-  stakeholderIds?: string[];
-  clientId?: string;
+  personIds?: string[];
+  organisationId?: string;
   projectIds?: string[];
 };
 
@@ -15,11 +15,11 @@ export type TouchpointDraft = {
   typeId: string;
   subject: string;
   notes: string;
-  stakeholderIds: string[];
+  personIds: string[];
   externalAttendeeNames: string[];
   internalAttendeeIds: string[];
-  clientId?: string;
-  clientIdTouched: boolean;
+  organisationId?: string;
+  organisationIdTouched: boolean;
   projectIds: string[];
   shownProjectIds: string[];
   actions: ActionDraft[];
@@ -42,11 +42,11 @@ export const emptyDraft = (
   typeId: defaultTypeId,
   subject: '',
   notes: '',
-  stakeholderIds: [...(prefill.stakeholderIds ?? [])],
+  personIds: [...(prefill.personIds ?? [])],
   externalAttendeeNames: [],
   internalAttendeeIds: [currentStaffId],
-  clientId: prefill.clientId,
-  clientIdTouched: Boolean(prefill.clientId),
+  organisationId: prefill.organisationId,
+  organisationIdTouched: Boolean(prefill.organisationId),
   projectIds: [...(prefill.projectIds ?? [])],
   shownProjectIds: [],
   actions: [],
@@ -59,8 +59,8 @@ export const emptyDraft = (
 /**
  * Turns a saved touchpoint back into an editable draft.
  */
-export const draftFromEngagement = (
-  e: Engagement,
+export const draftFromTouchpoint = (
+  e: Touchpoint,
   actions: ActionItem[] = [],
 ): TouchpointDraft => ({
   id: e.id,
@@ -68,11 +68,11 @@ export const draftFromEngagement = (
   typeId: e.typeId ?? '',
   subject: e.subject,
   notes: e.notes,
-  stakeholderIds: [...(e.stakeholderIds ?? [])],
+  personIds: [...(e.personIds ?? [])],
   externalAttendeeNames: [...e.externalAttendeeNames],
   internalAttendeeIds: [...e.internalAttendeeIds],
-  clientId: e.clientId || undefined,
-  clientIdTouched: true,
+  organisationId: e.organisationId || undefined,
+  organisationIdTouched: true,
   projectIds: [...(e.projectIds ?? [])],
   shownProjectIds: [...(e.shownProjectIds ?? [])],
   actions: actions
@@ -95,14 +95,14 @@ export const draftFromEngagement = (
  * Suggests the unit to log against: the deepest unit containing every selected person.
  */
 export const defaultUnitFor = (
-  stakeholderIds: string[],
-  stakeholders: Map<string, Stakeholder>,
+  personIds: string[],
+  people: Map<string, Person>,
   index: OrgIndex,
 ): string | undefined => {
   const units = [
     ...new Set(
-      stakeholderIds
-        .map((id) => stakeholders.get(id)?.clientId)
+      personIds
+        .map((id) => people.get(id)?.organisationId)
         .filter((id): id is string => Boolean(id)),
     ),
   ];
@@ -117,7 +117,7 @@ export const validateTouchpointDraft = (d: TouchpointDraft, alerts: TagAlert[]):
   if (!d.date) errors.push('Date is required.');
   if (!d.typeId) errors.push('Choose a touchpoint type.');
   if (!d.subject.trim()) errors.push('Subject is required.');
-  if (d.stakeholderIds.length === 0 && d.externalAttendeeNames.length === 0) {
+  if (d.personIds.length === 0 && d.externalAttendeeNames.length === 0) {
     errors.push('Add at least one person.');
   }
   if (!d.notes.trim()) errors.push('Notes are required.');
@@ -133,26 +133,26 @@ export const validateTouchpointDraft = (d: TouchpointDraft, alerts: TagAlert[]):
 /**
  * Converts a draft into a touchpoint record, keeping audit fields and completion state from the previous version.
  */
-export const draftToEngagement = (
+export const draftToTouchpoint = (
   d: TouchpointDraft,
   meta: {
     id: string;
     createdBy: string;
     now: string;
-    prev?: Engagement;
+    prev?: Touchpoint;
   },
-): Engagement => {
+): Touchpoint => {
   const { prev } = meta;
   return {
     id: prev?.id ?? meta.id,
-    clientId: d.clientId ?? '',
+    organisationId: d.organisationId ?? '',
     date: d.date,
     typeId: d.typeId,
     subject: d.subject.trim(),
     notes: d.notes.trim(),
     internalAttendeeIds: d.internalAttendeeIds,
     externalAttendeeNames: d.externalAttendeeNames,
-    stakeholderIds: d.stakeholderIds,
+    personIds: d.personIds,
     projectIds: d.projectIds,
     ...(d.shownProjectIds.length ? { shownProjectIds: d.shownProjectIds } : {}),
     links: d.links,

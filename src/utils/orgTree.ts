@@ -1,7 +1,10 @@
-import type { Client, OrganisationRelationship, SelectOption } from '@/types';
+import type { Organisation, OrganisationRelationship, SelectOption } from '@/types';
 import { normaliseSearchText } from '@/utils/text';
 
-export type OrgIndex = { byId: Map<string, Client>; children: Map<string | null, Client[]> };
+export type OrgIndex = {
+  byId: Map<string, Organisation>;
+  children: Map<string | null, Organisation[]>;
+};
 
 type InheritableField = 'sectorId' | 'regionId';
 
@@ -12,12 +15,13 @@ const normalise = normaliseSearchText;
 /**
  * Indexes organisation units by id and by parent; units whose parent is unknown are treated as roots.
  */
-export const buildOrgIndex = (clients: Client[]): OrgIndex => {
-  const byId = new Map(clients.map((c) => [c.id, c]));
-  const children = new Map<string | null, Client[]>();
-  for (const client of clients) {
-    const key = client.parentId && byId.has(client.parentId) ? client.parentId : null;
-    children.set(key, [...(children.get(key) ?? []), client]);
+export const buildOrgIndex = (organisations: Organisation[]): OrgIndex => {
+  const byId = new Map(organisations.map((c) => [c.id, c]));
+  const children = new Map<string | null, Organisation[]>();
+  for (const organisation of organisations) {
+    const key =
+      organisation.parentId && byId.has(organisation.parentId) ? organisation.parentId : null;
+    children.set(key, [...(children.get(key) ?? []), organisation]);
   }
   for (const list of children.values()) list.sort((a, b) => a.name.localeCompare(b.name));
   return { byId, children };
@@ -26,12 +30,12 @@ export const buildOrgIndex = (clients: Client[]): OrgIndex => {
 /**
  * Returns a unit's ancestors from the root down, excluding the unit; stops if a cycle is detected.
  */
-export const ancestorsOf = (id: string, index: OrgIndex): Client[] => {
-  const result: Client[] = [];
+export const ancestorsOf = (id: string, index: OrgIndex): Organisation[] => {
+  const result: Organisation[] = [];
   const visited = new Set([id]);
   let current = index.byId.get(id);
   while (current?.parentId && index.byId.has(current.parentId) && !visited.has(current.parentId)) {
-    const parent = index.byId.get(current.parentId) as Client;
+    const parent = index.byId.get(current.parentId) as Organisation;
     visited.add(parent.id);
     result.unshift(parent);
     current = parent;
@@ -74,7 +78,7 @@ export const descendantIdsOf = (
 /**
  * Returns the top-level unit a unit belongs to (itself when it is top-level).
  */
-export const rootOf = (id: string, index: OrgIndex): Client | undefined =>
+export const rootOf = (id: string, index: OrgIndex): Organisation | undefined =>
   ancestorsOf(id, index)[0] ?? index.byId.get(id);
 
 /**
@@ -142,7 +146,7 @@ export const filterTreeIds = (query: string, index: OrgIndex): Set<string> => {
   return result;
 };
 
-const isHiddenByArchive = (unit: Client, index: OrgIndex): boolean =>
+const isHiddenByArchive = (unit: Organisation, index: OrgIndex): boolean =>
   Boolean(unit.archived) || ancestorsOf(unit.id, index).some((a) => a.archived);
 
 /**
@@ -194,7 +198,7 @@ export const findDuplicateSibling = (
   parentId: string | undefined,
   index: OrgIndex,
   excludeId?: string,
-): Client | undefined => {
+): Organisation | undefined => {
   const target = normalise(name);
   const key = parentId && index.byId.has(parentId) ? parentId : null;
   return (index.children.get(key) ?? []).find(

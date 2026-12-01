@@ -82,7 +82,7 @@ const openFirestore = (): Firestore => {
 export const auth = connectAuth(getAuth(app));
 export const db = openFirestore();
 export const storage = getStorage(app);
-/** Functions client in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
+/** Functions organisation in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
 export const functions = getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'us-central1');
 export const googleProvider = new GoogleAuthProvider();
 

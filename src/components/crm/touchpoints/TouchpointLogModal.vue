@@ -34,7 +34,7 @@
 
         <div class="md:col-span-2">
           <AppSearchableSelect
-            v-model="draft.stakeholderIds"
+            v-model="draft.personIds"
             label="People"
             :options="peopleOptions"
             placeholder="Who did you meet?"
@@ -51,7 +51,7 @@
           <QuickAddPersonForm
             v-else
             class="mt-2"
-            :default-client-id="draft.clientId"
+            :default-organisation-id="draft.organisationId"
             @added="onPersonAdded"
             @cancel="addingPerson = false"
           />
@@ -75,7 +75,7 @@
           placeholder="Who attended from our side?"
         />
         <OrgUnitPicker
-          :model-value="draft.clientId"
+          :model-value="draft.organisationId"
           label="Logged against"
           placeholder="Organisation or department"
           @update:model-value="setUnit"
@@ -236,7 +236,7 @@
   });
 
   const onPersonAdded = (personId: string): void => {
-    draft.value.stakeholderIds = [...draft.value.stakeholderIds, personId];
+    draft.value.personIds = [...draft.value.personIds, personId];
     addingPerson.value = false;
   };
 

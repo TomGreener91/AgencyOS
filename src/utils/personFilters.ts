@@ -1,4 +1,4 @@
-import type { CrmSettings, Stakeholder } from '@/types';
+import type { CrmSettings, Person } from '@/types';
 import { isInactive, isOverdue } from '@/utils/cadence';
 import type { FilterSchema } from '@/utils/filters';
 import { matchesFieldFilters, parseFieldFilters } from '@/utils/customFields';
@@ -6,7 +6,7 @@ import { levelKey } from '@/utils/levels';
 import { descendantIdsOf, pathOf, resolveRelationship, type OrgIndex } from '@/utils/orgTree';
 import { normaliseSearchText } from '@/utils/text';
 
-export type StakeholderFilters = {
+export type PersonFilters = {
   q: string;
   scope: string;
   subUnits: boolean;
@@ -24,7 +24,7 @@ export type StakeholderFilters = {
   archived: boolean;
 };
 
-export const STAKEHOLDER_FILTER_SCHEMA: FilterSchema<StakeholderFilters> = {
+export const PERSON_FILTER_SCHEMA: FilterSchema<PersonFilters> = {
   q: 'string',
   scope: 'string',
   subUnits: 'boolean',
@@ -42,9 +42,9 @@ export const STAKEHOLDER_FILTER_SCHEMA: FilterSchema<StakeholderFilters> = {
   archived: 'boolean',
 };
 
-export const STAKEHOLDER_FILTER_DEFAULTS: Partial<StakeholderFilters> = { subUnits: true };
+export const PERSON_FILTER_DEFAULTS: Partial<PersonFilters> = { subUnits: true };
 
-export type StakeholderFilterContext = {
+export type PersonFilterContext = {
   index: OrgIndex;
   settings: CrmSettings;
   now: Date;
@@ -59,11 +59,11 @@ const overlaps = (wanted: string[] | undefined, values: string[]): boolean =>
 /**
  * Applies list filters to people: OR within a field, AND across fields; archived people are hidden by default.
  */
-export const filterStakeholders = (
-  list: Stakeholder[],
-  f: Partial<StakeholderFilters>,
-  ctx: StakeholderFilterContext,
-): Stakeholder[] => {
+export const filterPeople = (
+  list: Person[],
+  f: Partial<PersonFilters>,
+  ctx: PersonFilterContext,
+): Person[] => {
   const scope = f.scope
     ? f.subUnits === false
       ? new Set([f.scope])
@@ -74,8 +74,8 @@ export const filterStakeholders = (
 
   return list.filter((s) => {
     if (s.archived && !f.archived) return false;
-    if (scope && !scope.has(s.clientId)) return false;
-    if (f.relationship && resolveRelationship(s.clientId, ctx.index) !== f.relationship)
+    if (scope && !scope.has(s.organisationId)) return false;
+    if (f.relationship && resolveRelationship(s.organisationId, ctx.index) !== f.relationship)
       return false;
     if (f.mainOnly && !s.isMainContact) return false;
     if (!anyOf(f.ownerIds, s.ownerId)) return false;
@@ -90,7 +90,9 @@ export const filterStakeholders = (
     if (f.inactive && !isInactive(s, ctx.settings, ctx.now)) return false;
     if (q) {
       const haystack = normaliseSearchText(
-        [s.fullName, s.jobTitle, s.email, pathOf(s.clientId, ctx.index)].filter(Boolean).join(' '),
+        [s.fullName, s.jobTitle, s.email, pathOf(s.organisationId, ctx.index)]
+          .filter(Boolean)
+          .join(' '),
       );
       if (!q.split(' ').every((token) => haystack.includes(token))) return false;
     }

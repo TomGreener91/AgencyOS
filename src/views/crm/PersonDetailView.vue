@@ -1,7 +1,7 @@
 <template>
-  <AppLoadingScreen v-if="!stakeholder && !crmStore.isLoaded" message="Loading person..." />
+  <AppLoadingScreen v-if="!person && !crmStore.isLoaded" message="Loading person..." />
 
-  <AppPageLayout v-else-if="!stakeholder">
+  <AppPageLayout v-else-if="!person">
     <div class="card-surface p-8 text-center">
       <p class="mb-4 text-sm font-medium text-slate-600">Person not found.</p>
       <RouterLink :to="{ name: 'crm-people' }" class="btn-secondary inline-flex">
@@ -34,22 +34,22 @@
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <h1 class="min-w-0">{{ stakeholder.fullName }}</h1>
+                <h1 class="min-w-0">{{ person.fullName }}</h1>
                 <button
                   v-if="canEdit"
                   type="button"
                   class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
-                  :aria-pressed="stakeholder.isMainContact"
+                  :aria-pressed="person.isMainContact"
                   :aria-label="
-                    stakeholder.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
+                    person.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
                   "
-                  :title="stakeholder.isMainContact ? 'Main contact' : 'Mark as main contact'"
+                  :title="person.isMainContact ? 'Main contact' : 'Mark as main contact'"
                   @click="toggleMainContact"
                 >
                   <Star
                     class="motion-icon-wiggle h-5 w-5"
                     :class="
-                      stakeholder.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
+                      person.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
                     "
                     aria-hidden="true"
                   />
@@ -63,17 +63,17 @@
               </div>
               <div class="mt-2 flex flex-wrap items-center gap-2.5">
                 <span class="text-sm font-medium text-slate-600">{{
-                  [stakeholder.jobTitle, unitPath].filter(Boolean).join(' • ')
+                  [person.jobTitle, unitPath].filter(Boolean).join(' • ')
                 }}</span>
-                <LevelDots kind="relationship" :value="stakeholder.relationshipLevel" show-name />
-                <LevelDots kind="importance" :value="stakeholder.importanceLevel" show-name />
-                <AppBadge v-if="stakeholder.archived" variant="neutral">Archived</AppBadge>
+                <LevelDots kind="relationship" :value="person.relationshipLevel" show-name />
+                <LevelDots kind="importance" :value="person.importanceLevel" show-name />
+                <AppBadge v-if="person.archived" variant="neutral">Archived</AppBadge>
                 <span
-                  v-if="stakeholder.lastTouchpointAt"
+                  v-if="person.lastTouchpointAt"
                   class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
                 >
                   <Clock class="h-3 w-3" aria-hidden="true" />
-                  <span>Last touched: {{ formatDate(stakeholder.lastTouchpointAt) }}</span>
+                  <span>Last touched: {{ formatDate(person.lastTouchpointAt) }}</span>
                 </span>
               </div>
             </div>
@@ -87,8 +87,8 @@
             <CrmArchiveButton
               v-if="canEdit"
               compact
-              :archived="Boolean(stakeholder.archived)"
-              :name="stakeholder.fullName"
+              :archived="Boolean(person.archived)"
+              :name="person.fullName"
               noun="person"
               archive-note="They are hidden from lists, pickers and reminders; their touchpoints are kept."
               @toggle="toggleArchived"
@@ -99,8 +99,8 @@
               class="btn-primary group"
               @click="
                 touchpointLog.open({
-                  stakeholderIds: [stakeholder.id],
-                  clientId: stakeholder.clientId,
+                  personIds: [person.id],
+                  organisationId: person.organisationId,
                 })
               "
             >
@@ -140,8 +140,8 @@
               class="btn-secondary px-3 py-1.5 text-xs"
               @click="
                 touchpointLog.open({
-                  stakeholderIds: [stakeholder.id],
-                  clientId: stakeholder.clientId,
+                  personIds: [person.id],
+                  organisationId: person.organisationId,
                 })
               "
             >
@@ -150,8 +150,8 @@
             </button>
           </template>
           <TouchpointTimeline
-            :key="stakeholder.id"
-            :subject="{ kind: 'person', id: stakeholder.id }"
+            :key="person.id"
+            :subject="{ kind: 'person', id: person.id }"
             show-unit
             :editable="canLog"
           />
@@ -161,7 +161,7 @@
           description="How to approach this person and what we want from the relationship."
         >
           <PlaybookEditor
-            :model-value="stakeholder.playbook"
+            :model-value="person.playbook"
             :editable="canEdit"
             @update:model-value="savePlaybook"
           />
@@ -169,12 +169,12 @@
       </div>
 
       <div class="space-y-6">
-        <PersonDetailsCard :person="stakeholder" />
+        <PersonDetailsCard :person="person" />
         <LevelsCard
-          subject-type="stakeholder"
-          :subject-id="stakeholder.id"
-          :relationship-level="stakeholder.relationshipLevel"
-          :importance-level="stakeholder.importanceLevel"
+          subject-type="person"
+          :subject-id="person.id"
+          :relationship-level="person.relationshipLevel"
+          :importance-level="person.importanceLevel"
           :editable="canEdit"
           @change="
             (kind, value) =>
@@ -182,11 +182,11 @@
           "
         />
         <AppCard title="Connections">
-          <ConnectionsEditor :stakeholder-id="stakeholder.id" :editable="canEdit" />
+          <ConnectionsEditor :person-id="person.id" :editable="canEdit" />
         </AppCard>
         <AppCard title="Links">
           <ResourceLinksEditor
-            :model-value="stakeholder.links"
+            :model-value="person.links"
             :editable="canEdit"
             @update:model-value="saveLinks"
           />
@@ -194,11 +194,7 @@
       </div>
     </div>
 
-    <StakeholderFormModal
-      :is-open="editOpen"
-      :stakeholder="stakeholder"
-      @close="editOpen = false"
-    />
+    <PersonFormModal :is-open="editOpen" :person="person" @close="editOpen = false" />
   </AppPageLayout>
 </template>
 
@@ -211,7 +207,7 @@
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
   import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
-  import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
+  import PersonFormModal from '@/components/crm/people/PersonFormModal.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
   import LevelDots from '@/components/crm/levels/LevelDots.vue';
@@ -223,18 +219,18 @@
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
-  import { useStakeholderDetail } from '@/composables/useStakeholderDetail';
+  import { usePersonDetail } from '@/composables/usePersonDetail';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { formatDate } from '@/utils/format';
 
-  const props = defineProps<{ stakeholderId: string }>();
+  const props = defineProps<{ personId: string }>();
 
   const crmStore = useCrmStore();
   const editOpen = ref(false);
   const personProjects = computed(() =>
-    crmStore.projects.filter((p) => p.stakeholderIds?.includes(props.stakeholderId)),
+    crmStore.projects.filter((p) => p.personIds?.includes(props.personId)),
   );
   const { page: projectPage, setPage: setProjectPage } = usePagination(personProjects, {
     pageSize: DETAIL_PAGE_SIZE.projects,
@@ -243,7 +239,7 @@
   const authStore = useAuthStore();
 
   const {
-    stakeholder,
+    person,
     unitPath,
     isHeld,
     canEdit,
@@ -254,16 +250,16 @@
     toggleMainContact,
     toggleArchived,
     setLevel,
-  } = useStakeholderDetail(toRef(props, 'stakeholderId'));
+  } = usePersonDetail(toRef(props, 'personId'));
   const canLog = computed(
     () =>
       crmStore.isLoaded &&
       isHeld.value &&
-      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
+      (authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit')),
   );
 
   const initials = computed(() =>
-    (stakeholder.value?.fullName ?? '')
+    (person.value?.fullName ?? '')
       .split(/\s+/)
       .map((part) => part[0] ?? '')
       .join('')

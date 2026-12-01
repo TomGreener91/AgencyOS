@@ -1,13 +1,13 @@
 <template>
   <p
-    v-if="stakeholders.length === 0"
+    v-if="people.length === 0"
     class="muted rounded-xl border border-dashed border-slate-300 p-6 text-center"
   >
     {{ emptyText }}
   </p>
   <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
     <AppCard
-      v-for="person in stakeholders"
+      v-for="person in people"
       :key="person.id"
       interactive
       padding="sm"
@@ -51,7 +51,7 @@
         <LevelDots kind="relationship" :value="person.relationshipLevel" />
         <LevelDots kind="importance" :value="person.importanceLevel" />
       </div>
-      <CustomFieldChips class="mt-2" entity="stakeholder" :values="person.fields" />
+      <CustomFieldChips class="mt-2" entity="person" :values="person.fields" />
 
       <div class="mt-auto pt-3">
         <div
@@ -62,15 +62,13 @@
               <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
               <span class="truncate">{{ staffName(person.ownerId) ?? 'Unassigned' }}</span>
             </span>
-            <RecencyIndicator :stakeholder="person" class="shrink-0" />
+            <RecencyIndicator :person="person" class="shrink-0" />
           </div>
           <span
             v-if="person.nextStepDueAt"
             class="shrink-0"
             :class="
-              isOverdue(person.nextStepDueAt, now)
-                ? 'font-semibold text-red-700'
-                : 'text-slate-500'
+              isOverdue(person.nextStepDueAt, now) ? 'font-semibold text-red-700' : 'text-slate-500'
             "
           >
             Next: {{ formatDate(person.nextStepDueAt, { withYear: false }) }}
@@ -90,18 +88,18 @@
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
-  import type { Stakeholder } from '@/types';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
+  import type { Person } from '@/types';
   import { isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
 
-  withDefaults(defineProps<{ stakeholders: Stakeholder[]; emptyText?: string }>(), {
+  withDefaults(defineProps<{ people: Person[]; emptyText?: string }>(), {
     emptyText: 'No people match these filters.',
   });
 
   const router = useRouter();
   const now = new Date();
-  const { unitPath, staffName } = useStakeholderLabels();
+  const { unitPath, staffName } = usePersonLabels();
 
   const initials = (name: string): string =>
     name
@@ -111,7 +109,7 @@
       .map((part) => part[0]?.toUpperCase() ?? '')
       .join('');
 
-  const open = (person: Stakeholder): void => {
-    void router.push({ name: 'crm-person', params: { stakeholderId: person.id } });
+  const open = (person: Person): void => {
+    void router.push({ name: 'crm-person', params: { personId: person.id } });
   };
 </script>

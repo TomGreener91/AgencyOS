@@ -4,7 +4,7 @@
 import { FieldPath, Filter, type DocumentSnapshot, type Query } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import type { ActionFilters } from '@/utils/actionFilters';
 import { planActionQuery } from '@/utils/actionQuery';
 import type { FieldClause, ListCursor, ListPage, QueryClause, QueryPlan } from '@/utils/queryPlan';
@@ -26,7 +26,7 @@ const BATCH_SIZE = 100;
 const MAX_SEARCH_WORDS = 10;
 const MAX_NAME_MATCHES = 200;
 // The Touchpoints and Actions pages share this permission id (src/router/index.ts).
-const LIST_PAGE_ID = 'engagements';
+const LIST_PAGE_ID = 'touchpoints';
 
 type ListInput<F> = { filters: Partial<F>; pageSize: number; cursor?: ListCursor; today: string };
 
@@ -168,7 +168,7 @@ export async function handleQueryTouchpoints(
   callerEmail: string | undefined,
   data: unknown,
   opts: ListOptions = {},
-): Promise<ListPage<Engagement>> {
+): Promise<ListPage<Touchpoint>> {
   const started = Date.now();
   const usage: Usage = { reads: 0 };
   await requirePageAccess(callerEmail, LIST_PAGE_ID, usage);
@@ -180,7 +180,7 @@ export async function handleQueryTouchpoints(
     await Promise.all(
       plan.candidates.map(async (kind) => {
         counts[kind] = await countWhere(
-          'engagements',
+          'touchpoints',
           planTouchpointQuery(input.filters, kind).where,
           usage,
         );
@@ -189,10 +189,10 @@ export async function handleQueryTouchpoints(
     plan = planTouchpointQuery(input.filters, chooseDriver(counts));
   }
 
-  const page = await scanPage('engagements', plan, input, opts.scanCap ?? LIST_SCAN_CAP, usage);
+  const page = await scanPage('touchpoints', plan, input, opts.scanCap ?? LIST_SCAN_CAP, usage);
   const known = plan.driver ? counts[plan.driver] : undefined;
   const total = plan.exact
-    ? (known ?? (await countWhere('engagements', plan.where, usage)))
+    ? (known ?? (await countWhere('touchpoints', plan.where, usage)))
     : undefined;
 
   logger.info('[crm] queryTouchpoints', {

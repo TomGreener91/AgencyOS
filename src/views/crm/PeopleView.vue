@@ -13,7 +13,7 @@
         </template>
       </AppPageHeader>
       <CrmTabs />
-      <StakeholderFilterBar class="mt-4" :filters="filters" @update="setFilter" />
+      <PersonFilterBar class="mt-4" :filters="filters" @update="setFilter" />
     </template>
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading people..." />
@@ -27,14 +27,14 @@
           <AppSegmented v-model="view" :options="VIEWS" label="Layout" />
         </div>
       </div>
-      <StakeholderCardGrid v-if="view === 'cards'" :stakeholders="page.items" />
+      <PersonCardGrid v-if="view === 'cards'" :people="page.items" />
       <AppCard v-else no-padding class="overflow-hidden">
-        <StakeholderTable :stakeholders="page.items" />
+        <PersonTable :people="page.items" />
       </AppCard>
       <AppPagination :page="page" noun="people" :anchor-id="listId" @change="setPage" />
     </template>
 
-    <StakeholderFormModal :is-open="formOpen" @close="formOpen = false" />
+    <PersonFormModal :is-open="formOpen" @close="formOpen = false" />
   </AppPageLayout>
 </template>
 
@@ -43,10 +43,10 @@
   import { computed, ref, useId } from 'vue';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
-  import StakeholderCardGrid from '@/components/crm/people/StakeholderCardGrid.vue';
-  import StakeholderFilterBar from '@/components/crm/people/StakeholderFilterBar.vue';
-  import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
-  import StakeholderTable from '@/components/crm/people/StakeholderTable.vue';
+  import PersonCardGrid from '@/components/crm/people/PersonCardGrid.vue';
+  import PersonFilterBar from '@/components/crm/people/PersonFilterBar.vue';
+  import PersonFormModal from '@/components/crm/people/PersonFormModal.vue';
+  import PersonTable from '@/components/crm/people/PersonTable.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
@@ -54,7 +54,7 @@
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
-  import { useStakeholderList } from '@/composables/useStakeholderList';
+  import { usePersonList } from '@/composables/usePersonList';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
 
@@ -68,11 +68,12 @@
   const formOpen = ref(false);
   const view = ref<'cards' | 'list'>('cards');
   const { filters, setFilter, clearAll, results, page, setPage, chips, removeChip } =
-    useStakeholderList();
+    usePersonList();
   const listId = `${useId()}-list`;
 
   const canEdit = computed(
     () =>
-      authStore.hasAccess('crm', 'manage_contacts') || authStore.hasAccess('crm', 'edit_client'),
+      authStore.hasAccess('crm', 'manage_contacts') ||
+      authStore.hasAccess('crm', 'edit_organisation'),
   );
 </script>

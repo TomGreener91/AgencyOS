@@ -20,7 +20,7 @@ describe('config list registry', () => {
     const attrs = CONFIG_LISTS.tagGroups.attrs;
     expect(attrs.find((a) => a.key === 'selection')?.default).toBe('multi');
     expect(attrs.find((a) => a.key === 'appliesTo')?.default).toEqual([
-      'stakeholder',
+      'person',
       'organisation',
       'project',
       'touchpoint',
@@ -42,7 +42,7 @@ describe('config list registry', () => {
         id: 'market',
         name: 'Market',
         kind: 'single',
-        appliesTo: ['stakeholder', 'organisation'],
+        appliesTo: ['person', 'organisation'],
         order: 1,
       },
     ]);

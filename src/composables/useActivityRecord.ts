@@ -4,7 +4,7 @@ import { storeToRefs } from 'pinia';
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import { logger } from '@/utils/logger';
 
 const useActivityRecord = <T extends { id: string }>(
@@ -48,7 +48,7 @@ const useActivityRecord = <T extends { id: string }>(
 /** Loads the touchpoint with the given id; `record` is `undefined` while loading or when missing. */
 export const useActivityTouchpoint = (id: Ref<string | null | undefined>) => {
   const activity = useCrmActivityStore();
-  return useActivityRecord<Engagement>(
+  return useActivityRecord<Touchpoint>(
     id,
     (touchpointId) => activity.touchpoint(touchpointId),
     'Unable to load the touchpoint.',

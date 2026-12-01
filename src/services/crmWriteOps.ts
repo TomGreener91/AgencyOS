@@ -1,4 +1,4 @@
-import type { Client, Project, Stakeholder } from '@/types';
+import type { Organisation, Project, Person } from '@/types';
 import { SYNC_FIELD, TRIGGER_OWNED_FIELDS, type CrmCollection } from '@/utils/crmDerived';
 
 /** Marks a field to be removed from the stored document; the data provider maps it to its own delete sentinel. */
@@ -6,7 +6,7 @@ export const DELETE_FIELD: unique symbol = Symbol('deleteField');
 
 export type UpdatePayload<T> = { [K in keyof T]?: T[K] | typeof DELETE_FIELD };
 
-const CLIENT_FIELDS = [
+const ORGANISATION_FIELDS = [
   'name',
   'sectorId',
   'contactEmail',
@@ -25,11 +25,11 @@ const CLIENT_FIELDS = [
   'links',
   'archived',
   'updatedAt',
-] as const satisfies readonly (keyof Client)[];
+] as const satisfies readonly (keyof Organisation)[];
 
-const STAKEHOLDER_PROFILE_FIELDS = [
+const PERSON_PROFILE_FIELDS = [
   'fullName',
-  'clientId',
+  'organisationId',
   'isMainContact',
   'jobTitle',
   'email',
@@ -49,10 +49,10 @@ const STAKEHOLDER_PROFILE_FIELDS = [
   'links',
   'archived',
   'updatedAt',
-] as const satisfies readonly (keyof Stakeholder)[];
+] as const satisfies readonly (keyof Person)[];
 
 const PROJECT_RELATIONSHIP_FIELDS = [
-  'stakeholderIds',
+  'personIds',
   'involvedAt',
   'strategicValue',
   'leadStaffId',
@@ -60,7 +60,7 @@ const PROJECT_RELATIONSHIP_FIELDS = [
   'fields',
 ] as const satisfies readonly (keyof Project)[];
 
-type StakeholderProfileField = (typeof STAKEHOLDER_PROFILE_FIELDS)[number];
+type PersonProfileField = (typeof PERSON_PROFILE_FIELDS)[number];
 
 const pickForUpdate = <T extends object, K extends keyof T>(
   record: T,
@@ -74,8 +74,8 @@ const pickForUpdate = <T extends object, K extends keyof T>(
 /**
  * Builds the editable fields of an organisation unit, clearing emptied ones so moves to the top level persist.
  */
-export const clientUpdate = (client: Client): UpdatePayload<Client> =>
-  pickForUpdate(client, CLIENT_FIELDS);
+export const organisationUpdate = (organisation: Organisation): UpdatePayload<Organisation> =>
+  pickForUpdate(organisation, ORGANISATION_FIELDS);
 
 /**
  * Drops the fields triggers own (and the sync stamp) from a record, so a full-document write never overwrites them.
@@ -88,14 +88,14 @@ export const withoutServerFields = <T extends object>(collection: CrmCollection,
 /**
  * Builds a person's profile fields and levels (optionally only the given ones), leaving touchpoint activity untouched.
  */
-export const stakeholderProfileUpdate = (
-  stakeholder: Stakeholder,
-  fields?: readonly (keyof Stakeholder)[],
-): UpdatePayload<Stakeholder> => {
+export const personProfileUpdate = (
+  person: Person,
+  fields?: readonly (keyof Person)[],
+): UpdatePayload<Person> => {
   const keys = fields
-    ? STAKEHOLDER_PROFILE_FIELDS.filter((key) => fields.includes(key))
-    : STAKEHOLDER_PROFILE_FIELDS;
-  return pickForUpdate<Stakeholder, StakeholderProfileField>(stakeholder, keys);
+    ? PERSON_PROFILE_FIELDS.filter((key) => fields.includes(key))
+    : PERSON_PROFILE_FIELDS;
+  return pickForUpdate<Person, PersonProfileField>(person, keys);
 };
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import {
-  deriveStakeholderActivity,
+  derivePersonDates,
   planActionDelete,
   planActionSave,
   planTouchpointDelete,
@@ -9,15 +9,15 @@ import {
 } from '@/utils/crmWrites';
 
 let seq = 0;
-const t = (date: string, stakeholderIds: string[], id?: string): Engagement => ({
+const t = (date: string, personIds: string[], id?: string): Touchpoint => ({
   id: id ?? `e${(seq += 1)}`,
-  clientId: 'uk',
+  organisationId: 'uk',
   date,
   subject: 'Catch-up',
   notes: 'Notes',
   internalAttendeeIds: [],
   externalAttendeeNames: [],
-  stakeholderIds,
+  personIds,
   projectIds: [],
   links: [],
 });
@@ -27,7 +27,7 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
   text: `Action ${id}`,
   dueDate,
   ownerId: 'st_1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   createdAt: '2026-11-01T09:00:00.000Z',
   createdBy: 'st_1',
   ...extra,
@@ -37,21 +37,21 @@ const now = '2026-11-27T12:00:00.000Z';
 let idSeq = 0;
 const newId = (): string => `id${(idSeq += 1)}`;
 
-describe('deriveStakeholderActivity', () => {
+describe('derivePersonDates', () => {
   it('takes the latest touchpoint and the earliest open action involving the person', () =>
     expect(
-      deriveStakeholderActivity(
+      derivePersonDates(
         'p1',
         [t('2026-11-01', ['p1']), t('2026-11-20', ['p1']), t('2026-11-25', ['p2'])],
         [
           action('a1', '2026-12-10'),
           action('a2', '2026-12-01', { completedAt: '2026-11-21T09:00:00.000Z' }),
-          action('a3', '2026-11-30', { stakeholderIds: ['p2'] }),
+          action('a3', '2026-11-30', { personIds: ['p2'] }),
         ],
       ),
     ).toEqual({ lastTouchpointAt: '2026-11-20', nextStepDueAt: '2026-12-10' }));
   it('returns nothing for people never touched', () =>
-    expect(deriveStakeholderActivity('p9', [t('2026-11-01', ['p1'])], [])).toEqual({}));
+    expect(derivePersonDates('p9', [t('2026-11-01', ['p1'])], [])).toEqual({}));
 });
 
 describe('planTouchpointSave', () => {
@@ -59,13 +59,13 @@ describe('planTouchpointSave', () => {
 
   it('stamps updatedAt on an edit and creation fields on a new touchpoint', () => {
     const prev = t('2026-11-15', ['p1'], 'tp');
-    expect(planTouchpointSave({ ...base, prev, next: prev }).engagements[0].updatedAt).toBe(now);
+    expect(planTouchpointSave({ ...base, prev, next: prev }).touchpoints[0].updatedAt).toBe(now);
     const created = planTouchpointSave({
       ...base,
       changedBy: 'st_2',
       next: t('2026-11-26', ['p1'], 'new'),
     });
-    expect(created.engagements[0]).toMatchObject({ createdAt: now, createdBy: 'st_2' });
+    expect(created.touchpoints[0]).toMatchObject({ createdAt: now, createdBy: 'st_2' });
   });
 
   it('creates several actions linked to the touchpoint, its unit and its people', () => {
@@ -78,10 +78,12 @@ describe('planTouchpointSave', () => {
         { text: '   ', dueDate: '', ownerId: '' },
       ],
     });
-    expect(set.actions.map((a) => [a.text, a.touchpointId, a.clientId, a.stakeholderIds])).toEqual([
-      ['Send deck', 'tp', 'uk', ['p1', 'p2']],
-      ['Book workshop', 'tp', 'uk', ['p1', 'p2']],
-    ]);
+    expect(set.actions.map((a) => [a.text, a.touchpointId, a.organisationId, a.personIds])).toEqual(
+      [
+        ['Send deck', 'tp', 'uk', ['p1', 'p2']],
+        ['Book workshop', 'tp', 'uk', ['p1', 'p2']],
+      ],
+    );
     expect(set.actions[0]).toMatchObject({ createdAt: now, createdBy: 'st_1' });
   });
 
@@ -122,13 +124,13 @@ describe('planTouchpointSave', () => {
 
   it('re-links existing actions when people change', () => {
     const prev = t('2026-11-20', ['p1'], 'tp');
-    const linked = action('a1', '2026-12-01', { touchpointId: 'tp', clientId: 'uk' });
+    const linked = action('a1', '2026-12-01', { touchpointId: 'tp', organisationId: 'uk' });
     const input = { ...base, prev, existingActions: [linked] };
     expect(planTouchpointSave({ ...input, next: prev }).actions).toEqual([]);
-    const set = planTouchpointSave({ ...input, next: { ...prev, stakeholderIds: ['p1', 'p2'] } });
+    const set = planTouchpointSave({ ...input, next: { ...prev, personIds: ['p1', 'p2'] } });
     expect(set.deleteActionIds).toEqual([]);
     expect(set.actions).toEqual([
-      expect.objectContaining({ id: 'a1', stakeholderIds: ['p1', 'p2'], updatedAt: now }),
+      expect.objectContaining({ id: 'a1', personIds: ['p1', 'p2'], updatedAt: now }),
     ]);
   });
 
@@ -137,8 +139,8 @@ describe('planTouchpointSave', () => {
     expect(Object.keys(set).sort()).toEqual([
       'actions',
       'deleteActionIds',
-      'deleteEngagementIds',
-      'engagements',
+      'deleteTouchpointIds',
+      'touchpoints',
     ]);
   });
 });
@@ -153,7 +155,7 @@ describe('planTouchpointDelete', () => {
         action('a2', '2026-12-09'),
       ],
     });
-    expect(set.deleteEngagementIds).toEqual(['latest']);
+    expect(set.deleteTouchpointIds).toEqual(['latest']);
     expect(set.deleteActionIds).toEqual(['a1']);
   });
 });
@@ -174,7 +176,7 @@ describe('planActionSave', () => {
   });
 });
 
-describe('client-written flags', () => {
+describe('organisation-written flags', () => {
   const base = { existingActions: [] as ActionItem[], changedBy: 'st_1', now, newId };
   it('sets open on every action from its completion', () => {
     const set = planTouchpointSave({
@@ -205,7 +207,7 @@ describe('client-written flags', () => {
       ...base,
       next: { ...t('2026-11-26', ['p1'], 'tp'), fields: { f1: ['a', 'b'], f2: [] } },
     });
-    expect(set.engagements[0]).toMatchObject({
+    expect(set.touchpoints[0]).toMatchObject({
       answeredFieldIds: ['f1'],
       multiValuedFieldIds: ['f1'],
     });

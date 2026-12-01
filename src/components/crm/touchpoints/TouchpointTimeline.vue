@@ -38,13 +38,16 @@
               </h3>
               <p class="text-xs font-medium text-slate-600">
                 {{ formatDate(eng.date) }} • {{ typeOf(eng.typeId)?.name ?? 'Touchpoint' }}
-                <template v-if="showUnit && eng.clientId">
+                <template v-if="showUnit && eng.organisationId">
                   •
                   <RouterLink
-                    :to="{ name: 'client-detail', params: { clientId: eng.clientId } }"
+                    :to="{
+                      name: 'organisation-detail',
+                      params: { organisationId: eng.organisationId },
+                    }"
                     class="crumb-link"
                   >
-                    {{ unitName(eng.clientId) }}
+                    {{ unitName(eng.organisationId) }}
                   </RouterLink>
                 </template>
               </p>
@@ -89,7 +92,7 @@
             <template v-for="(person, i) in peopleFor(eng)" :key="person.id">
               <RouterLink
                 v-if="person.id"
-                :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
+                :to="{ name: 'crm-person', params: { personId: person.id } }"
                 class="crumb-link"
                 >{{ person.name }}</RouterLink
               >
@@ -145,7 +148,7 @@
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { DETAIL_PAGE_SIZE } from '@/composables/usePagination';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useTimeline } from '@/composables/useTimeline';
   import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { getIcon } from '@/constants/icons';
@@ -153,7 +156,7 @@
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import type { ConfigItem, Engagement } from '@/types';
+  import type { ConfigItem, Touchpoint } from '@/types';
   import { formatDate } from '@/utils/format';
 
   const props = withDefaults(
@@ -176,9 +179,9 @@
   const crmStore = useCrmStore();
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
-  const { stakeholderLookup, orgIndex } = storeToRefs(crmStore);
-  const { staffName } = useStakeholderLabels();
-  const deleteTarget = ref<Engagement | null>(null);
+  const { personLookup, orgIndex } = storeToRefs(crmStore);
+  const { staffName } = usePersonLabels();
+  const deleteTarget = ref<Touchpoint | null>(null);
   const { page, loading, error, next, prev } = useTimeline(toRef(props, 'subject'), {
     pageSize: props.pageSize,
   });
@@ -191,9 +194,9 @@
     return [styles.bg, styles.text];
   };
   const unitName = (id: string): string => orgIndex.value.byId.get(id)?.name ?? 'Unknown';
-  const personName = (id: string): string => stakeholderLookup.value.get(id)?.fullName ?? 'Someone';
-  const peopleFor = (eng: Engagement): Array<{ id?: string; name: string }> => [
-    ...(eng.stakeholderIds ?? []).map((id) => ({ id, name: personName(id) })),
+  const personName = (id: string): string => personLookup.value.get(id)?.fullName ?? 'Someone';
+  const peopleFor = (eng: Touchpoint): Array<{ id?: string; name: string }> => [
+    ...(eng.personIds ?? []).map((id) => ({ id, name: personName(id) })),
     ...eng.externalAttendeeNames.map((name) => ({ name })),
   ];
 

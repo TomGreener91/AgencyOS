@@ -1,9 +1,9 @@
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import { derivePersonActivity, fieldAnswerIds, isCompletedOnTime } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
-  engagements: Engagement[];
-  deleteEngagementIds: string[];
+  touchpoints: Touchpoint[];
+  deleteTouchpointIds: string[];
   actions: ActionItem[];
   deleteActionIds: string[];
 };
@@ -18,8 +18,8 @@ export type ActionDraft = {
 };
 
 const EMPTY: CrmWriteSet = {
-  engagements: [],
-  deleteEngagementIds: [],
+  touchpoints: [],
+  deleteTouchpointIds: [],
   actions: [],
   deleteActionIds: [],
 };
@@ -27,14 +27,14 @@ const EMPTY: CrmWriteSet = {
 /**
  * Derives a person's last-touched date (from touchpoints) and earliest open action due date (from actions).
  */
-export const deriveStakeholderActivity = (
-  stakeholderId: string,
-  engagements: Engagement[],
+export const derivePersonDates = (
+  personId: string,
+  touchpoints: Touchpoint[],
   actions: ActionItem[],
 ): { lastTouchpointAt?: string; nextStepDueAt?: string } => {
   const { lastTouchpointAt, nextStepDueAt } = derivePersonActivity(
-    stakeholderId,
-    engagements,
+    personId,
+    touchpoints,
     actions,
     () => false,
   );
@@ -58,8 +58,8 @@ const samePeople = (a: readonly string[], b: readonly string[]): boolean =>
  * Plans every write for creating or editing a touchpoint: the touchpoint and its actions.
  */
 export const planTouchpointSave = (input: {
-  prev?: Engagement;
-  next: Engagement;
+  prev?: Touchpoint;
+  next: Touchpoint;
   /** The touchpoint's actions as stored, read by query. */
   existingActions: ActionItem[];
   /** The touchpoint's actions as edited; omit to keep its existing actions as they are. */
@@ -69,15 +69,19 @@ export const planTouchpointSave = (input: {
   newId: () => string;
 }): CrmWriteSet => {
   const { prev, next, changedBy, now, newId } = input;
-  const stamped: Engagement = prev
+  const stamped: Touchpoint = prev
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
-  const saved: Engagement = { ...stamped, ...fieldAnswerIds(stamped.fields) };
+  const saved: Touchpoint = { ...stamped, ...fieldAnswerIds(stamped.fields) };
 
   const existing = input.existingActions.filter((a) => a.touchpointId === next.id);
   const byId = new Map(existing.map((a) => [a.id, a]));
-  const people = next.stakeholderIds ?? [];
-  const link = { touchpointId: next.id, clientId: next.clientId, stakeholderIds: [...people] };
+  const people = next.personIds ?? [];
+  const link = {
+    touchpointId: next.id,
+    organisationId: next.organisationId,
+    personIds: [...people],
+  };
   const rawUpserts = input.actionDrafts
     ? input.actionDrafts
         .filter((d) => d.text.trim())
@@ -96,25 +100,25 @@ export const planTouchpointSave = (input: {
           };
         })
     : existing
-        .filter((a) => a.clientId !== next.clientId || !samePeople(a.stakeholderIds, people))
+        .filter((a) => a.organisationId !== next.organisationId || !samePeople(a.personIds, people))
         .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
   const upserts = rawUpserts.map(withOpenFlag);
   const kept = new Set(upserts.map((a) => a.id));
   const deleteActionIds = input.actionDrafts
     ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
     : [];
-  return { ...EMPTY, engagements: [saved], actions: upserts, deleteActionIds };
+  return { ...EMPTY, touchpoints: [saved], actions: upserts, deleteActionIds };
 };
 
 /**
  * Plans the writes for deleting a touchpoint and its stored actions.
  */
 export const planTouchpointDelete = (input: {
-  prev: Engagement;
+  prev: Touchpoint;
   existingActions: ActionItem[];
 }): CrmWriteSet => ({
   ...EMPTY,
-  deleteEngagementIds: [input.prev.id],
+  deleteTouchpointIds: [input.prev.id],
   deleteActionIds: input.existingActions
     .filter((a) => a.touchpointId === input.prev.id)
     .map((a) => a.id),

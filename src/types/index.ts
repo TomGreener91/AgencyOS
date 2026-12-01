@@ -10,9 +10,9 @@ export type Sector = {
   archived?: boolean;
 };
 
-export type ClientStatus = 'Active' | 'Priority' | 'Prospect';
+export type OrganisationStatus = 'Active' | 'Priority' | 'Prospect';
 
-export type Client = {
+export type Organisation = {
   id: string;
   name: string;
   sectorId: string;
@@ -20,7 +20,7 @@ export type Client = {
   phone?: string;
   website?: string;
   headquarters?: string;
-  status: ClientStatus;
+  status: OrganisationStatus;
   ownerIds: string[]; // List of Staff IDs who manage this account
   parentId?: string;
   relationship?: OrganisationRelationship;
@@ -39,16 +39,16 @@ export type Client = {
   syncAt?: number;
 };
 
-export type Engagement = {
+export type Touchpoint = {
   id: string;
-  clientId: string;
+  organisationId: string;
   date: string; // ISO Date
   subject: string;
   notes: string;
   internalAttendeeIds: string[];
   externalAttendeeNames: string[];
   typeId?: string;
-  stakeholderIds?: string[];
+  personIds?: string[];
   /** Projects talked about in this touchpoint. */
   projectIds?: string[];
   /** Past work or demos we showed, so we can track what gets shown to whom. */
@@ -99,7 +99,7 @@ export type PermissionAction = string;
 export type PermissionId =
   | 'dashboard'
   | 'crm'
-  | 'engagements'
+  | 'touchpoints'
   | 'projects'
   | 'resources'
   | 'hardware'
@@ -193,7 +193,7 @@ export type ProjectClosureType = 'Won' | 'Lost' | 'Cancelled';
 
 export type Project = {
   id: string;
-  clientId: string;
+  organisationId: string;
   name: string;
   description: string;
   status: ProjectStatus;
@@ -210,7 +210,7 @@ export type Project = {
   closureReason?: string;
   createdAt?: string;
   // Relationship fields: who we know on it and how it is being pursued
-  stakeholderIds?: string[];
+  personIds?: string[];
   involvedAt?: string;
   strategicValue?: StrategicValue;
   leadStaffId?: string;

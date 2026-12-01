@@ -110,7 +110,7 @@
             @update:model-value="(v) => insights.setFilter('sectorIds', v)"
           />
           <CustomFieldFilters
-            entity="stakeholder"
+            entity="person"
             :model-value="parseFieldFilters(filters.fields)"
             @update:model-value="(v) => insights.setFilter('fields', serializeFieldFilters(v))"
           />
@@ -167,7 +167,7 @@
   const id = useId();
   const route = useRoute();
   const crmStore = useCrmStore();
-  const options = useCrmFilterOptions('stakeholder');
+  const options = useCrmFilterOptions('person');
   const insights = useCrmInsights();
   const filters = computed(() => insights.filters.value);
   const panelOpen = ref(false);

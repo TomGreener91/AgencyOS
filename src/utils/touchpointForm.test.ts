@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { Client, Engagement, Stakeholder } from '@/types';
+import type { Organisation, Touchpoint, Person } from '@/types';
 import { buildOrgIndex } from '@/utils/orgTree';
 import type { TagAlert } from '@/utils/tags';
 import {
   defaultUnitFor,
-  draftFromEngagement,
-  draftToEngagement,
+  draftFromTouchpoint,
+  draftToTouchpoint,
   emptyDraft,
   validateTouchpointDraft,
   type TouchpointDraft,
 } from '@/utils/touchpointForm';
 
-const unit = (id: string, parentId?: string): Client => ({
+const unit = (id: string, parentId?: string): Organisation => ({
   id,
   name: id,
   parentId,
@@ -31,20 +31,20 @@ const index = buildOrgIndex([
   unit('riv'),
 ]);
 
-const people = new Map<string, Stakeholder>(
+const people = new Map<string, Person>(
   [
-    { id: 'p1', clientId: 'flood', relationshipLevel: 1 },
-    { id: 'p2', clientId: 'fin1' },
-    { id: 'p3', clientId: 'riv' },
-  ].map((p) => [p.id, p as Stakeholder]),
+    { id: 'p1', organisationId: 'flood', relationshipLevel: 1 },
+    { id: 'p2', organisationId: 'fin1' },
+    { id: 'p3', organisationId: 'riv' },
+  ].map((p) => [p.id, p as Person]),
 );
 
 const valid = (overrides: Partial<TouchpointDraft> = {}): TouchpointDraft => ({
   ...emptyDraft({}, '2026-11-27', 'st_1', 'tpt_meeting'),
   subject: 'Catch-up',
   notes: 'Talked about the bid.',
-  stakeholderIds: ['p1'],
-  clientId: 'flood',
+  personIds: ['p1'],
+  organisationId: 'flood',
   ...overrides,
 });
 
@@ -67,12 +67,12 @@ describe('defaultUnitFor', () => {
 
 describe('emptyDraft', () => {
   it('prefills people, unit and our attendee', () => {
-    const d = emptyDraft({ stakeholderIds: ['p1'], clientId: 'flood' }, '2026-11-27', 'st_1');
+    const d = emptyDraft({ personIds: ['p1'], organisationId: 'flood' }, '2026-11-27', 'st_1');
     expect(d).toMatchObject({
       date: '2026-11-27',
-      stakeholderIds: ['p1'],
-      clientId: 'flood',
-      clientIdTouched: true,
+      personIds: ['p1'],
+      organisationId: 'flood',
+      organisationIdTouched: true,
       internalAttendeeIds: ['st_1'],
       actions: [],
     });
@@ -93,10 +93,7 @@ describe('validateTouchpointDraft', () => {
     expect(validateTouchpointDraft(valid({ date: '' }), [])).toContain('Date is required.'));
   it('accepts named attendees instead of records', () =>
     expect(
-      validateTouchpointDraft(
-        valid({ stakeholderIds: [], externalAttendeeNames: ['A. Guest'] }),
-        [],
-      ),
+      validateTouchpointDraft(valid({ personIds: [], externalAttendeeNames: ['A. Guest'] }), []),
     ).toEqual([]));
   it('requires a due date and an owner for every action', () =>
     expect(
@@ -122,17 +119,17 @@ describe('validateTouchpointDraft', () => {
   });
 });
 
-describe('draftFromEngagement', () => {
+describe('draftFromTouchpoint', () => {
   it('loads the touchpoint’s own actions, soonest first', () =>
     expect(
-      draftFromEngagement(
+      draftFromTouchpoint(
         {
           ...valid(),
           id: 'tp',
           date: '2026-11-20',
           externalAttendeeNames: [],
           internalAttendeeIds: [],
-          clientId: 'flood',
+          organisationId: 'flood',
         },
         [
           {
@@ -141,7 +138,7 @@ describe('draftFromEngagement', () => {
             dueDate: '2026-12-09',
             ownerId: 'st_1',
             touchpointId: 'tp',
-            stakeholderIds: [],
+            personIds: [],
             createdAt: '',
             createdBy: '',
           },
@@ -151,7 +148,7 @@ describe('draftFromEngagement', () => {
             dueDate: '2026-12-01',
             ownerId: 'st_2',
             touchpointId: 'tp',
-            stakeholderIds: [],
+            personIds: [],
             createdAt: '',
             createdBy: '',
             completedAt: 'x',
@@ -162,7 +159,7 @@ describe('draftFromEngagement', () => {
             dueDate: '2026-11-01',
             ownerId: 'st_1',
             touchpointId: 'other',
-            stakeholderIds: [],
+            personIds: [],
             createdAt: '',
             createdBy: '',
           },
@@ -174,24 +171,24 @@ describe('draftFromEngagement', () => {
     ]));
 });
 
-describe('draftToEngagement', () => {
+describe('draftToTouchpoint', () => {
   it('stamps creation fields on a new touchpoint', () =>
-    expect(draftToEngagement(valid(), meta)).toMatchObject({
+    expect(draftToTouchpoint(valid(), meta)).toMatchObject({
       id: 'eng_new',
       createdAt: meta.now,
       createdBy: 'st_1',
     }));
-  it('round-trips an existing engagement', () => {
-    const existing: Engagement = {
+  it('round-trips an existing touchpoint', () => {
+    const existing: Touchpoint = {
       id: 'eng_1',
-      clientId: 'flood',
+      organisationId: 'flood',
       date: '2026-11-20',
       typeId: 'tpt_meeting',
       subject: 'Workshop',
       notes: 'Notes',
       internalAttendeeIds: ['st_1'],
       externalAttendeeNames: ['A. Guest'],
-      stakeholderIds: ['p1'],
+      personIds: ['p1'],
       projectIds: ['o1'],
       shownProjectIds: ['o9'],
       links: [{ id: 'l1', label: 'Deck', url: 'https://example.org/deck' }],
@@ -200,7 +197,7 @@ describe('draftToEngagement', () => {
       createdAt: '2026-11-20T10:00:00.000Z',
       createdBy: 'st_2',
     };
-    expect(draftToEngagement(draftFromEngagement(existing), { ...meta, prev: existing })).toEqual({
+    expect(draftToTouchpoint(draftFromTouchpoint(existing), { ...meta, prev: existing })).toEqual({
       ...existing,
       updatedAt: meta.now,
     });

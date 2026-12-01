@@ -10,7 +10,7 @@ import { resolveInherited } from '@/utils/orgTree';
 /**
  * Resolves the display labels for an organisation header: inherited context and owners.
  */
-export const useOrganisationHeader = (clientId: Ref<string>) => {
+export const useOrganisationHeader = (organisationId: Ref<string>) => {
   const configStore = useConfigStore();
   const staffStore = useStaffStore();
   const { orgIndex } = storeToRefs(useCrmStore());
@@ -23,16 +23,16 @@ export const useOrganisationHeader = (clientId: Ref<string>) => {
     void staffStore.loadStaffDirectory(false);
   });
 
-  const unit = computed(() => orgIndex.value.byId.get(clientId.value));
+  const unit = computed(() => orgIndex.value.byId.get(organisationId.value));
 
   const contextParts = computed(() => {
     const describe = (field: 'sectorId' | 'regionId', name?: string): string | null => {
       if (!name) return null;
-      const { inheritedFromId } = resolveInherited(clientId.value, field, orgIndex.value);
+      const { inheritedFromId } = resolveInherited(organisationId.value, field, orgIndex.value);
       return inheritedFromId ? `${name} (inherited)` : name;
     };
     const value = (field: 'sectorId' | 'regionId') =>
-      resolveInherited(clientId.value, field, orgIndex.value).value;
+      resolveInherited(organisationId.value, field, orgIndex.value).value;
     return [
       describe('sectorId', sectors.value.find((s) => s.id === value('sectorId'))?.name),
       describe('regionId', regions.value.find((r) => r.id === value('regionId'))?.name),

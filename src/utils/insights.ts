@@ -7,7 +7,7 @@ import type {
   CustomFieldDefinition,
   CustomFieldValues,
   OrganisationRelationship,
-  Stakeholder,
+  Person,
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
@@ -22,7 +22,7 @@ import type { InsightsActivity, InsightsActivityInput } from '@/utils/insightsAc
 import { computeOrgRollup, type RollupData } from '@/utils/orgRollups';
 import { ancestorsOf, descendantIdsOf } from '@/utils/orgTree';
 import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
-import { filterStakeholders } from '@/utils/stakeholderFilters';
+import { filterPeople } from '@/utils/personFilters';
 
 export type InsightsData = RollupData & {
   touchpointTypes: Map<string, ConfigItem>;
@@ -53,11 +53,11 @@ const typeFlag = (data: InsightsData, typeId: string | undefined, key: string): 
 
 /** What an Insights scope keeps: the matching people and, when a unit is chosen, its units. */
 export type InsightsScopeMatch = {
-  people: Stakeholder[];
+  people: Person[];
   personIds: Set<string>;
   units: Set<string> | null;
   /** Whether a record sits in the scoped units or involves a kept person. */
-  involves: (clientId: string | undefined, stakeholderIds: string[] | undefined) => boolean;
+  involves: (organisationId: string | undefined, personIds: string[] | undefined) => boolean;
 };
 
 /**
@@ -75,8 +75,8 @@ export const insightsScopeMatch = (
     Object.values(s.fields ?? {}).some((v) => v.length),
   );
   if (!peopleFiltered) return null;
-  const people = filterStakeholders(
-    data.stakeholders,
+  const people = filterPeople(
+    data.people,
     {
       scope: s.scope,
       subUnits: s.subUnits,
@@ -98,9 +98,9 @@ export const insightsScopeMatch = (
     people,
     personIds,
     units,
-    involves: (clientId, stakeholderIds) =>
-      (units && clientId ? units.has(clientId) : false) ||
-      (stakeholderIds ?? []).some((id) => personIds.has(id)),
+    involves: (organisationId, ids) =>
+      (units && organisationId ? units.has(organisationId) : false) ||
+      (ids ?? []).some((id) => personIds.has(id)),
   };
 };
 
@@ -113,8 +113,8 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
   if (!match) return data;
   return {
     ...data,
-    stakeholders: match.people,
-    projects: data.projects.filter((p) => match.involves(p.clientId, p.stakeholderIds)),
+    people: match.people,
+    projects: data.projects.filter((p) => match.involves(p.organisationId, p.personIds)),
   };
 };
 
@@ -127,18 +127,18 @@ export const scopeActions = (
   actions: ActionItem[],
 ): ActionItem[] => {
   const match = insightsScopeMatch(data, s);
-  return match ? actions.filter((a) => match.involves(a.clientId, a.stakeholderIds)) : actions;
+  return match ? actions.filter((a) => match.involves(a.organisationId, a.personIds)) : actions;
 };
 
 /**
  * Headline relationship KPIs for a period from the reference data; activity figures come from crmInsights.
  */
 export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
-  const people = data.stakeholders.filter((s) => !s.archived);
+  const people = data.people.filter((s) => !s.archived);
   const projects = data.projects;
   const influenced = projects.filter((p) => inRange(p.involvedAt, range) && p.influenced);
   return {
-    activeStakeholders: people.length,
+    activePeople: people.length,
     activeRelationships: people.filter((s) => !isInactive(s, data.settings, now)).length,
     projectsIdentified: projects.filter((p) => inRange(p.createdAt ?? p.startDate, range)).length,
     projectsInfluenced: influenced.length,
@@ -152,7 +152,7 @@ export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
 export const relationshipSpread = (data: InsightsData): { levels: number[]; unset: number } => {
   const levels = LEVEL_VALUES.map(() => 0);
   let unset = 0;
-  for (const person of data.stakeholders) {
+  for (const person of data.people) {
     if (person.archived) continue;
     const level = person.relationshipLevel;
     if (level === undefined || levels[level] === undefined) unset += 1;
@@ -166,7 +166,7 @@ export const relationshipSpread = (data: InsightsData): { levels: number[]; unse
  */
 export const medianDaysToFirstMeeting = (data: InsightsData): number | null => {
   const days: number[] = [];
-  for (const person of data.stakeholders) {
+  for (const person of data.people) {
     if (!person.firstTouchpointAt || !person.firstMeetingAt) continue;
     days.push(
       diffCalendarDays(
@@ -198,10 +198,10 @@ const valuesFor = (
  */
 export const peopleByField = (data: InsightsData, field: CustomFieldDefinition) =>
   breakdownByField(
-    data.stakeholders
+    data.people
       .filter((s) => !s.archived)
       .map((s) => ({
-        values: valuesFor(s.fields?.[field.id], s.clientId, field, data),
+        values: valuesFor(s.fields?.[field.id], s.organisationId, field, data),
         weight: 1,
       })),
   );
@@ -214,7 +214,7 @@ export const pipelineByField = (data: InsightsData, field: CustomFieldDefinition
     data.projects
       .filter((p) => projectOutcome(p) === 'open')
       .map((p) => ({
-        values: valuesFor(p.fields?.[field.id], p.clientId, field, data),
+        values: valuesFor(p.fields?.[field.id], p.organisationId, field, data),
         weight: p.estimatedBudgetValue ?? 0,
       })),
   );
@@ -224,7 +224,7 @@ export const pipelineByField = (data: InsightsData, field: CustomFieldDefinition
  */
 export const pipelineSummary = (data: InsightsData) => {
   const open = data.projects.filter((p) => projectOutcome(p) === 'open');
-  const people = new Map(data.stakeholders.map((s) => [s.id, s]));
+  const people = new Map(data.people.map((s) => [s.id, s]));
   return {
     openCount: open.length,
     openValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
@@ -249,7 +249,7 @@ export const topOrganisations = (
   );
   return units
     .map((u) => {
-      if (opts.metric === 'importance') return { clientId: u.id, value: u.importanceLevel };
+      if (opts.metric === 'importance') return { organisationId: u.id, value: u.importanceLevel };
       const rollup = computeOrgRollup(u.id, data, { includeDescendants: true });
       const value =
         opts.metric === 'revenue'
@@ -257,13 +257,13 @@ export const topOrganisations = (
           : opts.metric === 'pipeline'
             ? rollup.pipelineValue
             : rollup.peopleCount;
-      return { clientId: u.id, value };
+      return { organisationId: u.id, value };
     })
     .filter(
-      (entry): entry is { clientId: string; value: number } =>
+      (entry): entry is { organisationId: string; value: number } =>
         typeof entry.value === 'number' && entry.value > 0,
     )
-    .sort((a, b) => b.value - a.value || a.clientId.localeCompare(b.clientId))
+    .sort((a, b) => b.value - a.value || a.organisationId.localeCompare(b.organisationId))
     .slice(0, opts.limit);
 };
 
@@ -287,7 +287,7 @@ export const insightsActivityInput = (
 ): InsightsActivityInput => {
   const personIds = hasPeopleFilter(s)
     ? scopeInsightsData(data, s)
-        .stakeholders.map((p) => p.id)
+        .people.map((p) => p.id)
         .sort()
     : undefined;
   const types = [...data.touchpointTypes.values()];
@@ -333,13 +333,13 @@ export const stepCompletionFrom = (activity: InsightsActivity): number | null =>
  * Plots rated people with importance across and relationship up (0–1 axes); dot opacity follows contact recency.
  */
 export const mapPoints = (data: InsightsData, now: Date) =>
-  data.stakeholders
+  data.people
     .filter((s) => !s.archived)
     .flatMap((s) => {
       if (s.importanceLevel === undefined || s.relationshipLevel === undefined) return [];
       return [
         {
-          stakeholderId: s.id,
+          personId: s.id,
           x: s.importanceLevel / 5,
           y: s.relationshipLevel / 5,
           opacity: Math.max(0.15, recencyRatio(s, data.settings, now)),

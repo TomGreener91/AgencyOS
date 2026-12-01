@@ -7,7 +7,7 @@ import {
   type DocumentSnapshot,
 } from 'firebase-functions/v2/firestore';
 import { onCall } from 'firebase-functions/v2/https';
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import type { CrmJob } from '@/utils/crmJobs';
 import { DATABASE_ID, REGION } from './config';
@@ -16,7 +16,7 @@ import {
   handleCustomFieldWritten,
   handleProjectWritten,
   handleQuoteVersionWritten,
-  handleStakeholderWritten,
+  handlePersonWritten,
   handleTouchpointTypeWritten,
   handleTouchpointWritten,
   handleUnitWritten,
@@ -39,8 +39,8 @@ const states = <T>(change?: Change<DocumentSnapshot>): [T | undefined, T | undef
 ];
 
 /** Recomputes what a touchpoint write affects: its derived fields, people, units, projects, actions. */
-export const onTouchpointWritten = onDocumentWritten(triggerOn('engagements/{id}'), (event) =>
-  handleTouchpointWritten(event.params.id, ...states<Engagement>(event.data)),
+export const onTouchpointWritten = onDocumentWritten(triggerOn('touchpoints/{id}'), (event) =>
+  handleTouchpointWritten(event.params.id, ...states<Touchpoint>(event.data)),
 );
 
 /** Recomputes what an action write affects: its fields, people and touchpoints. */
@@ -49,13 +49,13 @@ export const onActionWritten = onDocumentWritten(triggerOn('actions/{id}'), (eve
 );
 
 /** Stamps a missed syncAt on a person and queues a restamp when they change unit or answers. */
-export const onStakeholderWritten = onDocumentWritten(triggerOn('stakeholders/{id}'), (event) =>
-  handleStakeholderWritten(event.params.id, ...states<Stakeholder>(event.data), event.id),
+export const onPersonWritten = onDocumentWritten(triggerOn('people/{id}'), (event) =>
+  handlePersonWritten(event.params.id, ...states<Person>(event.data), event.id),
 );
 
 /** Stamps a missed syncAt on a unit and queues a restamp when it is re-parented or its answers change. */
-export const onUnitWritten = onDocumentWritten(triggerOn('clients/{id}'), (event) =>
-  handleUnitWritten(event.params.id, ...states<Client>(event.data), event.id),
+export const onUnitWritten = onDocumentWritten(triggerOn('organisations/{id}'), (event) =>
+  handleUnitWritten(event.params.id, ...states<Organisation>(event.data), event.id),
 );
 
 /** Stamps a missed syncAt on a project and recomputes influenced when its inputs change. */

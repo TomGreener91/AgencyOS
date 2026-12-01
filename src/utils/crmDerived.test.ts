@@ -29,7 +29,7 @@ import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import { NO_VALUE } from '@/utils/customFields';
 import { activityByField, type InsightsRecords } from '@/test/insightsReference';
 import { buildOrgIndex } from '@/utils/orgTree';
-import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 
 describe('sameValue', () => {
   it('compares arrays and objects deeply, ignoring key order', () => {
@@ -68,28 +68,26 @@ describe('isDerivedOnlyChange', () => {
   it('applies ownership per collection', () => {
     const before = { id: 'x' };
     const after = { id: 'x', lastTouchpointAt: '2026-11-01' };
-    expect(isDerivedOnlyChange('clients', before, after)).toBe(true);
-    expect(isDerivedOnlyChange('engagements', before, after)).toBe(false);
+    expect(isDerivedOnlyChange('organisations', before, after)).toBe(true);
+    expect(isDerivedOnlyChange('touchpoints', before, after)).toBe(false);
   });
-  const person = { id: 'p1', fullName: 'Ann', clientId: 'uk' };
+  const person = { id: 'p1', fullName: 'Ann', organisationId: 'uk' };
   it('is true when only trigger-owned or stamp fields changed', () =>
     expect(
-      isDerivedOnlyChange('stakeholders', person, {
+      isDerivedOnlyChange('people', person, {
         ...person,
         lastTouchpointAt: '2026-11-01',
         syncAt: 5,
       }),
     ).toBe(true));
   it('is false when a user field changed', () =>
-    expect(isDerivedOnlyChange('stakeholders', person, { ...person, fullName: 'Bea' })).toBe(
-      false,
-    ));
+    expect(isDerivedOnlyChange('people', person, { ...person, fullName: 'Bea' })).toBe(false));
   it('is false for creates and deletes', () => {
-    expect(isDerivedOnlyChange('stakeholders', undefined, person)).toBe(false);
-    expect(isDerivedOnlyChange('stakeholders', person, undefined)).toBe(false);
+    expect(isDerivedOnlyChange('people', undefined, person)).toBe(false);
+    expect(isDerivedOnlyChange('people', person, undefined)).toBe(false);
   });
   it('is true for a write that changed nothing', () =>
-    expect(isDerivedOnlyChange('engagements', person, { ...person })).toBe(true));
+    expect(isDerivedOnlyChange('touchpoints', person, { ...person })).toBe(true));
 });
 
 describe('changedFields', () => {
@@ -115,32 +113,32 @@ describe('scope fields', () => {
     ['water', 'uk'],
     ['rail', 'uk'],
   ]);
-  const people = new Map([['p1', { clientId: 'rail' }]]);
+  const people = new Map([['p1', { organisationId: 'rail' }]]);
   const ctx: ScopeContext = {
-    personUnit: (id) => people.get(id)?.clientId,
+    personUnit: (id) => people.get(id)?.organisationId,
     ancestorIds: (id) => ancestorIdsFrom(parents, id),
   };
 
   it('combines the record unit and person units with all their ancestors', () => {
-    expect(scopeFieldsFor({ clientId: 'water', stakeholderIds: ['p1'] }, ctx)).toEqual({
+    expect(scopeFieldsFor({ organisationId: 'water', personIds: ['p1'] }, ctx)).toEqual({
       unitIds: ['rail', 'water'],
       scopeIds: ['group', 'rail', 'uk', 'water'],
     });
   });
   it('ignores a person whose unit is unknown', () => {
-    expect(scopeFieldsFor({ clientId: 'water', stakeholderIds: ['ghost'] }, ctx)).toEqual({
+    expect(scopeFieldsFor({ organisationId: 'water', personIds: ['ghost'] }, ctx)).toEqual({
       unitIds: ['water'],
       scopeIds: ['group', 'uk', 'water'],
     });
   });
-  it('keeps a clientId missing from the tree', () => {
-    expect(scopeFieldsFor({ clientId: 'deleted' }, ctx)).toEqual({
+  it('keeps a organisationId missing from the tree', () => {
+    expect(scopeFieldsFor({ organisationId: 'deleted' }, ctx)).toEqual({
       unitIds: ['deleted'],
       scopeIds: ['deleted'],
     });
   });
   it('returns empty arrays for a record with no links', () => {
-    expect(scopeFieldsFor({ stakeholderIds: [] }, ctx)).toEqual({ unitIds: [], scopeIds: [] });
+    expect(scopeFieldsFor({ personIds: [] }, ctx)).toEqual({ unitIds: [], scopeIds: [] });
   });
   it('stops ancestor walks on a cycle', () => {
     expect(
@@ -154,7 +152,7 @@ describe('scope fields', () => {
     ).toEqual(['b']);
   });
   it('builds the same context from an org index', () => {
-    const unit = (id: string, parentId?: string) => ({ id, name: id, parentId }) as Client;
+    const unit = (id: string, parentId?: string) => ({ id, name: id, parentId }) as Organisation;
     const index = buildOrgIndex([
       unit('group'),
       unit('uk', 'group'),
@@ -162,15 +160,17 @@ describe('scope fields', () => {
       unit('rail', 'uk'),
     ]);
     const fromIndex = scopeContextFromIndex(index, people);
-    const record = { clientId: 'water', stakeholderIds: ['p1'] };
+    const record = { organisationId: 'water', personIds: ['p1'] };
     expect(scopeFieldsFor(record, fromIndex)).toEqual(scopeFieldsFor(record, ctx));
   });
   it('stops at a parent that is not in the tree, like the index does', () => {
     expect(ancestorIdsFrom(new Map([['a', 'gone']]), 'a')).toEqual([]);
-    const unit = (id: string, parentId?: string) => ({ id, name: id, parentId }) as Client;
+    const unit = (id: string, parentId?: string) => ({ id, name: id, parentId }) as Organisation;
     const index = buildOrgIndex([unit('uk'), unit('orphan', 'gone'), unit('rail', 'uk')]);
     const parentMap = new Map(
-      [...index.byId.values()].map((client) => [client.id, client.parentId] as const),
+      [...index.byId.values()].map(
+        (organisation) => [organisation.id, organisation.parentId] as const,
+      ),
     );
     const fromIndex = scopeContextFromIndex(index, new Map());
     for (const id of ['uk', 'orphan', 'rail']) {
@@ -181,13 +181,13 @@ describe('scope fields', () => {
 
 describe('derivePersonActivity', () => {
   const touchpoints = [
-    { date: '2026-03-01', typeId: 'call', stakeholderIds: ['p1'] },
-    { date: '2026-01-05', typeId: 'call', stakeholderIds: ['p1'] },
-    { date: '2026-02-10', typeId: 'meeting', stakeholderIds: ['p1'] },
+    { date: '2026-03-01', typeId: 'call', personIds: ['p1'] },
+    { date: '2026-01-05', typeId: 'call', personIds: ['p1'] },
+    { date: '2026-02-10', typeId: 'meeting', personIds: ['p1'] },
   ];
   const actions = [
-    { dueDate: '2026-04-01', stakeholderIds: ['p1'] },
-    { dueDate: '2026-03-15', completedAt: '2026-03-10', stakeholderIds: ['p1'] },
+    { dueDate: '2026-04-01', personIds: ['p1'] },
+    { dueDate: '2026-03-15', completedAt: '2026-03-10', personIds: ['p1'] },
   ];
   const isMeeting = (t?: string) => t === 'meeting';
 
@@ -230,9 +230,9 @@ describe('meetingTypeIds', () => {
   });
 });
 
-const touchpoint = (over: Partial<Engagement> = {}): Engagement => ({
+const touchpoint = (over: Partial<Touchpoint> = {}): Touchpoint => ({
   id: 't1',
-  clientId: 'water',
+  organisationId: 'water',
   date: '2026-11-01',
   subject: 'Intro',
   notes: 'private notes',
@@ -246,7 +246,7 @@ const action = (over: Partial<ActionItem> = {}): ActionItem => ({
   text: 'Call back',
   dueDate: '2026-11-05T09:00:00Z',
   ownerId: 'u1',
-  stakeholderIds: ['p1'],
+  personIds: ['p1'],
   createdAt: '2026-11-01',
   createdBy: 'u1',
   ...over,
@@ -254,22 +254,22 @@ const action = (over: Partial<ActionItem> = {}): ActionItem => ({
 
 describe('touchpointEffects', () => {
   it('unions people and units across before and after, sorted and de-duplicated', () => {
-    const before = touchpoint({ stakeholderIds: ['p2', 'p1'], unitIds: ['water'] });
-    const after = touchpoint({ stakeholderIds: ['p1', 'p3'], date: '2026-11-03' });
+    const before = touchpoint({ personIds: ['p2', 'p1'], unitIds: ['water'] });
+    const after = touchpoint({ personIds: ['p1', 'p3'], date: '2026-11-03' });
     expect(touchpointEffects(before, after, ['rail', 'water'])).toEqual({
       personIds: ['p1', 'p2', 'p3'],
       unitIds: ['rail', 'water'],
       subjectChanged: false,
     });
   });
-  it('falls back to the clientId for an unstamped before and treats missing afterUnitIds as empty', () => {
+  it('falls back to the organisationId for an unstamped before and treats missing afterUnitIds as empty', () => {
     expect(touchpointEffects(touchpoint(), touchpoint()).unitIds).toEqual(['water']);
     expect(touchpointEffects(undefined, touchpoint()).unitIds).toEqual([]);
   });
   it('drops empty ids', () => {
-    expect(touchpointEffects(touchpoint({ clientId: '' }), undefined, ['', 'a']).unitIds).toEqual([
-      'a',
-    ]);
+    expect(
+      touchpointEffects(touchpoint({ organisationId: '' }), undefined, ['', 'a']).unitIds,
+    ).toEqual(['a']);
   });
   it('flags a subject change only when both sides exist', () => {
     expect(touchpointEffects(touchpoint(), touchpoint({ subject: 'New' })).subjectChanged).toBe(
@@ -282,8 +282,8 @@ describe('touchpointEffects', () => {
 
 describe('actionEffects', () => {
   it('unions people and touchpoints', () => {
-    const before = action({ stakeholderIds: ['p2'], touchpointId: 't1' });
-    const after = action({ stakeholderIds: ['p1'], touchpointId: 't2', dueDate: '2026-11-09' });
+    const before = action({ personIds: ['p2'], touchpointId: 't1' });
+    const after = action({ personIds: ['p1'], touchpointId: 't2', dueDate: '2026-11-09' });
     expect(actionEffects(before, after)).toEqual({
       personIds: ['p1', 'p2'],
       touchpointIds: ['t1', 't2'],
@@ -310,20 +310,20 @@ describe('fieldValueKeysFor', () => {
   ): CustomFieldDefinition => ({
     name: over.id,
     kind: 'multi',
-    appliesTo: ['stakeholder', 'organisation'],
+    appliesTo: ['person', 'organisation'],
     order: 0,
     ...over,
   });
   const market = def({ id: 'market', inheritInTree: true });
-  const skills = def({ id: 'skills', appliesTo: ['stakeholder'] });
+  const skills = def({ id: 'skills', appliesTo: ['person'] });
   const budget = def({ id: 'budget', appliesTo: ['project'] });
   const units = [
     { id: 'group', name: 'Group', fields: { market: ['uk'] } },
     { id: 'water', name: 'Water', parentId: 'group' },
     { id: 'rail', name: 'Rail', parentId: 'group', fields: { market: ['ie'] } },
-  ] as unknown as Client[];
+  ] as unknown as Organisation[];
   const index = buildOrgIndex(units);
-  const people = new Map<string, Pick<Stakeholder, 'fields'>>([
+  const people = new Map<string, Pick<Person, 'fields'>>([
     ['p1', { fields: { market: ['fr'], skills: ['a'] } }],
     ['p2', { fields: { market: ['de', 'fr'], skills: [] } }],
     ['p3', { fields: {} }],
@@ -331,44 +331,44 @@ describe('fieldValueKeysFor', () => {
   const ctx = fieldValueKeysFromIndex(index, people, [market, skills, budget]);
 
   it("uses the people's answers first, unioned across people", () => {
-    expect(fieldValueKeysFor({ clientId: 'rail', stakeholderIds: ['p1', 'p2'] }, ctx)).toEqual([
+    expect(fieldValueKeysFor({ organisationId: 'rail', personIds: ['p1', 'p2'] }, ctx)).toEqual([
       'market:de',
       'market:fr',
       'skills:a',
     ]);
   });
   it("falls back to the unit's answer, inherited down the tree", () => {
-    expect(fieldValueKeysFor({ clientId: 'water', stakeholderIds: ['p3'] }, ctx)).toEqual([
+    expect(fieldValueKeysFor({ organisationId: 'water', personIds: ['p3'] }, ctx)).toEqual([
       'market:uk',
       'skills:',
     ]);
-    expect(fieldValueKeysFor({ clientId: 'rail' }, ctx)).toEqual(['market:ie', 'skills:']);
+    expect(fieldValueKeysFor({ organisationId: 'rail' }, ctx)).toEqual(['market:ie', 'skills:']);
   });
   it('adds the none token for an unanswered field and skips project-only fields', () => {
     const bare = fieldValueKeysFromIndex(buildOrgIndex([]), new Map(), [market, budget]);
-    expect(fieldValueKeysFor({ clientId: 'gone' }, bare)).toEqual(['market:']);
+    expect(fieldValueKeysFor({ organisationId: 'gone' }, bare)).toEqual(['market:']);
   });
   it('gives the server the same unit fallback from a parent chain', () => {
     const chain = new Map(units.map((u) => [u.id, { parentId: u.parentId, fields: u.fields }]));
     const server = { people, unitValues: unitValuesFromChain(chain), fields: [market, skills] };
     for (const e of [
-      { clientId: 'water', stakeholderIds: ['p3'] },
-      { clientId: 'rail', stakeholderIds: ['p1'] },
-      { clientId: 'group' },
+      { organisationId: 'water', personIds: ['p3'] },
+      { organisationId: 'rail', personIds: ['p1'] },
+      { organisationId: 'group' },
     ]) {
       expect(fieldValueKeysFor(e, server)).toEqual(fieldValueKeysFor(e, ctx));
     }
   });
   it("counting tokens per value equals activityByField's breakdown", () => {
-    const stakeholders = [...people].map(([id, p]) => ({ id, ...p }) as unknown as Stakeholder);
+    const records = [...people].map(([id, p]) => ({ id, ...p }) as unknown as Person);
     const touchpoints = [
-      { id: 'e1', clientId: 'rail', date: '2026-11-02', stakeholderIds: ['p1', 'p2'] },
-      { id: 'e2', clientId: 'water', date: '2026-11-03', stakeholderIds: ['p3'] },
-      { id: 'e3', clientId: 'rail', date: '2026-11-04' },
-      { id: 'e4', clientId: 'gone', date: '2026-11-05' },
-    ] as unknown as Engagement[];
+      { id: 'e1', organisationId: 'rail', date: '2026-11-02', personIds: ['p1', 'p2'] },
+      { id: 'e2', organisationId: 'water', date: '2026-11-03', personIds: ['p3'] },
+      { id: 'e3', organisationId: 'rail', date: '2026-11-04' },
+      { id: 'e4', organisationId: 'gone', date: '2026-11-05' },
+    ] as unknown as Touchpoint[];
     const range = { start: new Date(2026, 10, 1), end: new Date(2026, 10, 30, 23, 59) };
-    const data = { index, stakeholders, engagements: touchpoints } as unknown as InsightsRecords;
+    const data = { index, people: records, touchpoints } as unknown as InsightsRecords;
     for (const field of [market, skills]) {
       const counts = new Map<string, number>();
       for (const e of touchpoints) {
@@ -424,20 +424,20 @@ describe('fieldAnswerIds', () => {
 });
 
 describe('change detectors', () => {
-  it('movedUnit is true only for an update that changes clientId', () => {
-    expect(movedUnit({ clientId: 'a' }, { clientId: 'b' })).toBe(true);
-    expect(movedUnit({ clientId: 'a' }, { clientId: 'a' })).toBe(false);
-    expect(movedUnit(undefined, { clientId: 'a' })).toBe(false);
-    expect(movedUnit({ clientId: 'a' }, undefined)).toBe(false);
+  it('movedUnit is true only for an update that changes organisationId', () => {
+    expect(movedUnit({ organisationId: 'a' }, { organisationId: 'b' })).toBe(true);
+    expect(movedUnit({ organisationId: 'a' }, { organisationId: 'a' })).toBe(false);
+    expect(movedUnit(undefined, { organisationId: 'a' })).toBe(false);
+    expect(movedUnit({ organisationId: 'a' }, undefined)).toBe(false);
   });
   it('movedParent treats a missing parent and undefined as equal', () => {
-    const unit = (parentId?: string) => ({ id: 'u', name: 'u', parentId }) as Client;
+    const unit = (parentId?: string) => ({ id: 'u', name: 'u', parentId }) as Organisation;
     expect(movedParent(unit(), unit(undefined))).toBe(false);
     expect(movedParent(unit('a'), unit('b'))).toBe(true);
     expect(movedParent(unit(), unit('b'))).toBe(true);
     expect(movedParent(undefined, unit('b'))).toBe(false);
   });
-  it('influenceInputsChanged reacts to creates, involvedAt and stakeholder sets', () => {
+  it('influenceInputsChanged reacts to creates, involvedAt and person sets', () => {
     const project = (over: Partial<Project> = {}) => ({ id: 'p', ...over }) as Project;
     expect(influenceInputsChanged(undefined, project())).toBe(true);
     expect(influenceInputsChanged(project(), undefined)).toBe(false);
@@ -446,12 +446,12 @@ describe('change detectors', () => {
     );
     expect(
       influenceInputsChanged(
-        project({ stakeholderIds: ['a', 'b'] }),
-        project({ stakeholderIds: ['b', 'a'] }),
+        project({ personIds: ['a', 'b'] }),
+        project({ personIds: ['b', 'a'] }),
       ),
     ).toBe(false);
-    expect(influenceInputsChanged(project(), project({ stakeholderIds: ['a'] }))).toBe(true);
-    expect(influenceInputsChanged(project(), project({ stakeholderIds: [] }))).toBe(false);
+    expect(influenceInputsChanged(project(), project({ personIds: ['a'] }))).toBe(true);
+    expect(influenceInputsChanged(project(), project({ personIds: [] }))).toBe(false);
   });
   it('meetingFlagChanged compares the countsAsMeeting flag', () => {
     const type = (countsAsMeeting?: boolean) =>
@@ -464,15 +464,15 @@ describe('change detectors', () => {
     expect(meetingFlagChanged(type(false), undefined)).toBe(false);
   });
   it('needsSyncStamp stamps creates and real edits but not stamped or derived-only writes', () => {
-    expect(needsSyncStamp('clients', undefined, { id: 'a', name: 'A' })).toBe(true);
-    expect(needsSyncStamp('clients', undefined, undefined)).toBe(false);
-    expect(needsSyncStamp('clients', { name: 'A', syncAt: 1 }, { name: 'B', syncAt: 2 })).toBe(
-      false,
-    );
-    expect(needsSyncStamp('clients', { name: 'A' }, { name: 'B' })).toBe(true);
+    expect(needsSyncStamp('organisations', undefined, { id: 'a', name: 'A' })).toBe(true);
+    expect(needsSyncStamp('organisations', undefined, undefined)).toBe(false);
+    expect(
+      needsSyncStamp('organisations', { name: 'A', syncAt: 1 }, { name: 'B', syncAt: 2 }),
+    ).toBe(false);
+    expect(needsSyncStamp('organisations', { name: 'A' }, { name: 'B' })).toBe(true);
     expect(
       needsSyncStamp(
-        'stakeholders',
+        'people',
         { name: 'A', lastTouchpointAt: 'x' },
         { name: 'A', lastTouchpointAt: 'y' },
       ),
@@ -480,7 +480,7 @@ describe('change detectors', () => {
   });
   it('needsSyncStamp repairs a write that removes syncAt', () => {
     const stamp = { toMillis: () => 1_000 };
-    expect(needsSyncStamp('clients', { name: 'A', syncAt: stamp }, { name: 'B' })).toBe(true);
+    expect(needsSyncStamp('organisations', { name: 'A', syncAt: stamp }, { name: 'B' })).toBe(true);
   });
   it('needsSyncStamp repairs a write that turns syncAt into a map', () => {
     const stamp = { toMillis: () => 1_000 };

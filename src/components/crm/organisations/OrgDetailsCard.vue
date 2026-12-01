@@ -66,9 +66,9 @@
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useStaffStore } from '@/stores/staff.store';
-  import type { Client, Staff } from '@/types';
+  import type { Organisation, Staff } from '@/types';
 
-  const props = defineProps<{ unit: Client }>();
+  const props = defineProps<{ unit: Organisation }>();
   const { staffList } = storeToRefs(useStaffStore());
   const { crm } = useCrmSettings();
 

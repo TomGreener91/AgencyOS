@@ -22,11 +22,11 @@ function job(overrides: Partial<CrmJob> = {}): CrmJob {
 describe('crmJobs', () => {
   it('orders the backfill stages so open flags exist before hasOpenActions', () =>
     expect(jobStages('backfill').map((s) => `${s.collection}:${s.task}`)).toEqual([
-      'engagements:touchpoint',
+      'touchpoints:touchpoint',
       'actions:action',
-      'engagements:openActions',
-      'stakeholders:person',
-      'clients:unit',
+      'touchpoints:openActions',
+      'people:person',
+      'organisations:unit',
       'projects:project',
     ]));
 
@@ -39,13 +39,13 @@ describe('crmJobs', () => {
   it('restamps answer keys through one touchpoint stage', () => {
     for (const kind of ['restampFieldsPerson', 'restampFieldsUnit', 'restampFieldsAll'] as const) {
       expect(jobStages(kind).map((s) => `${s.collection}:${s.task}`)).toEqual([
-        'engagements:touchpoint',
+        'touchpoints:touchpoint',
       ]);
     }
   });
 
-  it('recomputes people over engagements for a meeting type change', () =>
-    expect(jobStages('meetingType')).toEqual([{ collection: 'engagements', task: 'person' }]));
+  it('recomputes people over touchpoints for a meeting type change', () =>
+    expect(jobStages('meetingType')).toEqual([{ collection: 'touchpoints', task: 'person' }]));
 
   it('keeps the cursor while chunks come back full', () =>
     expect(advanceJob(job({ stage: 1 }), { count: 2, lastId: 'e9' }, 2, NOW)).toMatchObject({

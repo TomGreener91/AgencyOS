@@ -3,14 +3,14 @@ import { computed, onMounted } from 'vue';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useStaffStore } from '@/stores/staff.store';
-import type { Stakeholder } from '@/types';
+import type { Person } from '@/types';
 import { levelLabel } from '@/utils/levels';
 import { pathOf } from '@/utils/orgTree';
 
 /**
  * Resolves human labels for a person's unit path, owner, and relationship and importance levels from the cached stores.
  */
-export const useStakeholderLabels = () => {
+export const usePersonLabels = () => {
   const configLists = useConfigListsStore();
   const staffStore = useStaffStore();
   const { orgIndex } = storeToRefs(useCrmStore());
@@ -23,7 +23,7 @@ export const useStakeholderLabels = () => {
   const staffNames = computed(() => new Map(staffList.value.map((s) => [s.id, s.fullName])));
 
   /** Full organisation path of the person's unit. */
-  const unitPath = (s: Stakeholder): string => pathOf(s.clientId, orgIndex.value);
+  const unitPath = (s: Person): string => pathOf(s.organisationId, orgIndex.value);
   /** Name of a staff member by id. */
   const staffName = (id?: string): string | undefined =>
     id ? staffNames.value.get(id) : undefined;

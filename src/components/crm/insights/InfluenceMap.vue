@@ -51,13 +51,13 @@
         </text>
         <g
           v-for="point in placed"
-          :key="point.stakeholderId"
+          :key="point.personId"
           class="cursor-pointer focus:outline-none"
           role="link"
           tabindex="0"
           :aria-label="describe(point)"
-          @click="open(point.stakeholderId)"
-          @keydown.enter="open(point.stakeholderId)"
+          @click="open(point.personId)"
+          @keydown.enter="open(point.personId)"
           @mouseenter="hovered = point"
           @mouseleave="hovered = null"
           @focus="hovered = point"
@@ -67,7 +67,7 @@
           <circle
             :cx="point.cx"
             :cy="point.cy"
-            :r="hovered?.stakeholderId === point.stakeholderId ? 2.4 : 1.8"
+            :r="hovered?.personId === point.personId ? 2.4 : 1.8"
             :fill="DOT_COLOR"
             :fill-opacity="point.opacity"
             stroke="#ffffff"
@@ -84,12 +84,12 @@
           top: `${((hovered.cy + 4) / 112) * 100 - 2}%`,
         }"
       >
-        <p class="font-bold text-slate-900">{{ nameOf(hovered.stakeholderId) }}</p>
+        <p class="font-bold text-slate-900">{{ nameOf(hovered.personId) }}</p>
         <p class="text-slate-600">
           Importance {{ importanceLabel(levelOf(hovered.x)) }} · Relationship
           {{ relationshipLabel(levelOf(hovered.y)) }}
         </p>
-        <p class="text-slate-500">Last touched {{ lastTouched(hovered.stakeholderId) }}</p>
+        <p class="text-slate-500">Last touched {{ lastTouched(hovered.personId) }}</p>
       </div>
     </div>
     <ul
@@ -125,19 +125,19 @@
   import { computed, ref } from 'vue';
   import { useRouter } from 'vue-router';
   import { INFLUENCE_QUADRANTS } from '@/config/defaults';
-  import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
+  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import { formatRelativeDays } from '@/utils/format';
 
-  type MapPoint = { stakeholderId: string; x: number; y: number; opacity: number };
+  type MapPoint = { personId: string; x: number; y: number; opacity: number };
   type PlacedPoint = MapPoint & { cx: number; cy: number };
 
   const props = defineProps<{ points: MapPoint[] }>();
 
   const DOT_COLOR = '#4f46e5';
   const router = useRouter();
-  const { stakeholderLookup } = storeToRefs(useCrmStore());
-  const { relationshipLabel, importanceLabel } = useStakeholderLabels();
+  const { personLookup } = storeToRefs(useCrmStore());
+  const { relationshipLabel, importanceLabel } = usePersonLabels();
   const hovered = ref<PlacedPoint | null>(null);
   const now = new Date();
 
@@ -159,12 +159,12 @@
   });
 
   const levelOf = (ratio: number): number => Math.round(ratio * 5);
-  const nameOf = (id: string): string => stakeholderLookup.value.get(id)?.fullName ?? 'Unknown';
+  const nameOf = (id: string): string => personLookup.value.get(id)?.fullName ?? 'Unknown';
   const lastTouched = (id: string): string =>
-    formatRelativeDays(stakeholderLookup.value.get(id)?.lastTouchpointAt, now).toLowerCase();
+    formatRelativeDays(personLookup.value.get(id)?.lastTouchpointAt, now).toLowerCase();
   const describe = (p: MapPoint): string =>
-    `${nameOf(p.stakeholderId)}: importance ${importanceLabel(levelOf(p.x))}, relationship ${relationshipLabel(levelOf(p.y))}`;
+    `${nameOf(p.personId)}: importance ${importanceLabel(levelOf(p.x))}, relationship ${relationshipLabel(levelOf(p.y))}`;
   const open = (id: string): void => {
-    void router.push({ name: 'crm-person', params: { stakeholderId: id } });
+    void router.push({ name: 'crm-person', params: { personId: id } });
   };
 </script>

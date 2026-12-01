@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Client } from '@/types';
+import type { Organisation } from '@/types';
 import {
   ancestorsOf,
   buildOrgIndex,
@@ -15,7 +15,7 @@ import {
   wouldCreateCycle,
 } from '@/utils/orgTree';
 
-const unit = (id: string, overrides: Partial<Client> = {}): Client => ({
+const unit = (id: string, overrides: Partial<Organisation> = {}): Organisation => ({
   id,
   name: id,
   sectorId: '',
@@ -26,7 +26,7 @@ const unit = (id: string, overrides: Partial<Client> = {}): Client => ({
   ...overrides,
 });
 
-const fixture: Client[] = [
+const fixture: Organisation[] = [
   unit('grp', { name: 'Acme Group', relationship: 'internal', sectorId: 's1' }),
   unit('uk', { name: 'Acme UK', parentId: 'grp' }),
   unit('water', { name: 'Water', parentId: 'uk' }),

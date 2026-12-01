@@ -3,7 +3,7 @@
 // transport; caching lives in the crmActivity store.
 import { httpsCallable } from 'firebase/functions';
 import { functions } from '@/lib/firebase';
-import type { ActionItem, Engagement } from '@/types';
+import type { ActionItem, Touchpoint } from '@/types';
 import type { ActionFilters } from '@/utils/actionFilters';
 import type { ListCursor, ListPage } from '@/utils/queryPlan';
 import type { TouchpointFilters } from '@/utils/touchpointFilters';
@@ -27,7 +27,7 @@ export type ActionsPageInput = {
   nameMatches?: string[][];
 };
 
-const touchpointsCallable = httpsCallable<TouchpointsPageInput, ListPage<Engagement>>(
+const touchpointsCallable = httpsCallable<TouchpointsPageInput, ListPage<Touchpoint>>(
   functions,
   'queryTouchpoints',
 );
@@ -39,7 +39,7 @@ const actionsCallable = httpsCallable<ActionsPageInput, ListPage<ActionItem>>(
 /** Reads one page of the Touchpoints list from the server. */
 export const queryTouchpointsPage = async (
   input: TouchpointsPageInput,
-): Promise<ListPage<Engagement>> => (await touchpointsCallable(input)).data;
+): Promise<ListPage<Touchpoint>> => (await touchpointsCallable(input)).data;
 
 /** Reads one page of the Actions list from the server. */
 export const queryActionsPage = async (input: ActionsPageInput): Promise<ListPage<ActionItem>> =>

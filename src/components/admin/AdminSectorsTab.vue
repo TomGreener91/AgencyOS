@@ -181,7 +181,7 @@
     if (target.archived) {
       return `Restore sector "${target.name}"?`;
     }
-    return `Archive sector "${target.name}"? Existing clients will retain their sector reference.`;
+    return `Archive sector "${target.name}"? Existing organisations will retain their sector reference.`;
   });
 
   const openAddModal = (): void => {
