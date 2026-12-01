@@ -22,7 +22,7 @@ const read = async (path: string): Promise<Record<string, unknown> | undefined> 
   (await db.doc(path).get()).data();
 
 const jobs = async (): Promise<Record<string, unknown>[]> =>
-  (await db.collection('crmJobs').get()).docs.map((doc) => doc.data());
+  (await db.collection('backgroundJobs').get()).docs.map((doc) => doc.data());
 
 // Document data as a trigger passes it: cast to the app type, with syncAt still a Timestamp.
 const asStored = <T>(data: Record<string, unknown>): T => data as T;
@@ -308,7 +308,7 @@ describe('handleUnitWritten', () => {
     await handleUnitWritten('water', before, asStored<Organisation>(after), 'event-1');
     await handleUnitWritten('water', before, asStored<Organisation>(after), 'event-1');
 
-    const queued = await db.collection('crmJobs').get();
+    const queued = await db.collection('backgroundJobs').get();
     expect(queued.docs.map((doc) => doc.id)).toEqual(['restampUnit_water_event-1']);
     expect(queued.docs[0]?.data()).toEqual(queuedJob('restampUnit', 'water'));
   });
@@ -424,7 +424,7 @@ describe('handleCustomFieldWritten', () => {
     await handleCustomFieldWritten('m', undefined, field, 'event-1');
     await handleCustomFieldWritten('m', field, { ...field, name: 'Markets' }, 'event-2');
 
-    const queued = await db.collection('crmJobs').get();
+    const queued = await db.collection('backgroundJobs').get();
     expect(queued.docs.map((doc) => doc.id)).toEqual(['restampFieldsAll_m_event-1']);
     expect(queued.docs[0]?.data()).toEqual(queuedJob('restampFieldsAll', 'm'));
   });

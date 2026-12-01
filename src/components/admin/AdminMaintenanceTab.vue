@@ -29,9 +29,9 @@
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import { useCrmBackfill } from '@/composables/useCrmBackfill';
-  import { jobStages, type CrmJob } from '@/utils/crmJobs';
+  import { jobStages, type BackgroundJob } from '@/utils/backgroundJobs';
 
-  const STATE_VARIANTS: Record<CrmJob['state'], 'info' | 'success' | 'danger'> = {
+  const STATE_VARIANTS: Record<BackgroundJob['state'], 'info' | 'success' | 'danger'> = {
     queued: 'info',
     running: 'info',
     done: 'success',

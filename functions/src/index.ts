@@ -9,7 +9,7 @@ import {
 import { onCall } from 'firebase-functions/v2/https';
 import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
-import type { CrmJob } from '@/utils/crmJobs';
+import type { BackgroundJob } from '@/utils/backgroundJobs';
 import { DATABASE_ID, REGION } from './config';
 import {
   handleActionWritten,
@@ -87,11 +87,11 @@ export const onCustomFieldWritten = onDocumentWritten(
     ),
 );
 
-/** Runs the next chunk of a CRM job each time the job advances. A failed job records its error. */
-export const onCrmJobWritten = onDocumentWritten(
+/** Runs the next chunk of a background job each time the job advances. A failed job records its error. */
+export const onBackgroundJobWritten = onDocumentWritten(
   // No retry: a failure is stored on the job, and retrying a bad job would fail for ever.
-  { ...triggerOn('crmJobs/{id}'), retry: false, timeoutSeconds: 540 },
-  (event) => handleJobWritten(event.params.id, ...states<CrmJob>(event.data)),
+  { ...triggerOn('backgroundJobs/{id}'), retry: false, timeoutSeconds: 540 },
+  (event) => handleJobWritten(event.params.id, ...states<BackgroundJob>(event.data)),
 );
 
 /** Serves one page of the Touchpoints list to a caller with access to the page. */

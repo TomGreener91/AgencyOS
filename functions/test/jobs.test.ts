@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ActionItem, Touchpoint } from '@/types';
-import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
+import type { BackgroundJob, BackgroundJobKind } from '@/utils/backgroundJobs';
 import { db } from '../src/admin';
 import { handleJobWritten, startBackfill } from '../src/jobs';
 import { clearFirestore } from './setup';
@@ -16,8 +16,8 @@ const seed = (docs: Record<string, object>): Promise<unknown> =>
 const read = async (path: string): Promise<Record<string, unknown> | undefined> =>
   (await db.doc(path).get()).data();
 
-const readJob = async (id: string): Promise<CrmJob | undefined> =>
-  (await db.doc(`crmJobs/${id}`).get()).data() as CrmJob | undefined;
+const readJob = async (id: string): Promise<BackgroundJob | undefined> =>
+  (await db.doc(`backgroundJobs/${id}`).get()).data() as BackgroundJob | undefined;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -28,15 +28,15 @@ const expectExpiryInAWeek = (job?: Record<string, unknown>): void => {
   expect(ms).toBeLessThanOrEqual(WEEK_MS);
 };
 
-const isActive = (job?: CrmJob): job is CrmJob =>
+const isActive = (job?: BackgroundJob): job is BackgroundJob =>
   !!job && (job.state === 'queued' || job.state === 'running');
 
-// No trigger fires in the tests, so this replays each job write as onCrmJobWritten would see it.
+// No trigger fires in the tests, so this replays each job write as onBackgroundJobWritten would see it.
 const runJob = async (
   id: string,
   opts: Parameters<typeof handleJobWritten>[3] = {},
-): Promise<CrmJob | undefined> => {
-  let before: CrmJob | undefined;
+): Promise<BackgroundJob | undefined> => {
+  let before: BackgroundJob | undefined;
   let after = await readJob(id);
   for (let run = 0; run < MAX_RUNS && isActive(after); run += 1) {
     await handleJobWritten(id, before, after, { chunkSize: CHUNK_SIZE, ...opts });
@@ -46,7 +46,11 @@ const runJob = async (
   return after;
 };
 
-const queueJob = async (id: string, kind: CrmJobKind, subjectId?: string): Promise<CrmJob> => {
+const queueJob = async (
+  id: string,
+  kind: BackgroundJobKind,
+  subjectId?: string,
+): Promise<BackgroundJob> => {
   const job = {
     kind,
     ...(subjectId ? { subjectId } : {}),
@@ -58,8 +62,8 @@ const queueJob = async (id: string, kind: CrmJobKind, subjectId?: string): Promi
     createdAt: '2026-11-30T09:00:00.000Z',
     updatedAt: '2026-11-30T09:00:00.000Z',
   };
-  await db.doc(`crmJobs/${id}`).set(job);
-  return job as unknown as CrmJob;
+  await db.doc(`backgroundJobs/${id}`).set(job);
+  return job as unknown as BackgroundJob;
 };
 
 const touchpoint = (over: Partial<Touchpoint> & Pick<Touchpoint, 'id'>): Touchpoint => ({
@@ -340,11 +344,11 @@ describe('handleJobWritten', () => {
     const queued = await queueJob('j1', 'restampUnit', 'water');
 
     await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
-    expect((await read('crmJobs/j1'))?.expireAt).toBeUndefined();
+    expect((await read('backgroundJobs/j1'))?.expireAt).toBeUndefined();
     const done = await runJob('j1');
 
     expect(done?.state).toBe('done');
-    expectExpiryInAWeek(await read('crmJobs/j1'));
+    expectExpiryInAWeek(await read('backgroundJobs/j1'));
   });
 
   it('a failed job expires a week after it fails', async () => {
@@ -352,7 +356,7 @@ describe('handleJobWritten', () => {
 
     await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
 
-    expectExpiryInAWeek(await read('crmJobs/j1'));
+    expectExpiryInAWeek(await read('backgroundJobs/j1'));
   });
 });
 
@@ -369,7 +373,7 @@ describe('startBackfill', () => {
       await expect(rejected, String(email)).rejects.toBeInstanceOf(HttpsError);
       await expect(rejected, String(email)).rejects.toMatchObject({ code: 'permission-denied' });
     }
-    expect((await db.collection('crmJobs').get()).empty).toBe(true);
+    expect((await db.collection('backgroundJobs').get()).empty).toBe(true);
   });
 
   it('startBackfill queues a job for an admin', async () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { advanceJob, jobStages, shouldRunJob, type CrmJob } from './crmJobs';
+import { advanceJob, jobStages, shouldRunJob, type BackgroundJob } from './backgroundJobs';
 
 const NOW = '2026-11-30T12:00:00.000Z';
 
 /** Builds a running backfill job at stage 0, step 0, processed 0. */
-function job(overrides: Partial<CrmJob> = {}): CrmJob {
+function job(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
   return {
     id: 'job-1',
     kind: 'backfill',
@@ -19,7 +19,7 @@ function job(overrides: Partial<CrmJob> = {}): CrmJob {
   };
 }
 
-describe('crmJobs', () => {
+describe('backgroundJobs', () => {
   it('orders the backfill stages so open flags exist before hasOpenActions', () =>
     expect(jobStages('backfill').map((s) => `${s.collection}:${s.task}`)).toEqual([
       'touchpoints:touchpoint',

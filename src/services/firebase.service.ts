@@ -167,6 +167,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'touchpoints',
       'people',
       'actions',
+      'backgroundJobs',
       'opportunities',
       'staff',
       'projects',
@@ -190,6 +191,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'engagements',
       'levelHistory',
       'crmDigests',
+      'crmJobs',
     ];
     const configSubCollections = [
       'sectors',

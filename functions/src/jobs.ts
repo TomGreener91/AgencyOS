@@ -17,10 +17,10 @@ import {
   JOB_CHUNK_SIZE,
   jobStages,
   shouldRunJob,
-  type CrmJob,
-  type CrmJobKind,
+  type BackgroundJob,
+  type BackgroundJobKind,
   type JobStage,
-} from '@/utils/crmJobs';
+} from '@/utils/backgroundJobs';
 import { isAdminStaff } from '@/utils/permissions';
 import { syncAtMillis } from '@/utils/referenceSync';
 import { db } from './admin';
@@ -38,7 +38,7 @@ const PARALLEL_LIMIT = 10;
 // Documents read per getAll call.
 const GET_ALL_LIMIT = 100;
 
-const jobs = () => db.collection('crmJobs');
+const jobs = () => db.collection('backgroundJobs');
 
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
@@ -153,7 +153,7 @@ const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
 };
 
 // Kinds left out (backfill, restampFieldsAll) read the whole collection.
-const SUBJECT_FILTERS: Partial<Record<CrmJobKind, { field: string; op: WhereFilterOp }>> = {
+const SUBJECT_FILTERS: Partial<Record<BackgroundJobKind, { field: string; op: WhereFilterOp }>> = {
   restampUnit: { field: 'scopeIds', op: 'array-contains' },
   restampPerson: { field: 'personIds', op: 'array-contains' },
   meetingType: { field: 'typeId', op: '==' },
@@ -161,7 +161,11 @@ const SUBJECT_FILTERS: Partial<Record<CrmJobKind, { field: string; op: WhereFilt
   restampFieldsUnit: { field: 'scopeIds', op: 'array-contains' },
 };
 
-const readChunk = (job: CrmJob, stage: JobStage, chunkSize: number): Promise<QuerySnapshot> => {
+const readChunk = (
+  job: BackgroundJob,
+  stage: JobStage,
+  chunkSize: number,
+): Promise<QuerySnapshot> => {
   let query = db.collection(stage.collection).orderBy(FieldPath.documentId());
   const filter = SUBJECT_FILTERS[job.kind];
   if (filter) {
@@ -196,7 +200,7 @@ const expiry = (): { expireAt: Timestamp } => ({
 });
 
 const advanceUpdate = (
-  job: CrmJob,
+  job: BackgroundJob,
   chunk: QuerySnapshot,
   chunkSize: number,
 ): Record<string, unknown> => {
@@ -220,8 +224,8 @@ const advanceUpdate = (
 /** Processes one chunk of a queued or running job and advances it, so each job write runs the next chunk. */
 export async function handleJobWritten(
   id: string,
-  before?: CrmJob,
-  after?: CrmJob,
+  before?: BackgroundJob,
+  after?: BackgroundJob,
   opts: { chunkSize?: number } = {},
 ): Promise<void> {
   if (!after || !shouldRunJob(before, after)) return;
@@ -237,7 +241,7 @@ export async function handleJobWritten(
     await updateAtStep(ref, after.step, advanceUpdate(after, chunk, chunkSize));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    logger.error('CRM job failed', {
+    logger.error('Background job failed', {
       jobId: id,
       kind: after.kind,
       stage: after.stage,
@@ -264,7 +268,7 @@ export async function startBackfill(
   const found = await db.collection('staff').where('email', '==', callerEmail).limit(1).get();
   const staffDoc = found.docs[0];
   if (!staffDoc || !isAdminStaff({ ...staffDoc.data(), id: staffDoc.id } as Staff)) throw denied;
-  const job: Omit<CrmJob, 'id'> = {
+  const job: Omit<BackgroundJob, 'id'> = {
     kind: 'backfill',
     state: 'queued',
     stage: 0,

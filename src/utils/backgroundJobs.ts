@@ -1,4 +1,4 @@
-export type CrmJobKind =
+export type BackgroundJobKind =
   | 'backfill'
   | 'restampUnit'
   | 'restampPerson'
@@ -12,9 +12,9 @@ export type JobStage = {
   task: 'touchpoint' | 'action' | 'openActions' | 'person' | 'unit' | 'project';
 };
 
-export type CrmJob = {
+export type BackgroundJob = {
   id: string;
-  kind: CrmJobKind;
+  kind: BackgroundJobKind;
   subjectId?: string;
   state: 'queued' | 'running' | 'done' | 'failed';
   stage: number;
@@ -35,7 +35,7 @@ const RESTAMP_STAGES: readonly JobStage[] = [
   { collection: 'actions', task: 'action' },
 ];
 
-const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
+const STAGES: Record<BackgroundJobKind, readonly JobStage[]> = {
   backfill: [
     { collection: 'touchpoints', task: 'touchpoint' },
     { collection: 'actions', task: 'action' },
@@ -53,18 +53,18 @@ const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
 };
 
 /** Returns the ordered collection passes a job kind must complete. */
-export function jobStages(kind: CrmJobKind): readonly JobStage[] {
+export function jobStages(kind: BackgroundJobKind): readonly JobStage[] {
   return STAGES[kind];
 }
 
 /** Computes the job's next persisted state after one processed chunk, without mutating it. */
 export function advanceJob(
-  job: CrmJob,
+  job: BackgroundJob,
   chunk: { count: number; lastId?: string },
   chunkSize: number,
   now: string,
-): CrmJob {
-  const base: CrmJob = {
+): BackgroundJob {
+  const base: BackgroundJob = {
     ...job,
     state: 'running',
     step: job.step + 1,
@@ -82,7 +82,7 @@ export function advanceJob(
 }
 
 /** Decides whether a job write should trigger another processing step, avoiding self-loops. */
-export function shouldRunJob(before?: CrmJob, after?: CrmJob): boolean {
+export function shouldRunJob(before?: BackgroundJob, after?: BackgroundJob): boolean {
   if (!after) return false;
   if (after.state !== 'queued' && after.state !== 'running') return false;
   return !before || before.step !== after.step;

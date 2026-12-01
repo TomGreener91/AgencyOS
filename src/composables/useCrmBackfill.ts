@@ -1,7 +1,7 @@
 import { onUnmounted, ref, type Ref } from 'vue';
-import { startBackfill, watchJob } from '@/services/crmJobs.service';
+import { startBackfill, watchJob } from '@/services/backgroundJobs.service';
 import { useToastStore } from '@/stores/toast.store';
-import type { CrmJob } from '@/utils/crmJobs';
+import type { BackgroundJob } from '@/utils/backgroundJobs';
 import { logger } from '@/utils/logger';
 
 const isPermissionDenied = (err: unknown): boolean =>
@@ -12,12 +12,12 @@ const isPermissionDenied = (err: unknown): boolean =>
 
 /** Starts a CRM rebuild and exposes the live job state, surfacing failures as toasts. */
 export const useCrmBackfill = (): {
-  job: Ref<CrmJob | null>;
+  job: Ref<BackgroundJob | null>;
   starting: Ref<boolean>;
   start: () => Promise<void>;
 } => {
   const toastStore = useToastStore();
-  const job = ref<CrmJob | null>(null);
+  const job = ref<BackgroundJob | null>(null);
   const starting = ref(false);
   let unsubscribe: (() => void) | null = null;
 

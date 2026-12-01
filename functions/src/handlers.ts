@@ -13,7 +13,7 @@ import {
   touchpointEffects,
   type ReferenceCollection,
 } from '@/utils/crmDerived';
-import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
+import type { BackgroundJob, BackgroundJobKind } from '@/utils/backgroundJobs';
 import { db } from './admin';
 import {
   recomputeAction,
@@ -38,9 +38,13 @@ const stampIfMissed = async (
   }
 };
 
-const queueJob = async (kind: CrmJobKind, subjectId: string, eventId?: string): Promise<void> => {
+const queueJob = async (
+  kind: BackgroundJobKind,
+  subjectId: string,
+  eventId?: string,
+): Promise<void> => {
   const now = new Date().toISOString();
-  const job: Omit<CrmJob, 'id'> = {
+  const job: Omit<BackgroundJob, 'id'> = {
     kind,
     subjectId,
     state: 'queued',
@@ -51,7 +55,7 @@ const queueJob = async (kind: CrmJobKind, subjectId: string, eventId?: string): 
     createdAt: now,
     updatedAt: now,
   };
-  const jobs = db.collection('crmJobs');
+  const jobs = db.collection('backgroundJobs');
   // A re-delivered event carries the same id, so it maps to the job it already queued.
   if (eventId) await createIfAbsent(jobs.doc(`${kind}_${subjectId}_${eventId}`), job);
   else await jobs.add(job);

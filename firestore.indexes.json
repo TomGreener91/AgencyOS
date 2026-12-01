@@ -747,7 +747,7 @@
       ]
     },
     {
-      "collectionGroup": "crmJobs",
+      "collectionGroup": "backgroundJobs",
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []
