@@ -8,7 +8,7 @@
       "source": "functions",
       "codebase": "crm",
       "runtime": "nodejs24",
-      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"],
+      "predeploy": ["npm --prefix functions run build"],
       "ignore": ["node_modules", "src", "test", "*.log"]
     }
   ],
