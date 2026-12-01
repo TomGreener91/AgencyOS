@@ -19,6 +19,15 @@ const read = async (path: string): Promise<Record<string, unknown> | undefined> 
 const readJob = async (id: string): Promise<CrmJob | undefined> =>
   (await db.doc(`crmJobs/${id}`).get()).data() as CrmJob | undefined;
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+const expectExpiryInAWeek = (job?: Record<string, unknown>): void => {
+  expect(job?.expireAt).toBeInstanceOf(Timestamp);
+  const ms = (job?.expireAt as Timestamp).toMillis() - Date.now();
+  expect(ms).toBeGreaterThan(WEEK_MS - 60_000);
+  expect(ms).toBeLessThanOrEqual(WEEK_MS);
+};
+
 const isActive = (job?: CrmJob): job is CrmJob =>
   !!job && (job.state === 'queued' || job.state === 'running');
 
@@ -325,6 +334,25 @@ describe('handleJobWritten', () => {
     const job = await readJob('j1');
     expect(job).toMatchObject({ state: 'failed', step: 0 });
     expect(job?.error).toEqual(expect.any(String));
+  });
+  it('a finished job expires a week after it ends, and a running one never does', async () => {
+    await seed({ 'organisations/water': { id: 'water', name: 'Water' } });
+    const queued = await queueJob('j1', 'restampUnit', 'water');
+
+    await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
+    expect((await read('crmJobs/j1'))?.expireAt).toBeUndefined();
+    const done = await runJob('j1');
+
+    expect(done?.state).toBe('done');
+    expectExpiryInAWeek(await read('crmJobs/j1'));
+  });
+
+  it('a failed job expires a week after it fails', async () => {
+    const queued = await queueJob('j1', 'restampUnit');
+
+    await handleJobWritten('j1', undefined, queued, { chunkSize: CHUNK_SIZE });
+
+    expectExpiryInAWeek(await read('crmJobs/j1'));
   });
 });
 

@@ -1,6 +1,7 @@
 import {
   FieldPath,
   FieldValue,
+  Timestamp,
   type DocumentReference,
   type DocumentSnapshot,
   type QueryDocumentSnapshot,
@@ -188,6 +189,12 @@ const updateAtStep = (
     tx.update(ref, update);
   });
 
+// Finished and failed jobs are kept a week for the Maintenance page, then a TTL policy on expireAt deletes them.
+const JOB_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+const expiry = (): { expireAt: Timestamp } => ({
+  expireAt: Timestamp.fromMillis(Date.now() + JOB_RETENTION_MS),
+});
+
 const advanceUpdate = (
   job: CrmJob,
   chunk: QuerySnapshot,
@@ -206,6 +213,7 @@ const advanceUpdate = (
     processed: next.processed,
     cursor: next.cursor ?? FieldValue.delete(),
     updatedAt: next.updatedAt,
+    ...(next.state === 'done' ? expiry() : {}),
   };
 };
 
@@ -241,6 +249,7 @@ export async function handleJobWritten(
       state: 'failed',
       error: message,
       updatedAt: new Date().toISOString(),
+      ...expiry(),
     });
   }
 }
