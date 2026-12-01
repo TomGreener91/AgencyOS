@@ -615,12 +615,14 @@
     FileText,
     Globe,
     History,
+    LayoutDashboard,
     Lock,
     Plus,
     PoundSterling,
     Receipt,
     Sparkles,
     Trash2,
+    Users,
   } from 'lucide-vue-next';
   import { computed, ref, useId, watch } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
@@ -630,14 +632,20 @@
   import QuoteBuilderModal from '@/components/quotes/QuoteBuilderModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
+  import AppDetailHeader from '@/components/shared/ui/AppDetailHeader.vue';
+  import AppEmptyState from '@/components/shared/ui/AppEmptyState.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
+  import AppTabs, { type AppTabOption } from '@/components/shared/ui/AppTabs.vue';
   import { useProjectDetail, type OptimizationSuggestion } from '@/composables/useProjectDetail';
   import type { ProjectExpense, ProjectStatus, Quote, QuoteTemplate } from '@/types';
   import { parseLocalDate } from '@/utils/date';
   import { calculateQuoteValues } from '@/utils/project';
+
+  type ProjectDetailTab = 'overview' | 'quotes' | 'financials' | 'relationships' | 'closeout';
 
   const STAGES: ProjectStatus[] = ['Lead', 'Quoting', 'With Client', 'Active', 'Closed'];
   const QUOTE_STATUS_OPTIONS: AppSelectOption[] = [
@@ -662,7 +670,6 @@
     quoteTemplates,
     loading,
     processing,
-    showAllSections,
     approvedBudget,
     budgetToTrackAgainst,
     financials,
@@ -686,6 +693,33 @@
     applyOptimizationSuggestions,
     defaultTodayKey,
   } = useProjectDetail(projectId);
+
+  const activeTab = ref<ProjectDetailTab>('overview');
+  const visibleTabs = computed<AppTabOption<ProjectDetailTab>[]>(() => {
+    const tabs: AppTabOption<ProjectDetailTab>[] = [
+      { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+      {
+        value: 'quotes',
+        label: 'Quotes',
+        icon: FileText,
+        badge: quoteGroups.value.length || undefined,
+      },
+    ];
+    if (canViewFinancials.value || canEditNotesAndExpenses.value) {
+      tabs.push({ value: 'financials', label: 'Financials', icon: PoundSterling });
+    }
+    tabs.push({ value: 'relationships', label: 'Relationships', icon: Users });
+    if (project.value?.status === 'Closed') {
+      tabs.push({ value: 'closeout', label: 'Closeout', icon: CheckCircle2 });
+    }
+    return tabs;
+  });
+
+  watch(visibleTabs, (tabs) => {
+    if (!tabs.some((t) => t.value === activeTab.value)) {
+      activeTab.value = 'overview';
+    }
+  });
 
   const briefingNotesDraft = ref('');
   const expandedHistory = ref<Record<string, boolean>>({});

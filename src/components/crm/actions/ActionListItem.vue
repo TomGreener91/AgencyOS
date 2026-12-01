@@ -1,5 +1,9 @@
 <template>
-  <li class="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6">
+  <li
+    class="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6"
+    :class="canOpen ? 'cursor-pointer' : ''"
+    @click="canOpen && openAction()"
+  >
     <button
       v-if="canEdit"
       type="button"
@@ -7,7 +11,7 @@
       :aria-label="action.completedAt ? `Reopen: ${action.text}` : `Mark done: ${action.text}`"
       :title="action.completedAt ? 'Reopen' : 'Mark done'"
       :disabled="busy"
-      @click="toggle"
+      @click.stop="toggle"
     >
       <component
         :is="action.completedAt ? CheckCircle2 : Circle"
@@ -17,7 +21,17 @@
       />
     </button>
     <div class="min-w-0 flex-1">
+      <button
+        v-if="canOpen"
+        type="button"
+        class="crumb-link text-start font-semibold"
+        :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
+        @click.stop="openAction"
+      >
+        {{ action.text }}
+      </button>
       <p
+        v-else
         class="font-semibold"
         :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
       >
@@ -38,7 +52,7 @@
           <button
             type="button"
             class="crumb-link text-start"
-            @click="touchpointLog.openView(touchpoint.id)"
+            @click.stop="touchpointLog.openView(touchpoint.id)"
           >
             {{ touchpoint.subject }}
           </button>
@@ -48,6 +62,7 @@
           <RouterLink
             :to="{ name: 'client-detail', params: { clientId: action.clientId } }"
             class="crumb-link"
+            @click.stop
             >{{ unitName }}</RouterLink
           >
         </template>
@@ -56,37 +71,43 @@
           <RouterLink
             :to="{ name: 'crm-person', params: { stakeholderId: person.id } }"
             class="crumb-link"
+            @click.stop
             >{{ person.fullName }}</RouterLink
           >
         </template>
       </p>
     </div>
-    <div v-if="canEdit" class="flex shrink-0 gap-1">
-      <button
-        type="button"
-        class="btn-ghost p-1.5"
-        :aria-label="`Edit ${action.text}`"
-        @click="emit('edit', action.id)"
+    <div v-if="canOpen || canEdit" class="flex shrink-0 items-center gap-1">
+      <AppButton
+        v-if="canOpen"
+        variant="ghost"
+        size="sm"
+        :aria-label="canEdit ? `Open ${action.text}` : `View touchpoint for ${action.text}`"
+        @click.stop="openAction"
       >
-        <Edit2 class="h-4 w-4" aria-hidden="true" />
-      </button>
+        <Eye v-if="!canEdit" class="h-3.5 w-3.5" aria-hidden="true" />
+        <Edit2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{{ canEdit ? 'Open' : 'View' }}</span>
+      </AppButton>
       <button
+        v-if="canEdit"
         type="button"
-        class="btn-ghost p-1.5 hover:text-red-700"
+        class="btn-ghost min-h-[32px] p-1.5 hover:text-red-700"
         :aria-label="`Delete ${action.text}`"
-        @click="emit('delete', action)"
+        @click.stop="emit('delete', action)"
       >
-        <Trash2 class="h-4 w-4" aria-hidden="true" />
+        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   </li>
 </template>
 
 <script setup lang="ts">
-  import { CheckCircle2, Circle, Edit2, Trash2 } from 'lucide-vue-next';
+  import { CheckCircle2, Circle, Edit2, Eye, Trash2 } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
+  import AppButton from '@/components/shared/ui/AppButton.vue';
   import { useStakeholderLabels } from '@/composables/useStakeholderLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
@@ -106,6 +127,7 @@
   const touchpoint = computed(() =>
     props.action.touchpointId ? engagementLookup.value.get(props.action.touchpointId) : undefined,
   );
+  const canOpen = computed(() => props.canEdit || Boolean(touchpoint.value));
   const unitName = computed(() =>
     props.action.clientId ? orgIndex.value.byId.get(props.action.clientId)?.name : undefined,
   );
@@ -119,6 +141,11 @@
       ? 'font-semibold text-red-700'
       : '',
   );
+
+  const openAction = (): void => {
+    if (props.canEdit) emit('edit', props.action.id);
+    else if (touchpoint.value) touchpointLog.openView(touchpoint.value.id);
+  };
 
   const toggle = async (): Promise<void> => {
     busy.value = true;
