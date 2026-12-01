@@ -3,7 +3,6 @@ import { computed, ref, watch, type Ref } from 'vue';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigStore } from '@/stores/config.store';
-import { useCrmStore } from '@/stores/crm.store';
 import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import type {
@@ -318,7 +317,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       } else {
         project.value = { ...project.value, status: newStatus };
       }
-      useCrmStore().invalidate();
       toastStore.success(`Project moved to ${newStatus}.`);
     } catch (err: unknown) {
       logger.error('Failed to update project stage:', err);
@@ -343,7 +341,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
           : { ...project.value, closeoutNotes: notes };
       await dataService.updateProject(updated);
       project.value = updated;
-      useCrmStore().invalidate();
       toastStore.success(kind === 'briefing' ? 'Briefing notes saved.' : 'Closeout notes saved.');
     } catch (err: unknown) {
       logger.error(`Failed to save ${kind} notes:`, err);
@@ -359,7 +356,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       const updated: Project = { ...project.value, estimatedBudgetValue: sanitizedBudget };
       await dataService.updateProject(updated);
       project.value = updated;
-      useCrmStore().invalidate();
       toastStore.success('Estimated budget updated.');
       return true;
     } catch (err: unknown) {
@@ -404,7 +400,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         client.value = (await dataService.getClientById(updated.clientId)) ?? null;
       }
       project.value = updated;
-      useCrmStore().invalidate();
       toastStore.success('Project details updated.');
       return { ok: true };
     } catch (err: unknown) {
@@ -429,7 +424,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       };
       await dataService.updateProject(updated);
       project.value = updated;
-      useCrmStore().invalidate();
       toastStore.success('Project closeout outcome updated.');
       return true;
     } catch (err: unknown) {
@@ -500,7 +494,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     }
     await dataService.addQuote(quote);
     quotes.value = [...quotes.value, quote];
-    useCrmStore().invalidate();
     toastStore.success(`Saved quote "${quote.description}" (v${quote.version}).`);
   };
 
@@ -514,7 +507,6 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       const updated: Quote = { ...quote, status };
       await dataService.updateQuote(updated);
       quotes.value = quotes.value.map((q) => (q.id === updated.id ? updated : q));
-      useCrmStore().invalidate();
       toastStore.success(`Quote marked ${status}.`);
     } catch (err: unknown) {
       logger.error('Failed to update quote status:', err);

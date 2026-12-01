@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, type ShallowRef } from 'vue';
-import { usingEmulators } from '@/lib/firebase';
 import * as crmService from '@/services/crm.service';
 import { dataService } from '@/services/data.service';
 import { referenceSource } from '@/services/referenceSync.service';
@@ -8,26 +7,15 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
-import type {
-  ActionItem,
-  Client,
-  Engagement,
-  Project,
-  LevelHistoryEntry,
-  Stakeholder,
-} from '@/types';
-import { meetingTypeIds, type ReferenceCollection } from '@/utils/crmDerived';
+import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
+import type { ReferenceCollection } from '@/utils/crmDerived';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
-import { checkDerivedParity } from '@/utils/derivedParity';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
-import { isInfluenced } from '@/utils/pipeline';
 import { buildOrgIndex } from '@/utils/orgTree';
 import { arraySink, startReferenceSync, type ReferenceSync } from '@/utils/referenceSync';
 
 export type CrmActionResult = { ok: boolean; error?: string; id?: string };
-
-const STALE_AFTER_MS = 60_000;
 
 const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
   if (items.length === 0) return list;
@@ -38,39 +26,20 @@ const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
 };
 
 /**
- * Holds every CRM record (organisation tree, people, touchpoints, actions, projects) and their writes.
+ * Holds the CRM's reference records (organisation tree, people, projects) and every CRM write; activity is read through the crmActivity store.
  */
 export const useCrmStore = defineStore('crm', () => {
   const clients = shallowRef<Client[]>([]);
   const stakeholders = shallowRef<Stakeholder[]>([]);
-  const engagements = ref<Engagement[]>([]);
-  const actions = ref<ActionItem[]>([]);
-  const levelHistory = ref<LevelHistoryEntry[]>([]);
   const projects = shallowRef<Project[]>([]);
   const isLoaded = ref(false);
-  const isLoading = ref(false);
   let loadPromise: Promise<void> | null = null;
-  let loadedAt = 0;
-  let stale = false;
   let referenceSyncs: ReferenceSync[] = [];
   let syncFailureShown = false;
 
   const orgIndex = computed(() => buildOrgIndex(clients.value));
   const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
   const projectLookup = computed(() => new Map(projects.value.map((p) => [p.id, p])));
-  const engagementLookup = computed(() => new Map(engagements.value.map((e) => [e.id, e])));
-  const actionLookup = computed(() => new Map(actions.value.map((a) => [a.id, a])));
-  const actionsByTouchpoint = computed(() => {
-    const byTouchpoint = new Map<string, ActionItem[]>();
-    for (const action of [...actions.value].sort((a, b) => a.dueDate.localeCompare(b.dueDate))) {
-      if (!action.touchpointId) continue;
-      byTouchpoint.set(action.touchpointId, [
-        ...(byTouchpoint.get(action.touchpointId) ?? []),
-        action,
-      ]);
-    }
-    return byTouchpoint;
-  });
 
   const fail = (message: string, err: unknown): CrmActionResult => {
     logger.error(message, err);
@@ -93,67 +62,8 @@ export const useCrmStore = defineStore('crm', () => {
   const notSignedIn = (): CrmActionResult =>
     fail('You need to be signed in to make changes.', null);
 
-  /** Recomputes `influenced` in memory for projects sharing a person with the changed touchpoints, until the trigger confirms. */
-  const patchInfluenced = (before: Engagement[], changed: Engagement[]): void => {
-    const people = new Set(
-      [...before, ...changed].flatMap((engagement) => engagement.stakeholderIds ?? []),
-    );
-    if (people.size === 0) return;
-    projects.value = projects.value.map((project) => {
-      if (!(project.stakeholderIds ?? []).some((id) => people.has(id))) return project;
-      const influenced = isInfluenced(project, engagements.value);
-      return influenced === project.influenced ? project : { ...project, influenced };
-    });
-  };
-
   const applyWriteSet = (set: CrmWriteSet): void => {
-    const deleted = new Set(set.deleteEngagementIds);
-    const touchedIds = new Set([...deleted, ...set.engagements.map((e) => e.id)]);
-    const before = engagements.value.filter((e) => touchedIds.has(e.id));
-    engagements.value = upsert(
-      engagements.value.filter((e) => !deleted.has(e.id)),
-      set.engagements,
-    );
-    patchInfluenced(before, set.engagements);
-    const deletedActions = new Set(set.deleteActionIds);
-    actions.value = upsert(
-      actions.value.filter((a) => !deletedActions.has(a.id)),
-      set.actions,
-    );
-    levelHistory.value = [...levelHistory.value, ...set.levelHistory];
     useCrmActivityStore().noteWriteSet(set);
-  };
-
-  /** Logs any stored derived field that disagrees with a recompute from the loaded arrays (emulator only). */
-  const logDerivedParity = (): void => {
-    try {
-      runDerivedParity();
-    } catch (err: unknown) {
-      logger.error('[crm] parity check failed', err);
-    }
-  };
-
-  const runDerivedParity = (): void => {
-    const types = [...useConfigListsStore().lookup('touchpointTypes').values()];
-    const meetingIds = meetingTypeIds(types);
-    const mismatches = checkDerivedParity(
-      {
-        clients: clients.value,
-        stakeholders: stakeholders.value,
-        projects: projects.value,
-        engagements: engagements.value,
-        actions: actions.value,
-      },
-      { index: orgIndex.value, isMeetingType: (typeId) => !!typeId && meetingIds.has(typeId) },
-    );
-    if (mismatches.length === 0) logger.info('[crm] derived fields match');
-    else logger.warn('[crm] derived field mismatches', mismatches.length, mismatches.slice(0, 20));
-  };
-
-  /** Runs the parity check once the reference syncs have caught up with the server, so a stale cache isn't reported as drift. */
-  const logDerivedParityWhenSettled = (): void => {
-    if (referenceSyncs.length === 0) return;
-    void Promise.all(referenceSyncs.map((sync) => sync.settled)).then(logDerivedParity);
   };
 
   const reportSyncFailure = (name: ReferenceCollection, err: unknown): void => {
@@ -200,45 +110,17 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Reloads the activity collections (touchpoints, actions, level history) plus the config lists they depend on.
-   */
-  const refresh = async (): Promise<void> => {
-    isLoading.value = true;
-    try {
-      const [e, a, h] = await Promise.all([
-        dataService.getAllEngagements(),
-        dataService.getActions(),
-        dataService.getLevelHistory(),
-        useConfigListsStore().ensureLoaded(),
-      ]);
-      engagements.value = e;
-      actions.value = a;
-      levelHistory.value = h;
-      loadedAt = Date.now();
-      stale = false;
-      if (usingEmulators) logDerivedParityWhenSettled();
-    } catch (err: unknown) {
-      fail('Unable to load CRM data.', err);
-    } finally {
-      isLoading.value = false;
-    }
-  };
-
-  /**
-   * Marks CRM data as out of date (e.g. after a project or quote changed elsewhere) so the next CRM page reloads it.
-   */
-  const invalidate = (): void => {
-    stale = true;
-  };
-
-  /**
-   * Starts the reference syncs once and waits for their first data, reloading activity when it is older than a minute or invalidated; concurrent callers share one request.
+   * Starts the reference syncs once and waits for their first data and the config lists; concurrent callers share one request.
    */
   const ensureLoaded = async (): Promise<void> => {
-    if (isLoaded.value && !stale && Date.now() - loadedAt < STALE_AFTER_MS) return;
-    loadPromise ??= Promise.all([...startReferenceSyncs().map((sync) => sync.ready), refresh()])
+    if (isLoaded.value) return;
+    const configLists = useConfigListsStore();
+    loadPromise ??= Promise.all([
+      ...startReferenceSyncs().map((sync) => sync.ready),
+      configLists.ensureLoaded(),
+    ])
       .then(() => {
-        if (loadedAt > 0) isLoaded.value = true;
+        isLoaded.value = configLists.isLoaded;
       })
       .finally(() => {
         loadPromise = null;
@@ -258,8 +140,7 @@ export const useCrmStore = defineStore('crm', () => {
       ? { ...client, updatedAt: now }
       : { ...client, createdAt: client.createdAt ?? now, updatedAt: now };
     try {
-      const history = await crmService.saveClientRecord(record, prev, ctx);
-      levelHistory.value = [...levelHistory.value, ...history];
+      await crmService.saveClientRecord(record, prev, ctx);
       clients.value = upsert(clients.value, [record]);
       return { ok: true, id: record.id };
     } catch (err: unknown) {
@@ -277,13 +158,8 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      const { stakeholder: saved, history } = await crmService.saveStakeholderRecord(
-        next,
-        ctx,
-        fields,
-      );
+      const { stakeholder: saved } = await crmService.saveStakeholderRecord(next, ctx, fields);
       stakeholders.value = upsert(stakeholders.value, [saved]);
-      levelHistory.value = [...levelHistory.value, ...history];
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.fullName}".`, err);
@@ -327,9 +203,7 @@ export const useCrmStore = defineStore('crm', () => {
   const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
     try {
       await dataService.updateProjectRelationship(next);
-      projects.value = upsert(projects.value, [
-        { ...next, influenced: isInfluenced(next, engagements.value) },
-      ]);
+      projects.value = upsert(projects.value, [next]);
       return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.name}".`, err);
@@ -382,22 +256,13 @@ export const useCrmStore = defineStore('crm', () => {
   return {
     clients,
     stakeholders,
-    engagements,
-    actions,
-    levelHistory,
     projects,
     isLoaded,
-    isLoading,
     orgIndex,
     stakeholderLookup,
     projectLookup,
-    engagementLookup,
-    actionLookup,
-    actionsByTouchpoint,
     ensureLoaded,
     stopReferenceSyncs,
-    invalidate,
-    refresh,
     saveClient,
     saveStakeholder,
     saveTouchpoint,

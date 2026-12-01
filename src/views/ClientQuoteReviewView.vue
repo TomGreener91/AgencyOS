@@ -246,7 +246,6 @@
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import { dataService } from '@/services/data.service';
   import { useAuthStore } from '@/stores/auth.store';
-  import { useCrmStore } from '@/stores/crm.store';
   import { useToastStore } from '@/stores/toast.store';
   import type { Client, Project, Quote } from '@/types';
   import { logger } from '@/utils/logger';
@@ -388,7 +387,6 @@
       if (['Lead', 'Quoting', 'With Client'].includes(project.value.status)) {
         project.value = { ...project.value, status: 'Active' };
       }
-      useCrmStore().invalidate();
       toastStore.success('Quote approved and project activated.');
     } catch (err: unknown) {
       logger.error('Failed to approve quote:', err);

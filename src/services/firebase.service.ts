@@ -40,8 +40,6 @@ import type {
   ConfigListKey,
   CustomFieldDefinition,
   Engagement,
-  LevelHistoryEntry,
-  ActionItem,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -325,30 +323,6 @@ export class FirebaseDataProvider implements IDataProvider {
   // --- Engagements ---
 
   /**
-   * Lists engagements associated with a specific client.
-   */
-  async getEngagementsByClient(clientId: string): Promise<Engagement[]> {
-    return this.handleCommand(
-      getDocs(query(collection(db, 'engagements'), where('clientId', '==', clientId))).then((s) =>
-        s.docs.map((d) => d.data() as Engagement),
-      ),
-      'list',
-      'engagements',
-    );
-  }
-
-  /**
-   * Lists all client engagements across the agency.
-   */
-  async getAllEngagements(): Promise<Engagement[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'engagements')).then((s) => s.docs.map((d) => d.data() as Engagement)),
-      'list',
-      'engagements',
-    );
-  }
-
-  /**
    * Persists a new client engagement log.
    */
   async addEngagement(engagement: Engagement): Promise<Engagement> {
@@ -420,30 +394,6 @@ export class FirebaseDataProvider implements IDataProvider {
       }),
       'update',
       `projects/${project.id}`,
-    );
-  }
-
-  /**
-   * Lists every recorded relationship and importance level change.
-   */
-  async getLevelHistory(): Promise<LevelHistoryEntry[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'levelHistory')).then((s) =>
-        s.docs.map((d) => d.data() as LevelHistoryEntry),
-      ),
-      'list',
-      'levelHistory',
-    );
-  }
-
-  /**
-   * Lists every follow-up action across touchpoints, organisations and people.
-   */
-  async getActions(): Promise<ActionItem[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'actions')).then((s) => s.docs.map((d) => d.data() as ActionItem)),
-      'list',
-      'actions',
     );
   }
 

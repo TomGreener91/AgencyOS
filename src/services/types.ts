@@ -73,8 +73,6 @@ export interface IDataProvider {
   updateClient(client: Client): Promise<Client>;
 
   // Engagements
-  getEngagementsByClient(clientId: string): Promise<Engagement[]>;
-  getAllEngagements(): Promise<Engagement[]>;
   addEngagement(engagement: Engagement): Promise<Engagement>;
 
   // CRM relationships
@@ -85,8 +83,6 @@ export interface IDataProvider {
     fields?: readonly (keyof Stakeholder)[],
   ): Promise<Stakeholder>;
   updateProjectRelationship(project: Project): Promise<void>;
-  getLevelHistory(): Promise<LevelHistoryEntry[]>;
-  getActions(): Promise<ActionItem[]>;
   getCustomFields(): Promise<CustomFieldDefinition[]>;
   saveCustomField(field: CustomFieldDefinition): Promise<void>;
   deleteCustomField(fieldId: string): Promise<void>;

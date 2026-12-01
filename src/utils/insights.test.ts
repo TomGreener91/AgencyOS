@@ -15,17 +15,22 @@ import {
   activityByField,
   activityByStaff,
   activityByType,
-  computeKpis,
+  activityKpis,
   levelMovement,
+  scopeInsightsRecords,
+  type InsightsRecords,
+} from '@/test/insightsReference';
+import {
+  computeKpis,
   mapPoints,
   medianDaysToFirstMeeting,
   peopleByField,
   pipelineByField,
   pipelineSummary,
   relationshipSpread,
+  scopeActions,
   scopeInsightsData,
   topOrganisations,
-  type InsightsData,
 } from '@/utils/insights';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -118,7 +123,7 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
   ...extra,
 });
 
-const data: InsightsData = {
+const data: InsightsRecords = {
   actions: [
     action('x', '2026-11-20', {
       clientId: 'uk',
@@ -218,15 +223,18 @@ describe('computeKpis', () => {
   const kpis = computeKpis(data, nov, now);
   it('counts people and active relationships', () =>
     expect([kpis.activeStakeholders, kpis.activeRelationships]).toEqual([4, 3]));
-  it('counts identified vs influenced and introductions', () =>
-    expect([kpis.projectsIdentified, kpis.projectsInfluenced, kpis.introductions]).toEqual([
-      3, 1, 2,
-    ]));
-  it('computes next-step completion', () => expect(kpis.nextStepCompletion).toBe(0.5));
+  it('counts identified vs influenced', () =>
+    expect([kpis.projectsIdentified, kpis.projectsInfluenced]).toEqual([3, 1]));
   it('sums the estimated value of influenced projects', () =>
     expect(kpis.valueInfluenced).toBe(50000));
+});
+
+describe('activityKpis (parity reference)', () => {
+  it('counts introductions', () => expect(activityKpis(data, nov).introductions).toBe(2));
+  it('computes next-step completion', () =>
+    expect(activityKpis(data, nov).nextStepCompletion).toBe(0.5));
   it('returns null completion when nothing was due', () =>
-    expect(computeKpis({ ...data, actions: [] }, nov, now).nextStepCompletion).toBeNull());
+    expect(activityKpis({ ...data, actions: [] }, nov).nextStepCompletion).toBeNull());
 });
 
 describe('relationshipSpread', () => {
@@ -300,11 +308,22 @@ describe('scopeInsightsData', () => {
   it('scopes data to an organisation subtree', () => {
     const scoped = scopeInsightsData(data, { scope: 'riv', subUnits: true });
     expect(scoped.stakeholders.map((s) => s.id)).toEqual(['p3', 'p4']);
-    expect(scoped.engagements.map((e) => e.id)).toEqual(['e4', 'e5']);
     expect(scoped.projects.map((p) => p.id)).toEqual(['projB', 'o2']);
+    expect(
+      scopeInsightsRecords(data, { scope: 'riv', subUnits: true }).engagements.map((e) => e.id),
+    ).toEqual(['e4', 'e5']);
   });
   it('leaves data untouched without filters', () =>
     expect(scopeInsightsData(data, { subUnits: true }).stakeholders).toHaveLength(4));
+});
+
+describe('scopeActions', () => {
+  it('keeps actions in the scoped units or involving a kept person', () =>
+    expect(
+      scopeActions(data, { ownerIds: ['st_1'], subUnits: true }, data.actions).map((a) => a.id),
+    ).toEqual(['x']));
+  it('keeps every action without filters', () =>
+    expect(scopeActions(data, { subUnits: true }, data.actions)).toHaveLength(2));
 });
 
 const marketField = {

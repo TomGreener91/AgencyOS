@@ -6,9 +6,8 @@ import type {
   CrmSettings,
   CustomFieldDefinition,
   CustomFieldValues,
-  Engagement,
-  LevelHistoryEntry,
   OrganisationRelationship,
+  Stakeholder,
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
@@ -26,9 +25,6 @@ import { isSingleThreaded, projectOutcome } from '@/utils/pipeline';
 import { filterStakeholders } from '@/utils/stakeholderFilters';
 
 export type InsightsData = RollupData & {
-  engagements: Engagement[];
-  actions: ActionItem[];
-  levelHistory: LevelHistoryEntry[];
   touchpointTypes: Map<string, ConfigItem>;
   settings: CrmSettings;
 };
@@ -55,11 +51,22 @@ const typeFlag = (data: InsightsData, typeId: string | undefined, key: string): 
   return Boolean(type && readAttr<boolean>(type, CONFIG_LISTS.touchpointTypes, key));
 };
 
+/** What an Insights scope keeps: the matching people and, when a unit is chosen, its units. */
+export type InsightsScopeMatch = {
+  people: Stakeholder[];
+  personIds: Set<string>;
+  units: Set<string> | null;
+  /** Whether a record sits in the scoped units or involves a kept person. */
+  involves: (clientId: string | undefined, stakeholderIds: string[] | undefined) => boolean;
+};
+
 /**
- * Narrows insights data to an organisation subtree and/or people filters; touchpoints and
- * projects are kept when they sit in scope or involve a kept person.
+ * Works out what a scope keeps from the reference data; null when nothing is filtered.
  */
-export const scopeInsightsData = (data: InsightsData, s: InsightsScope): InsightsData => {
+export const insightsScopeMatch = (
+  data: InsightsData,
+  s: InsightsScope,
+): InsightsScopeMatch | null => {
   const peopleFiltered = Boolean(
     s.scope ||
     s.relationship ||
@@ -67,7 +74,7 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     s.sectorIds?.length ||
     Object.values(s.fields ?? {}).some((v) => v.length),
   );
-  if (!peopleFiltered) return data;
+  if (!peopleFiltered) return null;
   const people = filterStakeholders(
     data.stakeholders,
     {
@@ -81,53 +88,60 @@ export const scopeInsightsData = (data: InsightsData, s: InsightsScope): Insight
     },
     { index: data.index, settings: data.settings, now: new Date() },
   );
-  const kept = new Set(people.map((p) => p.id));
+  const personIds = new Set(people.map((p) => p.id));
   const units = s.scope
     ? s.subUnits === false
       ? new Set([s.scope])
       : descendantIdsOf(s.scope, data.index, { includeArchived: true })
     : null;
-  const involvesKept = (ids: string[] | undefined): boolean =>
-    (ids ?? []).some((id) => kept.has(id));
   return {
-    ...data,
-    stakeholders: people,
-    engagements: data.engagements.filter(
-      (e) => (units ? units.has(e.clientId) : false) || involvesKept(e.stakeholderIds),
-    ),
-    projects: data.projects.filter(
-      (p) => (units ? units.has(p.clientId) : false) || involvesKept(p.stakeholderIds),
-    ),
-    actions: data.actions.filter(
-      (a) =>
-        (units && a.clientId ? units.has(a.clientId) : false) || involvesKept(a.stakeholderIds),
-    ),
-    levelHistory: data.levelHistory.filter((h) =>
-      h.subjectType === 'stakeholder' ? kept.has(h.subjectId) : !units || units.has(h.subjectId),
-    ),
+    people,
+    personIds,
+    units,
+    involves: (clientId, stakeholderIds) =>
+      (units && clientId ? units.has(clientId) : false) ||
+      (stakeholderIds ?? []).some((id) => personIds.has(id)),
   };
 };
 
 /**
- * Headline relationship KPIs for a period.
+ * Narrows insights data to an organisation subtree and/or people filters; projects are kept
+ * when they sit in scope or involve a kept person.
+ */
+export const scopeInsightsData = (data: InsightsData, s: InsightsScope): InsightsData => {
+  const match = insightsScopeMatch(data, s);
+  if (!match) return data;
+  return {
+    ...data,
+    stakeholders: match.people,
+    projects: data.projects.filter((p) => match.involves(p.clientId, p.stakeholderIds)),
+  };
+};
+
+/**
+ * Narrows actions read from the server to a scope, keeping those in its units or involving a kept person.
+ */
+export const scopeActions = (
+  data: InsightsData,
+  s: InsightsScope,
+  actions: ActionItem[],
+): ActionItem[] => {
+  const match = insightsScopeMatch(data, s);
+  return match ? actions.filter((a) => match.involves(a.clientId, a.stakeholderIds)) : actions;
+};
+
+/**
+ * Headline relationship KPIs for a period from the reference data; activity figures come from crmInsights.
  */
 export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
   const people = data.stakeholders.filter((s) => !s.archived);
   const projects = data.projects;
   const influenced = projects.filter((p) => inRange(p.involvedAt, range) && p.influenced);
-  const steps = data.actions.filter((a) => inRange(a.dueDate, range));
-  const completedOnTime = steps.filter(
-    (a) => a.completedAt && a.completedAt.slice(0, 10) <= a.dueDate,
-  ).length;
   return {
     activeStakeholders: people.length,
     activeRelationships: people.filter((s) => !isInactive(s, data.settings, now)).length,
     projectsIdentified: projects.filter((p) => inRange(p.createdAt ?? p.startDate, range)).length,
     projectsInfluenced: influenced.length,
-    introductions: data.engagements.filter(
-      (e) => inRange(e.date, range) && typeFlag(data, e.typeId, 'countsAsIntroduction'),
-    ).length,
-    nextStepCompletion: steps.length ? completedOnTime / steps.length : null,
     valueInfluenced: influenced.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
   };
 };
@@ -145,21 +159,6 @@ export const relationshipSpread = (data: InsightsData): { levels: number[]; unse
     else levels[level] += 1;
   }
   return { levels, unset };
-};
-
-/**
- * Counts people whose relationship level went up or down within the period (first ratings don't count).
- */
-export const levelMovement = (data: InsightsData, range: Range): { up: number; down: number } => {
-  let up = 0;
-  let down = 0;
-  for (const h of data.levelHistory) {
-    if (h.subjectType !== 'stakeholder' || h.level !== 'relationship') continue;
-    if (h.from === undefined || !inRange(h.changedAt, range)) continue;
-    if (h.to > h.from) up += 1;
-    else if (h.to < h.from) down += 1;
-  }
-  return { up, down };
 };
 
 /**
@@ -181,58 +180,6 @@ export const medianDaysToFirstMeeting = (data: InsightsData): number | null => {
   const mid = Math.floor(days.length / 2);
   return days.length % 2 ? days[mid] : (days[mid - 1] + days[mid]) / 2;
 };
-
-/**
- * Touchpoints and introductions per staff member in the period, busiest first.
- */
-export const activityByStaff = (data: InsightsData, range: Range) => {
-  const counts = new Map<string, { staffId: string; touchpoints: number; introductions: number }>();
-  for (const e of data.engagements) {
-    if (!inRange(e.date, range)) continue;
-    const intro = typeFlag(data, e.typeId, 'countsAsIntroduction');
-    for (const staffId of e.internalAttendeeIds) {
-      const entry = counts.get(staffId) ?? { staffId, touchpoints: 0, introductions: 0 };
-      entry.touchpoints += 1;
-      if (intro) entry.introductions += 1;
-      counts.set(staffId, entry);
-    }
-  }
-  return [...counts.values()].sort(
-    (a, b) => b.touchpoints - a.touchpoints || a.staffId.localeCompare(b.staffId),
-  );
-};
-
-/**
- * Touchpoints per value of a custom field in the period: the people's answers, else the unit's, else none.
- */
-export const activityByField = (data: InsightsData, range: Range, field: CustomFieldDefinition) =>
-  breakdownByField(
-    data.engagements
-      .filter((e) => inRange(e.date, range))
-      .map((e) => {
-        const fromPeople = [
-          ...new Set(
-            data.stakeholders
-              .filter((s) => e.stakeholderIds?.includes(s.id))
-              .flatMap((s) => s.fields?.[field.id] ?? []),
-          ),
-        ];
-        const values = fromPeople.length
-          ? fromPeople
-          : resolveFieldValues(e.clientId, field, data.index).values;
-        return { values, weight: 1 };
-      }),
-  );
-
-/**
- * Touchpoints per touchpoint type in the period, busiest first.
- */
-export const activityByType = (data: InsightsData, range: Range) =>
-  breakdownByField(
-    data.engagements
-      .filter((e) => inRange(e.date, range))
-      .map((e) => ({ values: e.typeId ? [e.typeId] : [], weight: 1 })),
-  );
 
 const valuesFor = (
   own: string[] | undefined,

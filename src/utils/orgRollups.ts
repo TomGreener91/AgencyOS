@@ -1,4 +1,4 @@
-import type { ActionItem, Engagement, Project, Stakeholder } from '@/types';
+import type { Project, Stakeholder } from '@/types';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { projectOutcome } from '@/utils/pipeline';
 import { levelKey } from '@/utils/levels';
@@ -6,10 +6,6 @@ import { levelKey } from '@/utils/levels';
 export type RollupData = {
   index: OrgIndex;
   stakeholders: Stakeholder[];
-  /** Still passed by Insights until the activity arrays go; the roll-ups don't read it. */
-  engagements?: Engagement[];
-  /** Still passed by Insights until the activity arrays go; the roll-ups don't read it. */
-  actions?: ActionItem[];
   projects: Project[];
 };
 

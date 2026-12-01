@@ -22,15 +22,17 @@ import {
   activityByField,
   activityByStaff,
   activityByType,
-  computeKpis,
+  activityKpis,
+  levelMovement,
+  scopeInsightsRecords,
+  type InsightsRecords,
+} from '@/test/insightsReference';
+import {
   fieldActivityFrom,
   insightsActivityInput,
-  levelMovement,
-  scopeInsightsData,
   staffActivityFrom,
   stepCompletionFrom,
   typeActivityFrom,
-  type InsightsData,
   type InsightsScope,
 } from '@/utils/insights';
 import type { InsightsActivity, InsightsActivityInput } from '@/utils/insightsActivity';
@@ -213,7 +215,7 @@ export const parityRecords = {
 };
 
 /** The fixture as the Insights page holds it today. */
-export const parityData: InsightsData = {
+export const parityData: InsightsRecords = {
   index,
   stakeholders: people,
   projects: [],
@@ -241,8 +243,8 @@ export const parityInput = (scope: InsightsScope): InsightsActivityInput =>
 
 /** Today's browser figures for a case, in the shapes the widgets show. */
 export const browserFigures = (scope: InsightsScope) => {
-  const data = scopeInsightsData(parityData, scope);
-  const kpis = computeKpis(data, PARITY_RANGE, new Date(2026, 10, 30));
+  const data = scopeInsightsRecords(parityData, scope);
+  const kpis = activityKpis(data, PARITY_RANGE);
   return {
     introductions: kpis.introductions,
     nextStepCompletion: kpis.nextStepCompletion,

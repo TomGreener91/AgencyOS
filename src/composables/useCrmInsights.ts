@@ -31,6 +31,7 @@ import {
   pipelineByField,
   pipelineSummary,
   relationshipSpread,
+  scopeActions,
   scopeInsightsData,
   staffActivityFrom,
   stepCompletionFrom,
@@ -130,12 +131,8 @@ export const useCrmInsights = () => {
     fields: fieldFilters.value,
   }));
 
-  // Activity comes from the server, so the reference data travels without the activity arrays.
   const referenceData = computed<InsightsData>(() => ({
     ...rollupData.value,
-    engagements: [],
-    actions: [],
-    levelHistory: [],
     touchpointTypes: configLists.lookup('touchpointTypes'),
     settings: DEFAULT_CRM_SETTINGS,
   }));
@@ -208,10 +205,7 @@ export const useCrmInsights = () => {
   // The query already narrows to the unit; people filters narrow the rows here, as Insights always has.
   const overdueActions = computed(() =>
     overdueRead.value
-      ? scopeInsightsData(
-          { ...referenceData.value, actions: overdueRead.value.items },
-          scopeFilters.value,
-        ).actions
+      ? scopeActions(referenceData.value, scopeFilters.value, overdueRead.value.items)
       : [],
   );
   const peopleFiltered = computed(() =>

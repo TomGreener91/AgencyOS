@@ -6,7 +6,7 @@ import {
   parityData,
   parityInput,
 } from '@/test/insightsFixture';
-import { scopeInsightsData } from '@/utils/insights';
+import { scopeInsightsRecords } from '@/test/insightsReference';
 import { activityFromRecords, insightsReadMode, rangeBounds } from '@/utils/insightsActivity';
 
 describe('insightsReadMode', () => {
@@ -36,7 +36,7 @@ describe('rangeBounds', () => {
 describe('activityFromRecords', () => {
   for (const { name, scope } of parityCases) {
     it(`matches the browser functions with ${name}`, () => {
-      const data = scopeInsightsData(parityData, scope);
+      const data = scopeInsightsRecords(parityData, scope);
       const activity = activityFromRecords(
         // Duplicates, as overlapping id chunks return them, are counted once.
         [...data.engagements, ...data.engagements],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { proj } from '@/test/crmFixtures';
-import type { Client, Engagement, Project, Stakeholder } from '@/types';
+import type { Client, Project, Stakeholder } from '@/types';
 import { computeOrgRollup, countsByUnit, type RollupData } from '@/utils/orgRollups';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -158,20 +158,5 @@ describe('countsByUnit', () => {
       openPipeline: 1,
       lastTouchedAt: '2026-11-25',
     });
-  });
-  it('countsByUnit ignores engagements', () => {
-    const later: Engagement = {
-      id: 't9',
-      clientId: 'fin1',
-      date: '2026-12-31',
-      subject: '',
-      notes: '',
-      internalAttendeeIds: [],
-      externalAttendeeNames: [],
-      stakeholderIds: [],
-    };
-    expect(countsByUnit({ ...data, engagements: [later] }).get('fin1')).toEqual(
-      countsByUnit(data).get('fin1'),
-    );
   });
 });

@@ -27,7 +27,7 @@ import {
 } from '@/utils/crmDerived';
 import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
 import { NO_VALUE } from '@/utils/customFields';
-import { activityByField, type InsightsData } from '@/utils/insights';
+import { activityByField, type InsightsRecords } from '@/test/insightsReference';
 import { buildOrgIndex } from '@/utils/orgTree';
 import type { ActionItem, Client, Engagement, Project, Stakeholder } from '@/types';
 
@@ -305,14 +305,15 @@ describe('isCompletedOnTime', () => {
 });
 
 describe('fieldValueKeysFor', () => {
-  const def = (over: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, 'id'>) =>
-    ({
-      name: over.id,
-      kind: 'multi',
-      appliesTo: ['stakeholder', 'organisation'],
-      order: 0,
-      ...over,
-    });
+  const def = (
+    over: Partial<CustomFieldDefinition> & Pick<CustomFieldDefinition, 'id'>,
+  ): CustomFieldDefinition => ({
+    name: over.id,
+    kind: 'multi',
+    appliesTo: ['stakeholder', 'organisation'],
+    order: 0,
+    ...over,
+  });
   const market = def({ id: 'market', inheritInTree: true });
   const skills = def({ id: 'skills', appliesTo: ['stakeholder'] });
   const budget = def({ id: 'budget', appliesTo: ['project'] });
@@ -367,7 +368,7 @@ describe('fieldValueKeysFor', () => {
       { id: 'e4', clientId: 'gone', date: '2026-11-05' },
     ] as unknown as Engagement[];
     const range = { start: new Date(2026, 10, 1), end: new Date(2026, 10, 30, 23, 59) };
-    const data = { index, stakeholders, engagements: touchpoints } as unknown as InsightsData;
+    const data = { index, stakeholders, engagements: touchpoints } as unknown as InsightsRecords;
     for (const field of [market, skills]) {
       const counts = new Map<string, number>();
       for (const e of touchpoints) {
