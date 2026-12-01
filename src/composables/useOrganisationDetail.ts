@@ -47,9 +47,12 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
       : new Set([clientId.value]),
   );
 
+  // A unit fetched before the store loaded isn't held, and saving it would take the create path.
+  const isHeld = computed(() => orgIndex.value.byId.has(clientId.value));
   const canEdit = computed(
     () =>
       isLoaded.value &&
+      isHeld.value &&
       (authStore.hasAccess('crm', 'edit_client') || authStore.hasAccess('crm', 'create_client')),
   );
 
@@ -121,6 +124,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
     headerTagIds,
     inheritedAlertTags,
     scopeIds,
+    isHeld,
     canEdit,
     inherited,
     projects: scopedProjects,

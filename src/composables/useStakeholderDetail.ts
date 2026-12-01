@@ -30,9 +30,12 @@ export const useStakeholderDetail = (id: Ref<string>) => {
   const unitPath = computed(() =>
     stakeholder.value ? pathOf(stakeholder.value.clientId, orgIndex.value) : '',
   );
+  // A record fetched before the store loaded isn't held, and saving it would take the create path.
+  const isHeld = computed(() => stakeholderLookup.value.has(id.value));
   const canEdit = computed(
     () =>
       isLoaded.value &&
+      isHeld.value &&
       (authStore.hasAccess('crm', 'manage_contacts') || authStore.hasAccess('crm', 'edit_client')),
   );
 
@@ -82,6 +85,7 @@ export const useStakeholderDetail = (id: Ref<string>) => {
     stakeholder,
     unit,
     unitPath,
+    isHeld,
     canEdit,
     headerTagIds,
     inheritedAlertTags,

@@ -12,7 +12,7 @@ import {
   Timestamp,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { cacheCompleteKey, db } from '@/lib/firebase';
 import { SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
 import { syncAtMillis, type ReferenceSource } from '@/utils/referenceSync';
 
@@ -23,13 +23,24 @@ const toRecord = <T>(snapshot: QueryDocumentSnapshot): T => {
   return (millis === undefined ? record : { ...record, syncAt: millis }) as T;
 };
 
+// Single-record reads also fill the cache, so only this marker says it holds the whole collection.
+const isMarkedComplete = (key: string): boolean => {
+  try {
+    return localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+};
+
 /** Builds the Firestore adapter that `startReferenceSync` reads a reference collection through. */
 export function referenceSource<T extends { id: string; syncAt?: number }>(
   name: ReferenceCollection,
 ): ReferenceSource<T> {
   const ref = collection(db, name);
+  const completeKey = cacheCompleteKey(name);
   return {
     async readCached() {
+      if (!isMarkedComplete(completeKey)) return [];
       try {
         const snapshot = await getDocsFromCache(ref);
         return snapshot.docs.map((d) => toRecord<T>(d));
@@ -44,6 +55,13 @@ export function referenceSource<T extends { id: string; syncAt?: number }>(
     async countOnServer() {
       return (await getCountFromServer(ref)).data().count;
     },
+    markComplete() {
+      try {
+        localStorage.setItem(completeKey, new Date().toISOString());
+      } catch {
+        // Without the marker the next visit reads the collection in full again, which is safe.
+      }
+    },
     listenChanged(sinceMs, onChange, onError) {
       const delta = query(ref, orderBy(SYNC_FIELD), startAfter(Timestamp.fromMillis(sinceMs)));
       return onSnapshot(
@@ -53,8 +71,8 @@ export function referenceSource<T extends { id: string; syncAt?: number }>(
           const changed: T[] = [];
           const removedIds: string[] = [];
           for (const change of snapshot.docChanges()) {
-            if (change.type !== 'removed') changed.push(toRecord<T>(change.doc));
-            else if (!change.doc.metadata.hasPendingWrites) removedIds.push(change.doc.id);
+            if (change.type === 'removed') removedIds.push(change.doc.id);
+            else changed.push(toRecord<T>(change.doc));
           }
           onChange(changed, removedIds, snapshot.metadata.fromCache);
         },

@@ -62,6 +62,7 @@ function createSource(setup: { cached?: Doc[]; server?: Doc[]; serverCount?: num
     readCached: vi.fn(() => Promise.resolve(setup.cached ?? [])),
     readAll: vi.fn(() => Promise.resolve(server)),
     countOnServer: vi.fn(() => Promise.resolve(setup.serverCount ?? server.length)),
+    markComplete: vi.fn(),
     listenChanged: vi.fn(
       (sinceMs: number, onChange: Listener['onChange'], onError: Listener['onError']) => {
         listeners.push({ sinceMs, onChange, onError });
@@ -434,6 +435,68 @@ describe('startReferenceSync', () => {
 
     listener().onChange([doc('d', 6)], [], false);
     expect(sink.docs()).toEqual([doc('b', 2), doc('c', 5, 'renamed'), doc('d', 6)]);
+  });
+
+  it('marks the cache complete after a full read', async () => {
+    const { source } = createSource({ server: [doc('a', 1)] });
+    const sink = createSink();
+    const sync = startReferenceSync(source, sink, vi.fn());
+
+    await sync.ready;
+    expect(source.markComplete).toHaveBeenCalledOnce();
+    expect(sink.replace.mock.invocationCallOrder[0]).toBeLessThan(
+      source.markComplete.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('marks the cache complete after a re-read that a count mismatch started', async () => {
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('gone', 2)],
+      server: [doc('a', 1)],
+      serverCount: 1,
+    });
+    const sync = startReferenceSync(source, createSink(), vi.fn());
+
+    await sync.ready;
+    expect(source.markComplete).not.toHaveBeenCalled();
+    listener().onChange([], [], false);
+    await expect(sync.settled).resolves.toMatchObject({ resynced: true });
+    expect(source.markComplete).toHaveBeenCalledOnce();
+  });
+
+  it('marks the cache complete after a matching count', async () => {
+    const { source, listener } = createSource({ cached: [doc('a', 1)], serverCount: 2 });
+    const sync = startReferenceSync(source, createSink(), vi.fn());
+
+    await sync.ready;
+    expect(source.markComplete).not.toHaveBeenCalled();
+    listener().onChange([doc('b', 2)], [], false);
+    await expect(sync.settled).resolves.toMatchObject({ resynced: false });
+    expect(source.markComplete).toHaveBeenCalledOnce();
+  });
+
+  it('does not mark the cache complete after a failed full read', async () => {
+    const { source } = createSource();
+    source.readAll.mockRejectedValueOnce(new Error('offline'));
+    const sync = startReferenceSync(source, createSink(), vi.fn());
+
+    await sync.ready;
+    await flush();
+    expect(source.markComplete).not.toHaveBeenCalled();
+  });
+
+  it('does not mark the cache complete when the re-read after a count mismatch fails', async () => {
+    const { source, listener } = createSource({
+      cached: [doc('a', 1), doc('gone', 2)],
+      serverCount: 1,
+    });
+    source.readAll.mockRejectedValueOnce(new Error('offline'));
+    const sync = startReferenceSync(source, createSink(), vi.fn());
+
+    await sync.ready;
+    listener().onChange([], [], false);
+    await expect(sync.settled).resolves.toMatchObject({ resynced: false });
+    expect(source.markComplete).not.toHaveBeenCalled();
   });
 
   it('replays buffered changes when the re-read fails', async () => {

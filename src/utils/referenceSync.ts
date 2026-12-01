@@ -50,9 +50,12 @@ export function mergeChanged<T extends { id: string }>(
 
 /** Where a reference collection's documents come from: the local cache, the server, and a live delta query. */
 export type ReferenceSource<T> = {
+  /** Resolves `[]` unless `markComplete` has recorded that the cache holds the whole collection. */
   readCached(): Promise<T[]>;
   readAll(): Promise<T[]>;
   countOnServer(): Promise<number>;
+  /** Records that the cache now holds the whole collection, after a full read or a matching count. */
+  markComplete?(): void;
   /**
    * Listens for documents stamped after `sinceMs`. Each `onChange` call carries:
    * - `changed`: the documents added to or modified in the result set
@@ -147,7 +150,10 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
     const all = await readAllReported();
     inFlightChanges = undefined;
     if (stopped) return undefined;
-    if (all) sink.replace(all);
+    if (all) {
+      sink.replace(all);
+      source.markComplete?.();
+    }
     for (const batch of buffered) sink.merge(batch.changed, batch.removedIds);
     return all;
   };
@@ -155,7 +161,11 @@ export function startReferenceSync<T extends { id: string; syncAt?: number }>(
   const catchUp = async (docs: T[], removedIds: string[]): Promise<boolean> => {
     sink.merge(docs, removedIds);
     const serverCount = await source.countOnServer();
-    if (stopped || serverCount === sink.count()) return false;
+    if (stopped) return false;
+    if (serverCount === sink.count()) {
+      source.markComplete?.();
+      return false;
+    }
     return (await replaceFromServer()) !== undefined;
   };
 

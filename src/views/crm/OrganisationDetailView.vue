@@ -317,11 +317,6 @@
   const crmStore = useCrmStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
-  const canLog = computed(
-    () =>
-      crmStore.isLoaded &&
-      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
-  );
   const { crm } = useCrmSettings();
   const periodId = useId();
   const subUnitsId = useId();
@@ -338,15 +333,24 @@
     headerTagIds,
     inheritedAlertTags,
     scopeIds,
+    isHeld,
     canEdit,
     projects,
     saveLinks,
     toggleArchived,
     setLevel,
   } = useOrganisationDetail(clientId);
+  const canLog = computed(
+    () =>
+      crmStore.isLoaded &&
+      isHeld.value &&
+      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
+  );
   const { contextParts, countsFor } = useOrganisationHeader(clientId);
   const { canCreateProject: canCreateProjectByRole } = useProjectCreate();
-  const canCreateProject = computed(() => crmStore.isLoaded && canCreateProjectByRole.value);
+  const canCreateProject = computed(
+    () => crmStore.isLoaded && isHeld.value && canCreateProjectByRole.value,
+  );
 
   const organisationLabel = computed(() => crm.value.organisationLabel);
   const contextLine = computed(() => contextParts.value.join(' • '));

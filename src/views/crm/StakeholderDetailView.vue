@@ -245,15 +245,11 @@
   });
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
-  const canLog = computed(
-    () =>
-      crmStore.isLoaded &&
-      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
-  );
 
   const {
     stakeholder,
     unitPath,
+    isHeld,
     canEdit,
     headerTagIds,
     inheritedAlertTags,
@@ -263,6 +259,12 @@
     toggleArchived,
     setLevel,
   } = useStakeholderDetail(toRef(props, 'stakeholderId'));
+  const canLog = computed(
+    () =>
+      crmStore.isLoaded &&
+      isHeld.value &&
+      (authStore.hasAccess('engagements', 'create') || authStore.hasAccess('engagements', 'edit')),
+  );
 
   const initials = computed(() =>
     (stakeholder.value?.fullName ?? '')

@@ -93,8 +93,28 @@ if (usingEmulators && !runtimeFlags.__agencyosEmulatorsConnected) {
   runtimeFlags.__agencyosEmulatorsConnected = true;
 }
 
-/** Shuts Firestore down and deletes its IndexedDB cache, so a signed-out browser keeps no CRM data. */
+const CACHE_COMPLETE_PREFIX = 'crm-ref-complete:';
+
+/** Names the localStorage marker recording that this project and database's cached copy of a collection is whole. */
+export const cacheCompleteKey = (collectionName: string): string =>
+  `${CACHE_COMPLETE_PREFIX}${appConfig.projectId}:${firestoreDatabaseId ?? '(default)'}:${collectionName}`;
+
+const clearCacheCompleteMarkers = (): void => {
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(CACHE_COMPLETE_PREFIX)) keys.push(key);
+    }
+    for (const key of keys) localStorage.removeItem(key);
+  } catch {
+    // Without localStorage no marker was ever written, so there is nothing to clear.
+  }
+};
+
+/** Shuts Firestore down and deletes its IndexedDB cache and completeness markers, so a signed-out browser keeps no CRM data. */
 export const clearLocalCache = async (): Promise<void> => {
+  clearCacheCompleteMarkers();
   await terminate(db);
   await clearIndexedDbPersistence(db);
 };

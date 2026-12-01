@@ -5,6 +5,7 @@ import { logger } from '@/utils/logger';
 
 /**
  * Resolves one reference record, fetching it directly while the synced store hasn't loaded so a linked page shows at once.
+ * Once the store has loaded it alone decides, so a missing or deleted record reads as not found.
  */
 export const useReferenceRecord = <T extends { id: string }>(
   name: ReferenceCollection,
@@ -38,7 +39,7 @@ export const useReferenceRecord = <T extends { id: string }>(
 
   const record = computed<T | undefined>(() => {
     const stored = fromStore();
-    if (stored) return stored;
+    if (stored || storeLoaded()) return stored;
     return fetchedFor.value === id.value ? fetched.value : undefined;
   });
 
