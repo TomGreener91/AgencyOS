@@ -10,3 +10,169 @@ export function syncAtMillis(value: unknown): number | undefined {
   }
   return undefined;
 }
+
+/** How far before the newest held stamp the delta listener starts, so writes stamped just earlier aren't missed. */
+export const SYNC_OVERLAP_MS = 300_000;
+
+/** Where the delta listener starts: the newest stamp less the overlap, or null when nothing is stamped. */
+export function deltaCursor(
+  docs: ReadonlyArray<{ syncAt?: number }>,
+  overlapMs = SYNC_OVERLAP_MS,
+): number | null {
+  let newest: number | null = null;
+  for (const { syncAt } of docs) {
+    if (syncAt !== undefined && Number.isFinite(syncAt) && (newest === null || syncAt > newest)) {
+      newest = syncAt;
+    }
+  }
+  return newest === null ? null : newest - overlapMs;
+}
+
+/** Applies a listener batch to held records: replaces by id in place, appends new ones and drops removed ones. */
+export function mergeChanged<T extends { id: string }>(
+  current: readonly T[],
+  changed: readonly T[],
+  removedIds: readonly string[] = [],
+): T[] {
+  const removed = new Set(removedIds);
+  const updates = new Map(changed.map((record) => [record.id, record]));
+  const merged: T[] = [];
+  const held = new Set<string>();
+  for (const record of current) {
+    held.add(record.id);
+    if (!removed.has(record.id)) merged.push(updates.get(record.id) ?? record);
+  }
+  for (const record of updates.values()) {
+    if (!held.has(record.id) && !removed.has(record.id)) merged.push(record);
+  }
+  return merged;
+}
+
+/** Where a reference collection's documents come from: the local cache, the server, and a live delta query. */
+export type ReferenceSource<T> = {
+  readCached(): Promise<T[]>;
+  readAll(): Promise<T[]>;
+  countOnServer(): Promise<number>;
+  listenChanged(
+    sinceMs: number,
+    onChange: (changed: T[], removedIds: string[]) => void,
+    onError: (err: unknown) => void,
+  ): () => void;
+};
+
+/** The holder of a reference collection's records; it owns the truth, since the store's own saves upsert into it. */
+export type ReferenceSink<T> = {
+  replace(docs: T[]): void;
+  merge(changed: T[], removedIds: string[]): void;
+  count(): number;
+};
+
+/** What the first catch-up did: documents loaded from cache, documents in the first delta, and whether it re-read in full. */
+export type ReferenceSyncSummary = { cached: number; changed: number; resynced: boolean };
+
+/** A running reference sync: `ready` once the sink holds data, `settled` after the first delta and count check. */
+export type ReferenceSync = {
+  ready: Promise<void>;
+  settled: Promise<ReferenceSyncSummary>;
+  stop: () => void;
+};
+
+/** Loads a reference collection from cache (or the server), then keeps it current with a delta listener and a count check. */
+export function startReferenceSync<T extends { id: string; syncAt?: number }>(
+  source: ReferenceSource<T>,
+  sink: ReferenceSink<T>,
+  onError: (err: unknown) => void,
+): ReferenceSync {
+  let stopped = false;
+  let unsubscribe: (() => void) | undefined;
+  let firstChangeSeen = false;
+  let cached = 0;
+  let changed = 0;
+
+  let resolveReady!: () => void;
+  let resolveSettled!: (summary: ReferenceSyncSummary) => void;
+  const ready = new Promise<void>((resolve) => {
+    resolveReady = resolve;
+  });
+  const settled = new Promise<ReferenceSyncSummary>((resolve) => {
+    resolveSettled = resolve;
+  });
+  const settle = (resynced: boolean) => resolveSettled({ cached, changed, resynced });
+
+  const report = (err: unknown) => {
+    if (!stopped) onError(err);
+  };
+
+  const readAllReported = async (): Promise<T[] | undefined> => {
+    try {
+      return await source.readAll();
+    } catch (err) {
+      report(err);
+      return undefined;
+    }
+  };
+
+  const catchUp = async (docs: T[], removedIds: string[]): Promise<boolean> => {
+    sink.merge(docs, removedIds);
+    const serverCount = await source.countOnServer();
+    if (stopped || serverCount === sink.count()) return false;
+    const all = await readAllReported();
+    if (stopped || !all) return false;
+    sink.replace(all);
+    return true;
+  };
+
+  const onChange = (docs: T[], removedIds: string[]) => {
+    if (stopped) return;
+    if (firstChangeSeen) {
+      sink.merge(docs, removedIds);
+      return;
+    }
+    firstChangeSeen = true;
+    changed = docs.length;
+    catchUp(docs, removedIds).then(settle, (err: unknown) => {
+      report(err);
+      settle(false);
+    });
+  };
+
+  const onListenError = (err: unknown) => {
+    report(err);
+    if (!firstChangeSeen) settle(false);
+  };
+
+  const start = async () => {
+    let cachedDocs: T[] = [];
+    try {
+      cachedDocs = await source.readCached();
+    } catch {
+      // An unreadable cache counts as an empty one; the full read below recovers.
+    }
+    if (stopped) return;
+    cached = cachedDocs.length;
+    const docs = cachedDocs.length > 0 ? cachedDocs : await readAllReported();
+    if (stopped) return;
+    if (docs) sink.replace(docs);
+    resolveReady();
+    const unlisten = source.listenChanged(deltaCursor(docs ?? []) ?? 0, onChange, onListenError);
+    if (stopped) unlisten();
+    else unsubscribe = unlisten;
+  };
+
+  start().catch((err: unknown) => {
+    report(err);
+    resolveReady();
+    settle(false);
+  });
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    resolveReady();
+    settle(false);
+  };
+
+  return { ready, settled, stop };
+}
