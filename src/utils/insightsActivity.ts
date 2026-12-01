@@ -1,14 +1,13 @@
 // The Insights activity figures the `crmInsights` callable returns (spec §6), and the pure helpers
 // that choose how it reads them and compute them from records. Two fixed rules pick the read mode:
-// - People filters set: read those people's touchpoints, actions and level history once (readPeople).
+// - People filters set: read those people's touchpoints and actions once (readPeople).
 // - Otherwise every figure is a count(), except under a unit scope, where the staff and field
 //   breakdowns can't add a second array-contains. Then the scope's touchpoints in the range are read
 //   once and every touchpoint figure is grouped from them in memory (readScoped).
-import type { ActionItem, Engagement, LevelHistoryEntry } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import { fieldValueKey, isCompletedOnTime } from '@/utils/crmDerived';
 import { NO_VALUE } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
-import { levelDirection } from '@/utils/levels';
 
 /** What Insights asks the callable for: the resolved range, the scope or people, and what to count. */
 export type InsightsActivityInput = {
@@ -18,8 +17,6 @@ export type InsightsActivityInput = {
   scope?: { unitId: string; includeSubUnits: boolean };
   /** The people matching the people filters; set only when a people filter is. */
   personIds?: string[];
-  /** The people in the unit scope, archived included, for level history. */
-  scopePersonIds?: string[];
   typeIds: string[];
   introductionTypeIds: string[];
   staffIds: string[];
@@ -37,7 +34,6 @@ export type InsightsActivity = {
   /** Per field, touchpoints per value id, with `none` for no answer. Zero counts are left out. */
   byField: Record<string, Record<string, number>>;
   steps: { due: number; onTime: number };
-  levels: { up: number; down: number };
   /** A bounded read hit its cap, so the read figures are a lower bound. */
   truncated: boolean;
 };
@@ -153,34 +149,15 @@ export function stepFigures(
   return { due: due.length, onTime: due.filter(isCompletedOnTime).length };
 }
 
-/** Counts people's relationship-level moves up and down in the range; first ratings don't count. */
-export function levelFigures(
-  records: ReadonlyArray<LevelHistoryEntry>,
-  input: Pick<InsightsActivityInput, 'range'>,
-): InsightsActivity['levels'] {
-  const bounds = rangeBounds(input.range);
-  const levels = { up: 0, down: 0 };
-  for (const h of uniqueById(records)) {
-    if (h.subjectType !== 'stakeholder' || h.level !== 'relationship') continue;
-    if (!inBounds(h.changedAt, bounds)) continue;
-    const direction = levelDirection(h.from, h.to);
-    if (direction === 'up') levels.up += 1;
-    else if (direction === 'down') levels.down += 1;
-  }
-  return levels;
-}
-
 /** Computes every activity figure from records already narrowed to the scope or people, de-duplicated by id. */
 export function activityFromRecords(
   touchpoints: ReadonlyArray<Engagement>,
   actions: ReadonlyArray<ActionItem>,
-  levelHistory: ReadonlyArray<LevelHistoryEntry>,
   input: InsightsActivityInput,
 ): InsightsActivity {
   return {
     ...touchpointFigures(touchpoints, input),
     steps: stepFigures(actions, input),
-    levels: levelFigures(levelHistory, input),
     truncated: false,
   };
 }

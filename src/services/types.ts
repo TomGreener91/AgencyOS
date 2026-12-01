@@ -19,7 +19,6 @@ import type {
   Region,
   Sector,
   Staff,
-  LevelHistoryEntry,
   Stakeholder,
   StaffHistory,
   StaffRole,
@@ -61,7 +60,6 @@ export interface SeedDataset {
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
   CUSTOM_FIELDS?: CustomFieldDefinition[];
   STAKEHOLDERS?: Stakeholder[];
-  LEVEL_HISTORY?: LevelHistoryEntry[];
   ACTIONS?: ActionItem[];
 }
 

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionItem, Engagement, Stakeholder } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import {
   deriveStakeholderActivity,
   planActionDelete,
   planActionSave,
-  planStakeholderSave,
   planTouchpointDelete,
   planTouchpointSave,
 } from '@/utils/crmWrites';
@@ -32,25 +31,6 @@ const action = (id: string, dueDate: string, extra: Partial<ActionItem> = {}): A
   createdAt: '2026-11-01T09:00:00.000Z',
   createdBy: 'st_1',
   ...extra,
-});
-
-const person = (id: string, overrides: Partial<Stakeholder> = {}): Stakeholder => ({
-  id,
-  fullName: id,
-  clientId: 'uk',
-  isMainContact: false,
-  jobTitle: 'Head of Water',
-  sectorIds: [],
-  supportingOwnerIds: [],
-  tagIds: [],
-  connections: [],
-  playbook: {},
-  links: [],
-  roleHistory: [],
-  createdAt: '2026-01-01T00:00:00.000Z',
-  createdBy: 'st_1',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
 });
 
 const now = '2026-11-27T12:00:00.000Z';
@@ -159,7 +139,6 @@ describe('planTouchpointSave', () => {
       'deleteActionIds',
       'deleteEngagementIds',
       'engagements',
-      'levelHistory',
     ]);
   });
 });
@@ -236,19 +215,4 @@ describe('client-written flags', () => {
 describe('planActionDelete', () => {
   it('deletes the action', () =>
     expect(planActionDelete({ prev: action('a1', '2026-12-01') }).deleteActionIds).toEqual(['a1']));
-});
-
-describe('planStakeholderSave', () => {
-  const p = person('p1');
-  it('records role history on a unit move', () =>
-    expect(planStakeholderSave(p, { ...p, clientId: 'water' }, now).roleHistory).toEqual([
-      { clientId: 'uk', jobTitle: 'Head of Water', until: now },
-    ]));
-  it('records role history on a title change', () =>
-    expect(planStakeholderSave(p, { ...p, jobTitle: 'Director' }, now).roleHistory).toHaveLength(
-      1,
-    ));
-  it('leaves role history alone for other edits', () =>
-    expect(planStakeholderSave(p, { ...p, phone: '1' }, now).roleHistory).toEqual([]));
-  it('stamps updatedAt', () => expect(planStakeholderSave(p, { ...p }, now).updatedAt).toBe(now));
 });

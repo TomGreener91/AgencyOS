@@ -90,7 +90,7 @@
               :archived="Boolean(stakeholder.archived)"
               :name="stakeholder.fullName"
               noun="person"
-              archive-note="They are hidden from lists, pickers and reminders; their touchpoints and history are kept."
+              archive-note="They are hidden from lists, pickers and reminders; their touchpoints are kept."
               @toggle="toggleArchived"
             />
             <button
@@ -184,9 +184,6 @@
         <AppCard title="Connections">
           <ConnectionsEditor :stakeholder-id="stakeholder.id" :editable="canEdit" />
         </AppCard>
-        <AppCard title="Role History">
-          <RoleHistoryList :role-history="stakeholder.roleHistory" />
-        </AppCard>
         <AppCard title="Links">
           <ResourceLinksEditor
             :model-value="stakeholder.links"
@@ -214,7 +211,6 @@
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
   import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
-  import RoleHistoryList from '@/components/crm/people/RoleHistoryList.vue';
   import StakeholderFormModal from '@/components/crm/people/StakeholderFormModal.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';

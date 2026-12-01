@@ -5,7 +5,7 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import type { Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
-import type { ActionItem, Engagement, LevelHistoryEntry } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import {
   activityFromRecords,
   countedTypeIds,
@@ -81,7 +81,6 @@ const readInput = (data: unknown): InsightsActivityInput => {
         }
       : {}),
     ...(data.personIds !== undefined ? { personIds: idList(data.personIds, 'personIds') } : {}),
-    scopePersonIds: idList(data.scopePersonIds, 'scopePersonIds'),
     typeIds: idList(data.typeIds, 'typeIds'),
     introductionTypeIds: idList(data.introductionTypeIds, 'introductionTypeIds'),
     staffIds: idList(data.staffIds, 'staffIds'),
@@ -148,13 +147,9 @@ const readByIds = async <T>(
 
 const engagements = () => db.collection('engagements');
 const actions = () => db.collection('actions');
-const levelHistory = () => db.collection('levelHistory');
 
 const scopeField = (scope: NonNullable<InsightsActivityInput['scope']>): string =>
   scope.includeSubUnits ? 'scopeIds' : 'unitIds';
-
-const relationshipMoves = (): Query =>
-  levelHistory().where('subjectType', '==', 'stakeholder').where('level', '==', 'relationship');
 
 /** Counts every touchpoint figure with one count() each, over all touchpoints in the range. */
 const countTouchpointFigures = async (
@@ -229,38 +224,14 @@ const countSteps = async (
   return { due: dueCount, onTime };
 };
 
-/** Counts relationship moves up and down, across everyone or the scope's people in chunks. */
-const countLevels = async (
-  input: InsightsActivityInput,
-  bounds: Bounds,
-  usage: Usage,
-): Promise<InsightsActivity['levels']> => {
-  const moves = (direction: 'up' | 'down'): Promise<number> => {
-    const base = inRange(
-      relationshipMoves().where('direction', '==', direction),
-      'changedAt',
-      bounds,
-    );
-    if (!input.scope) return count(base, usage);
-    // Each entry has one subject, so the chunk counts never overlap.
-    return Promise.all(
-      chunks(input.scopePersonIds ?? [], IN_LIMIT).map((c) =>
-        count(base.where('subjectId', 'in', c), usage),
-      ),
-    ).then(sum);
-  };
-  const [up, down] = await Promise.all([moves('up'), moves('down')]);
-  return { up, down };
-};
-
-/** Reads the matching people's touchpoints, actions and level history in the range. */
+/** Reads the matching people's touchpoints and actions in the range. */
 const readPeopleActivity = async (
   input: InsightsActivityInput,
   bounds: Bounds,
   reader: Reader,
 ): Promise<InsightsActivity> => {
   const people = input.personIds ?? [];
-  const [touchpoints, steps, history] = await Promise.all([
+  const [touchpoints, steps] = await Promise.all([
     readByIds<Engagement>(
       people,
       (c, r) =>
@@ -283,14 +254,8 @@ const readPeopleActivity = async (
         ),
       reader,
     ),
-    readByIds<LevelHistoryEntry>(
-      people,
-      (c, r) =>
-        readInRange(relationshipMoves().where('subjectId', 'in', c), 'changedAt', bounds, r),
-      reader,
-    ),
   ]);
-  return activityFromRecords(touchpoints, steps, history, input);
+  return activityFromRecords(touchpoints, steps, input);
 };
 
 /** Serves the Insights activity figures for the filters, to a caller with access to the page. */
@@ -311,7 +276,7 @@ export async function handleCrmInsights(
   if (mode === 'readPeople') {
     activity = await readPeopleActivity(input, bounds, reader);
   } else {
-    const [touchpointPart, steps, levels] = await Promise.all([
+    const [touchpointPart, steps] = await Promise.all([
       input.scope
         ? readInRange<Engagement>(
             engagements().where(scopeField(input.scope), 'array-contains', input.scope.unitId),
@@ -321,9 +286,8 @@ export async function handleCrmInsights(
           ).then((records) => touchpointFigures(records, input))
         : countTouchpointFigures(input, bounds, usage),
       countSteps(input, bounds, usage),
-      countLevels(input, bounds, usage),
     ]);
-    activity = { ...touchpointPart, steps, levels, truncated: false };
+    activity = { ...touchpointPart, steps, truncated: false };
   }
   activity.truncated = reader.truncated;
 

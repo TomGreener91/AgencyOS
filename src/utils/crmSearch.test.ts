@@ -40,7 +40,6 @@ const person = (id: string, fullName: string, clientId: string, extra: Partial<S
     connections: [],
     playbook: {},
     links: [],
-    roleHistory: [],
     createdAt: '',
     createdBy: '',
     updatedAt: '',

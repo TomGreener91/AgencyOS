@@ -47,7 +47,6 @@ const STAKEHOLDER_PROFILE_FIELDS = [
   'connections',
   'playbook',
   'links',
-  'roleHistory',
   'archived',
   'updatedAt',
 ] as const satisfies readonly (keyof Stakeholder)[];

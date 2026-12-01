@@ -110,7 +110,6 @@ export const useStakeholderForm = () => {
         connections: [],
         playbook: {},
         links: [],
-        roleHistory: [],
         createdAt: '',
         createdBy: '',
         updatedAt: '',

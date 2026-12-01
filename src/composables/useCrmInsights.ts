@@ -182,7 +182,6 @@ export const useCrmInsights = () => {
     };
   });
   const spread = computed(() => relationshipSpread(data.value));
-  const movement = computed(() => activity.value?.levels ?? { up: 0, down: 0 });
   const points = computed(() => mapPoints(data.value, now));
   const medianDays = computed(() => medianDaysToFirstMeeting(data.value));
   const byStaff = computed(() => (activity.value ? staffActivityFrom(activity.value) : []));
@@ -268,7 +267,6 @@ export const useCrmInsights = () => {
     periodLabel,
     kpis,
     spread,
-    movement,
     points,
     medianDays,
     byStaff,

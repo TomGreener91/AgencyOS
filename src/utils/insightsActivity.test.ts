@@ -41,7 +41,6 @@ describe('activityFromRecords', () => {
         // Duplicates, as overlapping id chunks return them, are counted once.
         [...data.engagements, ...data.engagements],
         data.actions,
-        data.levelHistory,
         parityInput(scope),
       );
       expect(callableFigures(activity)).toEqual(browserFigures(scope));
@@ -52,10 +51,8 @@ describe('activityFromRecords', () => {
     const [none, unit, people] = parityCases.map((c) => parityInput(c.scope));
     expect(none).not.toHaveProperty('personIds');
     expect(none).not.toHaveProperty('scope');
-    expect(unit).toMatchObject({
-      scope: { unitId: 'uk', includeSubUnits: true },
-      scopePersonIds: ['p1', 'p2', 'p4'],
-    });
+    expect(unit).toMatchObject({ scope: { unitId: 'uk', includeSubUnits: true } });
+    expect(unit).not.toHaveProperty('personIds');
     expect(people).toMatchObject({ personIds: ['p1', 'p3'] });
     expect(none?.introductionTypeIds).toEqual(['intro']);
     expect(none?.range).toEqual({ from: '2026-11-01', to: '2026-11-30' });

@@ -98,14 +98,14 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
   };
 
   /**
-   * Archives or restores the unit; people, projects and history keep their link.
+   * Archives or restores the unit; people, projects and touchpoints keep their link.
    */
   const toggleArchived = async (): Promise<void> => {
     if (unit.value) await crmStore.saveClient({ ...unit.value, archived: !unit.value.archived });
   };
 
   /**
-   * Sets the unit's relationship or importance level, recording the change in its history.
+   * Sets the unit's relationship or importance level.
    */
   const setLevel = async (kind: LevelKind, value: number): Promise<void> => {
     if (!unit.value) return;

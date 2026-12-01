@@ -2,7 +2,7 @@
 // in-memory arrays. The app no longer holds those arrays; the parity tests keep these as the oracle
 // the callable's counts are compared with.
 import { CONFIG_LISTS } from '@/config/configLists';
-import type { ActionItem, CustomFieldDefinition, Engagement, LevelHistoryEntry } from '@/types';
+import type { ActionItem, CustomFieldDefinition, Engagement } from '@/types';
 import { readAttr } from '@/utils/configItems';
 import { breakdownByField, resolveFieldValues } from '@/utils/customFields';
 import { parseLocalDate } from '@/utils/date';
@@ -17,7 +17,6 @@ import {
 export type InsightsRecords = InsightsData & {
   engagements: Engagement[];
   actions: ActionItem[];
-  levelHistory: LevelHistoryEntry[];
 };
 
 type Range = { start: Date; end: Date };
@@ -44,11 +43,6 @@ export const scopeInsightsRecords = (data: InsightsRecords, s: InsightsScope): I
     ...scopeInsightsData(data, s),
     engagements: data.engagements.filter((e) => match.involves(e.clientId, e.stakeholderIds)),
     actions: data.actions.filter((a) => match.involves(a.clientId, a.stakeholderIds)),
-    levelHistory: data.levelHistory.filter((h) =>
-      h.subjectType === 'stakeholder'
-        ? match.personIds.has(h.subjectId)
-        : !match.units || match.units.has(h.subjectId),
-    ),
   };
 };
 
@@ -64,22 +58,6 @@ export const activityKpis = (data: InsightsRecords, range: Range) => {
     ).length,
     nextStepCompletion: steps.length ? completedOnTime / steps.length : null,
   };
-};
-
-/** Counts people whose relationship level went up or down within the period (first ratings don't count). */
-export const levelMovement = (
-  data: InsightsRecords,
-  range: Range,
-): { up: number; down: number } => {
-  let up = 0;
-  let down = 0;
-  for (const h of data.levelHistory) {
-    if (h.subjectType !== 'stakeholder' || h.level !== 'relationship') continue;
-    if (h.from === undefined || !inRange(h.changedAt, range)) continue;
-    if (h.to > h.from) up += 1;
-    else if (h.to < h.from) down += 1;
-  }
-  return { up, down };
 };
 
 /** Touchpoints and introductions per staff member in the period, busiest first. */

@@ -1,15 +1,13 @@
 import { dataService } from '@/services/data.service';
-import type { ActionItem, Client, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
+import type { ActionItem, Client, Engagement, Stakeholder } from '@/types';
 import {
   planActionDelete,
   planActionSave,
-  planStakeholderSave,
   planTouchpointDelete,
   planTouchpointSave,
   type ActionDraft,
   type CrmWriteSet,
 } from '@/utils/crmWrites';
-import { planLevelHistory } from '@/utils/levels';
 
 /** Reads the activity records a write plan needs, from the session cache or by query. */
 export type ActivityReader = {
@@ -24,19 +22,6 @@ export type CrmContext = {
   currentStaffId: string;
   now: () => Date;
   newId: (prefix: string) => string;
-};
-
-const EMPTY_SET: CrmWriteSet = {
-  engagements: [],
-  deleteEngagementIds: [],
-  actions: [],
-  deleteActionIds: [],
-  levelHistory: [],
-};
-
-const recordLevelHistory = async (entries: LevelHistoryEntry[]): Promise<LevelHistoryEntry[]> => {
-  if (entries.length) await dataService.commitCrmWriteSet({ ...EMPTY_SET, levelHistory: entries });
-  return entries;
 };
 
 /**
@@ -105,59 +90,28 @@ export const deleteAction = async (id: string, ctx: CrmContext): Promise<CrmWrit
 };
 
 /**
- * Saves a person, stamping audit fields, role history and level history; edits write only profile fields (or just `fields`).
+ * Saves a person, stamping audit fields; edits write only profile fields (or just `fields`).
  */
 export const saveStakeholderRecord = async (
   next: Stakeholder,
   ctx: CrmContext,
   fields?: readonly (keyof Stakeholder)[],
-): Promise<{ stakeholder: Stakeholder; history: LevelHistoryEntry[] }> => {
+): Promise<Stakeholder> => {
   const now = ctx.now().toISOString();
-  const prev = ctx.stakeholders.get(next.id);
-  const levelMeta = {
-    subjectType: 'stakeholder' as const,
-    subjectId: next.id,
-    changedBy: ctx.currentStaffId,
-    now,
-    newId: () => ctx.newId('lvl'),
-  };
-  if (!prev) {
-    const created = planStakeholderSave(
-      undefined,
-      { ...next, createdAt: now, createdBy: ctx.currentStaffId },
-      now,
-    );
+  if (!ctx.stakeholders.has(next.id)) {
+    const created = { ...next, createdAt: now, createdBy: ctx.currentStaffId, updatedAt: now };
     await dataService.saveStakeholder(created);
-    const history = await recordLevelHistory(planLevelHistory(undefined, created, levelMeta));
-    return { stakeholder: created, history };
+    return created;
   }
-  const planned = planStakeholderSave(prev, next, now);
-  const roleHistoryChanged = planned.roleHistory !== next.roleHistory;
-  await dataService.updateStakeholder(
-    planned,
-    fields && [...fields, 'updatedAt', ...(roleHistoryChanged ? (['roleHistory'] as const) : [])],
-  );
-  const history = await recordLevelHistory(planLevelHistory(prev, planned, levelMeta));
-  return { stakeholder: planned, history };
+  const updated = { ...next, updatedAt: now };
+  await dataService.updateStakeholder(updated, fields && [...fields, 'updatedAt']);
+  return updated;
 };
 
 /**
- * Creates or updates an organisation unit and records any relationship or importance level change.
+ * Creates or updates an organisation unit.
  */
-export const saveClientRecord = async (
-  next: Client,
-  prev: Client | undefined,
-  ctx: Pick<CrmContext, 'currentStaffId' | 'now' | 'newId'>,
-): Promise<LevelHistoryEntry[]> => {
+export const saveClientRecord = async (next: Client, prev: Client | undefined): Promise<void> => {
   if (prev) await dataService.updateClient(next);
   else await dataService.addClient(next);
-  return recordLevelHistory(
-    planLevelHistory(prev, next, {
-      subjectType: 'organisation',
-      subjectId: next.id,
-      changedBy: ctx.currentStaffId,
-      now: ctx.now().toISOString(),
-      newId: () => ctx.newId('lvl'),
-    }),
-  );
 };

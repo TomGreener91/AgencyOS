@@ -83,7 +83,6 @@
       connections: [],
       playbook: {},
       links: [],
-      roleHistory: [],
       createdAt: '',
       createdBy: '',
       updatedAt: '',

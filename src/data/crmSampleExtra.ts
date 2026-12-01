@@ -1,7 +1,7 @@
-import type { Client, LevelHistoryEntry, Stakeholder } from '../types';
+import type { Client, Stakeholder } from '../types';
 import type { SeedAction, SeedTouchpoint } from './seedActions';
 import { type SeedFieldProps, withSeedFields } from './seedFields';
-import { relationshipPath, type SeedImportance, type SeedStep } from './seedLevels';
+import type { SeedImportance } from './seedLevels';
 import type { SeedPursuit } from './seedPursuits';
 
 // Additional fictional sample data so every CRM field and Insights widget has something to show.
@@ -129,7 +129,6 @@ const person = (
     connections: [],
     playbook: {},
     links: [],
-    roleHistory: [],
     createdAt: SEED_TIME,
     createdBy: 'st_10',
     updatedAt: SEED_TIME,
@@ -276,85 +275,8 @@ export const EXTRA_STAKEHOLDERS: Stakeholder[] = [
     ownerId: 'st_1',
     relationshipLevel: 0,
     leadershipLevelId: 'lvl_director',
-    roleHistory: [
-      {
-        clientId: 'cl_acme_uk_wfin',
-        jobTitle: 'Head of Water Finance',
-        until: '2026-08-31T00:00:00.000Z',
-      },
-    ],
   }),
 ];
-
-// --- RELATIONSHIP HISTORY (one path per person, oldest first) ---
-
-const STAGE_PATHS: Record<string, Array<[SeedStep, string]>> = {
-  pp_ng_1: [
-    ['identified', '2026-09-01'],
-    ['contacted', '2026-09-15'],
-    ['met', '2026-10-06'],
-    ['engaged', '2026-11-03'],
-  ],
-  pp_ng_2: [
-    ['identified', '2026-10-01'],
-    ['contacted', '2026-10-14'],
-    ['met', '2026-11-10'],
-  ],
-  pp_ng_3: [
-    ['identified', '2026-11-03'],
-    ['contacted', '2026-11-24'],
-  ],
-  pp_hr_1: [
-    ['identified', '2026-05-20'],
-    ['contacted', '2026-06-10'],
-    ['met', '2026-07-02'],
-    ['engaged', '2026-09-01'],
-    ['advocate', '2026-10-21'],
-  ],
-  pp_hr_2: [
-    ['identified', '2026-09-20'],
-    ['contacted', '2026-10-02'],
-    ['met', '2026-10-16'],
-    ['engaged', '2026-11-19'],
-  ],
-  pp_me_1: [
-    ['identified', '2026-10-01'],
-    ['contacted', '2026-10-08'],
-    ['met', '2026-11-05'],
-  ],
-  pp_me_2: [['identified', '2026-11-06']],
-  pp_riv_4: [
-    ['identified', '2026-11-12'],
-    ['contacted', '2026-11-25'],
-  ],
-  pp_acme_7: [
-    ['identified', '2026-08-15'],
-    ['contacted', '2026-09-02'],
-    ['met', '2026-09-20'],
-    ['engaged', '2026-10-28'],
-  ],
-  pp_acme_8: [
-    ['identified', '2026-01-15'],
-    ['contacted', '2026-02-01'],
-    ['met', '2026-03-01'],
-    ['engaged', '2026-05-01'],
-    ['advocate', '2026-10-09'],
-  ],
-  pp_acme_9: [
-    ['identified', '2026-10-05'],
-    ['contacted', '2026-10-20'],
-    ['met', '2026-11-13'],
-  ],
-  pp_acme_10: [
-    ['identified', '2026-10-28'],
-    ['contacted', '2026-11-18'],
-  ],
-  pp_acme_11: [['identified', '2026-09-05']],
-};
-
-export const EXTRA_RELATIONSHIP_HISTORY: LevelHistoryEntry[] = Object.entries(STAGE_PATHS).flatMap(
-  ([stakeholderId, path]) => relationshipPath(stakeholderId, path),
-);
 
 // --- TOUCHPOINTS ---
 

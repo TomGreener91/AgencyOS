@@ -398,7 +398,7 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Writes a planned CRM change (touchpoints, actions, deletions, level history) in one batch.
+   * Writes a planned CRM change (touchpoints, actions, deletions) in one batch.
    */
   async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
     const ops: BatchOp[] = [
@@ -419,11 +419,6 @@ export class FirebaseDataProvider implements IDataProvider {
       ...set.deleteActionIds.map<BatchOp>((id) => ({
         type: 'delete',
         ref: doc(db, 'actions', id),
-      })),
-      ...set.levelHistory.map<BatchOp>((entry) => ({
-        type: 'set',
-        ref: doc(db, 'levelHistory', entry.id),
-        data: this.sanitizeRecord(entry),
       })),
     ];
     if (ops.length === 0) return;
@@ -1648,7 +1643,6 @@ export class FirebaseDataProvider implements IDataProvider {
     addSimpleCollection('engagements', data.ENGAGEMENTS);
     addSimpleCollection('stakeholders', data.STAKEHOLDERS);
 
-    addSimpleCollection('levelHistory', data.LEVEL_HISTORY);
     addSimpleCollection('actions', data.ACTIONS);
     addSimpleCollection('projects', data.PROJECTS);
     addSimpleCollection('allocations', data.ALLOCATIONS);

@@ -32,9 +32,6 @@
 
       <div class="md:col-span-2">
         <OrgUnitPicker v-model="draft.clientId" label="Organisation or department" required />
-        <p v-if="stakeholder && draft.clientId !== stakeholder.clientId" class="muted mt-1">
-          Moving them keeps their history; their previous role is added to role history.
-        </p>
       </div>
 
       <label :for="`${id}-email`" class="block">

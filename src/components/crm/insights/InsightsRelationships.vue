@@ -3,29 +3,13 @@
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <AppCard
         title="Relationship Levels"
-        :description="`How many people sit at each level of relationship, and how many moved ${insights.periodLabel.value}.`"
+        description="How many people sit at each level of relationship."
       >
         <HorizontalBars
           :items="spreadBars"
           label="People per level of relationship"
           empty-text="Nobody rated yet."
         />
-        <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-sm">
-          <div class="flex items-center gap-2">
-            <TrendingUp class="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            <dt class="text-slate-600">Moved up</dt>
-            <dd class="ms-auto font-semibold text-slate-900 tabular-nums">
-              {{ insights.movement.value.up }}
-            </dd>
-          </div>
-          <div class="flex items-center gap-2">
-            <TrendingDown class="h-4 w-4 text-red-600" aria-hidden="true" />
-            <dt class="text-slate-600">Moved down</dt>
-            <dd class="ms-auto font-semibold text-slate-900 tabular-nums">
-              {{ insights.movement.value.down }}
-            </dd>
-          </div>
-        </dl>
       </AppCard>
 
       <AppCard
@@ -44,7 +28,6 @@
 </template>
 
 <script setup lang="ts">
-  import { TrendingDown, TrendingUp } from 'lucide-vue-next';
   import { computed } from 'vue';
   import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
   import InfluenceMap from '@/components/crm/insights/InfluenceMap.vue';

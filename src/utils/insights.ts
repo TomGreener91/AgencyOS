@@ -276,8 +276,8 @@ const hasPeopleFilter = (s: InsightsScope): boolean =>
   );
 
 /**
- * Builds the crmInsights request for the filters: the people matching any people filter, or the
- * scope's people for its level history, worked out from the reference data the browser holds.
+ * Builds the crmInsights request for the filters, with the people matching any people filter worked
+ * out from the reference data the browser holds.
  */
 export const insightsActivityInput = (
   data: InsightsData,
@@ -285,15 +285,17 @@ export const insightsActivityInput = (
   range: Range,
   ctx: { today: string; staffIds: string[]; fields: InsightsActivityInput['fields'] },
 ): InsightsActivityInput => {
-  const kept = s.scope || hasPeopleFilter(s) ? scopeInsightsData(data, s).stakeholders : [];
-  const keptIds = kept.map((p) => p.id).sort();
+  const personIds = hasPeopleFilter(s)
+    ? scopeInsightsData(data, s)
+        .stakeholders.map((p) => p.id)
+        .sort()
+    : undefined;
   const types = [...data.touchpointTypes.values()];
   return {
     range: { from: formatDateKey(range.start), to: formatDateKey(range.end) },
     today: ctx.today,
     ...(s.scope ? { scope: { unitId: s.scope, includeSubUnits: s.subUnits !== false } } : {}),
-    ...(hasPeopleFilter(s) ? { personIds: keptIds } : {}),
-    ...(s.scope && !hasPeopleFilter(s) ? { scopePersonIds: keptIds } : {}),
+    ...(personIds ? { personIds } : {}),
     typeIds: types.map((t) => t.id),
     introductionTypeIds: types
       .filter((t) => typeFlag(data, t.id, 'countsAsIntroduction'))

@@ -1,22 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import { proj } from '@/test/crmFixtures';
-import type {
-  ActionItem,
-  Client,
-  ConfigItem,
-  Engagement,
-  LevelHistoryEntry,
-  Project,
-  Stakeholder,
-} from '@/types';
+import type { ActionItem, Client, ConfigItem, Engagement, Project, Stakeholder } from '@/types';
 import { periodRange } from '@/utils/date';
 import {
   activityByField,
   activityByStaff,
   activityByType,
   activityKpis,
-  levelMovement,
   scopeInsightsRecords,
   type InsightsRecords,
 } from '@/test/insightsReference';
@@ -59,7 +50,6 @@ const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}):
   connections: [],
   playbook: {},
   links: [],
-  roleHistory: [],
   createdAt: '',
   createdBy: '',
   updatedAt: '',
@@ -82,22 +72,6 @@ const tp = (
   internalAttendeeIds: [],
   externalAttendeeNames: [],
   ...extra,
-});
-
-const change = (
-  subjectId: string,
-  from: number | undefined,
-  to: number,
-  date: string,
-): LevelHistoryEntry => ({
-  id: `${subjectId}-${date}`,
-  subjectType: 'stakeholder',
-  subjectId,
-  level: 'relationship',
-  ...(from !== undefined ? { from } : {}),
-  to,
-  changedAt: `${date}T10:00:00.000Z`,
-  changedBy: 'st_1',
 });
 
 const project = (id: string, clientId: string, approvedRevenue: number): Project => ({
@@ -205,12 +179,6 @@ const data: InsightsRecords = {
     }),
     proj({ id: 'o4', clientId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
   ],
-  levelHistory: [
-    change('p1', undefined, 1, '2026-10-01'),
-    change('p1', 1, 3, '2026-11-17'),
-    change('p2', 2, 1, '2026-11-05'),
-    change('p3', undefined, 1, '2026-11-02'),
-  ],
   touchpointTypes: new Map<string, ConfigItem>([
     ['intro', { id: 'intro', name: 'Intro', order: 1, attrs: { countsAsIntroduction: true } }],
     ['meeting', { id: 'meeting', name: 'Meeting', order: 2, attrs: { countsAsMeeting: true } }],
@@ -243,11 +211,6 @@ describe('relationshipSpread', () => {
       levels: [0, 2, 0, 1, 0, 0],
       unset: 1,
     }));
-});
-
-describe('levelMovement', () => {
-  it('counts relationships that moved up or down in the period, ignoring first ratings', () =>
-    expect(levelMovement(data, nov)).toEqual({ up: 1, down: 1 }));
 });
 
 describe('medianDaysToFirstMeeting', () => {

@@ -75,7 +75,7 @@ export const useStakeholderDetail = (id: Ref<string>) => {
   /** Flips the main-contact flag. */
   const toggleMainContact = (): Promise<void> =>
     patch({ isMainContact: !stakeholder.value?.isMainContact });
-  /** Archives or restores the person; their touchpoints and history are kept. */
+  /** Archives or restores the person; their touchpoints are kept. */
   const toggleArchived = (): Promise<void> => patch({ archived: !stakeholder.value?.archived });
   /** Sets the person's relationship or importance level, recording the change in their history. */
   const setLevel = (level: 'relationshipLevel' | 'importanceLevel', value: number): Promise<void> =>

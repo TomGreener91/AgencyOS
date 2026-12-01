@@ -5,7 +5,6 @@ import {
   CUSTOM_FIELDS,
   ACTIONS,
   ENGAGEMENTS,
-  LEVEL_HISTORY,
   PROJECTS,
   STAFF,
   STAKEHOLDERS,
@@ -100,25 +99,6 @@ describe('seed data integrity', () => {
       ...CLIENTS.filter((c) => !c.archived),
     ]) {
       expect(valid(r.relationshipLevel) && valid(r.importanceLevel), r.id).toBe(true);
-    }
-  });
-
-  it('keeps level history consistent with current levels', () => {
-    const subjects = [
-      ...STAKEHOLDERS.map((s) => ['stakeholder', s] as const),
-      ...CLIENTS.map((c) => ['organisation', c] as const),
-    ];
-    for (const [subjectType, record] of subjects) {
-      for (const level of ['relationship', 'importance'] as const) {
-        const last = LEVEL_HISTORY.filter(
-          (h) => h.subjectType === subjectType && h.subjectId === record.id && h.level === level,
-        )
-          .sort((a, b) => a.changedAt.localeCompare(b.changedAt))
-          .at(-1);
-        const current =
-          level === 'relationship' ? record.relationshipLevel : record.importanceLevel;
-        if (last) expect(last.to, `${record.id} ${level}`).toBe(current);
-      }
     }
   });
 

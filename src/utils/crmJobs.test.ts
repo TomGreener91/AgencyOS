@@ -25,7 +25,6 @@ describe('crmJobs', () => {
       'engagements:touchpoint',
       'actions:action',
       'engagements:openActions',
-      'levelHistory:levelHistory',
       'stakeholders:person',
       'clients:unit',
       'projects:project',

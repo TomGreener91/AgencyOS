@@ -9,7 +9,7 @@ import {
 } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
-import type { Engagement, LevelHistoryEntry, Staff } from '@/types';
+import type { Engagement, Staff } from '@/types';
 import { fieldAnswerIds, SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
 import {
   advanceJob,
@@ -20,7 +20,6 @@ import {
   type CrmJobKind,
   type JobStage,
 } from '@/utils/crmJobs';
-import { levelDirection } from '@/utils/levels';
 import { isAdminStaff } from '@/utils/permissions';
 import { syncAtMillis } from '@/utils/referenceSync';
 import { db } from './admin';
@@ -139,14 +138,6 @@ const STAGE_TASKS: Record<JobStage['task'], StageTask> = {
   },
   action: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeAction(doc.id)),
   openActions: (docs) => forEachLimited(docs, PARALLEL_LIMIT, (doc) => recomputeTouchpoint(doc.id)),
-  // Entries written before direction existed get it here; the client sets it on new ones.
-  levelHistory: (docs) =>
-    forEachLimited(docs, PARALLEL_LIMIT, async (doc) => {
-      const entry = doc.data() as Partial<LevelHistoryEntry>;
-      if (typeof entry.to !== 'number') return;
-      const direction = levelDirection(entry.from, entry.to);
-      await writeIfChanged(doc.ref, doc.data(), { direction }, { stamp: false });
-    }),
   person: async (docs, stage) => {
     if (stage.collection === 'stakeholders') return restampPeople(docs, stage);
     // Over touchpoints (a meetingType job), the people are the ones those touchpoints list.

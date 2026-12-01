@@ -3,7 +3,6 @@ import {
   EXTRA_PURSUITS,
   EXTRA_ORGANISATIONS,
   EXTRA_IMPORTANCE,
-  EXTRA_RELATIONSHIP_HISTORY,
   EXTRA_STAKEHOLDERS,
   ORGANISATION_DETAILS,
 } from './crmSampleExtra';
@@ -13,7 +12,6 @@ import type {
   ConfigItem,
   ConfigListKey,
   Engagement,
-  LevelHistoryEntry,
   Project,
   Stakeholder,
 } from '../types';
@@ -21,13 +19,7 @@ import { type SeedFieldProps, withSeedFields } from './seedFields';
 import { seedActionsFrom, storedTouchpoint, type SeedTouchpoint } from './seedActions';
 import { deriveStakeholderActivity } from '../utils/crmWrites';
 import { descendantIdsOf, buildOrgIndex } from '../utils/orgTree';
-import {
-  importanceHistory,
-  latestLevels,
-  STEP_LEVEL,
-  type SeedImportance,
-  type SeedStep,
-} from './seedLevels';
+import { latestImportance, type SeedImportance } from './seedLevels';
 import { pursuitProject, pursuitRelationship, type SeedPursuit } from './seedPursuits';
 
 // Fictional example data only. Every organisation and person below is invented.
@@ -297,7 +289,6 @@ const person = (
     connections: [],
     playbook: {},
     links: [],
-    roleHistory: [],
     createdAt: SEED_TIME,
     createdBy: 'st_10',
     updatedAt: SEED_TIME,
@@ -421,13 +412,6 @@ const CORE_STAKEHOLDERS: Stakeholder[] = [
     jobTitle: 'Former Finance Director',
     ownerId: 'st_10',
     archived: true,
-    roleHistory: [
-      {
-        clientId: 'cl_acme_uk_wfin',
-        jobTitle: 'Finance Director',
-        until: '2026-06-30T00:00:00.000Z',
-      },
-    ],
   }),
 ];
 
@@ -483,7 +467,6 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     notes: 'Prospecting for the EV launch campaign.',
     internalAttendeeIds: ['st_9'],
     stakeholderIds: ['pp_vel_1'],
-    levelChanges: [{ stakeholderId: 'pp_vel_1', from: 0, to: 1 }],
   }),
   touchpoint('eng_retail_1', '2026-06-11', 'tpt_meeting', 'cl_retail', 'Loyalty programme review', {
     internalAttendeeIds: ['st_10'],
@@ -503,13 +486,11 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
     {
       internalAttendeeIds: ['st_9'],
       stakeholderIds: ['pp_riv_1'],
-      levelChanges: [{ stakeholderId: 'pp_riv_1', from: 0, to: 1 }],
     },
   ),
   touchpoint('eng_riv_2', '2026-09-24', 'tpt_meeting', 'cl_riverside_flood', 'First meeting', {
     internalAttendeeIds: ['st_9', 'st_1'],
     stakeholderIds: ['pp_riv_1'],
-    levelChanges: [{ stakeholderId: 'pp_riv_1', from: 1, to: 2 }],
   }),
   touchpoint('eng_acme_1', '2026-10-02', 'tpt_meeting', 'cl_acme_uk', 'Quarterly catch-up', {
     internalAttendeeIds: ['st_10'],
@@ -525,10 +506,6 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
       internalAttendeeIds: ['st_9', 'st_1'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
       shownProjectIds: ['prj_1', 'prj_new_1'],
-      levelChanges: [
-        { stakeholderId: 'pp_riv_1', from: 2, to: 3 },
-        { stakeholderId: 'pp_riv_2', from: 0, to: 2 },
-      ],
     },
   ),
   touchpoint(
@@ -552,7 +529,6 @@ const CORE_ENGAGEMENTS: SeedTouchpoint[] = [
       internalAttendeeIds: ['st_9'],
       stakeholderIds: ['pp_riv_1', 'pp_riv_2'],
       projectIds: ['opp_riv_resilience'],
-      levelChanges: [{ stakeholderId: 'pp_riv_1', from: 3, to: 4 }],
       actions: [
         {
           text: 'Send the flood resilience case study',
@@ -668,55 +644,6 @@ export const ACTIONS: ActionItem[] = [
   ...seedActionsFrom(ALL_PURSUITS),
 ];
 
-// --- LEVEL HISTORY ---
-
-const manualStage = (
-  stakeholderId: string,
-  date: string,
-  to: SeedStep,
-  from?: SeedStep,
-): LevelHistoryEntry => ({
-  id: `lvl_${stakeholderId}_${to}`,
-  subjectType: 'stakeholder',
-  subjectId: stakeholderId,
-  level: 'relationship',
-  ...(from ? { from: STEP_LEVEL[from] } : {}),
-  to: STEP_LEVEL[to],
-  changedAt: at(date),
-  changedBy: 'st_10',
-});
-
-const fromTouchpoints: LevelHistoryEntry[] = SEED_TOUCHPOINTS.flatMap((e) =>
-  (e.levelChanges ?? []).map((change) => ({
-    id: `lvl_${e.id}_${change.stakeholderId}`,
-    subjectType: 'stakeholder' as const,
-    subjectId: change.stakeholderId,
-    level: 'relationship' as const,
-    ...(change.from !== undefined ? { from: change.from } : {}),
-    to: change.to,
-    changedAt: at(e.date),
-    changedBy: e.createdBy ?? 'st_10',
-  })),
-);
-
-const RELATIONSHIP_HISTORY: LevelHistoryEntry[] = [
-  ...CORE_STAKEHOLDERS.filter((s) => s.relationshipLevel !== undefined).map((s) =>
-    manualStage(s.id, '2026-01-05', 'identified'),
-  ),
-  manualStage('pp_cc_1', '2026-03-01', 'met', 'identified'),
-  manualStage('pp_cc_1', '2026-04-14', 'engaged', 'met'),
-  manualStage('pp_cc_2', '2026-06-11', 'met', 'identified'),
-  manualStage('pp_cc_3', '2026-03-15', 'met', 'identified'),
-  manualStage('pp_cc_3', '2026-04-28', 'engaged', 'met'),
-  manualStage('pp_acme_1', '2026-02-10', 'engaged', 'identified'),
-  manualStage('pp_acme_1', '2026-10-02', 'advocate', 'engaged'),
-  manualStage('pp_acme_2', '2026-11-18', 'engaged', 'identified'),
-  manualStage('pp_acme_3', '2026-07-01', 'contacted', 'identified'),
-  manualStage('pp_acme_4', '2026-08-20', 'met', 'identified'),
-  ...EXTRA_RELATIONSHIP_HISTORY,
-  ...fromTouchpoints,
-];
-
 // --- IMPORTANCE RATINGS ---
 
 const CORE_IMPORTANCE: SeedImportance[] = [
@@ -790,18 +717,13 @@ const CORE_IMPORTANCE: SeedImportance[] = [
 
 export { SEED_CUSTOM_FIELDS as CUSTOM_FIELDS } from './seedFields';
 
-export const LEVEL_HISTORY: LevelHistoryEntry[] = [
-  ...RELATIONSHIP_HISTORY,
-  ...importanceHistory([...CORE_IMPORTANCE, ...EXTRA_IMPORTANCE]),
-];
-
-const latestImportance = latestLevels(LEVEL_HISTORY, 'importance');
+const IMPORTANCE = latestImportance([...CORE_IMPORTANCE, ...EXTRA_IMPORTANCE]);
 
 export const STAKEHOLDERS: Stakeholder[] = BASE_STAKEHOLDERS.map((s) => ({
   ...s,
   ...deriveStakeholderActivity(s.id, ENGAGEMENTS, ACTIONS),
   relationshipLevel: s.relationshipLevel ?? 1,
-  importanceLevel: latestImportance.get(`stakeholder:${s.id}`) ?? (s.isMainContact ? 3 : 2),
+  importanceLevel: IMPORTANCE.get(`stakeholder:${s.id}`) ?? (s.isMainContact ? 3 : 2),
 }));
 
 const ORG_INDEX = buildOrgIndex(ORGANISATIONS);
@@ -818,7 +740,7 @@ const bestRelationshipIn = (clientId: string): number => {
 export const CRM_ORGANISATIONS: Client[] = ORGANISATIONS.map((c) => ({
   ...c,
   relationshipLevel: c.relationshipLevel ?? bestRelationshipIn(c.id),
-  importanceLevel: latestImportance.get(`organisation:${c.id}`) ?? (c.parentId ? 2 : 3),
+  importanceLevel: IMPORTANCE.get(`organisation:${c.id}`) ?? (c.parentId ? 2 : 3),
 }));
 
 /** Relationship fields to add to existing seeded projects, by project id. */

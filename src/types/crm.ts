@@ -35,8 +35,6 @@ export type ActionItem = {
   touchpointSubject?: string;
 };
 
-export type RoleHistoryEntry = { clientId: string; jobTitle?: string; until: string };
-
 export type StakeholderConnection = {
   stakeholderId: string;
   type: StakeholderConnectionType;
@@ -62,7 +60,6 @@ export type Stakeholder = {
   connections: StakeholderConnection[];
   playbook: Record<string, string>;
   links: ResourceLink[];
-  roleHistory: RoleHistoryEntry[];
   relationshipLevel?: number;
   importanceLevel?: number;
   lastTouchpointAt?: string;
@@ -83,22 +80,5 @@ export type Stakeholder = {
 export type LevelKind = 'relationship' | 'importance';
 
 export type LevelSubject = 'stakeholder' | 'organisation';
-
-/** A recorded change to a person's or organisation's relationship or importance level. */
-export type LevelHistoryEntry = {
-  id: string;
-  subjectType: LevelSubject;
-  subjectId: string;
-  level: LevelKind;
-  from?: number;
-  to: number;
-  /** Set with the entry: `set` for a first rating. */
-  direction?: LevelDirection;
-  changedAt: string;
-  changedBy: string;
-};
-
-/** Which way a level history entry moved the level. */
-export type LevelDirection = 'up' | 'down' | 'set';
 
 export type StrategicValue = 'low' | 'medium' | 'high';

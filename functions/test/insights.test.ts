@@ -49,7 +49,6 @@ beforeEach(async () => {
     },
     ...byPath('engagements', parityRecords.touchpoints),
     ...byPath('actions', parityRecords.actions),
-    ...byPath('levelHistory', parityRecords.levelHistory),
   });
 });
 
@@ -81,7 +80,6 @@ describe('handleCrmInsights', () => {
       introductions: 2,
       byField: { [marketField.id]: { uk: 4, fr: 2, de: 1 } },
       steps: { due: 4, onTime: 2 },
-      levels: { up: 2, down: 1 },
     });
   });
 

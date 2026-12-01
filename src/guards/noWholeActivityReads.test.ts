@@ -1,4 +1,4 @@
-// Guards the CRM's scale design: touchpoints, actions and level history are only ever read through
+// Guards the CRM's scale design: touchpoints and actions are only ever read through
 // limited queries, counts or callables, never whole. Fails when app or Functions code brings back a
 // whole-collection reader or reads one of those collections without a query.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -9,9 +9,9 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const sourceDirs = ['src', join('functions', 'src')];
 
-const WHOLE_READERS = /getAllEngagements|getActions\(|getLevelHistory\(/;
+const WHOLE_READERS = /getAllEngagements|getActions\(/;
 const UNQUERIED_READ =
-  /(?:getDocs|onSnapshot)\(\s*collection\(\s*db\s*,\s*['"](?:engagements|actions|levelHistory)['"]/;
+  /(?:getDocs|onSnapshot)\(\s*collection\(\s*db\s*,\s*['"](?:engagements|actions)['"]/;
 
 const isSource = (name: string): boolean =>
   /\.(ts|vue)$/.test(name) && !/\.(test|spec)\.ts$/.test(name);
@@ -30,7 +30,7 @@ const offenders = (pattern: RegExp): string[] =>
     .map((file) => relative(root, file));
 
 describe('no whole activity reads', () => {
-  it('has no whole-collection readers for touchpoints, actions or level history', () =>
+  it('has no whole-collection readers for touchpoints or actions', () =>
     expect(offenders(WHOLE_READERS)).toEqual([]));
 
   it('reads those collections only through query()', () =>

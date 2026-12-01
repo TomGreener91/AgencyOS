@@ -50,7 +50,6 @@ const emptySet = {
   deleteEngagementIds: [],
   actions: [],
   deleteActionIds: [],
-  levelHistory: [],
 };
 
 const person = { kind: 'person', id: 'p1' } as const;

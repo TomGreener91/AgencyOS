@@ -8,8 +8,8 @@ export type CrmJobKind =
   | 'restampFieldsAll';
 
 export type JobStage = {
-  collection: 'engagements' | 'actions' | 'levelHistory' | 'stakeholders' | 'clients' | 'projects';
-  task: 'touchpoint' | 'action' | 'openActions' | 'levelHistory' | 'person' | 'unit' | 'project';
+  collection: 'engagements' | 'actions' | 'stakeholders' | 'clients' | 'projects';
+  task: 'touchpoint' | 'action' | 'openActions' | 'person' | 'unit' | 'project';
 };
 
 export type CrmJob = {
@@ -40,7 +40,6 @@ const STAGES: Record<CrmJobKind, readonly JobStage[]> = {
     { collection: 'engagements', task: 'touchpoint' },
     { collection: 'actions', task: 'action' },
     { collection: 'engagements', task: 'openActions' },
-    { collection: 'levelHistory', task: 'levelHistory' },
     { collection: 'stakeholders', task: 'person' },
     { collection: 'clients', task: 'unit' },
     { collection: 'projects', task: 'project' },

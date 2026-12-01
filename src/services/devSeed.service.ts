@@ -31,7 +31,6 @@ export const seedSampleData = async (options: { wipe: boolean }): Promise<void> 
     CONFIG_LISTS: data.CONFIG_LISTS,
     CUSTOM_FIELDS: data.CUSTOM_FIELDS,
     STAKEHOLDERS: data.STAKEHOLDERS,
-    LEVEL_HISTORY: data.LEVEL_HISTORY,
   };
   await dataService.seedDatabase(dataset);
 };

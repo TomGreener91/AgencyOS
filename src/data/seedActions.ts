@@ -3,14 +3,8 @@ import type { ActionItem, Engagement } from '../types';
 /** A follow-up written inline while authoring sample data; split out into the actions collection. */
 export type SeedAction = { text: string; dueDate: string; ownerId: string; completedAt?: string };
 
-/** A sample relationship level change, dated by the touchpoint it is written beside. */
-export type SeedLevelChange = { stakeholderId: string; from?: number; to: number };
-
-/** A sample touchpoint with its follow-ups and level changes written inline. */
-export type SeedTouchpoint = Engagement & {
-  actions?: SeedAction[];
-  levelChanges?: SeedLevelChange[];
-};
+/** A sample touchpoint with its follow-ups written inline. */
+export type SeedTouchpoint = Engagement & { actions?: SeedAction[] };
 
 /** Anything sample data can hang follow-ups on: a touchpoint or a pursuit. */
 type SeedActionSource = {
@@ -25,7 +19,6 @@ type SeedActionSource = {
 /** Strips the inline extras off a sample touchpoint so it is stored like a real one. */
 export const storedTouchpoint = ({
   actions: _actions,
-  levelChanges: _levelChanges,
   ...engagement
 }: SeedTouchpoint): Engagement => engagement;
 

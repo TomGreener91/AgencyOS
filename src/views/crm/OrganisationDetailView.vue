@@ -86,7 +86,7 @@
               :archived="Boolean(unit.archived)"
               :name="unit.name"
               noun="unit"
-              archive-note="It and its sub-units are hidden from pickers; people, projects and history keep their link."
+              archive-note="It and its sub-units are hidden from pickers; people, projects and touchpoints keep their link."
               @toggle="toggleArchived"
             />
             <button

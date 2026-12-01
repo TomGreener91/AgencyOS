@@ -26,7 +26,6 @@ const person = (id: string, clientId: string, extra: Partial<Stakeholder> = {}):
   connections: [],
   playbook: {},
   links: [],
-  roleHistory: [],
   createdAt: '',
   createdBy: '',
   updatedAt: '',

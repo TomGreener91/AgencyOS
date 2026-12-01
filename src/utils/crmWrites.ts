@@ -1,4 +1,4 @@
-import type { ActionItem, Engagement, LevelHistoryEntry, Stakeholder } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import { derivePersonActivity, fieldAnswerIds, isCompletedOnTime } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
@@ -6,7 +6,6 @@ export type CrmWriteSet = {
   deleteEngagementIds: string[];
   actions: ActionItem[];
   deleteActionIds: string[];
-  levelHistory: LevelHistoryEntry[];
 };
 
 /** An action as edited in a form; an id means it already exists. */
@@ -23,7 +22,6 @@ const EMPTY: CrmWriteSet = {
   deleteEngagementIds: [],
   actions: [],
   deleteActionIds: [],
-  levelHistory: [],
 };
 
 /**
@@ -141,29 +139,3 @@ export const planActionDelete = (input: { prev: ActionItem }): CrmWriteSet => ({
   ...EMPTY,
   deleteActionIds: [input.prev.id],
 });
-
-/**
- * Stamps a person save, appending role history when their unit or job title changes.
- */
-export const planStakeholderSave = (
-  prev: Stakeholder | undefined,
-  next: Stakeholder,
-  now: string,
-): Stakeholder => {
-  if (!prev) return { ...next, updatedAt: now };
-  const moved = prev.clientId !== next.clientId;
-  const retitled = (prev.jobTitle ?? '') !== (next.jobTitle ?? '');
-  if (!moved && !retitled) return { ...next, updatedAt: now };
-  return {
-    ...next,
-    updatedAt: now,
-    roleHistory: [
-      ...next.roleHistory,
-      {
-        clientId: prev.clientId,
-        ...(prev.jobTitle ? { jobTitle: prev.jobTitle } : {}),
-        until: now,
-      },
-    ],
-  };
-};

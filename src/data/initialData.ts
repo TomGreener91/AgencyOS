@@ -823,14 +823,7 @@ export const PROJECTS: Project[] = [
 ];
 
 // --- CRM (organisation tree, people, touchpoints, config) ---
-export {
-  ACTIONS,
-  CONFIG_LISTS,
-  CUSTOM_FIELDS,
-  ENGAGEMENTS,
-  LEVEL_HISTORY,
-  STAKEHOLDERS,
-} from './crmSeed';
+export { ACTIONS, CONFIG_LISTS, CUSTOM_FIELDS, ENGAGEMENTS, STAKEHOLDERS } from './crmSeed';
 
 // --- QUOTES ---
 export const QUOTES: Quote[] = [

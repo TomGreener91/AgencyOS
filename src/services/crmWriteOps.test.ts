@@ -33,7 +33,6 @@ const person = {
   connections: [],
   playbook: { a: 'b' },
   links: [],
-  roleHistory: [],
   createdAt: 'c',
   createdBy: 'st',
   updatedAt: 'u',

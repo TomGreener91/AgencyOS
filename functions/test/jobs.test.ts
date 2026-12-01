@@ -1,7 +1,7 @@
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ActionItem, Engagement, LevelHistoryEntry } from '@/types';
+import type { ActionItem, Engagement } from '@/types';
 import type { CrmJob, CrmJobKind } from '@/utils/crmJobs';
 import { db } from '../src/admin';
 import { handleJobWritten, startBackfill } from '../src/jobs';
@@ -88,16 +88,6 @@ describe('handleJobWritten', () => {
     // Stored before open flags existed, so only the actions stage can give them.
     const legacyAction = action({ id: 'a1', touchpointId: 'e1' });
     const doneLate = action({ id: 'a2', dueDate: '2026-11-05', completedAt: '2026-11-07' });
-    const entry = (id: string, from?: number): LevelHistoryEntry => ({
-      id,
-      subjectType: 'stakeholder',
-      subjectId: 'p1',
-      level: 'relationship',
-      ...(from === undefined ? {} : { from }),
-      to: 3,
-      changedAt: '2026-11-02T09:00:00Z',
-      changedBy: 'u1',
-    });
     await seed({
       'configurations/master/customFields/market': {
         name: 'Market',
@@ -114,14 +104,12 @@ describe('handleJobWritten', () => {
       'engagements/e2': second,
       'actions/a1': legacyAction,
       'actions/a2': doneLate,
-      'levelHistory/h1': entry('h1'),
-      'levelHistory/h2': entry('h2', 4),
     });
     await queueJob('j1', 'backfill');
 
     const job = await runJob('j1');
 
-    expect(job).toMatchObject({ state: 'done', stage: 6, processed: 12 });
+    expect(job).toMatchObject({ state: 'done', stage: 5, processed: 10 });
     expect(job && 'cursor' in job).toBe(false);
     expect(await read('engagements/e1')).toMatchObject({
       unitIds: ['water'],
@@ -145,8 +133,6 @@ describe('handleJobWritten', () => {
       touchpointSubject: 'Intro',
     });
     expect(await read('actions/a2')).toMatchObject({ open: false, completedOnTime: false });
-    expect((await read('levelHistory/h1'))?.direction).toBe('set');
-    expect((await read('levelHistory/h2'))?.direction).toBe('down');
     expect(await read('stakeholders/p1')).toMatchObject({
       firstTouchpointAt: '2026-11-03',
       lastTouchpointAt: '2026-11-10',

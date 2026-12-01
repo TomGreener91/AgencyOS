@@ -8,7 +8,6 @@ import type {
   ConfigItem,
   CustomFieldDefinition,
   Engagement,
-  LevelHistoryEntry,
   Stakeholder,
 } from '@/types';
 import {
@@ -23,7 +22,6 @@ import {
   activityByStaff,
   activityByType,
   activityKpis,
-  levelMovement,
   scopeInsightsRecords,
   type InsightsRecords,
 } from '@/test/insightsReference';
@@ -36,7 +34,6 @@ import {
   type InsightsScope,
 } from '@/utils/insights';
 import type { InsightsActivity, InsightsActivityInput } from '@/utils/insightsActivity';
-import { levelDirection } from '@/utils/levels';
 import { buildOrgIndex } from '@/utils/orgTree';
 
 /** November 2026, the period every parity case reads. */
@@ -79,7 +76,6 @@ const person = (id: string, clientId: string, ownerId: string, extra: Partial<St
     connections: [],
     playbook: {},
     links: [],
-    roleHistory: [],
     createdAt: '2026-01-01',
     createdBy: 'st_a',
     updatedAt: '2026-01-01',
@@ -162,26 +158,6 @@ const rawActions = [
   action('a5', '2026-12-05', ['p2'], 'water'),
 ];
 
-const entry = (
-  id: string,
-  subjectId: string,
-  changedAt: string,
-  to: number,
-  from?: number,
-  extra: Partial<LevelHistoryEntry> = {},
-): LevelHistoryEntry => ({
-  id,
-  subjectType: 'stakeholder',
-  subjectId,
-  level: 'relationship',
-  ...(from === undefined ? {} : { from }),
-  to,
-  direction: levelDirection(from, to),
-  changedAt,
-  changedBy: 'st_a',
-  ...extra,
-});
-
 const index = buildOrgIndex(units);
 const peopleById = new Map(people.map((p) => [p.id, p]));
 const scopeCtx = scopeContextFromIndex(index, peopleById);
@@ -203,15 +179,6 @@ export const parityRecords = {
     open: !a.completedAt,
     completedOnTime: isCompletedOnTime(a),
   })),
-  levelHistory: [
-    entry('h1', 'p1', '2026-11-03T10:00:00.000Z', 3, 2),
-    entry('h2', 'p2', '2026-11-06T10:00:00.000Z', 1, 3),
-    entry('h3', 'p3', '2026-11-07T10:00:00.000Z', 2),
-    entry('h4', 'p3', '2026-11-08T10:00:00.000Z', 4, 2),
-    entry('h5', 'p1', '2026-11-09T10:00:00.000Z', 2, 1, { level: 'importance' }),
-    entry('h6', 'uk', '2026-11-10T10:00:00.000Z', 2, 1, { subjectType: 'organisation' }),
-    entry('h7', 'p2', '2026-10-01T10:00:00.000Z', 2, 1),
-  ],
 };
 
 /** The fixture as the Insights page holds it today. */
@@ -221,7 +188,6 @@ export const parityData: InsightsRecords = {
   projects: [],
   engagements: parityRecords.touchpoints,
   actions: parityRecords.actions,
-  levelHistory: parityRecords.levelHistory,
   touchpointTypes: new Map(types.map((t) => [t.id, t])),
   settings: DEFAULT_CRM_SETTINGS,
 };
@@ -248,7 +214,6 @@ export const browserFigures = (scope: InsightsScope) => {
   return {
     introductions: kpis.introductions,
     nextStepCompletion: kpis.nextStepCompletion,
-    movement: levelMovement(data, PARITY_RANGE),
     byStaff: activityByStaff(data, PARITY_RANGE),
     byType: activityByType(data, PARITY_RANGE),
     byField: activityByField(data, PARITY_RANGE, marketField),
@@ -259,7 +224,6 @@ export const browserFigures = (scope: InsightsScope) => {
 export const callableFigures = (activity: InsightsActivity) => ({
   introductions: activity.introductions,
   nextStepCompletion: stepCompletionFrom(activity),
-  movement: activity.levels,
   byStaff: staffActivityFrom(activity),
   byType: typeActivityFrom(activity),
   byField: fieldActivityFrom(activity, marketField.id),

@@ -120,7 +120,7 @@
       :message="
         archiveTarget?.archived
           ? `Restore “${archiveTarget?.name}”?`
-          : `Archive “${archiveTarget?.name}”? It and its sub-units are hidden from pickers; people, projects and history keep their link.`
+          : `Archive “${archiveTarget?.name}”? It and its sub-units are hidden from pickers; people, projects and touchpoints keep their link.`
       "
       :confirm-label="archiveTarget?.archived ? 'Restore' : 'Archive'"
       :variant="archiveTarget?.archived ? 'primary' : 'danger'"

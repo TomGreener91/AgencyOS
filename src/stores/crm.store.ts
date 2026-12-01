@@ -129,18 +129,17 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates an organisation unit, recording relationship and importance level changes.
+   * Creates or updates an organisation unit.
    */
   const saveClient = async (client: Client): Promise<CrmActionResult> => {
-    const ctx = context();
-    if (!ctx) return notSignedIn();
+    if (!context()) return notSignedIn();
     const now = new Date().toISOString();
     const prev = clients.value.find((c) => c.id === client.id);
     const record: Client = prev
       ? { ...client, updatedAt: now }
       : { ...client, createdAt: client.createdAt ?? now, updatedAt: now };
     try {
-      await crmService.saveClientRecord(record, prev, ctx);
+      await crmService.saveClientRecord(record, prev);
       clients.value = upsert(clients.value, [record]);
       return { ok: true, id: record.id };
     } catch (err: unknown) {
@@ -149,7 +148,7 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Creates or updates a person, recording role and level history; pass `fields` to write only those fields.
+   * Creates or updates a person; pass `fields` to write only those fields.
    */
   const saveStakeholder = async (
     next: Stakeholder,
@@ -158,7 +157,7 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      const { stakeholder: saved } = await crmService.saveStakeholderRecord(next, ctx, fields);
+      const saved = await crmService.saveStakeholderRecord(next, ctx, fields);
       stakeholders.value = upsert(stakeholders.value, [saved]);
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
