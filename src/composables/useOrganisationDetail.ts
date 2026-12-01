@@ -13,7 +13,6 @@ import {
   resolveInherited,
   resolveRelationship,
 } from '@/utils/orgTree';
-import { calculateApprovedProjectBudget } from '@/utils/project';
 import { inheritedAlertSources } from '@/utils/tags';
 
 /**
@@ -22,7 +21,7 @@ import { inheritedAlertSources } from '@/utils/tags';
 export const useOrganisationDetail = (clientId: Ref<string>) => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
-  const { orgIndex, projects, quotes } = storeToRefs(crmStore);
+  const { orgIndex, projects } = storeToRefs(crmStore);
   const rollupData = useCrmRollupData();
   const tagContext = useTagContext();
 
@@ -73,7 +72,7 @@ export const useOrganisationDetail = (clientId: Ref<string>) => {
       .filter((p) => scopeIds.value.has(p.clientId))
       .map((p) => ({
         ...p,
-        revenue: calculateApprovedProjectBudget(quotes.value.filter((q) => q.projectId === p.id)),
+        revenue: p.approvedRevenue ?? 0,
         unitName: orgIndex.value.byId.get(p.clientId)?.name ?? '',
       })),
   );

@@ -76,6 +76,20 @@ export type ReferenceSink<T> = {
   count(): number;
 };
 
+/** A sink over a held array that swaps in a new array per change, so a shallow ref sees each one. */
+export function arraySink<T extends { id: string }>(held: { value: T[] }): ReferenceSink<T> {
+  return {
+    replace(docs) {
+      held.value = docs;
+    },
+    merge(changed, removedIds) {
+      if (changed.length === 0 && removedIds.length === 0) return;
+      held.value = mergeChanged(held.value, changed, removedIds);
+    },
+    count: () => held.value.length,
+  };
+}
+
 /** What the first catch-up did: documents loaded from cache, documents in the first server delta, and whether it re-read in full. */
 export type ReferenceSyncSummary = { cached: number; changed: number; resynced: boolean };
 

@@ -72,7 +72,9 @@ export const useProjectCreate = () => {
       };
       await dataService.addProject(created);
       const crmStore = useCrmStore();
-      if (crmStore.isLoaded) crmStore.projects = [created, ...crmStore.projects];
+      if (crmStore.isLoaded && !crmStore.projectLookup.has(created.id)) {
+        crmStore.projects = [created, ...crmStore.projects];
+      }
       useToastStore().success(`Launched project "${created.name}".`);
       return { ok: true, project: created };
     } catch (err: unknown) {

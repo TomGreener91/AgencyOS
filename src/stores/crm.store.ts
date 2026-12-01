@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef, type ShallowRef } from 'vue';
 import { usingEmulators } from '@/lib/firebase';
 import * as crmService from '@/services/crm.service';
 import { dataService } from '@/services/data.service';
+import { referenceSource } from '@/services/referenceSync.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useToastStore } from '@/stores/toast.store';
@@ -11,17 +12,17 @@ import type {
   Client,
   Engagement,
   Project,
-  Quote,
   LevelHistoryEntry,
   Stakeholder,
 } from '@/types';
-import { meetingTypeIds } from '@/utils/crmDerived';
+import { meetingTypeIds, type ReferenceCollection } from '@/utils/crmDerived';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
 import { checkDerivedParity } from '@/utils/derivedParity';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { isInfluenced } from '@/utils/pipeline';
 import { buildOrgIndex } from '@/utils/orgTree';
+import { arraySink, startReferenceSync, type ReferenceSync } from '@/utils/referenceSync';
 
 export type CrmActionResult = { ok: boolean; error?: string; id?: string };
 
@@ -39,18 +40,19 @@ const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
  * Holds every CRM record (organisation tree, people, touchpoints, actions, projects) and their writes.
  */
 export const useCrmStore = defineStore('crm', () => {
-  const clients = ref<Client[]>([]);
-  const stakeholders = ref<Stakeholder[]>([]);
+  const clients = shallowRef<Client[]>([]);
+  const stakeholders = shallowRef<Stakeholder[]>([]);
   const engagements = ref<Engagement[]>([]);
   const actions = ref<ActionItem[]>([]);
   const levelHistory = ref<LevelHistoryEntry[]>([]);
-  const projects = ref<Project[]>([]);
-  const quotes = ref<Quote[]>([]);
+  const projects = shallowRef<Project[]>([]);
   const isLoaded = ref(false);
   const isLoading = ref(false);
   let loadPromise: Promise<void> | null = null;
   let loadedAt = 0;
   let stale = false;
+  let referenceSyncs: ReferenceSync[] = [];
+  let syncFailureShown = false;
 
   const orgIndex = computed(() => buildOrgIndex(clients.value));
   const stakeholderLookup = computed(() => new Map(stakeholders.value.map((s) => [s.id, s])));
@@ -141,7 +143,6 @@ export const useCrmStore = defineStore('crm', () => {
         projects: projects.value,
         engagements: engagements.value,
         actions: actions.value,
-        quotes: quotes.value,
       },
       { index: orgIndex.value, isMeetingType: (typeId) => !!typeId && meetingIds.has(typeId) },
     );
@@ -149,33 +150,64 @@ export const useCrmStore = defineStore('crm', () => {
     else logger.warn('[crm] derived field mismatches', mismatches.length, mismatches.slice(0, 20));
   };
 
+  /** Runs the parity check once the reference syncs have caught up with the server, so a stale cache isn't reported as drift. */
+  const logDerivedParityWhenSettled = (): void => {
+    if (referenceSyncs.length === 0) return;
+    void Promise.all(referenceSyncs.map((sync) => sync.settled)).then(logDerivedParity);
+  };
+
+  const reportSyncFailure = (name: ReferenceCollection, err: unknown): void => {
+    logger.error(`[crm] ${name} sync failed`, err);
+    if (syncFailureShown) return;
+    syncFailureShown = true;
+    useToastStore().error('Unable to sync CRM data.');
+  };
+
+  const syncReference = <T extends { id: string; syncAt?: number }>(
+    name: ReferenceCollection,
+    held: ShallowRef<T[]>,
+  ): ReferenceSync => {
+    const sync = startReferenceSync(referenceSource<T>(name), arraySink(held), (err) =>
+      reportSyncFailure(name, err),
+    );
+    void sync.settled.then(({ cached, changed, resynced }) => {
+      logger.info(
+        `[crm] ${name}: ${cached} cached, ${changed} changed${resynced ? ', re-read in full' : ''}`,
+      );
+    });
+    return sync;
+  };
+
+  /** Starts the cache-plus-delta syncs for units, people and projects once; they run for the store's lifetime. */
+  const startReferenceSyncs = (): ReferenceSync[] => {
+    if (referenceSyncs.length === 0) {
+      referenceSyncs = [
+        syncReference('clients', clients),
+        syncReference('stakeholders', stakeholders),
+        syncReference('projects', projects),
+      ];
+    }
+    return referenceSyncs;
+  };
+
   /**
-   * Reloads every CRM collection plus the config lists they depend on.
+   * Reloads the activity collections (touchpoints, actions, level history) plus the config lists they depend on.
    */
   const refresh = async (): Promise<void> => {
     isLoading.value = true;
     try {
-      const [c, s, e, a, h, p, q] = await Promise.all([
-        dataService.getClients(),
-        dataService.getStakeholders(),
+      const [e, a, h] = await Promise.all([
         dataService.getAllEngagements(),
         dataService.getActions(),
         dataService.getLevelHistory(),
-        dataService.getProjects(),
-        dataService.getQuotesByProject('all'),
         useConfigListsStore().ensureLoaded(),
       ]);
-      clients.value = c;
-      stakeholders.value = s;
       engagements.value = e;
       actions.value = a;
       levelHistory.value = h;
-      projects.value = p;
-      quotes.value = q;
-      isLoaded.value = true;
       loadedAt = Date.now();
       stale = false;
-      if (usingEmulators) logDerivedParity();
+      if (usingEmulators) logDerivedParityWhenSettled();
     } catch (err: unknown) {
       fail('Unable to load CRM data.', err);
     } finally {
@@ -191,13 +223,17 @@ export const useCrmStore = defineStore('crm', () => {
   };
 
   /**
-   * Loads CRM data, reloading it in the background when it is older than a minute or invalidated; concurrent callers share one request.
+   * Starts the reference syncs once and waits for their first data, reloading activity when it is older than a minute or invalidated; concurrent callers share one request.
    */
   const ensureLoaded = async (): Promise<void> => {
     if (isLoaded.value && !stale && Date.now() - loadedAt < STALE_AFTER_MS) return;
-    loadPromise ??= refresh().finally(() => {
-      loadPromise = null;
-    });
+    loadPromise ??= Promise.all([...startReferenceSyncs().map((sync) => sync.ready), refresh()])
+      .then(() => {
+        if (loadedAt > 0) isLoaded.value = true;
+      })
+      .finally(() => {
+        loadPromise = null;
+      });
     await loadPromise;
   };
 
@@ -336,7 +372,6 @@ export const useCrmStore = defineStore('crm', () => {
     actions,
     levelHistory,
     projects,
-    quotes,
     isLoaded,
     isLoading,
     orgIndex,

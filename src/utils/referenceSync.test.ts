@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  arraySink,
   deltaCursor,
   mergeChanged,
   startReferenceSync,
@@ -489,5 +490,37 @@ describe('mergeChanged', () => {
     const merged = mergeChanged(current, [doc('a', 5)], ['b']);
     expect(merged).not.toBe(current);
     expect(current).toEqual(before);
+  });
+});
+
+describe('arraySink', () => {
+  const holder = (docs: Doc[]) => ({ value: docs });
+
+  it('replaces the held array', () => {
+    const held = holder([doc('a', 1)]);
+    const next = [doc('b', 2)];
+    arraySink(held).replace(next);
+    expect(held.value).toEqual([doc('b', 2)]);
+  });
+  it('merges into a new array', () => {
+    const before = [doc('a', 1), doc('b', 2)];
+    const held = holder(before);
+    arraySink(held).merge([doc('a', 5), doc('c', 3)], ['b']);
+    expect(held.value).not.toBe(before);
+    expect(held.value).toEqual([doc('a', 5), doc('c', 3)]);
+    expect(before).toEqual([doc('a', 1), doc('b', 2)]);
+  });
+  it('keeps the same array when a batch carries no changes', () => {
+    const before = [doc('a', 1)];
+    const held = holder(before);
+    arraySink(held).merge([], []);
+    expect(held.value).toBe(before);
+  });
+  it('counts the held records', () => {
+    const held = holder([doc('a', 1), doc('b', 2)]);
+    const sink = arraySink(held);
+    expect(sink.count()).toBe(2);
+    held.value = [];
+    expect(sink.count()).toBe(0);
   });
 });
