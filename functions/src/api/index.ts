@@ -8,10 +8,11 @@ import { ApiError, authorise } from './access';
 import { defineRoutes, type Route } from './router';
 import { crmRoutes } from './routes/crm';
 import { meRoutes } from './routes/me';
+import { adminRoutes } from './routes/admin';
 import { settingsRoutes } from './routes/settings';
 import { devRoutes } from './routes/dev';
 
-const ROUTES = defineRoutes(meRoutes, crmRoutes, settingsRoutes, devRoutes);
+const ROUTES = defineRoutes(meRoutes, crmRoutes, settingsRoutes, adminRoutes, devRoutes);
 
 let pool: ReturnType<typeof connect> | undefined;
 

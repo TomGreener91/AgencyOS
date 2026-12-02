@@ -1,15 +1,23 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
+import * as admin from '@/services/api/admin.api';
 import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
 import type { Session } from '@/services/types';
 import type { CrmWriteSet } from '@/utils/crmWrites';
+import { rolesInForceOn } from '@/utils/roles';
 import type {
   ConfigItem,
   ConfigListKey,
   CustomFieldDefinition,
   Organisation,
   Person,
+  Office,
+  Permission,
   Project,
+  Region,
+  Sector,
+  StaffRole,
+  Team,
 } from '@/types';
 
 const NOT_FOUND = 404;
@@ -57,6 +65,127 @@ export class ApiDataProvider extends FirebaseDataProvider {
     if (ids?.length === 0) return [];
     const query = { ids: ids?.join(',') };
     return (await apiGet<{ projects: Project[] }>('/crm/projects', query)).projects;
+  }
+
+  /** Lists every team from the API. */
+  override async getTeams(): Promise<Team[]> {
+    return admin.getTeams();
+  }
+
+  /** Creates a team through the API. */
+  override async addTeam(team: Team): Promise<Team> {
+    return admin.saveTeam(team);
+  }
+
+  /** Updates a team through the API. */
+  override async updateTeam(team: Team): Promise<Team> {
+    return admin.saveTeam(team);
+  }
+
+  /** Archives a team through the API. */
+  override async deleteTeam(id: string): Promise<void> {
+    return admin.archiveTeam(id);
+  }
+
+  /** Lists every region from the API. */
+  override async getRegions(): Promise<Region[]> {
+    return admin.getRegions();
+  }
+
+  /** Creates a region through the API. */
+  override async addRegion(region: Region): Promise<Region> {
+    return admin.saveRegion(region);
+  }
+
+  /** Updates a region through the API. */
+  override async updateRegion(region: Region): Promise<Region> {
+    return admin.saveRegion(region);
+  }
+
+  /** Archives a region through the API. */
+  override async deleteRegion(id: string): Promise<void> {
+    return admin.archiveRegion(id);
+  }
+
+  /** Lists every office from the API. */
+  override async getOffices(): Promise<Office[]> {
+    return admin.getOffices();
+  }
+
+  /** Creates a office through the API. */
+  override async addOffice(office: Office): Promise<Office> {
+    return admin.saveOffice(office);
+  }
+
+  /** Updates a office through the API. */
+  override async updateOffice(office: Office): Promise<Office> {
+    return admin.saveOffice(office);
+  }
+
+  /** Archives a office through the API. */
+  override async deleteOffice(id: string): Promise<void> {
+    return admin.archiveOffice(id);
+  }
+
+  /** Lists every sector from the API. */
+  override async getSectors(): Promise<Sector[]> {
+    return admin.getSectors();
+  }
+
+  /** Creates a sector through the API. */
+  override async addSector(sector: Sector): Promise<Sector> {
+    return admin.saveSector(sector);
+  }
+
+  /** Updates a sector through the API. */
+  override async updateSector(sector: Sector): Promise<Sector> {
+    return admin.saveSector(sector);
+  }
+
+  /** Archives a sector through the API. */
+  override async deleteSector(id: string): Promise<void> {
+    return admin.archiveSector(id);
+  }
+
+  /** Lists role rate cards from the API; pass 'all' for every one or a date for those in force on it. */
+  override async getRoles(date: string): Promise<StaffRole[]> {
+    const roles = await admin.getAllRoles();
+    return !date || date === 'all' ? roles : rolesInForceOn(roles, date);
+  }
+
+  /** Creates a role rate card through the API. */
+  override async addRole(item: StaffRole): Promise<StaffRole> {
+    return admin.saveRole(item);
+  }
+
+  /** Updates a role rate card through the API. */
+  override async updateRole(item: StaffRole): Promise<StaffRole> {
+    return admin.saveRole(item);
+  }
+
+  /** Archives a role rate card through the API. */
+  override async deleteRole(id: string): Promise<void> {
+    return admin.archiveRole(id);
+  }
+
+  /** Lists every permission set from the API. */
+  override async getPermissions(): Promise<Permission[]> {
+    return admin.getPermissionSets();
+  }
+
+  /** Creates a permission set through the API. */
+  override async addPermission(permission: Permission): Promise<Permission> {
+    return admin.savePermissionSet(permission);
+  }
+
+  /** Updates a permission set through the API. */
+  override async updatePermission(permission: Permission): Promise<Permission> {
+    return admin.savePermissionSet(permission);
+  }
+
+  /** Archives a permission set through the API. */
+  override async deletePermission(id: string): Promise<void> {
+    return admin.archivePermissionSet(id);
   }
 
   /** Creates an organisation through the API and returns the stored record. */
