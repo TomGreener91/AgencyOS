@@ -54,6 +54,11 @@ export const saveStaffAvatar = async (staffId: string, avatarUrl: string): Promi
   await apiSend<void>('PUT', `${address(staffId)}/avatar`, { avatarUrl });
 };
 
+/** Moves a staff member to a team ('' for none) without touching the rest of their record. */
+export const saveStaffTeam = async (staffId: string, teamId: string): Promise<void> => {
+  await apiSend<void>('PUT', `${address(staffId)}/team`, { teamId });
+};
+
 /** Archives a staff member. */
 export const archiveStaff = async (staffId: string): Promise<void> => {
   await apiSend<void>('DELETE', address(staffId));

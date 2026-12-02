@@ -120,6 +120,7 @@ export interface IDataProvider {
   deleteTeam(id: string): Promise<void>;
   addStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
   updateStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
+  updateStaffTeam(staffId: string, teamId: string): Promise<void>;
   updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void>;
   deleteStaff(id: string): Promise<void>;
 

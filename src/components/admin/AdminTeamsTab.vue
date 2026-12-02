@@ -202,7 +202,6 @@
   import { useStaffStore } from '@/stores/staff.store';
   import { useToastStore } from '@/stores/toast.store';
   import type { SelectOption, Staff, Team } from '@/types';
-  import { formatDateKey } from '@/utils/date';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
 
@@ -335,11 +334,7 @@
     if (!props.canManage || processing.value) return;
     processing.value = true;
     try {
-      await dataService.updateStaff(
-        { ...member, teamId: '' },
-        props.getLatestConfig(member.id),
-        formatDateKey(new Date()),
-      );
+      await dataService.updateStaffTeam(member.id, '');
       await props.onRefresh();
       toastStore.success(`Removed ${member.fullName} from team.`);
     } catch (err: unknown) {
@@ -359,11 +354,7 @@
 
     processing.value = true;
     try {
-      await dataService.updateStaff(
-        { ...member, teamId: team.id },
-        props.getLatestConfig(member.id),
-        formatDateKey(new Date()),
-      );
+      await dataService.updateStaffTeam(member.id, team.id);
       await props.onRefresh();
       toastStore.success(`Assigned ${member.fullName} to ${team.name}.`);
     } catch (err: unknown) {

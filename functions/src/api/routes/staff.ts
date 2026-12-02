@@ -10,11 +10,12 @@ import {
   createStaff,
   saveAllowance,
   saveAvatar,
+  saveStaffTeam,
   updateStaff,
 } from '../../db/writes/staff';
 import { ApiError, type Access } from '../access';
 import type { Route } from '../router';
-import { allowanceBody, avatarBody, staffBody } from '../schemas/staff';
+import { allowanceBody, avatarBody, staffBody, teamBody } from '../schemas/staff';
 
 const MANAGE_STAFF: Access = [['admin', 'manage_staff']];
 
@@ -85,6 +86,20 @@ const avatarRoute: Route<{ avatarUrl: string }> = {
   },
 };
 
+const teamRoute: Route<{ teamId: string }> = {
+  method: 'PUT',
+  pattern: /^\/staff\/([\w-]+)\/team$/,
+  access: [
+    ['admin', 'manage_teams'],
+    ['admin', 'manage_staff'],
+  ],
+  body: teamBody,
+  run: async ({ db, params: [id = ''], body }) => {
+    if (!(await saveStaffTeam(db, id, body.teamId))) throw gone();
+    return undefined;
+  },
+};
+
 /** The staff module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const staffRoutes: Route<any>[] = [
@@ -112,6 +127,7 @@ export const staffRoutes: Route<any>[] = [
   saveRoute('PUT'),
   allowanceRoute,
   avatarRoute,
+  teamRoute,
   {
     method: 'DELETE',
     pattern: /^\/staff\/([\w-]+)$/,

@@ -751,6 +751,17 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
+   * Moves a staff member to a team, leaving the rest of the record alone.
+   */
+  async updateStaffTeam(staffId: string, teamId: string): Promise<void> {
+    await this.handleCommand(
+      updateDoc(doc(db, 'staff', staffId), { teamId }),
+      'update',
+      `staff/${staffId}`,
+    );
+  }
+
+  /**
    * Sets a staff member's avatar address.
    */
   async updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void> {

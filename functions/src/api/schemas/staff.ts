@@ -48,3 +48,6 @@ export const allowanceBody = z.object({ allowance: allowanceFields }) as z.ZodTy
 
 /** A staff member's new photo address. */
 export const avatarBody = z.object({ avatarUrl: z.string().min(1) });
+
+/** A staff member's new team; an empty id means no team. */
+export const teamBody = z.object({ teamId: z.string() });

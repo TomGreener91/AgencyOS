@@ -235,6 +235,11 @@ export class ApiDataProvider extends FirebaseDataProvider {
     return staffApi.saveStaffAvatar(staffId, avatarUrl);
   }
 
+  /** Moves a staff member to a team through the API, without touching the rest of their record. */
+  override async updateStaffTeam(staffId: string, teamId: string): Promise<void> {
+    return staffApi.saveStaffTeam(staffId, teamId);
+  }
+
   /** Archives a staff member through the API. */
   override async deleteStaff(id: string): Promise<void> {
     return staffApi.archiveStaff(id);

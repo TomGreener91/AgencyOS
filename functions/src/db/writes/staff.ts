@@ -151,3 +151,13 @@ export async function archiveStaff(db: Db, staffId: string): Promise<boolean> {
     .returning({ id: t.staff.id });
   return updated.length > 0;
 }
+
+/** Moves a staff member to a team ('' for none) and changes nothing else; false when there is no such member. */
+export async function saveStaffTeam(db: Db, staffId: string, teamId: string): Promise<boolean> {
+  const updated = await db
+    .update(t.staff)
+    .set({ teamId: none(teamId) })
+    .where(eq(t.staff.id, staffId))
+    .returning({ id: t.staff.id });
+  return updated.length > 0;
+}

@@ -56,16 +56,20 @@ export async function loadPermissions(db: Db): Promise<Permission[]> {
   }));
 }
 
+/** The allowance read, kept apart so a test can prove it uses an index. */
+export const allowancesQuery = (db: Db, staffId?: string) =>
+  db
+    .select()
+    .from(t.leaveAllowance)
+    .where(staffId ? eq(t.leaveAllowance.staffId, staffId) : undefined)
+    .orderBy(asc(t.leaveAllowance.staffId), asc(t.leaveAllowance.year));
+
 /** Lists leave allowances for one staff member, or for everyone, ordered by staff then year. */
 export async function loadAllowances(
   db: Db,
   staffId?: string,
 ): Promise<StaffLeaveAllowanceRecord[]> {
-  const rows = await db
-    .select()
-    .from(t.leaveAllowance)
-    .where(staffId ? eq(t.leaveAllowance.staffId, staffId) : undefined)
-    .orderBy(asc(t.leaveAllowance.staffId), asc(t.leaveAllowance.year));
+  const rows = await allowancesQuery(db, staffId);
   return rows.map((r) => ({
     staffId: r.staffId,
     year: r.year,
@@ -76,13 +80,17 @@ export async function loadAllowances(
   }));
 }
 
-/** Lists rate rows for one staff member, or for everyone, ordered by staff then effective date. */
-export async function loadStaffRates(db: Db, staffId?: string): Promise<StaffHistory[]> {
-  const rows = await db
+/** The rate read, kept apart so a test can prove it uses an index. */
+export const staffRatesQuery = (db: Db, staffId?: string) =>
+  db
     .select()
     .from(t.staffRate)
     .where(staffId ? eq(t.staffRate.staffId, staffId) : undefined)
     .orderBy(asc(t.staffRate.staffId), asc(t.staffRate.effectiveDate));
+
+/** Lists rate rows for one staff member, or for everyone, ordered by staff then effective date. */
+export async function loadStaffRates(db: Db, staffId?: string): Promise<StaffHistory[]> {
+  const rows = await staffRatesQuery(db, staffId);
   return rows.map((r) => ({
     id: r.id,
     staffId: r.staffId,
