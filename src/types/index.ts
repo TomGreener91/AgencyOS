@@ -147,13 +147,6 @@ export type Staff = {
   startDate: string; // ISO Date: Employment start
   endDate?: string; // ISO Date: Employment end (if archived/left)
   archived?: boolean; // New Field to handle soft deletion
-  leaveStats?: {
-    // New Field: Summary of leave for current year
-    taken: number;
-    pending: number;
-    remaining: number;
-  };
-  leaveRequests?: LeaveRequest[]; // New Field: Full requests stored on staff for efficiency
 };
 
 // Hardware Types

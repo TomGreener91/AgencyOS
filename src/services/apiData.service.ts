@@ -1,5 +1,7 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import * as admin from '@/services/api/admin.api';
+import * as hardwareApi from '@/services/api/hardware.api';
+import * as leaveApi from '@/services/api/leave.api';
 import * as staffApi from '@/services/api/staff.api';
 import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
@@ -10,6 +12,8 @@ import type {
   ConfigItem,
   ConfigListKey,
   CustomFieldDefinition,
+  HardwareItem,
+  LeaveRequest,
   Organisation,
   Person,
   Office,
@@ -250,6 +254,56 @@ export class ApiDataProvider extends FirebaseDataProvider {
     const downloadUrl = await staffApi.uploadAvatarFile(staffId, file);
     await staffApi.saveStaffAvatar(staffId, downloadUrl);
     return downloadUrl;
+  }
+
+  /** Lists every staff member's leave requests from the API. */
+  override async getLeaveRequests(): Promise<LeaveRequest[]> {
+    return leaveApi.getLeaveRequests();
+  }
+
+  /** Lists one staff member's leave requests from the API. */
+  override async getLeaveRequestsByStaff(staffId: string): Promise<LeaveRequest[]> {
+    return leaveApi.getLeaveRequests(staffId);
+  }
+
+  /** Creates a leave request through the API. */
+  override async addLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> {
+    return leaveApi.addLeaveRequest(req);
+  }
+
+  /** Saves a leave request through the API. */
+  override async updateLeaveRequest(req: LeaveRequest): Promise<LeaveRequest> {
+    return leaveApi.saveLeaveRequest(req);
+  }
+
+  /** Deletes a leave request through the API. */
+  override async deleteLeaveRequest(id: string): Promise<void> {
+    return leaveApi.removeLeaveRequest(id);
+  }
+
+  /** Lists all hardware from the API. */
+  override async getHardware(): Promise<HardwareItem[]> {
+    return hardwareApi.getHardware();
+  }
+
+  /** Lists hardware assigned to one staff member from the API. */
+  override async getHardwareByStaff(staffId: string): Promise<HardwareItem[]> {
+    return hardwareApi.getHardware(staffId);
+  }
+
+  /** Creates a hardware item through the API. */
+  override async addHardware(item: HardwareItem): Promise<HardwareItem> {
+    return hardwareApi.addHardware(item);
+  }
+
+  /** Saves a hardware item through the API; an item without an assignee is checked in. */
+  override async updateHardware(item: HardwareItem): Promise<HardwareItem> {
+    return hardwareApi.saveHardware(item);
+  }
+
+  /** Archives a hardware item through the API. */
+  override async deleteHardware(id: string): Promise<void> {
+    return hardwareApi.archiveHardware(id);
   }
 
   /** Creates an organisation through the API and returns the stored record. */
