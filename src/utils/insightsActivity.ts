@@ -1,15 +1,11 @@
-// The Insights activity figures the `crmInsights` callable returns (spec §6), and the pure helpers
-// that choose how it reads them and compute them from records. Two fixed rules pick the read mode:
-// - People filters set: read those people's touchpoints and actions once (readPeople).
-// - Otherwise every figure is a count(), except under a unit scope, where the staff and field
-//   breakdowns can't add a second array-contains. Then the scope's touchpoints in the range are read
-//   once and every touchpoint figure is grouped from them in memory (readScoped).
+// The Insights activity figures the API counts (spec §6), and the pure helpers that compute them
+// from records: the reference the server's counts are tested against.
 import type { ActionItem, Touchpoint } from '@/types';
 import { fieldValueKey, isCompletedOnTime } from '@/utils/crmDerived';
 import { NO_VALUE } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 
-/** What Insights asks the callable for: the resolved range, the scope or people, and what to count. */
+/** What Insights asks the API for: the resolved range, the scope or people, and what to count. */
 export type InsightsActivityInput = {
   /** Inclusive date keys. */
   range: { from: string; to: string };
@@ -37,17 +33,6 @@ export type InsightsActivity = {
   /** A bounded read hit its cap, so the read figures are a lower bound. */
   truncated: boolean;
 };
-
-/** How the callable reads: all counts, one read of the scope's touchpoints, or the people's activity. */
-export type InsightsReadMode = 'count' | 'readScoped' | 'readPeople';
-
-/** Picks the read mode by the two fixed rules in the module comment. */
-export function insightsReadMode(
-  input: Pick<InsightsActivityInput, 'personIds' | 'scope'>,
-): InsightsReadMode {
-  if (input.personIds) return 'readPeople';
-  return input.scope ? 'readScoped' : 'count';
-}
 
 /** A range as query bounds: `>= from` and `< toExclusive`, so timestamps on the last day still match. */
 export function rangeBounds(range: InsightsActivityInput['range']): {

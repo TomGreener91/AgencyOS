@@ -250,6 +250,36 @@ describe('api', () => {
     );
   });
 
+  it('counts the Insights activity by POST, and refuses a bad body or a caller without CRM', async () => {
+    const insights = (body: unknown, token = 'ron') =>
+      call('/crm/insights/activity', token, {}, { method: 'POST', body });
+    const ok = {
+      range: { from: '2026-01-01', to: '2026-12-31' },
+      today: '2026-11-15',
+      scope: { unitId: 'cl_acme', includeSubUnits: true },
+      typeIds: [],
+      introductionTypeIds: [],
+      staffIds: [],
+      fields: [],
+    };
+    const reply = await insights(ok);
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ truncated: false, byType: {}, byStaff: {}, byField: {} });
+    expect((reply.body as { touchpoints: number }).touchpoints).toBeGreaterThan(0);
+    for (const body of [
+      { ...ok, range: { from: 'x', to: 'y' } },
+      { ...ok, today: '2026-02-30' },
+      { ...ok, typeIds: undefined },
+      { ...ok, staffIds: Array.from({ length: 501 }, (_, i) => `st_${i}`) },
+      { ...ok, fields: [{ id: 'market', values: ['bad value'] }] },
+      { ...ok, scope: { unitId: 'cl_acme' } },
+    ]) {
+      expect((await insights(body)).status).toBe(400);
+    }
+    expect((await insights(ok, 'noCrm')).status).toBe(403);
+  });
+
   it('refuses a list request with a bad page size, cursor or date', async () => {
     const list = (path: string, body: unknown) => call(path, 'ron', {}, { method: 'POST', body });
     const ok = { filters: {}, pageSize: 25, today: '2026-11-15' };

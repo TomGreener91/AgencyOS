@@ -1,6 +1,6 @@
 // CRM routes: organisations, people and projects as the app's records, and their activity
 // (timelines, counts, single touchpoints and actions, overdue lists and field usage), and the
-// Touchpoints and Actions lists.
+// Touchpoints and Actions lists, and the Insights activity figures.
 import { z } from 'zod';
 import type { Person } from '@/types';
 import {
@@ -14,6 +14,7 @@ import {
   ownOverdueActions,
   timelinePage,
 } from '../../db/queries/activity';
+import { insightsActivity } from '../../db/queries/insights';
 import { actionsPage, touchpointsPage } from '../../db/queries/lists';
 import { loadActions, loadTouchpoints } from '../../db/records/activity';
 import { loadCrmProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
@@ -36,6 +37,7 @@ import {
   type ProjectRelationshipBody,
   type WriteSetBody,
 } from '../schemas/crm';
+import { insightsActivityBody, type InsightsActivityBody } from '../schemas/insights';
 import {
   actionsPageBody,
   touchpointsPageBody,
@@ -305,12 +307,22 @@ const listRoutes: [Route<TouchpointsPageBody>, Route<ActionsPageBody>] = [
   },
 ];
 
+/** The Insights activity figures for one set of filters and period; `POST` because they are a JSON body. */
+const insightsRoute: Route<InsightsActivityBody> = {
+  method: 'POST',
+  pattern: /^\/crm\/insights\/activity$/,
+  access: [['crm', 'view']],
+  body: insightsActivityBody,
+  run: ({ db, body }) => insightsActivity(db, body),
+};
+
 /** The CRM module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const crmRoutes: Route<any>[] = [
   ...crmWriteRoutes,
   writeSetRoute,
   ...listRoutes,
+  insightsRoute,
   {
     method: 'GET',
     pattern: /^\/crm\/organisations$/,

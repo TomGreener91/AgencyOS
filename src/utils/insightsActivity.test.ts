@@ -7,22 +7,7 @@ import {
   parityInput,
 } from '@/test/insightsFixture';
 import { scopeInsightsRecords } from '@/test/insightsReference';
-import { activityFromRecords, insightsReadMode, rangeBounds } from '@/utils/insightsActivity';
-
-describe('insightsReadMode', () => {
-  it('reads people when a people filter is set, even under a unit scope', () => {
-    expect(insightsReadMode({ personIds: [] })).toBe('readPeople');
-    expect(
-      insightsReadMode({ personIds: ['p1'], scope: { unitId: 'uk', includeSubUnits: true } }),
-    ).toBe('readPeople');
-  });
-  it('reads the scope once under a unit scope, and counts otherwise', () => {
-    expect(insightsReadMode({ scope: { unitId: 'uk', includeSubUnits: false } })).toBe(
-      'readScoped',
-    );
-    expect(insightsReadMode({})).toBe('count');
-  });
-});
+import { activityFromRecords, rangeBounds } from '@/utils/insightsActivity';
 
 describe('rangeBounds', () => {
   it('ends the day after the inclusive end, across a month end', () => {

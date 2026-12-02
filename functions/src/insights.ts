@@ -1,7 +1,7 @@
 // The `crmInsights` callable (spec §6): the Insights activity figures, exact and straight from the
-// source records. The read mode comes from insightsReadMode (src/utils/insightsActivity.ts): count()
-// queries with no filter, one bounded read of the scope's touchpoints under a unit scope, or one
-// bounded read of the matching people's activity when people filters are set.
+// source records. The browser now reads them from `POST /crm/insights/activity` instead. It reads by
+// count() queries with no filter, one bounded read of the scope's touchpoints under a unit scope, or
+// one bounded read of the matching people's activity when people filters are set.
 import { HttpsError } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import type { Query, QueryDocumentSnapshot } from 'firebase-admin/firestore';
@@ -10,7 +10,6 @@ import {
   activityFromRecords,
   countedTypeIds,
   fieldCountKeys,
-  insightsReadMode,
   rangeBounds,
   touchpointFigures,
   withTypeTotals,
@@ -33,6 +32,10 @@ const MAX_IDS = 10_000;
 export type InsightsOptions = { readCap?: number };
 
 type Bounds = ReturnType<typeof rangeBounds>;
+
+// People filters set: read the people's activity; else a unit scope reads it; else count().
+const readMode = (input: InsightsActivityInput): 'count' | 'readScoped' | 'readPeople' =>
+  input.personIds ? 'readPeople' : input.scope ? 'readScoped' : 'count';
 
 const invalid = (message: string): HttpsError => new HttpsError('invalid-argument', message);
 
@@ -259,7 +262,7 @@ export async function handleCrmInsights(
   await requirePageAccess(callerEmail, INSIGHTS_PAGE_ID, usage);
   const input = readInput(data);
   const bounds = rangeBounds(input.range);
-  const mode = insightsReadMode(input);
+  const mode = readMode(input);
   const reader: Reader = { usage, remaining: opts.readCap ?? INSIGHTS_READ_CAP, truncated: false };
 
   let activity: InsightsActivity;

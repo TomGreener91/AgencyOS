@@ -164,6 +164,8 @@ The Touchpoints and Actions lists are read by `functions/src/db/queries/lists.ts
 
 Each of these queries has an index test (`expectIndexScan` in `functions/test/db/explain.ts`).
 
+The Insights activity figures are counted by `functions/src/db/queries/insights.ts` behind `POST /crm/insights/activity`, in one query of `GROUP BY`s: touchpoints per type and per staff member (`touchpoint_staff`), next steps due and on time, and touchpoints per field option. A touchpoint's field answer is its people's (`person_field_answer`), else its organisation's (`organisation_field_answer`), inherited from the nearest ancestor when `custom_field.inherit_in_tree` is set; the ancestors are walked by a recursive CTE with a `CYCLE` clause. Nothing is stored for it, so it replaces the Firestore `fieldValueKeys`, `completedOnTime` and scope fields. It has no index test: the touchpoints come through the timeline's scope rule or the `date` range, and the steps' `due_date` range across every action is not indexed. See [crm-data-reference.md](crm-data-reference.md#postgres-api-insights).
+
 ## Writes
 
 Organisations, people and project relationships are saved by `functions/src/db/writes/crm.ts` behind the `PUT /crm/...` routes. Each save runs in one transaction: an upsert of the record's columns, then each join table (`organisation_owner`, `organisation_tag`, `person_sector`, `person_supporting_owner`, `person_tag`, `person_connection`, `project_person`, `project_tag`) and answer table is cleared for that record and re-inserted. Empty strings become null before they reach a column. A project save touches only `involved_at`, `strategic_value`, `lead_staff_id` and its sets. See [crm-data-reference.md](crm-data-reference.md#postgres-api-writes).

@@ -1,4 +1,4 @@
-// Loads the Insights activity figures from the `crmInsights` callable and the overdue list from a
+// Loads the Insights activity figures from the API (counted in Postgres) and the overdue list from a
 // direct query, so the Insights page never reads the activity arrays. Results are cached per request
 // for five minutes and dropped when this browser saves (the crmActivity store's revision).
 import { storeToRefs } from 'pinia';

@@ -82,7 +82,7 @@ export type OverdueAction = {
 
 /**
  * Assembles every Insights widget, scoped by URL-synced period and filters: reference widgets from
- * the CRM store, activity figures from the crmInsights callable and overdue actions by query.
+ * the CRM store, activity figures from the API and overdue actions by query.
  */
 export const useCrmInsights = () => {
   const crmStore = useCrmStore();

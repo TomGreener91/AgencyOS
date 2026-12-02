@@ -2,11 +2,14 @@
 // returned and how long it took, to confirm they work on the real database, not only PGlite.
 import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
+import { isAnswerKeyField } from '@/utils/crmDerived';
 import { connect } from './client';
 import { countTimeline, overdueActions, timelinePage } from './queries/activity';
 import { fieldBreakdown, peopleByLastTouched, utilisation } from './queries/crm';
+import { insightsActivity } from './queries/insights';
 import { actionsPage, touchpointsPage } from './queries/lists';
-import { loadCrmProjects, loadOrganisations, loadPeople } from './records/crm';
+import { loadCrmProjects, loadOrganisations, loadPeople, rowsOf } from './records/crm';
+import { loadConfigList, loadCustomFields } from './records/settings';
 
 const urlFromEnvFile = (): string | undefined => {
   try {
@@ -58,6 +61,35 @@ try {
       callerStaffId: 'st_10',
     }),
   );
+  // Insights' default request: this quarter, every type, staff member and reportable field.
+  const [types, fields, staff] = await Promise.all([
+    loadConfigList(db, 'touchpointTypes'),
+    loadCustomFields(db),
+    rowsOf<{ id: string }>(db, sql`select id from staff`),
+  ]);
+  const quarterStart = new Date(today);
+  quarterStart.setUTCMonth(Math.floor(quarterStart.getUTCMonth() / 3) * 3, 1);
+  const quarterEnd = new Date(quarterStart);
+  quarterEnd.setUTCMonth(quarterEnd.getUTCMonth() + 3, 0);
+  const insightsInput = {
+    range: {
+      from: quarterStart.toISOString().slice(0, 10),
+      to: quarterEnd.toISOString().slice(0, 10),
+    },
+    today,
+    typeIds: types.map((type) => type.id),
+    introductionTypeIds: types
+      .filter((type) => type.attrs?.countsAsIntroduction === true)
+      .map((type) => type.id),
+    staffIds: staff.map((s) => s.id),
+    fields: fields
+      .filter((f) => f.reportable && isAnswerKeyField(f))
+      .map((f) => ({ id: f.id, values: (f.options ?? []).map((o) => o.id) })),
+  };
+  await timed('insightsActivity(this quarter)', async () => {
+    const activity = await insightsActivity(db, insightsInput);
+    return activity.touchpoints;
+  });
   await timed('fieldBreakdown(archetype, Q4)', () =>
     fieldBreakdown(db, { fieldId: 'archetype', from: '2026-10-01', to: '2026-12-31' }),
   );
