@@ -159,6 +159,10 @@ Each of these queries has an index test (`expectIndexScan` in `functions/test/db
 
 Organisations, people and project relationships are saved by `functions/src/db/writes/crm.ts` behind the `PUT /crm/...` routes. Each save runs in one transaction: an upsert of the record's columns, then each join table (`organisation_owner`, `organisation_tag`, `person_sector`, `person_supporting_owner`, `person_tag`, `person_connection`, `project_person`, `project_tag`) and answer table is cleared for that record and re-inserted. Empty strings become null before they reach a column. A project save touches only `involved_at`, `strategic_value`, `lead_staff_id` and its sets. See [crm-data-reference.md](crm-data-reference.md#postgres-api-writes).
 
+Config lists and custom fields are read by `functions/src/db/records/settings.ts` behind `GET /settings/...`: items of a system list by `config_item.list`, ordered by `order` then id, and each custom field with its `custom_field_option` rows in the same order. Archived flags, colour, icon, description, parent and `attrs` are left out of the record when empty.
+
+Config item and custom field saves are in `functions/src/db/writes/settings.ts` behind the `/settings/...` routes (access `admin` `manage_config`). A `cf_<fieldId>` list key writes `custom_field_option`; any other key writes `config_item` with that `list`. Deleting a `custom_field` cascades its options and, through them, every answer. See [crm-data-reference.md](crm-data-reference.md#postgres-api-settings).
+
 ## Where new data goes
 
 - **A new fact about an existing thing:** a column on that table.

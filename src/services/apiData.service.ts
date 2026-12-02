@@ -1,11 +1,21 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import { FirebaseDataProvider } from '@/services/firebase.service';
-import type { Organisation, Person, Project } from '@/types';
+import type {
+  ConfigItem,
+  ConfigListKey,
+  CustomFieldDefinition,
+  Organisation,
+  Person,
+  Project,
+} from '@/types';
 
 const NOT_FOUND = 404;
 
 const address = (collection: string, id: string): string =>
   `/crm/${collection}/${encodeURIComponent(id)}`;
+
+const listPath = (key: ConfigListKey): string =>
+  `/settings/config-lists/${encodeURIComponent(key)}`;
 
 /**
  * The app's data provider while modules move to Postgres: CRM reads go through the API, and every
@@ -67,6 +77,49 @@ export class ApiDataProvider extends FirebaseDataProvider {
     const sent = { id, personIds, involvedAt, strategicValue, leadStaffId, tagIds, fields };
     const path = `${address('projects', id)}/relationship`;
     return (await apiSend<{ project: Project }>('PUT', path, { project: sent })).project;
+  }
+
+  /** Lists every item (archived included) of a config list, or of a custom field's `cf_` options, from the API. */
+  override async getConfigList(key: ConfigListKey): Promise<ConfigItem[]> {
+    return (await apiGet<{ items: ConfigItem[] }>(listPath(key))).items;
+  }
+
+  /** Creates or overwrites a config list item through the API and returns the stored item. */
+  override async saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem> {
+    const path = `${listPath(key)}/${encodeURIComponent(item.id)}`;
+    return (await apiSend<{ item: ConfigItem }>('PUT', path, { item })).item;
+  }
+
+  /** Archives or restores a config list item through the API. */
+  override async archiveConfigItem(
+    key: ConfigListKey,
+    id: string,
+    archived: boolean,
+  ): Promise<void> {
+    await apiSend('POST', `${listPath(key)}/${encodeURIComponent(id)}/archive`, { archived });
+  }
+
+  /** Saves a config list's new item order through the API. */
+  override async reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void> {
+    await apiSend('PUT', `${listPath(key)}/order`, { orderedIds });
+  }
+
+  /** Lists every custom field definition (archived included), each with its options, from the API. */
+  override async getCustomFields(): Promise<CustomFieldDefinition[]> {
+    return (await apiGet<{ fields: CustomFieldDefinition[] }>('/settings/custom-fields')).fields;
+  }
+
+  /** Saves a custom field's settings through the API; the options stored on it are kept. */
+  override async saveCustomField(field: CustomFieldDefinition): Promise<void> {
+    const { options: _options, ...settings } = field;
+    await apiSend('PUT', `/settings/custom-fields/${encodeURIComponent(field.id)}`, {
+      field: settings,
+    });
+  }
+
+  /** Deletes a custom field through the API, with its options and answers. */
+  override async deleteCustomField(fieldId: string): Promise<void> {
+    await apiSend('DELETE', `/settings/custom-fields/${encodeURIComponent(fieldId)}`);
   }
 
   private async saveOrganisation(organisation: Organisation): Promise<Organisation> {

@@ -50,3 +50,51 @@ describe('ApiDataProvider writes', () => {
     expect(body.project).toMatchObject({ id: 'prj_1', personIds: ['pp_1'] });
   });
 });
+
+describe('ApiDataProvider settings', () => {
+  beforeEach(() => apiSend.mockReset());
+
+  it('puts a custom field option to its cf_ list and returns the stored item', async () => {
+    apiSend.mockResolvedValue({ item: { id: 'o1', name: 'Stored', order: 1 } });
+
+    const saved = await provider.saveConfigItem('cf_market', { id: 'o1', name: 'Sent', order: 1 });
+
+    expect(apiSend).toHaveBeenCalledWith('PUT', '/settings/config-lists/cf_market/o1', {
+      item: { id: 'o1', name: 'Sent', order: 1 },
+    });
+    expect(saved.name).toBe('Stored');
+  });
+
+  it('archives and reorders through the list address', async () => {
+    apiSend.mockResolvedValue({});
+
+    await provider.archiveConfigItem('tags', 't1', true);
+    await provider.reorderConfigList('tags', ['t2', 't1']);
+
+    expect(apiSend).toHaveBeenNthCalledWith(1, 'POST', '/settings/config-lists/tags/t1/archive', {
+      archived: true,
+    });
+    expect(apiSend).toHaveBeenNthCalledWith(2, 'PUT', '/settings/config-lists/tags/order', {
+      orderedIds: ['t2', 't1'],
+    });
+  });
+
+  it('saves a custom field without its options and deletes by id', async () => {
+    apiSend.mockResolvedValue({});
+
+    await provider.saveCustomField({
+      id: 'f1',
+      name: 'F',
+      kind: 'single',
+      appliesTo: ['person'],
+      order: 1,
+      options: [{ id: 'o1', name: 'x', order: 1 }],
+    });
+    await provider.deleteCustomField('f1');
+
+    expect(apiSend).toHaveBeenNthCalledWith(1, 'PUT', '/settings/custom-fields/f1', {
+      field: { id: 'f1', name: 'F', kind: 'single', appliesTo: ['person'], order: 1 },
+    });
+    expect(apiSend).toHaveBeenNthCalledWith(2, 'DELETE', '/settings/custom-fields/f1');
+  });
+});

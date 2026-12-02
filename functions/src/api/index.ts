@@ -7,9 +7,10 @@ import { connect, type Db } from '../db/client';
 import { ApiError, authorise } from './access';
 import { defineRoutes, type Route } from './router';
 import { crmRoutes } from './routes/crm';
+import { settingsRoutes } from './routes/settings';
 import { devRoutes } from './routes/dev';
 
-const ROUTES = defineRoutes(crmRoutes, devRoutes);
+const ROUTES = defineRoutes(crmRoutes, settingsRoutes, devRoutes);
 
 let pool: ReturnType<typeof connect> | undefined;
 
