@@ -151,14 +151,93 @@ describe('api', () => {
     expect(list?.length).toBeGreaterThan(0);
   });
 
-  it('pages an organisation’s activity', async () => {
-    const reply = await call('/crm/organisations/cl_acme/activity', 'ron', { limit: '3' });
+  it('pages a unit’s timeline and follows its cursor', async () => {
+    const subject = { kind: 'unit', id: 'cl_acme', includeSubUnits: 'true', pageSize: '3' };
+    const first = await call('/crm/activity/timeline', 'ron', subject);
+
+    expect(first.status).toBe(200);
+    const page = first.body as {
+      items: Array<{ id: string }>;
+      next?: { date: string; id: string };
+    };
+    expect(page.items).toHaveLength(3);
+    expect(page.next).toBeDefined();
+    const second = await call('/crm/activity/timeline', 'ron', {
+      ...subject,
+      afterDate: page.next?.date ?? '',
+      afterId: page.next?.id ?? '',
+    });
+    const ids = (second.body as { items: Array<{ id: string }> }).items.map((e) => e.id);
+    expect(ids.some((id) => page.items.some((e) => e.id === id))).toBe(false);
+  });
+
+  it('counts a timeline and refuses half a range or half a cursor', async () => {
+    const person = { kind: 'person', id: 'pp_riv_1' };
+    const reply = await call('/crm/activity/timeline/count', 'ron', person);
 
     expect(reply.status).toBe(200);
-    const page = reply.body as { touchpoints: unknown[]; total: number; next?: unknown };
-    expect(page.touchpoints).toHaveLength(3);
-    expect(page.next).toBeDefined();
-    expect(page.total).toBeGreaterThan(3);
+    expect((reply.body as { count: number }).count).toBeGreaterThan(0);
+    expect(
+      (await call('/crm/activity/timeline/count', 'ron', { ...person, from: '2026-01-01' })).status,
+    ).toBe(400);
+    expect(
+      (await call('/crm/activity/timeline', 'ron', { ...person, afterDate: '2026-01-01' })).status,
+    ).toBe(400);
+  });
+
+  it('answers the caller’s own counts, whatever staff id the browser sends', async () => {
+    const reply = await call('/crm/activity/mine/counts', 'ron', {
+      today: '2026-11-15',
+      staffId: 'st_1',
+    });
+    const own = data.ACTIONS.filter((a) => a.ownerId === 'st_10' && !a.completedAt);
+
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({
+      open: own.length,
+      overdue: own.filter((a) => a.dueDate < '2026-11-15').length,
+    });
+  });
+
+  it('lists overdue actions everywhere or in a unit, and refuses a bad date', async () => {
+    const everywhere = await call('/crm/activity/overdue', 'ron', { today: '2026-11-15' });
+    const scoped = await call('/crm/activity/overdue', 'ron', {
+      today: '2026-11-15',
+      unitId: 'cl_acme',
+      includeSubUnits: 'true',
+    });
+
+    expect(everywhere.status).toBe(200);
+    expect(scoped.status).toBe(200);
+    expect((scoped.body as { total: number }).total).toBeLessThanOrEqual(
+      (everywhere.body as { total: number }).total,
+    );
+    expect((await call('/crm/activity/overdue', 'ron', { today: '15/11/2026' })).status).toBe(400);
+  });
+
+  it('serves the actions of the given touchpoints', async () => {
+    const [linked] = data.ACTIONS.filter((a) => a.touchpointId);
+    const reply = await call('/crm/activity/actions', 'ron', {
+      touchpointIds: `${linked?.touchpointId ?? ''},tp_none`,
+    });
+
+    expect(reply.status).toBe(200);
+    expect((reply.body as { actions: Array<{ id: string }> }).actions.map((a) => a.id)).toContain(
+      linked?.id,
+    );
+  });
+
+  it.each([['/crm/activity/touchpoints/tp_none'], ['/crm/activity/actions/act_none']])(
+    'answers 404 for missing activity at %s',
+    async (path) => {
+      expect((await call(path, 'ron')).status).toBe(404);
+    },
+  );
+
+  it('refuses activity to staff whose permissions leave out the CRM', async () => {
+    expect((await call('/crm/activity/mine/counts', 'noCrm', { today: '2026-11-15' })).status).toBe(
+      403,
+    );
   });
 
   it('answers 404 for an unknown route', async () => {

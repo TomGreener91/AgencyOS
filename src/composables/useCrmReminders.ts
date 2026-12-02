@@ -12,14 +12,14 @@ import { myReminders } from '@/utils/reminders';
 
 const DATE_CHECK_MS = 60_000;
 
-// One sign-out hook closes every reminder listener, however many components use reminders.
+// One sign-out hook stops every reminder poll, however many components use reminders.
 const activeListeners = new Set<() => void>();
 const stopReminderListeners = (): void => {
   for (const stop of [...activeListeners]) stop();
 };
 
 /**
- * Exposes the signed-in user's CRM reminders from a live query of their overdue open actions.
+ * Exposes the signed-in user's CRM reminders from a poll of their overdue open actions (now, every five minutes and on focus).
  */
 export const useCrmReminders = () => {
   const authStore = useAuthStore();

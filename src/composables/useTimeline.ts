@@ -1,16 +1,13 @@
-// Pages a person's or unit's touchpoints from direct queries through the activity store. The cache
-// version is the subject's `syncAt` (for a unit, the newest across its subtree and people), so a
-// trigger write elsewhere refreshes the page; this browser's own saves bump the store's revision.
+// Pages a person's or unit's touchpoints from the API through the activity store. Pages are cached
+// for five minutes with no version; this browser's own saves bump the store's revision.
 import { storeToRefs } from 'pinia';
-import { computed, ref, watch, type Ref } from 'vue';
+import { ref, watch, type Ref } from 'vue';
 import type { TimelineCursor, TimelineSubject } from '@/services/crmActivity.service';
-import { useCrmStore } from '@/stores/crm.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Touchpoint } from '@/types';
 import { createCursorStack } from '@/utils/cursorStack';
 import { logger } from '@/utils/logger';
-import { descendantIdsOf } from '@/utils/orgTree';
 import type { CursorPage } from '@/utils/pagination';
 
 const EMPTY_PAGE: CursorPage<Touchpoint> = {
@@ -21,24 +18,8 @@ const EMPTY_PAGE: CursorPage<Touchpoint> = {
   hasNext: false,
 };
 
-/** Builds the cache version for a subject: the newest `syncAt` of the records its timeline depends on. */
-export const useTimelineVersion = (subject: Ref<TimelineSubject | undefined>) => {
-  const { people, personLookup, orgIndex } = storeToRefs(useCrmStore());
-  return computed(() => {
-    const s = subject.value;
-    if (!s) return undefined;
-    if (s.kind === 'person') return personLookup.value.get(s.id)?.syncAt;
-    const units = s.includeSubUnits ? descendantIdsOf(s.id, orgIndex.value) : new Set([s.id]);
-    const stamps = [
-      ...[...units].map((id) => orgIndex.value.byId.get(id)?.syncAt),
-      ...people.value.filter((p) => units.has(p.organisationId)).map((p) => p.syncAt),
-    ];
-    return Math.max(0, ...stamps.map((stamp) => stamp ?? 0));
-  });
-};
-
 /**
- * Pages a subject's touchpoints newest first, reloading from the first page when the subject, its version or a local save changes.
+ * Pages a subject's touchpoints newest first, reloading from the first page when the subject or a local save changes.
  */
 export const useTimeline = (
   subject: Ref<TimelineSubject | undefined>,
@@ -46,7 +27,6 @@ export const useTimeline = (
 ) => {
   const activity = useCrmActivityStore();
   const { revision } = storeToRefs(activity);
-  const version = useTimelineVersion(subject);
   const cursors = createCursorStack<TimelineCursor>();
   const page = ref<CursorPage<Touchpoint>>(EMPTY_PAGE);
   const loading = ref(false);
@@ -65,8 +45,8 @@ export const useTimeline = (
     loading.value = true;
     try {
       const [{ items, next }, total] = await Promise.all([
-        activity.timelinePage(s, pageIndex, cursors.current(), version.value, opts.pageSize),
-        activity.timelineTotal(s, version.value),
+        activity.timelinePage(s, pageIndex, cursors.current(), undefined, opts.pageSize),
+        activity.timelineTotal(s),
       ]);
       if (ticket !== request) return;
       nextCursor = next;
@@ -111,7 +91,7 @@ export const useTimeline = (
   };
 
   watch(
-    [() => (subject.value ? JSON.stringify(subject.value) : ''), version, revision],
+    [() => (subject.value ? JSON.stringify(subject.value) : ''), revision],
     () => void reload(),
     { immediate: true },
   );

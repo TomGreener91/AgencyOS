@@ -1,0 +1,1 @@
+CREATE INDEX "action_open_due_date_index" ON "action" USING btree ("due_date","id") WHERE "action"."completed_at" is null;

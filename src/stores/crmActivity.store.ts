@@ -1,6 +1,6 @@
-// The session's cache of CRM activity read by direct queries and the list callables: timeline and
-// list pages, counts, touchpoints and their actions (spec §9). Entries expire after five minutes or when the caller's version (a
-// subject's `syncAt`) changes, and this browser's own saves patch or drop them via `noteWriteSet`.
+// The session's cache of CRM activity read through the API and the list callables: timeline and
+// list pages, counts, touchpoints and their actions (spec §9). Entries expire after five minutes or when the caller's version
+// changes (callers now pass none), and this browser's own saves patch or drop them via `noteWriteSet`.
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import * as activityService from '@/services/crmActivity.service';
@@ -23,7 +23,7 @@ export const TIMELINE_PAGE_SIZE = 25;
 const byDueDate = (a: ActionItem, b: ActionItem): number => a.dueDate.localeCompare(b.dueDate);
 
 /**
- * Serves touchpoints, actions, timeline pages and counts from direct queries, cached for the session.
+ * Serves touchpoints, actions, timeline pages and counts from the API, cached for the session.
  */
 export const useCrmActivityStore = defineStore('crmActivity', () => {
   const pages = createActivityCache<TimelinePage>();
@@ -131,7 +131,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     return page;
   };
 
-  /** Returns a touchpoint from cache or Firestore; `undefined` when it doesn't exist. */
+  /** Returns a touchpoint from cache or the API; `undefined` when it doesn't exist. */
   const touchpoint = async (id: string): Promise<Touchpoint | undefined> => {
     const hit = touchpoints.get(id);
     if (hit) return hit;
@@ -140,7 +140,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     return found;
   };
 
-  /** Returns an action from cache or Firestore; `undefined` when it doesn't exist. */
+  /** Returns an action from cache or the API; `undefined` when it doesn't exist. */
   const action = async (id: string): Promise<ActionItem | undefined> => {
     const hit = actions.get(id);
     if (hit) return hit;

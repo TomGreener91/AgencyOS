@@ -152,6 +152,13 @@ Organisations, people and projects are read as the app's own records by the load
 | person `nextStepDueAt`                         | Earliest `due_date` of the person's actions (`action_person`) with `completed_at` null.                                                 |
 | project `influenced`                           | `involved_at` is set and a touchpoint involving one of the project's people (`project_person`) is dated on or before it.                |
 | project `approvedRevenue`                      | `calculateApprovedProjectBudget` (`src/utils/project.ts`) over the project's `Approved` quote versions, read through `quote_group`.     |
+| touchpoint `hasOpenActions`                    | An `action` with this `touchpoint_id` has `completed_at` null.                                                                          |
+| touchpoint `projectIds`, `shownProjectIds`     | `touchpoint_project` rows with `discussed`, and with `shown`.                                                                           |
+| action `open`                                  | `completed_at` is null.                                                                                                                 |
+| action `completedOnTime`                       | `completed_at` (its UTC date) is on or before `due_date`.                                                                               |
+| action `touchpointSubject`                     | The linked `touchpoint.subject`.                                                                                                        |
+
+Touchpoints and actions are read by `functions/src/db/records/activity.ts`, and timelines, counts and overdue lists by `functions/src/db/queries/activity.ts`, behind the `GET /crm/activity/...` routes. A record's units are its `organisation_id` and its people's `person.organisation_id` (`touchpoint_person`, or `action_person` for an action). A unit's scope with sub-units is its subtree from `unitSubtree`, a recursive CTE over `organisation.parent_id` with a `CYCLE` clause so a parent loop ends. Overdue lists read the partial index `action_open_due_date_index` (`due_date`, `id` where `completed_at` is null). See [crm-data-reference.md](crm-data-reference.md#postgres-api-activity).
 
 Each of these queries has an index test (`expectIndexScan` in `functions/test/db/explain.ts`).
 

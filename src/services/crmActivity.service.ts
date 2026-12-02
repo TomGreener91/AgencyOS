@@ -1,42 +1,39 @@
-// Direct Firestore reads of CRM activity (touchpoints and actions): paged timelines, counts and
-// single records. Each query filters on a trigger-owned scope field (`scopeIds`, `unitIds`) or a
-// person, is capped by a limit, an id chunk or `count()`, and has an entry in firestore.indexes.json.
-import {
-  collection,
-  doc,
-  documentId,
-  getCountFromServer,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  startAfter,
-  where,
-  type DocumentSnapshot,
-  type QueryConstraint,
-  type Unsubscribe,
-} from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+// CRM activity (touchpoints and actions) read through the API: paged timelines, counts, single
+// records and overdue lists. The API works each record's scope out from Postgres at read time, and
+// answers the `mine` reads for the signed-in caller.
+import { ApiRequestError, apiGet } from '@/services/api.service';
 import type { ActionItem, Touchpoint } from '@/types';
+import type { TimelineCursor, TimelineSubject } from '@/utils/crmActivity';
+import { formatDateKey } from '@/utils/date';
 
-/** Whose touchpoints a timeline shows: one person, or a unit with or without its sub-units. */
-export type TimelineSubject =
-  { kind: 'person'; id: string } | { kind: 'unit'; id: string; includeSubUnits: boolean };
+export type { TimelineCursor, TimelineSubject } from '@/utils/crmActivity';
+export { INSIGHTS_OVERDUE_CAP, OWN_OVERDUE_CAP } from '@/utils/crmActivity';
 
-/** Where the next timeline page starts: the last row's date and document id. */
-export type TimelineCursor = { date: string; id: string };
+/** Stops a poll started by a `listen` function. */
+export type Unsubscribe = () => void;
 
-const ACTION_ID_CHUNK = 30;
-/** Most overdue actions one person's reminders listen to. */
-export const OWN_OVERDUE_CAP = 200;
+const NOT_FOUND = 404;
+/** How often the reminders poll re-reads overdue actions while the page stays open. */
+const OWN_OVERDUE_POLL_MS = 5 * 60_000;
 
-const withId = <T>(snap: DocumentSnapshot): T => ({ ...snap.data(), id: snap.id }) as T;
+const subjectQuery = (subject: TimelineSubject): Record<string, string> =>
+  subject.kind === 'person'
+    ? { kind: 'person', id: subject.id }
+    : { kind: 'unit', id: subject.id, includeSubUnits: String(subject.includeSubUnits) };
 
-const subjectFilter = (subject: TimelineSubject): QueryConstraint => {
-  if (subject.kind === 'person') return where('personIds', 'array-contains', subject.id);
-  return where(subject.includeSubUnits ? 'scopeIds' : 'unitIds', 'array-contains', subject.id);
+const scopeQuery = (scope: { unitId: string; includeSubUnits: boolean }) => ({
+  unitId: scope.unitId,
+  includeSubUnits: String(scope.includeSubUnits),
+});
+
+/** Reads one record, or `undefined` when the API says it no longer exists. */
+const orUndefined = async <T>(read: Promise<T>): Promise<T | undefined> => {
+  try {
+    return await read;
+  } catch (err: unknown) {
+    if (err instanceof ApiRequestError && err.status === NOT_FOUND) return undefined;
+    throw err;
+  }
 };
 
 /** Reads one page of a subject's touchpoints, newest first, plus the cursor for the next page. */
@@ -44,21 +41,16 @@ export const fetchTimelinePage = async (
   subject: TimelineSubject,
   opts: { pageSize: number; after?: TimelineCursor },
 ): Promise<{ items: Touchpoint[]; next?: TimelineCursor }> => {
-  const snap = await getDocs(
-    query(
-      collection(db, 'touchpoints'),
-      subjectFilter(subject),
-      orderBy('date', 'desc'),
-      orderBy(documentId(), 'desc'),
-      ...(opts.after ? [startAfter(opts.after.date, opts.after.id)] : []),
-      limit(opts.pageSize + 1),
-    ),
+  const page = await apiGet<{ items: Touchpoint[]; next?: TimelineCursor }>(
+    '/crm/activity/timeline',
+    {
+      ...subjectQuery(subject),
+      pageSize: opts.pageSize,
+      afterDate: opts.after?.date,
+      afterId: opts.after?.id,
+    },
   );
-  const rows = snap.docs.map((d) => withId<Touchpoint>(d));
-  const items = rows.slice(0, opts.pageSize);
-  const last = items[items.length - 1];
-  const next = rows.length > opts.pageSize && last ? { date: last.date, id: last.id } : undefined;
-  return { items, next };
+  return page.next ? { items: page.items, next: page.next } : { items: page.items };
 };
 
 /** Counts a subject's touchpoints, optionally only those dated within `range` (inclusive). */
@@ -66,38 +58,48 @@ export const countTimeline = async (
   subject: TimelineSubject,
   range?: { from: string; to: string },
 ): Promise<number> => {
-  const bounds = range ? [where('date', '>=', range.from), where('date', '<=', range.to)] : [];
-  const snap = await getCountFromServer(
-    query(collection(db, 'touchpoints'), subjectFilter(subject), ...bounds),
-  );
-  return snap.data().count;
+  const { count } = await apiGet<{ count: number }>('/crm/activity/timeline/count', {
+    ...subjectQuery(subject),
+    from: range?.from,
+    to: range?.to,
+  });
+  return count;
 };
 
 /** Reads one touchpoint, or `undefined` when it doesn't exist. */
-export const fetchTouchpoint = async (id: string): Promise<Touchpoint | undefined> => {
-  const snap = await getDoc(doc(db, 'touchpoints', id));
-  return snap.exists() ? withId<Touchpoint>(snap) : undefined;
-};
+export const fetchTouchpoint = async (id: string): Promise<Touchpoint | undefined> =>
+  (
+    await orUndefined(
+      apiGet<{ touchpoint: Touchpoint }>(`/crm/activity/touchpoints/${encodeURIComponent(id)}`),
+    )
+  )?.touchpoint;
 
 /** Reads one action, or `undefined` when it doesn't exist. */
-export const fetchAction = async (id: string): Promise<ActionItem | undefined> => {
-  const snap = await getDoc(doc(db, 'actions', id));
-  return snap.exists() ? withId<ActionItem>(snap) : undefined;
-};
+export const fetchAction = async (id: string): Promise<ActionItem | undefined> =>
+  (
+    await orUndefined(
+      apiGet<{ action: ActionItem }>(`/crm/activity/actions/${encodeURIComponent(id)}`),
+    )
+  )?.action;
 
-/** Reads every action linked to the given touchpoints, 30 touchpoint ids per query. */
+/** Most touchpoint ids sent in one request; the API refuses more. */
+const TOUCHPOINT_ID_CHUNK = 500;
+
+/** Reads every action linked to the given touchpoints, in requests of up to 500 ids. */
 export const fetchActionsForTouchpoints = async (ids: readonly string[]): Promise<ActionItem[]> => {
   const unique = [...new Set(ids)];
   const chunks: string[][] = [];
-  for (let i = 0; i < unique.length; i += ACTION_ID_CHUNK) {
-    chunks.push(unique.slice(i, i + ACTION_ID_CHUNK));
+  for (let i = 0; i < unique.length; i += TOUCHPOINT_ID_CHUNK) {
+    chunks.push(unique.slice(i, i + TOUCHPOINT_ID_CHUNK));
   }
-  const snaps = await Promise.all(
+  const replies = await Promise.all(
     chunks.map((chunk) =>
-      getDocs(query(collection(db, 'actions'), where('touchpointId', 'in', chunk))),
+      apiGet<{ actions: ActionItem[] }>('/crm/activity/actions', {
+        touchpointIds: chunk.join(','),
+      }),
     ),
   );
-  return snaps.flatMap((snap) => snap.docs.map((d) => withId<ActionItem>(d)));
+  return replies.flatMap((reply) => reply.actions);
 };
 
 /** Counts the open actions due before `today` within a unit (and its sub-units when asked). */
@@ -105,101 +107,87 @@ export const countOpenOverdueActions = async (
   scope: { unitId: string; includeSubUnits: boolean },
   today: string,
 ): Promise<number> => {
-  const snap = await getCountFromServer(
-    query(
-      collection(db, 'actions'),
-      where(scope.includeSubUnits ? 'scopeIds' : 'unitIds', 'array-contains', scope.unitId),
-      where('open', '==', true),
-      where('dueDate', '<', today),
-    ),
-  );
-  return snap.data().count;
+  const { count } = await apiGet<{ count: number }>('/crm/activity/overdue/count', {
+    ...scopeQuery(scope),
+    today,
+  });
+  return count;
 };
-
-/** Most overdue actions the Insights list shows. */
-export const INSIGHTS_OVERDUE_CAP = 100;
 
 /**
  * Reads the open actions due before `today`, earliest first, within a unit when given: one more than
- * the Insights cap, so the caller can tell the list was cut, plus a `count()` of them all.
+ * the Insights cap, so the caller can tell the list was cut, plus a count of them all.
  */
-export const fetchOverdueActions = async (
+export const fetchOverdueActions = (
   today: string,
   scope?: { unitId: string; includeSubUnits: boolean },
-): Promise<{ items: ActionItem[]; total: number }> => {
-  const filters = [
-    ...(scope
-      ? [where(scope.includeSubUnits ? 'scopeIds' : 'unitIds', 'array-contains', scope.unitId)]
-      : []),
-    where('open', '==', true),
-    where('dueDate', '<', today),
-  ];
-  const [snap, count] = await Promise.all([
-    getDocs(
-      query(
-        collection(db, 'actions'),
-        ...filters,
-        orderBy('dueDate'),
-        limit(INSIGHTS_OVERDUE_CAP + 1),
-      ),
-    ),
-    getCountFromServer(query(collection(db, 'actions'), ...filters)),
-  ]);
-  return { items: snap.docs.map((d) => withId<ActionItem>(d)), total: count.data().count };
-};
+): Promise<{ items: ActionItem[]; total: number }> =>
+  apiGet<{ items: ActionItem[]; total: number }>('/crm/activity/overdue', {
+    today,
+    ...(scope ? scopeQuery(scope) : {}),
+  });
 
 /** Counts the touchpoints that answer a custom field, and those holding several values for it. */
-export const countFieldUsage = async (
+export const countFieldUsage = (
   fieldId: string,
-): Promise<{ records: number; multiValued: number }> => {
-  const [answered, multi] = await Promise.all([
-    getCountFromServer(
-      query(collection(db, 'touchpoints'), where('answeredFieldIds', 'array-contains', fieldId)),
-    ),
-    getCountFromServer(
-      query(collection(db, 'touchpoints'), where('multiValuedFieldIds', 'array-contains', fieldId)),
-    ),
-  ]);
-  return { records: answered.data().count, multiValued: multi.data().count };
-};
+): Promise<{ records: number; multiValued: number }> =>
+  apiGet<{ records: number; multiValued: number }>(
+    `/crm/activity/field-usage/${encodeURIComponent(fieldId)}`,
+  );
 
-/** Listens to one staff member's open actions due before `today`, earliest first. */
+/**
+ * Polls the signed-in staff member's open actions due before `today`, earliest first: now, every
+ * five minutes and whenever the window regains focus. The API answers for the caller, so `staffId`
+ * only says whose reminders the caller expects. Stops on unsubscribe, dropping any reply in flight.
+ */
 export const listenOwnOverdueActions = (
-  staffId: string,
+  _staffId: string,
   today: string,
   onChange: (actions: ActionItem[]) => void,
   onError: (err: unknown) => void,
-): Unsubscribe =>
-  onSnapshot(
-    query(
-      collection(db, 'actions'),
-      where('ownerId', '==', staffId),
-      where('open', '==', true),
-      where('dueDate', '<', today),
-      orderBy('dueDate'),
-      limit(OWN_OVERDUE_CAP),
-    ),
-    (snap) => onChange(snap.docs.map((d) => withId<ActionItem>(d))),
-    onError,
-  );
+): Unsubscribe => {
+  let active = true;
+  const read = (): void => {
+    apiGet<{ actions: ActionItem[] }>('/crm/activity/mine/overdue', { today }).then(
+      ({ actions }) => {
+        if (active) onChange(actions);
+      },
+      (err: unknown) => {
+        if (active) onError(err);
+      },
+    );
+  };
+  const readWhenVisible = (): void => {
+    if (document.visibilityState === 'visible') read();
+  };
+
+  read();
+  const timer = setInterval(read, OWN_OVERDUE_POLL_MS);
+  const hasWindow = typeof window !== 'undefined';
+  const hasDocument = typeof document !== 'undefined';
+  if (hasWindow) window.addEventListener('focus', read);
+  if (hasDocument) document.addEventListener('visibilitychange', readWhenVisible);
+
+  return () => {
+    active = false;
+    clearInterval(timer);
+    if (hasWindow) window.removeEventListener('focus', read);
+    if (hasDocument) document.removeEventListener('visibilitychange', readWhenVisible);
+  };
+};
 
 /** Counts one staff member's open actions, for the Actions page's "My actions" badge. */
-export const countOwnOpenActions = async (staffId: string): Promise<number> => {
-  const snap = await getCountFromServer(
-    query(collection(db, 'actions'), where('ownerId', '==', staffId), where('open', '==', true)),
-  );
-  return snap.data().count;
+export const countOwnOpenActions = async (_staffId: string): Promise<number> => {
+  const { open } = await apiGet<{ open: number; overdue: number }>('/crm/activity/mine/counts', {
+    today: formatDateKey(new Date()),
+  });
+  return open;
 };
 
 /** Counts one staff member's open actions due before `today`. */
-export const countOwnOverdueActions = async (staffId: string, today: string): Promise<number> => {
-  const snap = await getCountFromServer(
-    query(
-      collection(db, 'actions'),
-      where('ownerId', '==', staffId),
-      where('open', '==', true),
-      where('dueDate', '<', today),
-    ),
-  );
-  return snap.data().count;
+export const countOwnOverdueActions = async (_staffId: string, today: string): Promise<number> => {
+  const { overdue } = await apiGet<{ open: number; overdue: number }>('/crm/activity/mine/counts', {
+    today,
+  });
+  return overdue;
 };

@@ -6,12 +6,7 @@ import { fieldValueKeysFor, fieldValueKeysFromIndex } from '@/utils/crmDerived';
 import { formatDateKey, isWorkingDay, parseLocalDate } from '@/utils/date';
 import { buildOrgIndex } from '@/utils/orgTree';
 import type { Db } from '../../src/db/client';
-import {
-  fieldBreakdown,
-  organisationActivity,
-  peopleByLastTouched,
-  utilisation,
-} from '../../src/db/queries/crm';
+import { fieldBreakdown, peopleByLastTouched, utilisation } from '../../src/db/queries/crm';
 import * as t from '../../src/db/schema';
 import { seedSample } from '../../src/db/seed';
 import { freshDb } from './pglite';
@@ -24,87 +19,6 @@ beforeAll(async () => {
   await seedSample(db);
 });
 afterAll(() => close());
-
-const newestFirst = (a: { date: string; id: string }, b: { date: string; id: string }) =>
-  b.date.localeCompare(a.date) || b.id.localeCompare(a.id);
-
-/** Today's rule: the unit's subtree, and touchpoints logged there or involving its people. */
-const expectedActivity = (organisationId: string, from?: string, to?: string) => {
-  const units = new Set([organisationId]);
-  for (let grew = true; grew;) {
-    grew = false;
-    for (const o of data.ORGANISATIONS) {
-      if (o.parentId && units.has(o.parentId) && !units.has(o.id)) {
-        units.add(o.id);
-        grew = true;
-      }
-    }
-  }
-  const people = new Set(data.PEOPLE.filter((p) => units.has(p.organisationId)).map((p) => p.id));
-  return data.TOUCHPOINTS.filter(
-    (e) =>
-      (units.has(e.organisationId) || (e.personIds ?? []).some((id) => people.has(id))) &&
-      (!from || e.date >= from) &&
-      (!to || e.date <= to),
-  ).sort(newestFirst);
-};
-
-describe('organisationActivity', () => {
-  it.each(['cl_acme', 'cl_riverside', 'cl_acme_uk_water', 'cl_tech'])(
-    'pages through every touchpoint under %s, newest first',
-    async (organisationId) => {
-      const expected = expectedActivity(organisationId);
-      expect(expected.length).toBeGreaterThan(0);
-      const seen: string[] = [];
-      let after: { date: string; id: string } | undefined;
-      do {
-        const page = await organisationActivity(db, { organisationId, limit: 4, after });
-        expect(page.total).toBe(expected.length);
-        seen.push(...page.touchpoints.map((t) => t.id));
-        after = page.next;
-      } while (after);
-      expect(seen).toEqual(expected.map((e) => e.id));
-    },
-  );
-
-  it('includes a touchpoint logged elsewhere that involves one of its people', async () => {
-    const fresh = await freshDb();
-    try {
-      await seedSample(fresh.db);
-      await fresh.db.insert(t.touchpoint).values({
-        id: 'tp_cross',
-        date: '2026-11-30',
-        subject: 'Joint call',
-        organisationId: 'cl_tech',
-      });
-      await fresh.db
-        .insert(t.touchpointPerson)
-        .values({ touchpointId: 'tp_cross', personId: 'pp_riv_1' });
-
-      const page = await organisationActivity(fresh.db, {
-        organisationId: 'cl_riverside',
-        limit: 100,
-      });
-
-      expect(page.touchpoints.map((x) => x.id)).toContain('tp_cross');
-      expect(page.total).toBe(expectedActivity('cl_riverside').length + 1);
-    } finally {
-      await fresh.close();
-    }
-  });
-
-  it('keeps to a date range', async () => {
-    const expected = expectedActivity('cl_acme', '2026-10-01', '2026-12-31');
-    const page = await organisationActivity(db, {
-      organisationId: 'cl_acme',
-      from: '2026-10-01',
-      to: '2026-12-31',
-      limit: 100,
-    });
-    expect(page.touchpoints.map((t) => t.id)).toEqual(expected.map((e) => e.id));
-    expect(page.next).toBeUndefined();
-  });
-});
 
 describe('fieldBreakdown', () => {
   const index = buildOrgIndex(data.ORGANISATIONS);

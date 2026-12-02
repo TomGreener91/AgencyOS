@@ -1,7 +1,19 @@
-// CRM routes: organisations, people and projects as the app's records, and organisation activity.
+// CRM routes: organisations, people and projects as the app's records, and their activity
+// (timelines, counts, single touchpoints and actions, overdue lists and field usage).
 import { z } from 'zod';
 import type { Person } from '@/types';
-import { organisationActivity } from '../../db/queries/crm';
+import {
+  actionsForTouchpoints,
+  countFieldUsage,
+  countOpenOverdueActions,
+  countOwnOpenActions,
+  countOwnOverdueActions,
+  countTimeline,
+  overdueActions,
+  ownOverdueActions,
+  timelinePage,
+} from '../../db/queries/activity';
+import { loadActions, loadTouchpoints } from '../../db/records/activity';
 import { loadCrmProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
 import {
   PERSON_FIELDS,
@@ -21,7 +33,6 @@ import {
 } from '../schemas/crm';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const limit = z.coerce.number().int().min(1).max(200).default(25);
 
 const CRM_VIEW: Access = [
   ['crm', 'view'],
@@ -112,6 +123,146 @@ const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>, Route<Project
     },
   ];
 
+const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
+
+/** A timeline's subject from the query string: a person, or a unit with or without its sub-units. */
+const subjectQuery = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('person'), id: recordId }),
+  z.object({ kind: z.literal('unit'), id: recordId, includeSubUnits: flag }),
+]);
+
+const unitScopeQuery = z.object({ unitId: recordId, includeSubUnits: flag });
+const todayQuery = z.object({ today: day });
+
+/** A range is both ends or neither. */
+const rangeQuery = z
+  .object({ from: day.optional(), to: day.optional() })
+  .refine((r) => (r.from === undefined) === (r.to === undefined), 'Send both from and to.')
+  .transform((r) => (r.from && r.to ? { from: r.from, to: r.to } : undefined));
+
+/** A cursor is both the last row's date and id, or neither. */
+const pageQuery = z
+  .object({
+    pageSize: z.coerce.number().int().min(1).max(200).default(25),
+    afterDate: day.optional(),
+    afterId: recordId.optional(),
+  })
+  .refine(
+    (p) => (p.afterDate === undefined) === (p.afterId === undefined),
+    'Send both afterDate and afterId.',
+  );
+
+/** `touchpointIds` as a comma-separated list or repeated parameters, at most 500. */
+const touchpointIdsQuery = z.object({
+  touchpointIds: z
+    .union([z.string(), z.array(z.string())])
+    .transform((value) =>
+      [value]
+        .flat()
+        .flatMap((part) => part.split(','))
+        .map((id) => id.trim())
+        .filter((id) => id !== ''),
+    )
+    .pipe(z.array(recordId).max(500)),
+});
+
+/** CRM activity reads; `mine/*` answer for the signed-in caller, never a staff id the browser sends. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const activityRoutes: Route<any>[] = [
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/timeline$/,
+    access: CRM_VIEW,
+    run: ({ db, query }) => {
+      const page = pageQuery.parse(query);
+      const after =
+        page.afterDate && page.afterId ? { date: page.afterDate, id: page.afterId } : undefined;
+      return timelinePage(db, subjectQuery.parse(query), { pageSize: page.pageSize, after });
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/timeline\/count$/,
+    access: CRM_VIEW,
+    run: async ({ db, query }) => ({
+      count: await countTimeline(db, subjectQuery.parse(query), rangeQuery.parse(query)),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/touchpoints\/([\w-]+)$/,
+    access: CRM_VIEW,
+    run: async ({ db, params: [id = ''] }) => ({
+      touchpoint: await single(loadTouchpoints(db, [id]), 'touchpoint'),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/actions\/([\w-]+)$/,
+    access: CRM_VIEW,
+    run: async ({ db, params: [id = ''] }) => ({
+      action: await single(loadActions(db, [id]), 'action'),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/actions$/,
+    access: CRM_VIEW,
+    run: async ({ db, query }) => ({
+      actions: await actionsForTouchpoints(db, touchpointIdsQuery.parse(query).touchpointIds),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/overdue\/count$/,
+    access: CRM_VIEW,
+    run: async ({ db, query }) => ({
+      count: await countOpenOverdueActions(
+        db,
+        unitScopeQuery.parse(query),
+        todayQuery.parse(query).today,
+      ),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/overdue$/,
+    access: CRM_VIEW,
+    run: ({ db, query }) => {
+      const { today } = todayQuery.parse(query);
+      const scope = 'unitId' in query ? unitScopeQuery.parse(query) : undefined;
+      return overdueActions(db, today, scope);
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/mine\/overdue$/,
+    access: CRM_VIEW,
+    run: async ({ db, caller, query }) => ({
+      actions: await ownOverdueActions(db, caller.staffId, todayQuery.parse(query).today),
+    }),
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/mine\/counts$/,
+    access: CRM_VIEW,
+    run: async ({ db, caller, query }) => {
+      const { today } = todayQuery.parse(query);
+      const [open, overdue] = await Promise.all([
+        countOwnOpenActions(db, caller.staffId),
+        countOwnOverdueActions(db, caller.staffId, today),
+      ]);
+      return { open, overdue };
+    },
+  },
+  {
+    method: 'GET',
+    pattern: /^\/crm\/activity\/field-usage\/([\w-]+)$/,
+    access: CRM_VIEW,
+    run: ({ db, params: [fieldId = ''] }) => countFieldUsage(db, fieldId),
+  },
+];
+
 /** The CRM module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const crmRoutes: Route<any>[] = [
@@ -164,25 +315,5 @@ export const crmRoutes: Route<any>[] = [
       project: await single(loadCrmProjects(db, [id]), 'project'),
     }),
   },
-  {
-    method: 'GET',
-    pattern: /^\/crm\/organisations\/([\w-]+)\/activity$/,
-    access: [['crm', 'view']],
-    run: async ({ db, query, params: [organisationId] }) => {
-      const parsed = z
-        .object({
-          limit,
-          from: day.optional(),
-          to: day.optional(),
-          afterDate: day.optional(),
-          afterId: z.string().optional(),
-        })
-        .parse(query);
-      const after =
-        parsed.afterDate && parsed.afterId
-          ? { date: parsed.afterDate, id: parsed.afterId }
-          : undefined;
-      return organisationActivity(db, { organisationId: organisationId ?? '', ...parsed, after });
-    },
-  },
+  ...activityRoutes,
 ];

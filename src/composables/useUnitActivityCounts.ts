@@ -1,9 +1,8 @@
 // Counts a unit's touchpoints in a period and its overdue open actions with server `count()`s
 // through the activity store, so the organisation page never needs the activity arrays. The counts
-// are cached against the unit subtree's `syncAt` version and refetched after this browser's saves.
+// are cached for five minutes and refetched after this browser's saves.
 import { storeToRefs } from 'pinia';
 import { computed, ref, watch, type Ref } from 'vue';
-import { useTimelineVersion } from '@/composables/useTimeline';
 import type { TimelineSubject } from '@/services/crmActivity.service';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
@@ -26,7 +25,6 @@ export const useUnitActivityCounts = (
     id: unitId.value,
     includeSubUnits: includeSubUnits.value,
   }));
-  const version = useTimelineVersion(subject);
   const activity = ref<RollupActivity>();
   let request = 0;
 
@@ -38,8 +36,8 @@ export const useUnitActivityCounts = (
     const scope = { unitId: unitId.value, includeSubUnits: includeSubUnits.value };
     try {
       const [touchpointsInPeriod, overdueNextSteps] = await Promise.all([
-        store.timelineCount(subject.value, range, version.value),
-        store.overdueActionCount(scope, formatDateKey(now), version.value),
+        store.timelineCount(subject.value, range),
+        store.overdueActionCount(scope, formatDateKey(now)),
       ]);
       if (ticket === request) activity.value = { touchpointsInPeriod, overdueNextSteps };
     } catch (err: unknown) {
@@ -49,7 +47,7 @@ export const useUnitActivityCounts = (
   };
 
   watch(
-    [unitId, includeSubUnits, () => JSON.stringify(dateRange.value), version, revision],
+    [unitId, includeSubUnits, () => JSON.stringify(dateRange.value), revision],
     () => void load(),
     { immediate: true },
   );

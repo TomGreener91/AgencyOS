@@ -568,6 +568,10 @@ export const action = pgTable(
     index().on(t.touchpointId),
     index().on(t.ownerId, t.dueDate),
     index().on(t.organisationId, t.dueDate),
+    // Overdue lists read open actions in due order; completed ones never qualify.
+    index('action_open_due_date_index')
+      .on(t.dueDate, t.id)
+      .where(sql`${t.completedAt} is null`),
   ],
 );
 

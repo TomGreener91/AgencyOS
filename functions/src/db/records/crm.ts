@@ -20,32 +20,32 @@ import { calculateApprovedProjectBudget } from '@/utils/project';
 import type { Db } from '../client';
 import { readTimestamp } from '../values';
 
-// Both drivers (node-postgres and PGlite) return the rows of a raw query on `rows`.
-const rowsOf = async <T>(db: Db, query: SQL): Promise<T[]> => {
+/** Runs a raw query; both drivers (node-postgres and PGlite) return its rows on `rows`. */
+export const rowsOf = async <T>(db: Db, query: SQL): Promise<T[]> => {
   const result: unknown = await db.execute(query);
   return (result as { rows: T[] }).rows;
 };
 
 /** Leaves a key out when the database holds no value, so records match the app's optional fields. */
-const optional = <K extends string, V>(key: K, value: V | null): Partial<Record<K, V>> =>
+export const optional = <K extends string, V>(key: K, value: V | null): Partial<Record<K, V>> =>
   value === null ? {} : ({ [key]: value } as Record<K, V>);
 
 const withFields = (fields: CustomFieldValues | null): { fields?: CustomFieldValues } =>
   fields && Object.keys(fields).length > 0 ? { fields } : {};
 
 /** Matches every record when `ids` is undefined, otherwise only those ids. */
-const idFilter = (column: SQL, ids: readonly string[] | undefined): SQL => {
+export const idFilter = (column: SQL, ids: readonly string[] | undefined): SQL => {
   if (ids === undefined) return sql`true`;
   // Drizzle expands an array into a bracketed list of parameters; an empty list is not valid SQL.
   return ids.length === 0 ? sql`false` : sql`${column} in ${[...ids]}`;
 };
 
 /** A join table's ids for one record, sorted as JavaScript sorts strings. */
-const idSet = (table: string, idColumn: string, ownerColumn: string, owner: SQL): SQL =>
+export const idSet = (table: string, idColumn: string, ownerColumn: string, owner: SQL): SQL =>
   sql`array(select ${sql.raw(idColumn)} from ${sql.raw(table)} where ${sql.raw(ownerColumn)} = ${owner} order by ${sql.raw(idColumn)} collate "C")`;
 
 /** A record's custom field answers as `{ fieldId: optionIds }`, or null when it has none. */
-const answers = (table: string, owner: SQL): SQL => sql`(
+export const answers = (table: string, owner: SQL): SQL => sql`(
   select jsonb_object_agg(f.field_id, f.option_ids) from (
     select opt.field_id, array_agg(a.option_id order by a.option_id collate "C") as option_ids
     from ${sql.raw(table)} a join custom_field_option opt on opt.id = a.option_id
