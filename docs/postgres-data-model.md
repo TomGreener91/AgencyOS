@@ -1,0 +1,164 @@
+# Postgres Data Model
+
+The map of every table in the AgencyOS Postgres database: what each holds, how the tables link, and where new data belongs. The schema lives in `functions/src/db/schema.ts` (Drizzle ORM). Change it there, then run `npm run db:generate` in `functions/`. Never edit the generated SQL in `functions/db/migrations/` by hand.
+
+Keep this file current in the same commit as any change to a table or column. The design is in [the migration spec](superpowers/specs/2026-12-01-postgres-migration-design.md). The Firestore map it replaces is [firestore-data-model.md](firestore-data-model.md).
+
+## Rules
+
+- **Ids are strings** (`pp_riv_1`), so seed data and links keep working.
+- **None is `null`.** The sample data uses `''` for some references and dates; the seed converts them.
+- **Each fact is stored once.** Records point at each other by id, lists of ids are join tables, and nothing is derived. Totals, "influenced" flags and last-touched dates are queries.
+- **`jsonb` only for data that is shown, never queried:** quote content, role rates, permission access, links, playbooks.
+- **Column names are `snake_case`** in the database and `camelCase` in the schema.
+
+## Structure
+
+```mermaid
+erDiagram
+  region ||--o{ office : has
+  office ||--o{ staff : "works in"
+  team ||--o{ staff : has
+  staff |o--o{ staff : "line manager"
+  staff ||--o{ staff_permission : has
+  permission ||--o{ staff_permission : grants
+  staff ||--o{ staff_rate : "paid at"
+  staff ||--o{ leave_request : requests
+  staff ||--o{ leave_allowance : "allowed"
+  office ||--o{ hardware : holds
+  staff |o--o{ hardware : "assigned to"
+
+  sector ||--o{ organisation : classifies
+  region ||--o{ organisation : locates
+  organisation |o--o{ organisation : "parent of"
+  organisation ||--o{ organisation_owner : "owned by"
+  staff ||--o{ organisation_owner : owns
+  organisation ||--o{ organisation_tag : tagged
+  config_item ||--o{ organisation_tag : tag
+
+  organisation ||--o{ person : employs
+  staff |o--o{ person : owns
+  region |o--o{ person : locates
+  person ||--o{ person_supporting_owner : has
+  staff ||--o{ person_supporting_owner : supports
+  person ||--o{ person_sector : in
+  sector ||--o{ person_sector : groups
+  person ||--o{ person_tag : tagged
+  config_item ||--o{ person_tag : tag
+  person ||--o{ person_connection : knows
+
+  organisation ||--o{ touchpoint : "talked with"
+  config_item |o--o{ touchpoint : "type"
+  touchpoint ||--o{ touchpoint_person : includes
+  person ||--o{ touchpoint_person : attends
+  touchpoint ||--o{ touchpoint_staff : includes
+  staff ||--o{ touchpoint_staff : attends
+  touchpoint ||--o{ touchpoint_project : mentions
+  project ||--o{ touchpoint_project : "mentioned in"
+  touchpoint ||--o{ touchpoint_tag : tagged
+  config_item ||--o{ touchpoint_tag : tag
+
+  organisation ||--o{ action : about
+  staff ||--o{ action : owns
+  touchpoint |o--o{ action : "came from"
+  action ||--o{ action_person : involves
+  person ||--o{ action_person : "involved in"
+
+  custom_field ||--o{ custom_field_option : offers
+  custom_field_option ||--o{ person_field_answer : answers
+  custom_field_option ||--o{ organisation_field_answer : answers
+  custom_field_option ||--o{ project_field_answer : answers
+  custom_field_option ||--o{ touchpoint_field_answer : answers
+  person ||--o{ person_field_answer : has
+  organisation ||--o{ organisation_field_answer : has
+  project ||--o{ project_field_answer : has
+  touchpoint ||--o{ touchpoint_field_answer : has
+
+  organisation ||--o{ project : commissions
+  staff |o--o{ project : leads
+  project ||--o{ project_person : involves
+  person ||--o{ project_person : "involved in"
+  project ||--o{ quote_group : quoted
+  quote_group ||--o{ quote_version : versions
+  project ||--o{ project_expense : spends
+  project |o--o{ allocation : "booked on"
+  staff ||--o{ allocation : booked
+  project ||--o{ timesheet : "logged on"
+  staff ||--o{ timesheet : logs
+```
+
+`quote_template` and `role` have no links to other tables (quote content refers to roles by id inside its `jsonb`). `config_item.parent_id` points back at `config_item`.
+
+## Tables
+
+### Team, settings and assets
+
+| Table              | Holds                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `staff`            | A person on the team: name, unique email, `auth_uid`, team, office, line manager, working days, dates.   |
+| `staff_permission` | Which permission sets a staff member has.                                                                |
+| `permission`       | A named permission set; `access` (jsonb) holds the per-module switches.                                  |
+| `staff_rate`       | Hourly rate, weekly capacity and target utilisation, by effective date (was `staff/history`).            |
+| `leave_request`    | One leave request: dates, hours, type, status.                                                           |
+| `leave_allowance`  | A staff member's leave hours for one year: base, brought forward, sold, carry over.                      |
+| `team`             | Teams staff belong to.                                                                                   |
+| `office`           | Offices, each in a region.                                                                               |
+| `region`           | Regions for offices, organisations and people.                                                           |
+| `sector`           | Sectors for organisations and people.                                                                    |
+| `role`             | A job role and band; `rates` (jsonb) holds `hourlyRate` and `dailyRate`, in force from `effective_date`. |
+| `config_item`      | Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags.             |
+| `hardware`         | A device: type, serial number, condition, office, who it is assigned to.                                 |
+
+### CRM
+
+| Table                                                                                                 | Holds                                                                      |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `organisation`                                                                                        | A company or a unit inside one (`parent_id` forms the tree).               |
+| `organisation_owner`, `organisation_tag`                                                              | Staff who own an organisation; its tags.                                   |
+| `person`                                                                                              | A contact at an organisation.                                              |
+| `person_supporting_owner`, `person_sector`, `person_tag`, `person_connection`                         | Extra owners, sectors, tags, and links to other people.                    |
+| `touchpoint`                                                                                          | A meeting, call or message with an organisation.                           |
+| `touchpoint_person`, `touchpoint_staff`, `touchpoint_project`, `touchpoint_tag`                       | Who attended, projects discussed or shown, tags.                           |
+| `action`                                                                                              | A follow-up with an owner and due date; open while `completed_at` is null. |
+| `action_person`                                                                                       | People an action involves.                                                 |
+| `custom_field`, `custom_field_option`                                                                 | Admin-defined fields and their options.                                    |
+| `person_field_answer`, `organisation_field_answer`, `project_field_answer`, `touchpoint_field_answer` | One row per chosen option, so Insights can group by it.                    |
+
+### Projects and quotes
+
+| Table             | Holds                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `project`         | A project: status, dates, budget, uplift, levy flag, colour, notes, closure fields, lead.                                   |
+| `project_person`  | People involved in a project.                                                                                               |
+| `quote_group`     | One quote for a project; its versions share the group.                                                                      |
+| `quote_version`   | A numbered version of a quote. `content` (jsonb) is one snapshot of sections, items, percentage items, expenses and config. |
+| `quote_template`  | A reusable quote layout, with its default contingency.                                                                      |
+| `project_expense` | An actual expense booked against a project.                                                                                 |
+| `allocation`      | Hours booked for a staff member over a date range; `project_id` is null for internal time.                                  |
+| `timesheet`       | Hours logged by a staff member on a project on a day.                                                                       |
+
+## Where new data goes
+
+- **A new fact about an existing thing:** a column on that table.
+- **A list of ids on a record:** a join table named `<record>_<thing>` with a composite primary key, and an index on the second column if it is filtered by.
+- **A new admin list:** a `list` value in `config_item`, unless it needs its own columns, then its own table (like `role`).
+- **A new custom-field target:** a `<record>_field_answer` table made with `answerTable`.
+- **Data that is only displayed as a whole:** `jsonb`. If a screen filters or sums it, make it columns.
+- **A foreign key used in a `WHERE`:** an index in the same table definition.
+- **A change of any kind:** edit `schema.ts`, run `npm run db:generate`, update `seed.ts` and the seed test, and update this file.
+
+## Retired Firestore names
+
+| Firestore                                                                                                          | Postgres                                                   |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `staff/{id}/history`                                                                                               | `staff_rate`                                               |
+| `staff.leaveAllowances`, `leave`                                                                                   | `leave_allowance`, `leave_request`                         |
+| `uid_to_staff`                                                                                                     | `staff.auth_uid`                                           |
+| `quotes`, `quotes/versions`                                                                                        | `quote_group`, `quote_version`                             |
+| `quoteTemplates`                                                                                                   | `quote_template`                                           |
+| `projects/expenses`                                                                                                | `project_expense`                                          |
+| `configurations/master/{teams, offices, regions, sectors, roles, permissions}`                                     | `team`, `office`, `region`, `sector`, `role`, `permission` |
+| `configurations/master/{touchpointTypes, relationshipLevels, importanceLevels, playbookSections, tagGroups, tags}` | `config_item` (by `list`)                                  |
+| `configurations/master/customFields`                                                                               | `custom_field`, `custom_field_option`                      |
+| Derived fields (`unitIds`, `scopeIds`, `fieldValueKeys`, `hasOpenActions`, `influenced`, `approvedRevenue`)        | Queries                                                    |
+| `backgroundJobs`, the Rebuild tool                                                                                 | Nothing                                                    |

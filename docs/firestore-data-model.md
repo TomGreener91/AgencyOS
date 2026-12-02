@@ -4,6 +4,8 @@ The map of every collection in the AgencyOS Firestore database: what each holds,
 
 Keep this file current in the same commit as any change to a collection, a sub-collection or a stored field.
 
+> **Moving to Postgres.** The CRM collections (`organisations`, `people`, `touchpoints`, `actions` and their configuration) are moving to Postgres, and the other modules follow. The target tables are in [postgres-data-model.md](postgres-data-model.md). Until each module cuts over, this file describes where its data lives today.
+
 ## Rules
 
 - **Names match the UI.** A collection or field is named as the app shows it: `organisations`, `people`, `touchpoints`, `actions`. Commercial "client" terms (client rates, the client quote review, the `With Client` project status) are the exception.
@@ -94,7 +96,7 @@ erDiagram
 
 ## Collections
 
-### CRM
+### CRM (moving to Postgres)
 
 | Path                 | Type (in `src/types`) | What it holds                                                                                                                                                                                                                                                                                                                                         |
 | -------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

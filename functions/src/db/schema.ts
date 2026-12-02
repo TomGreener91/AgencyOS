@@ -1,4 +1,4 @@
-// The AgencyOS Postgres schema (spike: the CRM and what its hard queries need). Each fact is stored
+// The AgencyOS Postgres schema: every module (CRM, projects and quotes, team, settings and assets). Each fact is stored
 // once: records point at each other by id, lists of ids are join tables, and nothing is derived.
 // Column names are snake_case in the database (the client and drizzle-kit use `casing: 'snake_case'`).
 import {
@@ -12,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
@@ -23,18 +24,106 @@ const audit = {
 
 // --- Team and settings ---
 
-export const staff = pgTable('staff', {
+export const team = pgTable('team', {
   id: text().primaryKey(),
-  fullName: text().notNull(),
-  email: text().notNull().unique(),
-  authUid: text().unique(),
-  jobTitle: text(),
-  /** ISO weekdays they work (1 = Monday). Empty means Monday to Friday. */
-  workingDays: integer().array().notNull().default([]),
-  startDate: date({ mode: 'string' }),
-  endDate: date({ mode: 'string' }),
+  name: text().notNull(),
   archived: boolean().notNull().default(false),
 });
+
+export const office = pgTable(
+  'office',
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    regionId: text()
+      .notNull()
+      .references((): AnyPgColumn => region.id),
+    archived: boolean().notNull().default(false),
+  },
+  (t) => [index().on(t.regionId)],
+);
+
+export const staff = pgTable(
+  'staff',
+  {
+    id: text().primaryKey(),
+    fullName: text().notNull(),
+    email: text().notNull().unique(),
+    authUid: text().unique(),
+    jobTitle: text(),
+    avatarUrl: text(),
+    teamId: text().references(() => team.id),
+    officeId: text().references(() => office.id),
+    lineManagerId: text().references((): AnyPgColumn => staff.id),
+    /** ISO weekdays they work (1 = Monday). Empty means Monday to Friday. */
+    workingDays: integer().array().notNull().default([]),
+    startDate: date({ mode: 'string' }),
+    endDate: date({ mode: 'string' }),
+    archived: boolean().notNull().default(false),
+  },
+  (t) => [index().on(t.teamId), index().on(t.officeId), index().on(t.lineManagerId)],
+);
+
+/** A job role's cost rates: `{ hourlyRate, dailyRate }`, in force from `effectiveDate`. */
+export const role = pgTable('role', {
+  id: text().primaryKey(),
+  roleName: text().notNull(),
+  band: text({ enum: ['Junior', 'Mid', 'Senior', 'Director'] }).notNull(),
+  rates: jsonb().notNull().default({}),
+  effectiveDate: date({ mode: 'string' }).notNull(),
+  archived: boolean().notNull().default(false),
+});
+
+export const leaveAllowance = pgTable(
+  'leave_allowance',
+  {
+    staffId: text()
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    year: integer().notNull(),
+    base: numeric({ mode: 'number' }).notNull(),
+    brought: numeric({ mode: 'number' }).notNull().default(0),
+    sold: numeric({ mode: 'number' }).notNull().default(0),
+    carryOver: numeric({ mode: 'number' }).notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.year] })],
+);
+
+export const leaveRequest = pgTable(
+  'leave_request',
+  {
+    id: text().primaryKey(),
+    staffId: text()
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    startDate: date({ mode: 'string' }).notNull(),
+    endDate: date({ mode: 'string' }).notNull(),
+    totalHours: numeric({ mode: 'number' }).notNull(),
+    leaveType: text({
+      enum: ['Annual', 'Sick', 'Compassionate', 'Bank Holiday', 'Unpaid'],
+    }).notNull(),
+    status: text({ enum: ['Pending', 'Approved', 'Rejected'] }).notNull(),
+  },
+  (t) => [index().on(t.staffId, t.startDate)],
+);
+
+export const hardware = pgTable(
+  'hardware',
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    type: text({ enum: ['Laptop', 'Phone', 'Tablet', 'Monitor', 'Accessory', 'Other'] }).notNull(),
+    serialNumber: text(),
+    condition: text({ enum: ['New', 'Good', 'Fair', 'Poor', 'Broken'] }).notNull(),
+    officeId: text()
+      .notNull()
+      .references(() => office.id),
+    assignedTo: text().references(() => staff.id),
+    purchaseDate: date({ mode: 'string' }),
+    archived: boolean().notNull().default(false),
+  },
+  (t) => [index().on(t.assignedTo), index().on(t.officeId)],
+);
 
 export const permission = pgTable('permission', {
   id: text().primaryKey(),
@@ -279,10 +368,18 @@ export const project = pgTable(
     startDate: date({ mode: 'string' }),
     dueDate: date({ mode: 'string' }),
     estimatedBudgetValue: numeric({ mode: 'number' }),
+    defaultUpliftMultiplier: numeric({ mode: 'number' }).notNull().default(1),
+    /** Subject to the external levy. */
+    isExternal: boolean().notNull().default(false),
+    /** Hex colour on the resource timeline. */
+    color: text(),
+    briefingNotes: text(),
+    closeoutNotes: text(),
     involvedAt: date({ mode: 'string' }),
     strategicValue: text(),
     leadStaffId: text().references(() => staff.id),
-    closureType: text(),
+    closureType: text({ enum: ['Won', 'Lost', 'Cancelled'] }),
+    closureReason: text(),
     createdAt: stamp().notNull().defaultNow(),
   },
   (t) => [index().on(t.organisationId)],
@@ -299,6 +396,59 @@ export const projectPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.personId] }), index().on(t.personId)],
+);
+
+export const quoteGroup = pgTable(
+  'quote_group',
+  {
+    id: text().primaryKey(),
+    projectId: text()
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+  },
+  (t) => [index().on(t.projectId)],
+);
+
+export const quoteVersion = pgTable(
+  'quote_version',
+  {
+    id: text().primaryKey(),
+    groupId: text()
+      .notNull()
+      .references(() => quoteGroup.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    status: text({ enum: ['Draft', 'Sent', 'Approved', 'Rejected'] }).notNull(),
+    description: text().notNull().default(''),
+    dateCreated: date({ mode: 'string' }).notNull(),
+    externalLevyPercent: numeric({ mode: 'number' }),
+    /** One snapshot: `{ sections, items, percentageItems, expenses, config }`. */
+    content: jsonb().notNull(),
+  },
+  (t) => [unique().on(t.groupId, t.version), index().on(t.groupId)],
+);
+
+export const quoteTemplate = pgTable('quote_template', {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  description: text().notNull().default(''),
+  /** `{ sections, items, percentageItems, expenses }`. */
+  content: jsonb().notNull(),
+  defaultContingencyPercent: numeric({ mode: 'number' }).notNull().default(0),
+});
+
+export const projectExpense = pgTable(
+  'project_expense',
+  {
+    id: text().primaryKey(),
+    projectId: text()
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    description: text().notNull(),
+    amount: numeric({ mode: 'number' }).notNull(),
+    date: date({ mode: 'string' }).notNull(),
+    category: text({ enum: ['Software', 'Travel', 'Equipment', 'External', 'Other'] }).notNull(),
+  },
+  (t) => [index().on(t.projectId)],
 );
 
 export const touchpoint = pgTable(

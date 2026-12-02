@@ -15,6 +15,13 @@
       "when": 1796147441402,
       "tag": "0001_staff_working_days",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796215971504,
+      "tag": "0002_acoustic_praxagora",
+      "breakpoints": true
     }
   ]
 }

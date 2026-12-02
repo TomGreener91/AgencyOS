@@ -3,6 +3,7 @@
 import * as data from '@/data/initialData';
 import type { CustomFieldValues } from '@/types';
 import { isCustomFieldKey } from '@/utils/customFields';
+import { eq } from 'drizzle-orm';
 import type { Db } from './client';
 import * as t from './schema';
 
@@ -49,6 +50,13 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
     };
 
     for (const table of [
+      t.hardware,
+      t.leaveRequest,
+      t.leaveAllowance,
+      t.projectExpense,
+      t.quoteVersion,
+      t.quoteGroup,
+      t.quoteTemplate,
       t.timesheet,
       t.allocation,
       t.touchpointFieldAnswer,
@@ -75,15 +83,56 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
       t.customFieldOption,
       t.customField,
       t.configItem,
-      t.region,
-      t.sector,
       t.staffRate,
       t.staffPermission,
       t.permission,
       t.staff,
+      t.role,
+      t.team,
+      t.office,
+      t.region,
+      t.sector,
     ]) {
       await tx.delete(table);
     }
+
+    await insert(
+      t.region,
+      data.REGIONS.map((r) => ({ id: r.id, name: r.name, archived: Boolean(r.archived) })),
+      'region',
+    );
+    await insert(
+      t.sector,
+      data.SECTORS.map((s) => ({ id: s.id, name: s.name, archived: Boolean(s.archived) })),
+      'sector',
+    );
+    await insert(
+      t.office,
+      data.OFFICES.map((o) => ({
+        id: o.id,
+        name: o.name,
+        regionId: o.regionId,
+        archived: Boolean(o.archived),
+      })),
+      'office',
+    );
+    await insert(
+      t.team,
+      data.TEAMS.map((m) => ({ id: m.id, name: m.name, archived: Boolean(m.archived) })),
+      'team',
+    );
+    await insert(
+      t.role,
+      data.ROLES.map((r) => ({
+        id: r.id,
+        roleName: r.roleName,
+        band: r.band,
+        rates: { hourlyRate: r.hourlyRate, dailyRate: r.dailyRate ?? null },
+        effectiveDate: r.effectiveDate,
+        archived: Boolean(r.archived),
+      })),
+      'role',
+    );
 
     await insert(
       t.staff,
@@ -92,12 +141,49 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
         fullName: s.fullName,
         email: s.email,
         jobTitle: s.jobTitle,
+        avatarUrl: ref(s.avatarUrl),
+        teamId: ref(s.teamId),
+        officeId: ref(s.officeId),
         workingDays: s.workingDays ?? [],
         startDate: ref(s.startDate),
         endDate: ref(s.endDate),
         archived: Boolean(s.archived),
       })),
       'staff',
+    );
+    // Line managers are set once everyone exists, so a manager may appear after their reports.
+    for (const s of data.STAFF) {
+      if (ref(s.lineManagerId)) {
+        await tx
+          .update(t.staff)
+          .set({ lineManagerId: s.lineManagerId })
+          .where(eq(t.staff.id, s.id));
+      }
+    }
+    await insert(
+      t.leaveAllowance,
+      data.STAFF.flatMap((s) => (s.leaveAllowances ?? []).map((a) => ({ staffId: s.id, ...a }))),
+      'leave_allowance',
+    );
+    await insert(
+      t.leaveRequest,
+      data.LEAVE_REQUESTS.map((l) => ({ ...l })),
+      'leave_request',
+    );
+    await insert(
+      t.hardware,
+      data.HARDWARE.map((h) => ({
+        id: h.id,
+        name: h.name,
+        type: h.type,
+        serialNumber: ref(h.serialNumber),
+        condition: h.condition,
+        officeId: h.officeId,
+        assignedTo: ref(h.assignedUserId),
+        purchaseDate: ref(h.purchaseDate),
+        archived: Boolean(h.archived),
+      })),
+      'hardware',
     );
     await insert(
       t.permission,
@@ -124,17 +210,6 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
       })),
       'staff_rate',
     );
-    await insert(
-      t.sector,
-      data.SECTORS.map((s) => ({ id: s.id, name: s.name, archived: Boolean(s.archived) })),
-      'sector',
-    );
-    await insert(
-      t.region,
-      data.REGIONS.map((r) => ({ id: r.id, name: r.name, archived: Boolean(r.archived) })),
-      'region',
-    );
-
     const configRows = Object.entries(data.CONFIG_LISTS)
       .filter(([list]) => !isCustomFieldKey(list))
       .flatMap(([list, items]) =>
@@ -293,10 +368,16 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
         startDate: ref(p.startDate),
         dueDate: ref(p.dueDate),
         estimatedBudgetValue: p.estimatedBudgetValue,
+        defaultUpliftMultiplier: p.defaultUpliftMultiplier,
+        isExternal: Boolean(p.isExternal),
+        color: ref(p.color),
+        briefingNotes: ref(p.briefingNotes),
+        closeoutNotes: ref(p.closeoutNotes),
         involvedAt: ref(p.involvedAt),
         strategicValue: ref(p.strategicValue),
         leadStaffId: ref(p.leadStaffId),
-        closureType: ref(p.closureType),
+        closureType: p.closureType ?? null,
+        closureReason: ref(p.closureReason),
         createdAt: p.createdAt,
       })),
       'project',
@@ -310,6 +391,54 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
       'project_person',
     );
     await insert(t.projectFieldAnswer, answerRows(data.PROJECTS), 'project_field_answer');
+    await insert(
+      t.projectExpense,
+      data.PROJECT_EXPENSES.map((e) => ({ ...e })),
+      'project_expense',
+    );
+
+    const quoteGroups = new Map(data.QUOTES.map((q) => [q.quoteGroupId, q.projectId]));
+    await insert(
+      t.quoteGroup,
+      [...quoteGroups].map(([id, projectId]) => ({ id, projectId })),
+      'quote_group',
+    );
+    await insert(
+      t.quoteVersion,
+      data.QUOTES.map((q) => ({
+        id: q.id,
+        groupId: q.quoteGroupId,
+        version: q.version,
+        status: q.status,
+        description: q.description,
+        dateCreated: q.dateCreated,
+        externalLevyPercent: q.externalLevyPercent,
+        content: {
+          sections: q.sections ?? [],
+          items: q.items,
+          percentageItems: q.percentageItems,
+          expenses: q.expenses,
+          config: q.config,
+        },
+      })),
+      'quote_version',
+    );
+    await insert(
+      t.quoteTemplate,
+      data.QUOTE_TEMPLATES.map((q) => ({
+        id: q.id,
+        name: q.name,
+        description: q.description,
+        content: {
+          sections: q.sections,
+          items: q.items,
+          percentageItems: q.percentageItems,
+          expenses: q.expenses,
+        },
+        defaultContingencyPercent: q.defaultContingencyPercent,
+      })),
+      'quote_template',
+    );
 
     await insert(
       t.touchpoint,
