@@ -17,7 +17,7 @@ export const useProjectRelationships = (project: Ref<Project>) => {
   const { staffName } = usePersonLabels();
 
   onMounted(() => {
-    void crmStore.ensureLoaded();
+    if (authStore.hasAccess('crm', 'view')) void crmStore.ensureLoaded();
   });
 
   const people = computed(() =>

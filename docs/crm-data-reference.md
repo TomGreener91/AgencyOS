@@ -125,7 +125,7 @@ The routes are in [`functions/src/api/routes/crm.ts`](../functions/src/api/route
 
 ### Postgres API: activity
 
-The routes are in [`functions/src/api/routes/crm.ts`](../functions/src/api/routes/crm.ts), the loaders in [`functions/src/db/records/activity.ts`](../functions/src/db/records/activity.ts) and the queries in [`functions/src/db/queries/activity.ts`](../functions/src/db/queries/activity.ts). Each is a `GET` with access `[['crm', 'view'], ['touchpoints', 'view']]` (either is enough), and every query value is checked with Zod (a 400 otherwise). Dates are `YYYY-MM-DD`, and a range or cursor must send both halves.
+The routes are in [`functions/src/api/routes/crm.ts`](../functions/src/api/routes/crm.ts), the loaders in [`functions/src/db/records/activity.ts`](../functions/src/db/records/activity.ts) and the queries in [`functions/src/db/queries/activity.ts`](../functions/src/db/queries/activity.ts). Each is a `GET` with access `[['crm', 'view'], ['touchpoints', 'view']]` (either is enough; `field-usage` also accepts `admin` `manage_config`, so an admin without CRM view can count a field's usage), and every query value is checked with Zod (a 400 otherwise). Dates are `YYYY-MM-DD`, and a range or cursor must send both halves.
 
 | Route                                      | Answers                                                                                                      |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -181,7 +181,7 @@ The routes are in the same file, the body schemas in [`functions/src/api/schemas
 | `PUT /crm/organisations/:id`         | `crm` `edit_organisation`, `crm` `create_organisation` | `{ organisation }`                                   | `{ organisation }` |
 | `PUT /crm/people/:id`                | `crm` `manage_contacts`, `crm` `edit_organisation`     | `{ person, fields? }`                                | `{ person }`       |
 | `PUT /crm/projects/:id/relationship` | `crm` `edit_organisation`, `crm` `create_organisation` | `{ project }`: `id` and the relationship fields only | `{ project }`      |
-| `POST /crm/write-sets`               | `touchpoints` `view`, `crm` `view`                     | a `CrmWriteSet`, at most 200 records in all          | 204, no body       |
+| `POST /crm/write-sets`               | `touchpoints` `create`, `touchpoints` `edit`           | a `CrmWriteSet`, at most 200 records in all          | 204, no body       |
 
 - **Upsert.** An organisation or person that does not exist is created. A project that does not exist is a 404.
 - **Join sets are replaced.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` delete and re-insert a record's owners, tags, sectors, supporting owners, connections, people and answers (a set, so repeated ids collapse). An answer's field comes from its option, not from the `fields` key.
@@ -192,7 +192,7 @@ The routes are in the same file, the body schemas in [`functions/src/api/schemas
 - **Not accepted.** Derived values (`lastTouchpointAt`, `influenced`, `approvedRevenue`, the person activity dates) and a project's budget, status and dates.
 - **In the store.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` put the record the server returned into their list, not the one they sent. Tests: [`crmWrites.test.ts`](../functions/test/db/crmWrites.test.ts).
 
-**Write sets** (`POST /crm/write-sets`, [`writes/activity.ts`](../functions/src/db/writes/activity.ts), `commitWriteSet`). The body is the `CrmWriteSet` the planners return: `touchpoints`, `deleteTouchpointIds`, `actions`, `deleteActionIds`. The schema caps the records (saves plus deletes) at 200 and strips unknown keys, so derived fields (`hasOpenActions`, `open`, `completedOnTime`, `touchpointSubject`, scope and answer-id fields) are ignored if sent. Access is any of `touchpoints` `view`, `crm` `view`, as the UI has no action-level check. One transaction, in this order: delete the listed actions; upsert each touchpoint and replace its people, staff, projects (`discussed` and `shown` flags), tags and answers; upsert each action and replace its people; delete the listed touchpoints (the foreign keys cascade their join rows and actions). A touchpoint or action in the set replaces the stored one. Any failure, such as an action naming an unknown person (409), writes nothing. `completedAt`, `createdAt` and `updatedAt` are stored as sent; an unsent `updatedAt` is `createdAt`. Blank `typeId`, `createdBy`, `touchpointId` and an action's `organisationId` become null; `action.organisation_id` is nullable, so a stand-alone action without an organisation is saved, read back without `organisationId`, and scoped by its people's units only. The route answers 204, and `apiSend` reads the empty body as `{}`. Tests: [`activityWrites.test.ts`](../functions/test/db/activityWrites.test.ts).
+**Write sets** (`POST /crm/write-sets`, [`writes/activity.ts`](../functions/src/db/writes/activity.ts), `commitWriteSet`). The body is the `CrmWriteSet` the planners return: `touchpoints`, `deleteTouchpointIds`, `actions`, `deleteActionIds`. The schema caps the records (saves plus deletes) at 200 and strips unknown keys, so derived fields (`hasOpenActions`, `open`, `completedOnTime`, `touchpointSubject`, scope and answer-id fields) are ignored if sent. Access is any of `touchpoints` `create`, `touchpoints` `edit`, matching the UI's gate, so a view-only user gets a 403. One transaction, in this order: delete the listed actions; upsert each touchpoint and replace its people, staff, projects (`discussed` and `shown` flags), tags and answers; upsert each action and replace its people; delete the listed touchpoints (the foreign keys cascade their join rows and actions). A touchpoint or action in the set replaces the stored one. Any failure, such as an action naming an unknown person (409), writes nothing. `completedAt`, `createdAt` and `updatedAt` are stored as sent; an unsent `updatedAt` is `createdAt`. Blank `typeId`, `createdBy`, `touchpointId` and an action's `organisationId` become null; `action.organisation_id` is nullable, so a stand-alone action without an organisation is saved, read back without `organisationId`, and scoped by its people's units only. The route answers 204, and `apiSend` reads the empty body as `{}`. Tests: [`activityWrites.test.ts`](../functions/test/db/activityWrites.test.ts).
 
 **After a write set.** `applyWriteSet` in the store passes the set to `noteWriteSet`, which returns the id of every person in the set's touchpoints and actions, before the change (from the cached prior records) and after. The store then calls `refreshPeople(ids)`, which re-reads them with `GET /crm/people?ids=` (at most 500 per request) and upserts them, so a person's last-touched date and next step update without a reload. A newer refresh of a person wins over an older, slower one. A failed refresh logs and shows a toast, and the save still counts as done.
 
@@ -226,15 +226,17 @@ No page reads the activity arrays now. `TouchpointsView` loads its page's action
 
 Admin config lists and custom fields. Routes: [`functions/src/api/routes/settings.ts`](../functions/src/api/routes/settings.ts); bodies and keys: [`schemas/settings.ts`](../functions/src/api/schemas/settings.ts); reads: [`db/records/settings.ts`](../functions/src/db/records/settings.ts); writes: [`db/writes/settings.ts`](../functions/src/db/writes/settings.ts). `ApiDataProvider` overrides `getConfigList`, `saveConfigItem`, `archiveConfigItem`, `reorderConfigList`, `getCustomFields`, `saveCustomField` and `deleteCustomField`; `configLists.store` is unchanged.
 
-| Route                                          | Access (any one)                                   | Body                        | Answers                                                    |
-| ---------------------------------------------- | -------------------------------------------------- | --------------------------- | ---------------------------------------------------------- |
-| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view` | none                        | `{ items: ConfigItem[] }` by `order`, then id              |
-| `GET /settings/custom-fields`                  | same                                               | none                        | `{ fields: CustomFieldDefinition[] }`, each with `options` |
-| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                            | `{ orderedIds }`            | `{ items }`                                                |
-| `PUT /settings/config-lists/:key/:id`          | `admin` `manage_config`                            | `{ item }`                  | `{ item }`                                                 |
-| `POST /settings/config-lists/:key/:id/archive` | `admin` `manage_config`                            | `{ archived }`              | `{ item }`                                                 |
-| `PUT /settings/custom-fields/:id`              | `admin` `manage_config`                            | `{ field }` (settings only) | `{ field }` with its options                               |
-| `DELETE /settings/custom-fields/:id`           | `admin` `manage_config`                            | none                        | `{ deleted: id }`                                          |
+The Projects pages read config lists and custom fields, so `projects` `view` is accepted on the two reads. Those pages load the CRM store, and the project detail's relationships section shows, only with `crm` `view`. The seed has a staff member with Projects access alone (`st_11`, `jerry@agency.com`, `perm_projects_only`), which the settings tests use to check this. Known gap: the custom field admin still loads the CRM store, so an admin without `crm` `view` sees a failed load there. Its usage count is not gated, because it adds the in-memory CRM records to the server's touchpoint count.
+
+| Route                                          | Access (any one)                                                      | Body                        | Answers                                                    |
+| ---------------------------------------------- | --------------------------------------------------------------------- | --------------------------- | ---------------------------------------------------------- |
+| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view`, `projects` `view` | none                        | `{ items: ConfigItem[] }` by `order`, then id              |
+| `GET /settings/custom-fields`                  | same                                                                  | none                        | `{ fields: CustomFieldDefinition[] }`, each with `options` |
+| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                                               | `{ orderedIds }`            | `{ items }`                                                |
+| `PUT /settings/config-lists/:key/:id`          | `admin` `manage_config`                                               | `{ item }`                  | `{ item }`                                                 |
+| `POST /settings/config-lists/:key/:id/archive` | `admin` `manage_config`                                               | `{ archived }`              | `{ item }`                                                 |
+| `PUT /settings/custom-fields/:id`              | `admin` `manage_config`                                               | `{ field }` (settings only) | `{ field }` with its options                               |
+| `DELETE /settings/custom-fields/:id`           | `admin` `manage_config`                                               | none                        | `{ deleted: id }`                                          |
 
 - **Keys.** `:key` is a system list (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) or `cf_<fieldId>` (`^cf_[w-]+$`); anything else is a 400. System items are `config_item` rows with that `list`; `cf_<fieldId>` addresses the field's rows in `custom_field_option`, as `customFieldIdOf` does on Firestore.
 - **Route order.** The `/order` route is registered before `/:key/:id`, so `order` is never read as an item id.
@@ -329,39 +331,39 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 
 Every route in [`functions/src/api/routes/`](../functions/src/api/routes/) and the access it needs. A caller passes when they hold **any one** of the listed page and action pairs; an admin passes every pair. Details are in the sections linked.
 
-| Route                                          | Access (any one)                                                  | Section                            |
-| ---------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------- |
-| `GET /crm/organisations`                       | `crm` `view`, `touchpoints` `view`                                | [Reads](#postgres-api-reads)       |
-| `GET /crm/organisations/:id`                   | same                                                              | [Reads](#postgres-api-reads)       |
-| `GET /crm/people`                              | same                                                              | [Reads](#postgres-api-reads)       |
-| `GET /crm/people/:id`                          | same                                                              | [Reads](#postgres-api-reads)       |
-| `GET /crm/projects`                            | same                                                              | [Reads](#postgres-api-reads)       |
-| `GET /crm/projects/:id`                        | same                                                              | [Reads](#postgres-api-reads)       |
-| `PUT /crm/organisations/:id`                   | `crm` `edit_organisation`, `crm` `create_organisation`            | [Writes](#postgres-api-writes)     |
-| `PUT /crm/people/:id`                          | `crm` `manage_contacts`, `crm` `edit_organisation`                | [Writes](#postgres-api-writes)     |
-| `PUT /crm/projects/:id/relationship`           | `crm` `edit_organisation`, `crm` `create_organisation`            | [Writes](#postgres-api-writes)     |
-| `POST /crm/write-sets`                         | `crm` `view`, `touchpoints` `view`                                | [Writes](#postgres-api-writes)     |
-| `GET /crm/activity/timeline`                   | `crm` `view`, `touchpoints` `view`                                | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/timeline/count`             | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/touchpoints/:id`            | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/actions/:id`                | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/actions`                    | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/overdue/count`              | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/overdue`                    | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/mine/overdue`               | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/mine/counts`                | same                                                              | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/field-usage/:fieldId`       | same                                                              | [Activity](#postgres-api-activity) |
-| `POST /crm/lists/touchpoints`                  | `touchpoints` `view`                                              | [Lists](#postgres-api-lists)       |
-| `POST /crm/lists/actions`                      | `touchpoints` `view`                                              | [Lists](#postgres-api-lists)       |
-| `POST /crm/insights/activity`                  | `crm` `view`                                                      | [Insights](#postgres-api-insights) |
-| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view`                | [Settings](#postgres-api-settings) |
-| `GET /settings/custom-fields`                  | same                                                              | [Settings](#postgres-api-settings) |
-| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                                           | [Settings](#postgres-api-settings) |
-| `PUT /settings/config-lists/:key/:id`          | same                                                              | [Settings](#postgres-api-settings) |
-| `POST /settings/config-lists/:key/:id/archive` | same                                                              | [Settings](#postgres-api-settings) |
-| `PUT /settings/custom-fields/:id`              | same                                                              | [Settings](#postgres-api-settings) |
-| `DELETE /settings/custom-fields/:id`           | same                                                              | [Settings](#postgres-api-settings) |
-| `POST /dev/seed`                               | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` is `true` | [Seeding](#seeding)                |
+| Route                                          | Access (any one)                                                      | Section                            |
+| ---------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
+| `GET /crm/organisations`                       | `crm` `view`, `touchpoints` `view`                                    | [Reads](#postgres-api-reads)       |
+| `GET /crm/organisations/:id`                   | same                                                                  | [Reads](#postgres-api-reads)       |
+| `GET /crm/people`                              | same                                                                  | [Reads](#postgres-api-reads)       |
+| `GET /crm/people/:id`                          | same                                                                  | [Reads](#postgres-api-reads)       |
+| `GET /crm/projects`                            | same                                                                  | [Reads](#postgres-api-reads)       |
+| `GET /crm/projects/:id`                        | same                                                                  | [Reads](#postgres-api-reads)       |
+| `PUT /crm/organisations/:id`                   | `crm` `edit_organisation`, `crm` `create_organisation`                | [Writes](#postgres-api-writes)     |
+| `PUT /crm/people/:id`                          | `crm` `manage_contacts`, `crm` `edit_organisation`                    | [Writes](#postgres-api-writes)     |
+| `PUT /crm/projects/:id/relationship`           | `crm` `edit_organisation`, `crm` `create_organisation`                | [Writes](#postgres-api-writes)     |
+| `POST /crm/write-sets`                         | `touchpoints` `create`, `touchpoints` `edit`                          | [Writes](#postgres-api-writes)     |
+| `GET /crm/activity/timeline`                   | `crm` `view`, `touchpoints` `view`                                    | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/timeline/count`             | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/touchpoints/:id`            | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/actions/:id`                | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/actions`                    | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/overdue/count`              | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/overdue`                    | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/mine/overdue`               | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/mine/counts`                | same                                                                  | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/field-usage/:fieldId`       | same, or `admin` `manage_config`                                      | [Activity](#postgres-api-activity) |
+| `POST /crm/lists/touchpoints`                  | `touchpoints` `view`                                                  | [Lists](#postgres-api-lists)       |
+| `POST /crm/lists/actions`                      | `touchpoints` `view`                                                  | [Lists](#postgres-api-lists)       |
+| `POST /crm/insights/activity`                  | `crm` `view`                                                          | [Insights](#postgres-api-insights) |
+| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view`, `projects` `view` | [Settings](#postgres-api-settings) |
+| `GET /settings/custom-fields`                  | same                                                                  | [Settings](#postgres-api-settings) |
+| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                                               | [Settings](#postgres-api-settings) |
+| `PUT /settings/config-lists/:key/:id`          | same                                                                  | [Settings](#postgres-api-settings) |
+| `POST /settings/config-lists/:key/:id/archive` | same                                                                  | [Settings](#postgres-api-settings) |
+| `PUT /settings/custom-fields/:id`              | same                                                                  | [Settings](#postgres-api-settings) |
+| `DELETE /settings/custom-fields/:id`           | same                                                                  | [Settings](#postgres-api-settings) |
+| `POST /dev/seed`                               | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` is `true`     | [Seeding](#seeding)                |
 
 The browser's router applies `canAccess` to each page, so a staff member without access is turned away before any request; the API refuses the same request with a 403 if one is sent anyway.
 

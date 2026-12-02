@@ -28,6 +28,7 @@ const SETTINGS_VIEW: Access = [
   ['crm', 'view'],
   ['touchpoints', 'view'],
   ['admin', 'view'],
+  ['projects', 'view'],
 ];
 const MANAGE_CONFIG: Access = [['admin', 'manage_config']];
 

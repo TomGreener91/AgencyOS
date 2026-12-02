@@ -125,6 +125,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       authStore.hasAccess('resources', 'manage'),
   );
   const canEditNotesAndExpenses = computed(() => canEditProject.value || canCreateQuote.value);
+  const canViewCrm = computed(() => authStore.hasAccess('crm', 'view'));
 
   const loadData = async (id: string): Promise<void> => {
     if (!id) {
@@ -667,6 +668,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     canViewFinancials,
     canManageResources,
     canEditNotesAndExpenses,
+    canViewCrm,
     updateStage,
     saveNotes,
     saveEstimatedBudget,

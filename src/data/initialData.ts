@@ -138,6 +138,16 @@ export const PERMISSIONS: Permission[] = [
       leave: { enabled: true, actions: { view_own: true, request_own: true, edit_own: true } },
     },
   },
+  {
+    id: 'perm_projects_only',
+    name: 'Projects Only',
+    access: {
+      dashboard: { enabled: true, actions: { view: true } },
+      my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
+      projects: { enabled: true, actions: { view: true } },
+      leave: { enabled: true, actions: { view_own: true, request_own: true, edit_own: true } },
+    },
+  },
 ];
 
 // --- SECTORS ---
@@ -170,7 +180,7 @@ export const TEAMS: Team[] = [
   { id: 'team_cs', name: 'Client Services' },
 ];
 
-// --- STAFF (10 Members) ---
+// --- STAFF (11 Members) ---
 // Note: Allowances are now in hours. e.g. 25 days * 8 hours = 200 hours.
 // Each year tracks base, brought forward, sold, and carry over.
 export const STAFF: Staff[] = [
@@ -328,6 +338,22 @@ export const STAFF: Staff[] = [
     workingDays: [1, 2, 3, 4, 5],
     lineManagerId: 'st_9',
     permissionIds: ['perm_user'],
+    leaveAllowances: [
+      { year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 },
+      { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 },
+    ],
+    startDate: '2024-01-01',
+  },
+  {
+    id: 'st_11',
+    fullName: 'Jerry Gergich',
+    email: 'jerry@agency.com',
+    teamId: 'team_eng',
+    officeId: 'off_lon',
+    jobTitle: 'Project Coordinator',
+    workingDays: [1, 2, 3, 4, 5],
+    lineManagerId: 'st_9',
+    permissionIds: ['perm_projects_only'],
     leaveAllowances: [
       { year: 2025, base: 200, brought: 0, sold: 0, carryOver: 0 },
       { year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 },

@@ -271,7 +271,7 @@ const activityRoutes: Route<any>[] = [
   {
     method: 'GET',
     pattern: /^\/crm\/activity\/field-usage\/([\w-]+)$/,
-    access: CRM_VIEW,
+    access: [...CRM_VIEW, ['admin', 'manage_config']],
     run: ({ db, params: [fieldId = ''] }) => countFieldUsage(db, fieldId),
   },
 ];

@@ -17,6 +17,8 @@ import { sql } from 'drizzle-orm';
 const TOKENS: Record<string, { uid: string; email: string }> = {
   ron: { uid: 'uid_ron', email: 'ron@agency.com' },
   viewer: { uid: 'uid_viewer', email: 'viewer@agency.com' },
+  projects: { uid: 'uid_jerry', email: 'jerry@agency.com' },
+  configAdmin: { uid: 'uid_cfg', email: 'cfg@agency.com' },
 };
 
 vi.mock('firebase-admin/auth', () => ({
@@ -45,6 +47,17 @@ beforeAll(async () => {
   await db
     .insert(t.staffPermission)
     .values({ staffId: 'st_viewer', permissionId: 'perm_crm_viewer' });
+  await db.insert(t.permission).values({
+    id: 'perm_config_only',
+    name: 'Config only',
+    access: { admin: { enabled: true, actions: { manage_config: true } } },
+  });
+  await db
+    .insert(t.staff)
+    .values({ id: 'st_cfg', fullName: 'Config Admin', email: 'cfg@agency.com' });
+  await db
+    .insert(t.staffPermission)
+    .values({ staffId: 'st_cfg', permissionId: 'perm_config_only' });
 });
 afterAll(() => close());
 
@@ -285,5 +298,29 @@ describe('config lists and custom fields', () => {
       sql`select * from custom_field_option where field_id = 'x' order by "order"`,
       'custom_field_option',
     );
+  });
+});
+
+describe('staff without CRM access', () => {
+  it('reads config lists and custom fields with Projects access alone', async () => {
+    const lists = await call(
+      'GET',
+      '/settings/config-lists/touchpointTypes',
+      undefined,
+      'projects',
+    );
+    const fields = await call('GET', '/settings/custom-fields', undefined, 'projects');
+    expect([lists.status, fields.status]).toEqual([200, 200]);
+  });
+
+  it('is refused the CRM reads', async () => {
+    const counts = await call('GET', '/crm/activity/mine/counts', undefined, 'projects');
+    const usage = await call('GET', '/crm/activity/field-usage/anything', undefined, 'projects');
+    expect([counts.status, usage.status]).toEqual([403, 403]);
+  });
+
+  it('lets a config manager count a custom field usage without CRM view', async () => {
+    const usage = await call('GET', '/crm/activity/field-usage/anything', undefined, 'configAdmin');
+    expect(usage.status).toBe(200);
   });
 });
