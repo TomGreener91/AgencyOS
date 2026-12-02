@@ -182,7 +182,11 @@
       </button>
     </div>
 
-    <ProjectRelationshipsSection :project="project" @updated="(next) => (project = next)" />
+    <ProjectRelationshipsSection
+      v-if="canViewCrm"
+      :project="project"
+      @updated="(next) => (project = next)"
+    />
 
     <!-- 1. Briefing Section -->
     <AppCard v-if="showAllSections || project.status === 'Lead'" title="Project Briefing">
@@ -632,14 +636,11 @@
   import QuoteBuilderModal from '@/components/quotes/QuoteBuilderModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
-  import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
-  import AppDetailHeader from '@/components/shared/ui/AppDetailHeader.vue';
-  import AppEmptyState from '@/components/shared/ui/AppEmptyState.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
-  import AppTabs, { type AppTabOption } from '@/components/shared/ui/AppTabs.vue';
+  import type { AppTabOption } from '@/components/shared/ui/appTabs';
   import { useProjectDetail, type OptimizationSuggestion } from '@/composables/useProjectDetail';
   import type { ProjectExpense, ProjectStatus, Quote, QuoteTemplate } from '@/types';
   import { parseLocalDate } from '@/utils/date';
@@ -680,6 +681,7 @@
     canViewFinancials,
     canManageResources,
     canEditNotesAndExpenses,
+    canViewCrm,
     updateStage,
     saveNotes,
     saveEstimatedBudget,
@@ -708,7 +710,9 @@
     if (canViewFinancials.value || canEditNotesAndExpenses.value) {
       tabs.push({ value: 'financials', label: 'Financials', icon: PoundSterling });
     }
-    tabs.push({ value: 'relationships', label: 'Relationships', icon: Users });
+    if (canViewCrm.value) {
+      tabs.push({ value: 'relationships', label: 'Relationships', icon: Users });
+    }
     if (project.value?.status === 'Closed') {
       tabs.push({ value: 'closeout', label: 'Closeout', icon: CheckCircle2 });
     }
