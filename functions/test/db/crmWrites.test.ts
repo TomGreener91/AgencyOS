@@ -174,6 +174,22 @@ describe('crm writes', () => {
     expect(saved.createdBy).toBe('st_9');
   });
 
+  it('refuses an organisation save from staff without edit rights', async () => {
+    const stored = await organisation('cl_tech');
+
+    const reply = await put('/crm/organisations/cl_tech', { organisation: stored }, 'viewer');
+
+    expect(reply.status).toBe(403);
+  });
+
+  it('refuses a project relationship save from staff without edit rights', async () => {
+    const stored = await project('prj_1');
+
+    const reply = await put('/crm/projects/prj_1/relationship', { project: stored }, 'viewer');
+
+    expect(reply.status).toBe(403);
+  });
+
   it('refuses a person save from staff without contact rights', async () => {
     const stored = await person('pp_riv_1');
 

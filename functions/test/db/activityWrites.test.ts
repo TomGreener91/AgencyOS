@@ -16,7 +16,9 @@ vi.mock('firebase-admin/auth', () => ({
     verifyIdToken: (token: string) =>
       token === 'ron'
         ? Promise.resolve({ uid: 'uid_ron', email: 'ron@agency.com' })
-        : Promise.reject(new Error('bad token')),
+        : token === 'viewer'
+          ? Promise.resolve({ uid: 'uid_viewer', email: 'viewer@agency.com' })
+          : Promise.reject(new Error('bad token')),
   }),
 }));
 
@@ -28,6 +30,17 @@ let optionId: string;
 beforeAll(async () => {
   ({ db, close } = await freshDb());
   await seedSample(db);
+  await db.insert(t.permission).values({
+    id: 'perm_crm_viewer',
+    name: 'CRM viewer',
+    access: { crm: { enabled: true, actions: { view: true } } },
+  });
+  await db
+    .insert(t.staff)
+    .values({ id: 'st_viewer', fullName: 'View Only', email: 'viewer@agency.com' });
+  await db
+    .insert(t.staffPermission)
+    .values({ staffId: 'st_viewer', permissionId: 'perm_crm_viewer' });
   const [option] = await db.select().from(t.customFieldOption).limit(1);
   if (!option) throw new Error('the seed has no custom field option');
   fieldId = option.fieldId;
@@ -242,6 +255,12 @@ describe('commitWriteSet', () => {
   it('rejects a set of more than 200 records', async () => {
     const ids = Array.from({ length: 201 }, (_, i) => `act_${i}`);
     expect((await write({ deleteActionIds: ids })).status).toBe(400);
+  });
+
+  it('refuses a view-only caller', async () => {
+    const reply = await post('/crm/write-sets', EMPTY, 'viewer');
+
+    expect(reply.status).toBe(403);
   });
 
   it('refuses a caller who is not signed in', async () => {

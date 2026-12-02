@@ -280,7 +280,10 @@ const activityRoutes: Route<any>[] = [
 const writeSetRoute: Route<WriteSetBody> = {
   method: 'POST',
   pattern: /^\/crm\/write-sets$/,
-  access: CRM_VIEW,
+  access: [
+    ['touchpoints', 'create'],
+    ['touchpoints', 'edit'],
+  ],
   body: writeSetBody,
   run: async ({ db, body }) => {
     await db.transaction((tx) => commitWriteSet(tx, body));
