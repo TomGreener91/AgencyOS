@@ -1,5 +1,5 @@
-// Drives the Touchpoints list: URL-synced filters, cursor pages from the `queryTouchpoints`
-// callable through the activity store's five-minute cache, and removable filter chips.
+// Drives the Touchpoints list: URL-synced filters, cursor pages from the Touchpoints list route
+// through the activity store's five-minute cache, and removable filter chips.
 import { storeToRefs } from 'pinia';
 import { computed, onMounted } from 'vue';
 import { useListPages } from '@/composables/useListPages';

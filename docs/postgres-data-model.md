@@ -160,6 +160,8 @@ Organisations, people and projects are read as the app's own records by the load
 
 Touchpoints and actions are read by `functions/src/db/records/activity.ts`, and timelines, counts and overdue lists by `functions/src/db/queries/activity.ts`, behind the `GET /crm/activity/...` routes. A record's units are its `organisation_id` and its people's `person.organisation_id` (`touchpoint_person`, or `action_person` for an action). A unit's scope with sub-units is its subtree from `unitSubtree`, a recursive CTE over `organisation.parent_id` with a `CYCLE` clause so a parent loop ends. Overdue lists read the partial index `action_open_due_date_index` (`due_date`, `id` where `completed_at` is null). See [crm-data-reference.md](crm-data-reference.md#postgres-api-activity).
 
+The Touchpoints and Actions lists are read by `functions/src/db/queries/lists.ts` behind `POST /crm/lists/touchpoints` and `POST /crm/lists/actions`. Every filter and the search run in SQL (`ILIKE ... ESCAPE '\'` per word over the text with combining marks dropped; an action also matches its touchpoint's subject and its people's `full_name`), with an exact `count(*)` as the total. Touchpoints sort `date desc, created_at desc, id desc` through the index `touchpoint_date_created_at_id_index` (`date`, `created_at`, `id`), which replaced the plain `date` index. Actions sort open by `due_date, id`, then done by `completed_at desc, id`. Each page's cursor is a keyset on those columns. See [crm-data-reference.md](crm-data-reference.md#postgres-api-lists).
+
 Each of these queries has an index test (`expectIndexScan` in `functions/test/db/explain.ts`).
 
 ## Writes

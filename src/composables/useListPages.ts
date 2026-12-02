@@ -1,4 +1,4 @@
-// Pages a server list (the Touchpoints or Actions callable) with a cursor stack. It reloads from
+// Pages a server list (the Touchpoints or Actions list route) with a cursor stack. It reloads from
 // the first page when the request changes or this browser saves (the activity store's revision);
 // the page number stays out of the URL because a cursor list can only step forwards and back.
 import { storeToRefs } from 'pinia';

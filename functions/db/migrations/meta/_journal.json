@@ -43,6 +43,13 @@
       "when": 1796222011438,
       "tag": "0005_demonic_punisher",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796222737832,
+      "tag": "0006_lethal_diamondback",
+      "breakpoints": true
     }
   ]
 }

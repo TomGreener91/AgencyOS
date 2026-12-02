@@ -100,7 +100,7 @@ export const countTimeline = (
   count(db, sql`select count(*)::int as count from (${timelineIdsQuery(subject, range)}) m`);
 
 /** Keeps actions in a unit's scope: its own organisation, or one of its people's, is in scope. */
-const actionInScope = (scope: UnitScope): SQL => sql`a.id in (
+export const actionInScope = (scope: UnitScope): SQL => sql`a.id in (
   select id from action where ${inScope(sql`organisation_id`, scope)}
   union
   select ap.action_id from person p

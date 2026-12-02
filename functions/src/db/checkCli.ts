@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { connect } from './client';
 import { countTimeline, overdueActions, timelinePage } from './queries/activity';
 import { fieldBreakdown, peopleByLastTouched, utilisation } from './queries/crm';
+import { actionsPage, touchpointsPage } from './queries/lists';
 import { loadCrmProjects, loadOrganisations, loadPeople } from './records/crm';
 
 const urlFromEnvFile = (): string | undefined => {
@@ -44,6 +45,18 @@ try {
   await timed('countTimeline(cl_acme, sub-units)', () => countTimeline(db, acme));
   await timed('overdueActions(today)', () =>
     overdueActions(db, new Date().toISOString().slice(0, 10)),
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  await timed('touchpointsPage(default)', () =>
+    touchpointsPage(db, { filters: { subUnits: true }, pageSize: 25, today }),
+  );
+  await timed('actionsPage(default, st_10)', () =>
+    actionsPage(db, {
+      filters: { mine: true, status: 'open', subUnits: true },
+      pageSize: 25,
+      today,
+      callerStaffId: 'st_10',
+    }),
   );
   await timed('fieldBreakdown(archetype, Q4)', () =>
     fieldBreakdown(db, { fieldId: 'archetype', from: '2026-10-01', to: '2026-12-31' }),

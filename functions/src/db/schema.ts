@@ -488,7 +488,9 @@ export const touchpoint = pgTable(
     createdBy: text().references(() => staff.id),
     ...audit,
   },
-  (t) => [index().on(t.organisationId, t.date), index().on(t.date)],
+  // The Touchpoints list reads newest first by date, creation time and id, so the default page
+  // is a backward walk of this index.
+  (t) => [index().on(t.organisationId, t.date), index().on(t.date, t.createdAt, t.id)],
 );
 
 export const touchpointPerson = pgTable(

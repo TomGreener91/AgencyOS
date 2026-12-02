@@ -1,5 +1,6 @@
 // CRM routes: organisations, people and projects as the app's records, and their activity
-// (timelines, counts, single touchpoints and actions, overdue lists and field usage).
+// (timelines, counts, single touchpoints and actions, overdue lists and field usage), and the
+// Touchpoints and Actions lists.
 import { z } from 'zod';
 import type { Person } from '@/types';
 import {
@@ -13,6 +14,7 @@ import {
   ownOverdueActions,
   timelinePage,
 } from '../../db/queries/activity';
+import { actionsPage, touchpointsPage } from '../../db/queries/lists';
 import { loadActions, loadTouchpoints } from '../../db/records/activity';
 import { loadCrmProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
 import { commitWriteSet } from '../../db/writes/activity';
@@ -34,6 +36,12 @@ import {
   type ProjectRelationshipBody,
   type WriteSetBody,
 } from '../schemas/crm';
+import {
+  actionsPageBody,
+  touchpointsPageBody,
+  type ActionsPageBody,
+  type TouchpointsPageBody,
+} from '../schemas/lists';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -277,11 +285,32 @@ const writeSetRoute: Route<WriteSetBody> = {
   },
 };
 
+const LISTS_VIEW: Access = [['touchpoints', 'view']];
+
+/** The Touchpoints and Actions lists; `POST` because the filters are a JSON body. */
+const listRoutes: [Route<TouchpointsPageBody>, Route<ActionsPageBody>] = [
+  {
+    method: 'POST',
+    pattern: /^\/crm\/lists\/touchpoints$/,
+    access: LISTS_VIEW,
+    body: touchpointsPageBody,
+    run: ({ db, body }) => touchpointsPage(db, body),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/crm\/lists\/actions$/,
+    access: LISTS_VIEW,
+    body: actionsPageBody,
+    run: ({ db, caller, body }) => actionsPage(db, { ...body, callerStaffId: caller.staffId }),
+  },
+];
+
 /** The CRM module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const crmRoutes: Route<any>[] = [
   ...crmWriteRoutes,
   writeSetRoute,
+  ...listRoutes,
   {
     method: 'GET',
     pattern: /^\/crm\/organisations$/,

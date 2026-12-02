@@ -1,6 +1,9 @@
 // Plain, serialisable query plans for the CRM list callables. The planners in touchpointQuery.ts
 // and actionQuery.ts describe which filters Firestore can run and which are checked after reading,
 // so the browser and the Functions share one definition. Kept free of Firestore imports.
+// The list request types live here too, so the API's Postgres lists can share them.
+import type { ActionFilters } from '@/utils/actionFilters';
+import type { TouchpointFilters } from '@/utils/touchpointFilters';
 
 /** A Firestore operator the planners use. */
 export type QueryOp = '==' | '<' | '<=' | '>=' | 'array-contains' | 'array-contains-any';
@@ -40,3 +43,19 @@ export const MAX_DISJUNCTS = 30;
 /** Combines the checks a plan leaves to the reader into one predicate. */
 export const residualOf = <T>(checks: readonly ((item: T) => boolean)[]): ((item: T) => boolean) =>
   checks.length === 0 ? () => true : (item) => checks.every((check) => check(item));
+
+/** One Touchpoints list request: the page's filters, size, start cursor and today's date key. */
+export type TouchpointsPageInput = {
+  filters: Partial<TouchpointFilters>;
+  pageSize: number;
+  cursor?: ListCursor;
+  today: string;
+};
+
+/** One Actions list request: the page's filters, size, start cursor and today's date key. */
+export type ActionsPageInput = {
+  filters: Partial<ActionFilters>;
+  pageSize: number;
+  cursor?: ListCursor;
+  today: string;
+};

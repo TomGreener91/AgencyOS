@@ -1,6 +1,6 @@
-// Drives the Actions page: URL-synced filters, cursor pages from the `queryActions` callable
-// (search resolves people's names to ids here, since the server loads no people), the caller's
-// open and overdue counts by `count()`, urgency groups and removable chips.
+// Drives the Actions page: URL-synced filters, cursor pages from the Actions list route (which
+// searches action text, touchpoint subjects and people's names itself), the caller's open and
+// overdue counts, urgency groups and removable chips.
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useListPages } from '@/composables/useListPages';
@@ -17,7 +17,6 @@ import {
   groupActionsByDue,
   type ActionFilters,
 } from '@/utils/actionFilters';
-import { buildActionsQuery } from '@/utils/actionQuery';
 import { formatDateKey } from '@/utils/date';
 import type { FilterChip } from '@/utils/filters';
 import { logger } from '@/utils/logger';
@@ -30,7 +29,7 @@ export const useActionList = () => {
   const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const activity = useCrmActivityStore();
-  const { people, orgIndex, isLoaded } = storeToRefs(crmStore);
+  const { orgIndex, isLoaded } = storeToRefs(crmStore);
   const { revision } = storeToRefs(activity);
   const { staffName } = usePersonLabels();
   const { filters, setFilter, setFilters, clearAll } = useUrlFilters(
@@ -46,15 +45,10 @@ export const useActionList = () => {
   const now = new Date();
   const today = formatDateKey(now);
 
-  // Waits for the people to load, so a name search doesn't first run without its matches.
-  const request = computed(() =>
-    isLoaded.value ? buildActionsQuery(filters.value, people.value) : undefined,
-  );
-
   const { page, truncated, loading, error, next, prev } = useListPages(
-    request,
-    (r: { filters: Partial<ActionFilters>; nameMatches?: string[][] }, cursor) =>
-      activity.actionsPage({ ...r, pageSize: PAGE_SIZE.rows, cursor, today }),
+    computed(() => filters.value),
+    (f: Partial<ActionFilters>, cursor) =>
+      activity.actionsPage({ filters: f, pageSize: PAGE_SIZE.rows, cursor, today }),
     { pageSize: PAGE_SIZE.rows, errorMessage: 'Unable to load actions.' },
   );
   const groups = computed(() => groupActionsByDue(page.value.items, now));

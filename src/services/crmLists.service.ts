@@ -1,46 +1,20 @@
-// Calls the `queryTouchpoints` and `queryActions` list callables (functions/src/lists.ts). The
-// server plans and filters with the same shared helpers the browser uses, so this stays a thin
-// transport; caching lives in the crmActivity store.
-import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/lib/firebase';
+// Reads the Touchpoints and Actions lists from the API (`POST /crm/lists/*`), which filters, sorts
+// and pages them in Postgres, so this stays a thin transport; caching lives in the crmActivity store.
+import { apiSend } from '@/services/api.service';
 import type { ActionItem, Touchpoint } from '@/types';
-import type { ActionFilters } from '@/utils/actionFilters';
-import type { ListCursor, ListPage } from '@/utils/queryPlan';
-import type { TouchpointFilters } from '@/utils/touchpointFilters';
+import type { ActionsPageInput, ListPage, TouchpointsPageInput } from '@/utils/queryPlan';
 
-export type { ListCursor, ListPage } from '@/utils/queryPlan';
-
-/** One Touchpoints list request: the page's filters, size, start cursor and today's date key. */
-export type TouchpointsPageInput = {
-  filters: Partial<TouchpointFilters>;
-  pageSize: number;
-  cursor?: ListCursor;
-  today: string;
-};
-
-/** One Actions list request; `nameMatches` holds, per search word, the ids of matching people. */
-export type ActionsPageInput = {
-  filters: Partial<ActionFilters>;
-  pageSize: number;
-  cursor?: ListCursor;
-  today: string;
-  nameMatches?: string[][];
-};
-
-const touchpointsCallable = httpsCallable<TouchpointsPageInput, ListPage<Touchpoint>>(
-  functions,
-  'queryTouchpoints',
-);
-const actionsCallable = httpsCallable<ActionsPageInput, ListPage<ActionItem>>(
-  functions,
-  'queryActions',
-);
+export type {
+  ActionsPageInput,
+  ListCursor,
+  ListPage,
+  TouchpointsPageInput,
+} from '@/utils/queryPlan';
 
 /** Reads one page of the Touchpoints list from the server. */
-export const queryTouchpointsPage = async (
-  input: TouchpointsPageInput,
-): Promise<ListPage<Touchpoint>> => (await touchpointsCallable(input)).data;
+export const queryTouchpointsPage = (input: TouchpointsPageInput): Promise<ListPage<Touchpoint>> =>
+  apiSend<ListPage<Touchpoint>>('POST', '/crm/lists/touchpoints', input);
 
-/** Reads one page of the Actions list from the server. */
-export const queryActionsPage = async (input: ActionsPageInput): Promise<ListPage<ActionItem>> =>
-  (await actionsCallable(input)).data;
+/** Reads one page of the Actions list from the server; "mine" means the signed-in caller. */
+export const queryActionsPage = (input: ActionsPageInput): Promise<ListPage<ActionItem>> =>
+  apiSend<ListPage<ActionItem>>('POST', '/crm/lists/actions', input);

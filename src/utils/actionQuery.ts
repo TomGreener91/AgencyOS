@@ -23,34 +23,6 @@ export const searchWords = (q: string | undefined): string[] =>
     .split(' ')
     .filter(Boolean);
 
-/** Most people ids sent per search word. */
-export const NAME_MATCH_CAP = 200;
-
-/** For each search word, the ids of people whose names contain it, at most `NAME_MATCH_CAP`. */
-export const resolveNameMatches = (
-  q: string | undefined,
-  people: readonly { id: string; fullName: string }[],
-): string[][] | undefined => {
-  const words = searchWords(q);
-  if (!words.length) return undefined;
-  const names = people.map((p) => ({ id: p.id, name: normaliseSearchText(p.fullName) }));
-  return words.map((word) =>
-    names
-      .filter((p) => p.name.includes(word))
-      .slice(0, NAME_MATCH_CAP)
-      .map((p) => p.id),
-  );
-};
-
-/** Builds the request body's search part, leaving `nameMatches` out (never null) when there are no search words. */
-export const buildActionsQuery = (
-  filters: Partial<ActionFilters>,
-  people: readonly { id: string; fullName: string }[],
-): { filters: Partial<ActionFilters>; nameMatches?: string[][] } => {
-  const nameMatches = resolveNameMatches(filters.q, people);
-  return nameMatches ? { filters, nameMatches } : { filters };
-};
-
 const actionChecks = (
   f: Partial<ActionFilters>,
   ctx: ActionMatchContext,

@@ -199,6 +199,83 @@ describe('api', () => {
     });
   });
 
+  it('pages the Touchpoints list by POST and follows its cursor', async () => {
+    const list = (body: unknown) =>
+      call('/crm/lists/touchpoints', 'ron', {}, { method: 'POST', body });
+    const first = await list({ filters: {}, pageSize: 2, today: '2026-11-15' });
+    const firstBody = first.body as {
+      items: { id: string }[];
+      nextCursor?: unknown;
+      total: number;
+    };
+    const second = await list({
+      filters: {},
+      pageSize: 2,
+      today: '2026-11-15',
+      cursor: firstBody.nextCursor,
+    });
+
+    expect(first.status).toBe(200);
+    expect(firstBody.total).toBe(data.TOUCHPOINTS.length);
+    expect(firstBody.items).toHaveLength(2);
+    expect(second.status).toBe(200);
+    expect((second.body as { items: { id: string }[] }).items[0]?.id).not.toBe(
+      firstBody.items[1]?.id,
+    );
+  });
+
+  it('answers mine on the Actions list for the caller, whatever staff id it sends', async () => {
+    const reply = await call(
+      '/crm/lists/actions',
+      'ron',
+      {},
+      {
+        method: 'POST',
+        body: {
+          filters: { mine: true, status: 'all' },
+          pageSize: 50,
+          today: '2026-11-15',
+          staffId: 'st_1',
+          callerStaffId: 'st_1',
+          nameMatches: [['pp_riv_1']],
+        },
+      },
+    );
+    const own = data.ACTIONS.filter((a) => a.ownerId === 'st_10');
+
+    expect(reply.status).toBe(200);
+    expect((reply.body as { total: number }).total).toBe(own.length);
+    expect((reply.body as { items: { ownerId: string }[] }).items.map((a) => a.ownerId)).toEqual(
+      own.map(() => 'st_10'),
+    );
+  });
+
+  it('refuses a list request with a bad page size, cursor or date', async () => {
+    const list = (path: string, body: unknown) => call(path, 'ron', {}, { method: 'POST', body });
+    const ok = { filters: {}, pageSize: 25, today: '2026-11-15' };
+
+    for (const body of [
+      { ...ok, pageSize: 0 },
+      { ...ok, pageSize: 201 },
+      { ...ok, today: '2026-02-30' },
+      { ...ok, cursor: { sortValue: 'nonsense', id: 'eng_1' } },
+      { ...ok, cursor: { sortValue: '2026-02-30|2026-01-01T00:00:00.000000Z', id: 'eng_1' } },
+      { ...ok, filters: { from: 'soon' } },
+    ]) {
+      expect((await list('/crm/lists/touchpoints', body)).status).toBe(400);
+    }
+    expect(
+      (await list('/crm/lists/actions', { ...ok, cursor: { sortValue: 'open|later', id: 'a' } }))
+        .status,
+    ).toBe(400);
+    expect((await list('/crm/lists/actions', { ...ok, filters: { status: 'late' } })).status).toBe(
+      400,
+    );
+    expect(
+      (await call('/crm/lists/actions', 'noCrm', {}, { method: 'POST', body: ok })).status,
+    ).toBe(403);
+  });
+
   it('lists overdue actions everywhere or in a unit, and refuses a bad date', async () => {
     const everywhere = await call('/crm/activity/overdue', 'ron', { today: '2026-11-15' });
     const scoped = await call('/crm/activity/overdue', 'ron', {
