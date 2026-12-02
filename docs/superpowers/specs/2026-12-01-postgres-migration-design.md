@@ -1,6 +1,10 @@
 # Moving AgencyOS from Firestore to Postgres
 
-Status: Plan 1 done (2026-12-02). The CRM runs on Postgres behind the `api` Function. Results: 31 API routes, 43 tables, 166 `test:db` tests passing on PGlite, and the list, activity and Insights queries answer in 30 to 80 ms on the Supabase dev database (`npm run db:check`). The other modules are still on Firestore, to follow in later plans.
+Status: Plan 1 done with caveats (2026-12-02). The CRM runs on Postgres behind the `api` Function: 31 API routes, 43 tables, 166 `test:db` tests passing on PGlite. The other modules are still on Firestore, to follow in later plans.
+
+- **Speed:** warm list, activity and Insights queries take 27 to 80 ms on the Supabase dev database (`npm run db:check`). The first query after the database was idle took 151 ms, over the 100 ms target.
+- **Root lint and build are red** because of errors that were already there, in files the CRM work did not touch: 14 ESLint errors (6 in `ProjectDetailView.vue`), 6 prettier failures, and `vue-tsc` stops on the 8 known `ProjectDetailView.vue` errors. `vite build` passes.
+- **Open items that block deploy:** a database credential is committed in `functions/.env.example` and must be rotated and replaced with a placeholder. API permissions come from Postgres while Admin edits Firestore. Projects created in the Projects module are not in Postgres. The last two wait for plan 2 (steps 4 and 5).
 
 AgencyOS moves its data from Firestore to **Postgres**. The browser never talks to the database. It calls a **Firebase Functions API**, and only the API reads and writes Postgres.
 
