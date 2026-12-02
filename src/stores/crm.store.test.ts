@@ -12,14 +12,18 @@ const {
   updateProjectRelationship,
   saveOrganisationRecord,
   savePersonRecord,
+  saveAction,
+  noteWriteSet,
 } = vi.hoisted(() => ({
   getOrganisations: vi.fn<() => Promise<Organisation[]>>(),
-  getPeople: vi.fn<() => Promise<Person[]>>(),
+  getPeople: vi.fn<(ids?: readonly string[]) => Promise<Person[]>>(),
   getCrmProjects: vi.fn<() => Promise<Project[]>>(),
   getProjects: vi.fn<() => Promise<Project[]>>(),
   updateProjectRelationship: vi.fn<(project: Project) => Promise<Project>>(),
   saveOrganisationRecord: vi.fn<(next: Organisation) => Promise<Organisation>>(),
   savePersonRecord: vi.fn<(next: Person) => Promise<Person>>(),
+  saveAction: vi.fn<() => Promise<unknown>>(),
+  noteWriteSet: vi.fn<() => string[]>(),
 }));
 
 vi.mock('@/services/data.service', () => ({
@@ -31,9 +35,13 @@ vi.mock('@/services/data.service', () => ({
     updateProjectRelationship,
   },
 }));
-vi.mock('@/services/crm.service', () => ({ saveOrganisationRecord, savePersonRecord }));
+vi.mock('@/services/crm.service', () => ({
+  saveOrganisationRecord,
+  savePersonRecord,
+  saveAction,
+}));
 vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ currentUser: { id: 'st_1' } }) }));
-vi.mock('@/stores/crmActivity.store', () => ({ useCrmActivityStore: () => ({}) }));
+vi.mock('@/stores/crmActivity.store', () => ({ useCrmActivityStore: () => ({ noteWriteSet }) }));
 vi.mock('@/stores/configLists.store', () => ({
   useConfigListsStore: () => ({ ensureLoaded: () => Promise.resolve(), isLoaded: true }),
 }));
@@ -50,6 +58,8 @@ describe('crm store', () => {
     getPeople.mockReset().mockResolvedValue([person]);
     getCrmProjects.mockReset().mockResolvedValue([project]);
     getProjects.mockReset().mockResolvedValue([]);
+    saveAction.mockReset();
+    noteWriteSet.mockReset().mockReturnValue([]);
   });
 
   it('loads organisations, people and projects once for concurrent callers', async () => {
@@ -140,5 +150,90 @@ describe('crm store', () => {
     expect(result.ok).toBe(false);
     expect(store.organisations).toEqual([]);
     expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Unable to save "Acme".']);
+  });
+
+  describe('refreshPeople', () => {
+    const ann = (extra: Partial<Person> = {}): Person => ({ ...person, ...extra });
+
+    it('does not call the API for an empty list', async () => {
+      await useCrmStore().refreshPeople([]);
+
+      expect(getPeople).not.toHaveBeenCalled();
+    });
+
+    it('re-reads the named people and replaces them in the list', async () => {
+      const store = useCrmStore();
+      await store.ensureLoaded();
+      getPeople.mockClear().mockResolvedValue([ann({ lastTouchpointAt: '2026-12-01' })]);
+
+      await store.refreshPeople(['pp_1', 'pp_1']);
+
+      expect(getPeople).toHaveBeenCalledWith(['pp_1']);
+      expect(store.people).toEqual([ann({ lastTouchpointAt: '2026-12-01' })]);
+    });
+
+    it('asks for at most 500 people at a time', async () => {
+      const store = useCrmStore();
+      const ids = Array.from({ length: 1001 }, (_, i) => `pp_${i}`);
+      getPeople.mockResolvedValue([]);
+
+      await store.refreshPeople(ids);
+
+      expect(getPeople.mock.calls.map(([chunk]) => chunk?.length)).toEqual([500, 500, 1]);
+    });
+
+    it('keeps the newer answer when an older refresh finishes last', async () => {
+      const store = useCrmStore();
+      await store.ensureLoaded();
+      let releaseOlder: (people: Person[]) => void = () => undefined;
+      getPeople.mockClear();
+      getPeople.mockImplementationOnce(
+        () => new Promise<Person[]>((resolve) => (releaseOlder = resolve)),
+      );
+      getPeople.mockImplementationOnce(() =>
+        Promise.resolve([ann({ lastTouchpointAt: '2026-12-02' })]),
+      );
+
+      const older = store.refreshPeople(['pp_1']);
+      await store.refreshPeople(['pp_1']);
+      releaseOlder([ann({ lastTouchpointAt: '2026-11-01' })]);
+      await older;
+
+      expect(store.people).toEqual([ann({ lastTouchpointAt: '2026-12-02' })]);
+    });
+
+    it('tells the person when the refresh fails, without throwing', async () => {
+      const store = useCrmStore();
+      getPeople.mockRejectedValue(new Error('offline'));
+
+      await expect(store.refreshPeople(['pp_1'])).resolves.toBeUndefined();
+
+      expect(useToastStore().toasts).toHaveLength(1);
+    });
+
+    it('runs after a committed save for every person the write set touched', async () => {
+      const store = useCrmStore();
+      await store.ensureLoaded();
+      saveAction.mockResolvedValue({});
+      noteWriteSet.mockReturnValue(['pp_1']);
+      getPeople.mockClear().mockResolvedValue([ann({ nextStepDueAt: '2026-12-09' })]);
+
+      const result = await store.saveAction({ id: 'a1' } as never);
+
+      expect(result.ok).toBe(true);
+      expect(getPeople).toHaveBeenCalledWith(['pp_1']);
+      expect(store.people).toEqual([ann({ nextStepDueAt: '2026-12-09' })]);
+    });
+
+    it('still reports the save as done when the refresh fails', async () => {
+      const store = useCrmStore();
+      saveAction.mockResolvedValue({});
+      noteWriteSet.mockReturnValue(['pp_1']);
+      getPeople.mockRejectedValue(new Error('offline'));
+
+      const result = await store.saveAction({ id: 'a1' } as never);
+
+      expect(result.ok).toBe(true);
+    });
   });
 });

@@ -9,15 +9,21 @@ import { none } from '../values';
 /** A Drizzle transaction, which reads and writes like the database itself. */
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
-type JoinTable = Parameters<Tx['delete']>[0];
+/** Any join table, which a record's rows are replaced in. */
+export type JoinTable = Parameters<Tx['delete']>[0];
 
-type AnswerTable =
-  typeof t.organisationFieldAnswer | typeof t.personFieldAnswer | typeof t.projectFieldAnswer;
+/** The tables that hold one custom field answer per row. */
+export type AnswerTable =
+  | typeof t.organisationFieldAnswer
+  | typeof t.personFieldAnswer
+  | typeof t.projectFieldAnswer
+  | typeof t.touchpointFieldAnswer;
 
-const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
+/** Drops repeated ids, keeping first-seen order. */
+export const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 /** Replaces one record's rows in a join table with exactly `rows`. */
-async function replaceRows(
+export async function replaceRows(
   tx: Tx,
   table: JoinTable,
   ownerColumn: Column,
@@ -29,7 +35,7 @@ async function replaceRows(
 }
 
 /** Replaces a record's custom field answers; the option decides which field an answer belongs to. */
-async function replaceAnswers(
+export async function replaceAnswers(
   tx: Tx,
   table: AnswerTable,
   recordId: string,

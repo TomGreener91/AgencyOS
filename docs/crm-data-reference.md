@@ -120,7 +120,7 @@ How it stays in step:
 **After writes.**
 
 - After the CRM's own reference writes (now through the API), the store upserts the record the server returned into its array. It does not reload. A relationship save returns the project with its `influenced` recomputed. `useProjectCreate.ts` prepends a new project to `crmStore.projects`.
-- Activity writes go through `applyWriteSet`, which only forwards the write set to `useCrmActivityStore().noteWriteSet`, so the affected cached pages are dropped.
+- Activity writes go through `applyWriteSet`: `useCrmActivityStore().noteWriteSet` drops the affected cached pages and returns the people involved, then `refreshPeople` re-reads them.
 
 ### Postgres API reads
 
@@ -171,6 +171,7 @@ The routes are in the same file, the body schemas in [`functions/src/api/schemas
 | `PUT /crm/organisations/:id`         | `crm` `edit_organisation`, `crm` `create_organisation` | `{ organisation }`                                   | `{ organisation }` |
 | `PUT /crm/people/:id`                | `crm` `manage_contacts`, `crm` `edit_organisation`     | `{ person, fields? }`                                | `{ person }`       |
 | `PUT /crm/projects/:id/relationship` | `crm` `edit_organisation`, `crm` `create_organisation` | `{ project }`: `id` and the relationship fields only | `{ project }`      |
+| `POST /crm/write-sets`               | `touchpoints` `view`, `crm` `view`                     | a `CrmWriteSet`, at most 200 records in all          | 204, no body       |
 
 - **Upsert.** An organisation or person that does not exist is created. A project that does not exist is a 404.
 - **Join sets are replaced.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` delete and re-insert a record's owners, tags, sectors, supporting owners, connections, people and answers (a set, so repeated ids collapse). An answer's field comes from its option, not from the `fields` key.
@@ -180,6 +181,10 @@ The routes are in the same file, the body schemas in [`functions/src/api/schemas
 - **Errors.** A reference to a missing organisation, staff member, tag or option is a 409 (Postgres 23503); a body that breaks its schema is a 400; a caller without the access is a 403.
 - **Not accepted.** Derived values (`lastTouchpointAt`, `influenced`, `approvedRevenue`, the person activity dates) and a project's budget, status and dates.
 - **In the store.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` put the record the server returned into their list, not the one they sent. Tests: [`crmWrites.test.ts`](../functions/test/db/crmWrites.test.ts).
+
+**Write sets** (`POST /crm/write-sets`, [`writes/activity.ts`](../functions/src/db/writes/activity.ts), `commitWriteSet`). The body is the `CrmWriteSet` the planners return: `touchpoints`, `deleteTouchpointIds`, `actions`, `deleteActionIds`. The schema caps the records (saves plus deletes) at 200 and strips unknown keys, so derived fields (`hasOpenActions`, `open`, `completedOnTime`, `touchpointSubject`, scope and answer-id fields) are ignored if sent. Access is any of `touchpoints` `view`, `crm` `view`, as the UI has no action-level check. One transaction, in this order: delete the listed actions; upsert each touchpoint and replace its people, staff, projects (`discussed` and `shown` flags), tags and answers; upsert each action and replace its people; delete the listed touchpoints (the foreign keys cascade their join rows and actions). A touchpoint or action in the set replaces the stored one. Any failure, such as an action naming an unknown person (409), writes nothing. `completedAt`, `createdAt` and `updatedAt` are stored as sent; an unsent `updatedAt` is `createdAt`. Blank `typeId`, `createdBy` and `touchpointId` become null. The route answers 204, and `apiSend` reads the empty body as `{}`. Tests: [`activityWrites.test.ts`](../functions/test/db/activityWrites.test.ts).
+
+**After a write set.** `applyWriteSet` in the store passes the set to `noteWriteSet`, which returns the id of every person in the set's touchpoints and actions, before the change (from the cached prior records) and after. The store then calls `refreshPeople(ids)`, which re-reads them with `GET /crm/people?ids=` (at most 500 per request) and upserts them, so a person's last-touched date and next step update without a reload. A newer refresh of a person wins over an older, slower one. A failed refresh logs and shows a toast, and the save still counts as done.
 
 **Derived state in the store.** `orgIndex` (built by `buildOrgIndex` in `utils/orgTree.ts`), `personLookup` and `projectLookup`.
 
@@ -318,7 +323,7 @@ Writes go through three layers: the store, `crm.service`, and the data provider.
 
 1. **Store** ([`crm.store.ts`](../src/stores/crm.store.ts)): `saveOrganisation`, `savePerson`, `saveTouchpoint`, `deleteTouchpoint`, `saveAction`, `setActionDone`, `deleteAction`, `saveProjectRelationship`. Each builds a `CrmContext` (an `ActivityReader`, which is the `crmActivity` store, the people lookup, the signed-in staff ID, a clock and an ID generator), calls the service, then patches its own arrays and calls `useCrmActivityStore().noteWriteSet(set)`. A failed write shows a toast and returns `{ ok: false }`.
 2. **Service** ([`crm.service.ts`](../src/services/crm.service.ts)): orchestration. It reads what the planners need through the context's `ActivityReader` (`prev` from `touchpoint(id)` or `action(id)`, and the touchpoint's stored actions from `actionsFor([id])`), calls the planners, then the provider.
-3. **Provider** (`ApiDataProvider`): sends organisation, person and project-relationship saves to the API; commits touchpoint and action plans through `FirebaseDataProvider`.
+3. **Provider** (`ApiDataProvider`): sends organisation, person, project-relationship saves and write sets (`POST /crm/write-sets`) to the API.
 
 **Planners and batches.** The planners are in [`utils/crmWrites.ts`](../src/utils/crmWrites.ts). Each returns a `CrmWriteSet`: `touchpoints`, `deleteTouchpointIds`, `actions`, and `deleteActionIds`. They take only what they need: `planTouchpointSave({ prev?, next, existingActions, actionDrafts?, changedBy, now, newId })`, `planTouchpointDelete({ prev, existingActions })`, `planActionSave({ prev?, next, now })` and `planActionDelete({ prev })`. A touchpoint edit with drafts deletes only the stored actions of that touchpoint that the drafts dropped. Without drafts it re-links the stored actions whose unit or people no longer match.
 
@@ -332,7 +337,7 @@ Writes go through three layers: the store, `crm.service`, and the data provider.
 | `saveOrganisationRecord`          | none                      | `addOrganisation` (new) or `updateOrganisation` (edit) |
 | (store) `saveProjectRelationship` | none                      | `updateProjectRelationship`                            |
 
-`commitCrmWriteSet` turns the set into one list of operations (touchpoint sets and deletes, action sets and deletes) and commits it in chunks of at most 450 (`BATCH_WRITE_LIMIT`). A set that fits in one chunk is atomic. A larger one is not. Touchpoint and action sets are full-document `set`s, so they carry whatever derived values the loaded record already has (`scopeIds`, `unitIds`, `hasOpenActions`, `touchpointSubject`). The set adds `open` (`!completedAt`) and `completedOnTime` (`isCompletedOnTime`) to every action, and `answeredFieldIds` and `multiValuedFieldIds` to every touchpoint (from `fieldAnswerIds`).
+`commitCrmWriteSet` turns the set into one list of operations (touchpoint sets and deletes, action sets and deletes) and commits it in chunks of at most 450 (`BATCH_WRITE_LIMIT`). A set that fits in one chunk is atomic. A larger one is not. Touchpoint and action sets are full-document `set`s, so they carry whatever derived values the loaded record already has (`scopeIds`, `unitIds`, `hasOpenActions`, `touchpointSubject`). The planners no longer add `open` or `completedOnTime` to actions (the server computes them on read), and the set adds `answeredFieldIds` and `multiValuedFieldIds` to every touchpoint (from `fieldAnswerIds`).
 
 **Field allow-lists** (Firestore path, no longer used for CRM saves; the API route schemas replace them) are in [`crmWriteOps.ts`](../src/services/crmWriteOps.ts). Each builds an update that names its fields explicitly, so a CRM edit cannot overwrite fields it does not own. A field that is empty in the record is removed from the document (`DELETE_FIELD`).
 

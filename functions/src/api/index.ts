@@ -57,7 +57,10 @@ export async function handleApiRequest(
     const database = db();
     const caller = await authorise(database, req.headers.authorization, route.access);
     const body: unknown = route.body ? route.body.parse(req.body) : undefined;
-    res.status(200).json(await route.run({ db: database, caller, params, query: req.query, body }));
+    const result = await route.run({ db: database, caller, params, query: req.query, body });
+    // A route that has nothing to say answers 204 with no body.
+    if (result === undefined) res.status(204).json(undefined);
+    else res.status(200).json(result);
     logger.info('[api]', { method: req.method, path, ms: Date.now() - started });
   } catch (error) {
     const conflict = conflictMessage(error);

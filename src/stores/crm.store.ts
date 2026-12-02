@@ -60,8 +60,43 @@ export const useCrmStore = defineStore('crm', () => {
   const notSignedIn = (): CrmActionResult =>
     fail('You need to be signed in to make changes.', null);
 
-  const applyWriteSet = (set: CrmWriteSet): void => {
-    useCrmActivityStore().noteWriteSet(set);
+  /** People re-read per request, within the API's id limit. */
+  const REFRESH_CHUNK = 500;
+  /** The latest refresh requested for each person, so an older, slower answer never overwrites a newer one. */
+  const refreshGeneration = new Map<string, number>();
+
+  /**
+   * Re-reads the given people through the API and upserts them, so dates derived from activity update without a reload.
+   */
+  const refreshPeople = async (ids: string[]): Promise<void> => {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return;
+    const issued = new Map(
+      unique.map((id) => {
+        const generation = (refreshGeneration.get(id) ?? 0) + 1;
+        refreshGeneration.set(id, generation);
+        return [id, generation] as const;
+      }),
+    );
+    try {
+      for (let start = 0; start < unique.length; start += REFRESH_CHUNK) {
+        const fresh = await dataService.getPeople(unique.slice(start, start + REFRESH_CHUNK));
+        people.value = upsert(
+          people.value,
+          fresh.filter((p) => refreshGeneration.get(p.id) === issued.get(p.id)),
+        );
+      }
+    } catch (err: unknown) {
+      logger.error('[crm] refreshing people failed', err);
+      useToastStore().error(
+        'Saved, but unable to refresh the people involved. Reload to see them.',
+      );
+    }
+  };
+
+  /** Records a committed write in the activity cache, then refreshes every person it touched. */
+  const applyWriteSet = async (set: CrmWriteSet): Promise<void> => {
+    await refreshPeople(useCrmActivityStore().noteWriteSet(set));
   };
 
   const reportLoadFailure = (err: unknown): void => {
@@ -162,7 +197,7 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      applyWriteSet(await crmService.saveTouchpoint(next, ctx, actionDrafts));
+      await applyWriteSet(await crmService.saveTouchpoint(next, ctx, actionDrafts));
       return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail('Unable to save the touchpoint.', err);
@@ -176,7 +211,7 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      applyWriteSet(await crmService.deleteTouchpoint(id, ctx));
+      await applyWriteSet(await crmService.deleteTouchpoint(id, ctx));
       return { ok: true, id };
     } catch (err: unknown) {
       return fail('Unable to delete the touchpoint.', err);
@@ -203,7 +238,7 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      applyWriteSet(await crmService.saveAction(next, ctx));
+      await applyWriteSet(await crmService.saveAction(next, ctx));
       return { ok: true, id: next.id };
     } catch (err: unknown) {
       return fail('Unable to save the action.', err);
@@ -232,7 +267,7 @@ export const useCrmStore = defineStore('crm', () => {
     const ctx = context();
     if (!ctx) return notSignedIn();
     try {
-      applyWriteSet(await crmService.deleteAction(id, ctx));
+      await applyWriteSet(await crmService.deleteAction(id, ctx));
       return { ok: true, id };
     } catch (err: unknown) {
       return fail('Unable to delete the action.', err);
@@ -249,6 +284,7 @@ export const useCrmStore = defineStore('crm', () => {
     projectLookup,
     ensureLoaded,
     reload,
+    refreshPeople,
     saveOrganisation,
     savePerson,
     saveTouchpoint,

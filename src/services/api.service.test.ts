@@ -73,6 +73,16 @@ describe('apiSend', () => {
     });
   });
 
+  it('accepts an empty 204 answer', async () => {
+    getIdToken.mockResolvedValue('token-1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 204 }))),
+    );
+
+    await expect(apiSend('POST', '/crm/write-sets', {})).resolves.toEqual({});
+  });
+
   it('retries a refused send once with a fresh token', async () => {
     getIdToken.mockImplementation((fresh) => Promise.resolve(fresh ? 'fresh' : 'stale'));
     const fetchMock = vi

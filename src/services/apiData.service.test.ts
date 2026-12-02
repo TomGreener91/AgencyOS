@@ -16,6 +16,21 @@ const provider = new ApiDataProvider();
 describe('ApiDataProvider writes', () => {
   beforeEach(() => apiSend.mockReset());
 
+  it('posts a write set as one request, and skips an empty one', async () => {
+    const set = {
+      touchpoints: [],
+      deleteTouchpointIds: ['tp_1'],
+      actions: [],
+      deleteActionIds: ['a1'],
+    };
+
+    await provider.commitCrmWriteSet(set);
+    await provider.commitCrmWriteSet({ ...set, deleteTouchpointIds: [], deleteActionIds: [] });
+
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/crm/write-sets', set);
+  });
+
   it('puts an organisation and returns the stored one', async () => {
     apiSend.mockResolvedValue({ organisation: { id: 'cl_1', name: 'Stored' } });
 

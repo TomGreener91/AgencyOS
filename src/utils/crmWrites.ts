@@ -1,5 +1,5 @@
 import type { ActionItem, Touchpoint } from '@/types';
-import { derivePersonActivity, fieldAnswerIds, isCompletedOnTime } from '@/utils/crmDerived';
+import { derivePersonActivity, fieldAnswerIds } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
   touchpoints: Touchpoint[];
@@ -44,13 +44,6 @@ export const derivePersonDates = (
   };
 };
 
-/** Stamps the open and on-time flags the server filters and counts on, derived from completion. */
-const withOpenFlag = (action: ActionItem): ActionItem => ({
-  ...action,
-  open: !action.completedAt,
-  completedOnTime: isCompletedOnTime(action),
-});
-
 const samePeople = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((id) => b.includes(id));
 
@@ -82,7 +75,7 @@ export const planTouchpointSave = (input: {
     organisationId: next.organisationId,
     personIds: [...people],
   };
-  const rawUpserts = input.actionDrafts
+  const upserts = input.actionDrafts
     ? input.actionDrafts
         .filter((d) => d.text.trim())
         .map<ActionItem>((d) => {
@@ -102,7 +95,6 @@ export const planTouchpointSave = (input: {
     : existing
         .filter((a) => a.organisationId !== next.organisationId || !samePeople(a.personIds, people))
         .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
-  const upserts = rawUpserts.map(withOpenFlag);
   const kept = new Set(upserts.map((a) => a.id));
   const deleteActionIds = input.actionDrafts
     ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
@@ -125,7 +117,7 @@ export const planTouchpointDelete = (input: {
 });
 
 /**
- * Plans saving one action on its own (new, edited or completed), keeping `open` in step with completion.
+ * Plans saving one action on its own (new, edited or completed); the server derives open and on-time on read.
  */
 export const planActionSave = (input: {
   prev?: ActionItem;
@@ -133,7 +125,7 @@ export const planActionSave = (input: {
   now: string;
 }): CrmWriteSet => ({
   ...EMPTY,
-  actions: [withOpenFlag(input.prev ? { ...input.next, updatedAt: input.now } : input.next)],
+  actions: [input.prev ? { ...input.next, updatedAt: input.now } : input.next],
 });
 
 /**

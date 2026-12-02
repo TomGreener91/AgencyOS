@@ -1,5 +1,6 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import { FirebaseDataProvider } from '@/services/firebase.service';
+import type { CrmWriteSet } from '@/utils/crmWrites';
 import type {
   ConfigItem,
   ConfigListKey,
@@ -77,6 +78,22 @@ export class ApiDataProvider extends FirebaseDataProvider {
     const sent = { id, personIds, involvedAt, strategicValue, leadStaffId, tagIds, fields };
     const path = `${address('projects', id)}/relationship`;
     return (await apiSend<{ project: Project }>('PUT', path, { project: sent })).project;
+  }
+
+  /** Sends a planned set of touchpoints and actions to the API, which saves them in one transaction. */
+  override async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
+    const { touchpoints, deleteTouchpointIds, actions, deleteActionIds } = set;
+    if (
+      touchpoints.length + deleteTouchpointIds.length + actions.length + deleteActionIds.length ===
+      0
+    )
+      return;
+    await apiSend('POST', '/crm/write-sets', {
+      touchpoints,
+      deleteTouchpointIds,
+      actions,
+      deleteActionIds,
+    });
   }
 
   /** Lists every item (archived included) of a config list, or of a custom field's `cf_` options, from the API. */

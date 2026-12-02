@@ -89,3 +89,59 @@ export const projectRelationshipBody = z.object({
   }),
 });
 export type ProjectRelationshipBody = z.infer<typeof projectRelationshipBody>;
+
+const MAX_WRITE_SET_RECORDS = 200;
+
+const touchpointRecord = z.object({
+  id: z.string().min(1),
+  organisationId: z.string().min(1),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  subject: z.string(),
+  notes: z.string(),
+  internalAttendeeIds: ids,
+  externalAttendeeNames: z.array(z.string()),
+  typeId: z.string().optional(),
+  personIds: ids.optional(),
+  projectIds: ids.optional(),
+  shownProjectIds: ids.optional(),
+  tagIds: ids.optional(),
+  fields: answers.optional(),
+  links: links.optional(),
+  alertAcknowledged: z.boolean().optional(),
+  createdAt: timestamp.optional(),
+  createdBy: z.string().optional(),
+  updatedAt: timestamp.optional(),
+});
+
+const actionRecord = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  ownerId: z.string().min(1),
+  organisationId: z.string().min(1),
+  personIds: ids,
+  completedAt: timestamp.optional(),
+  touchpointId: z.string().optional(),
+  createdAt: timestamp,
+  createdBy: z.string(),
+  updatedAt: timestamp.optional(),
+});
+
+/** A planned CRM change: touchpoints and actions to save, ids to delete; at most 200 records in all. */
+export const writeSetBody = z
+  .object({
+    touchpoints: z.array(touchpointRecord).max(MAX_WRITE_SET_RECORDS),
+    deleteTouchpointIds: ids.max(MAX_WRITE_SET_RECORDS),
+    actions: z.array(actionRecord).max(MAX_WRITE_SET_RECORDS),
+    deleteActionIds: ids.max(MAX_WRITE_SET_RECORDS),
+  })
+  .refine(
+    (set) =>
+      set.touchpoints.length +
+        set.deleteTouchpointIds.length +
+        set.actions.length +
+        set.deleteActionIds.length <=
+      MAX_WRITE_SET_RECORDS,
+    { message: `A write set holds at most ${MAX_WRITE_SET_RECORDS} records.` },
+  );
+export type WriteSetBody = z.infer<typeof writeSetBody>;

@@ -196,9 +196,9 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
   };
 
   /**
-   * Applies this browser's committed write: patches cached records and drops affected pages and counts.
+   * Applies this browser's committed write: patches cached records and drops affected pages and counts; returns the ids of every person it touched, before and after.
    */
-  const noteWriteSet = (set: CrmWriteSet): void => {
+  const noteWriteSet = (set: CrmWriteSet): string[] => {
     const deletedTouchpoints = set.deleteTouchpointIds.map((id) => touchpoints.get(id));
     const deletedActions = new Set(set.deleteActionIds);
     const people = new Set([
@@ -226,6 +226,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     touchpointLists.clear();
     actionPages.clear();
     revision.value += 1;
+    return [...people];
   };
 
   /** Empties every activity cache. */

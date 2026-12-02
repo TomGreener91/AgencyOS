@@ -15,6 +15,7 @@ import {
 } from '../../db/queries/activity';
 import { loadActions, loadTouchpoints } from '../../db/records/activity';
 import { loadCrmProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
+import { commitWriteSet } from '../../db/writes/activity';
 import {
   PERSON_FIELDS,
   saveOrganisation,
@@ -27,9 +28,11 @@ import {
   organisationBody,
   personBody,
   projectRelationshipBody,
+  writeSetBody,
   type OrganisationBody,
   type PersonBody,
   type ProjectRelationshipBody,
+  type WriteSetBody,
 } from '../schemas/crm';
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -263,10 +266,22 @@ const activityRoutes: Route<any>[] = [
   },
 ];
 
+/** Saves a planned set of touchpoints and actions in one transaction and answers 204. */
+const writeSetRoute: Route<WriteSetBody> = {
+  method: 'POST',
+  pattern: /^\/crm\/write-sets$/,
+  access: CRM_VIEW,
+  body: writeSetBody,
+  run: async ({ db, body }) => {
+    await db.transaction((tx) => commitWriteSet(tx, body));
+  },
+};
+
 /** The CRM module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const crmRoutes: Route<any>[] = [
   ...crmWriteRoutes,
+  writeSetRoute,
   {
     method: 'GET',
     pattern: /^\/crm\/organisations$/,

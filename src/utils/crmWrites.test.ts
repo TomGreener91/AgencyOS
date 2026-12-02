@@ -161,24 +161,23 @@ describe('planTouchpointDelete', () => {
 });
 
 describe('planActionSave', () => {
-  it('action save keeps open in step with completedAt', () => {
+  it('stamps updatedAt on an edited action and leaves completion as sent', () => {
     const open = action('a1', '2026-12-01');
     const completed = planActionSave({ prev: open, next: { ...open, completedAt: now }, now });
-    expect(completed.actions[0]).toMatchObject({ completedAt: now, updatedAt: now, open: false });
-    const reopened = planActionSave({ prev: open, next: open, now });
-    expect(reopened.actions[0].open).toBe(true);
+    expect(completed.actions[0]).toMatchObject({ completedAt: now, updatedAt: now });
+    expect(planActionSave({ prev: open, next: open, now }).actions[0].completedAt).toBeUndefined();
   });
 
   it('leaves a new action without updatedAt', () => {
     const set = planActionSave({ next: action('a9', '2026-12-03'), now });
-    expect(set.actions[0]).toMatchObject({ id: 'a9', open: true });
+    expect(set.actions[0]).toMatchObject({ id: 'a9' });
     expect(set.actions[0].updatedAt).toBeUndefined();
   });
 });
 
 describe('organisation-written flags', () => {
   const base = { existingActions: [] as ActionItem[], changedBy: 'st_1', now, newId };
-  it('sets open on every action from its completion', () => {
+  it('plans actions without the flags the server derives', () => {
     const set = planTouchpointSave({
       ...base,
       next: t('2026-11-26', ['p1'], 'tp'),
@@ -187,20 +186,11 @@ describe('organisation-written flags', () => {
         { text: 'Done one', dueDate: '2026-12-02', ownerId: 'st_1', completedAt: now },
       ],
     });
-    expect(set.actions.map((a) => a.open)).toEqual([true, false]);
-  });
-  it('sets completedOnTime from completion against the due date', () => {
-    const due = '2026-12-02';
-    const cases: Array<[string, string | undefined, boolean]> = [
-      ['early', '2026-12-01T09:00:00.000Z', true],
-      ['same day', '2026-12-02T23:00:00.000Z', true],
-      ['late', '2026-12-03T08:00:00.000Z', false],
-      ['open', undefined, false],
-    ];
-    for (const [name, completedAt, expected] of cases) {
-      const next = action(name, due, completedAt ? { completedAt } : {});
-      expect(planActionSave({ next, now }).actions[0].completedOnTime, name).toBe(expected);
+    for (const a of set.actions) {
+      expect(a).not.toHaveProperty('open');
+      expect(a).not.toHaveProperty('completedOnTime');
     }
+    expect(set.actions.map((a) => a.completedAt)).toEqual([undefined, now]);
   });
   it('records answered and multi-valued fields on the saved touchpoint', () => {
     const set = planTouchpointSave({
