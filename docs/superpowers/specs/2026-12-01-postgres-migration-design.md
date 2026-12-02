@@ -231,7 +231,7 @@ The spike lives on the `spike/postgres` branch and doesn't touch the Firestore c
 - **Writes:** saving a touchpoint with its people, actions and answers in one transaction.
 - **Cloud SQL itself:** the connector and its certificate. The spike trusts Supabase's certificate without checking it.
 - **A deployed cold start.**
-- **Performance at full size.** The sample has 26 people. Before step 3, generate about 10,000 people and 100,000 touchpoints in a scratch database and time the four queries with `EXPLAIN ANALYZE`.
+- **Performance at full size.** The sample has 26 people. A separate scale test was dropped (2026-12-02): 10,000 people is small for Postgres, and the API logs every request's time. Instead, each list or lookup query gets a test proving Postgres can answer it from an index (plan 1, Task 3's `expectIndexScan`).
 
 **Running it:**
 
