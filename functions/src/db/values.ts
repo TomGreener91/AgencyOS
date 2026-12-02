@@ -13,10 +13,17 @@ export const isoTimestamp = (value: string | null): string | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 };
 
+/** Reads a driver timestamp as an ISO string, throwing on a value that is not a time so corruption never passes as an empty string. */
+export const readTimestamp = (value: string | Date): string => {
+  const iso = isoTimestamp(typeof value === 'string' ? value : value.toISOString());
+  if (iso === undefined)
+    throw new Error(`Unreadable timestamp from the database: ${String(value)}`);
+  return iso;
+};
+
 /** A timestamptz column that is written and read as an ISO string, whichever driver is underneath. */
 export const timestampColumn = customType<{ data: string; driverData: string | Date }>({
   dataType: () => 'timestamp with time zone',
   toDriver: (value) => value,
-  fromDriver: (value) =>
-    isoTimestamp(typeof value === 'string' ? value : value.toISOString()) ?? '',
+  fromDriver: readTimestamp,
 });

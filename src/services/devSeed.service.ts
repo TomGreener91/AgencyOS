@@ -4,9 +4,12 @@ import { dataService } from '@/services/data.service';
 import type { SeedDataset } from '@/services/types';
 
 /**
- * Loads the fictional sample data into the connected database, wiping it first when asked.
+ * Loads the fictional sample data into Firestore, wiping it first when asked; `postgres` also reseeds Postgres (emulator only).
  */
-export const seedSampleData = async (options: { wipe: boolean }): Promise<void> => {
+export const seedSampleData = async (options: {
+  wipe: boolean;
+  postgres?: boolean;
+}): Promise<void> => {
   const data = await import('@/data/initialData');
   if (options.wipe) await dataService.wipeDatabase();
   const dataset: SeedDataset = {
@@ -35,7 +38,7 @@ export const seedSampleData = async (options: { wipe: boolean }): Promise<void> 
   };
   await dataService.seedDatabase(dataset);
   // Postgres is reseeded with the same sample data, only against the local emulator; errors surface to the caller's toast.
-  if (usingEmulators) await apiSend('POST', '/dev/seed');
+  if (options.postgres && usingEmulators) await apiSend('POST', '/dev/seed');
 };
 
 /**

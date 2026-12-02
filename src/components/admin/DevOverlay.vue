@@ -100,7 +100,7 @@
         toastStore.error('Resetting only runs against the local emulators.');
         return;
       }
-      await seedSampleData({ wipe: true });
+      await seedSampleData({ wipe: true, postgres: true });
       logger.info('Database reset successfully with initial data');
       isConfirmOpen.value = false;
       window.location.reload();

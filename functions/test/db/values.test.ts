@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '../../src/db/client';
-import { isoTimestamp, none, timestampColumn } from '../../src/db/values';
+import { isoTimestamp, none, readTimestamp, timestampColumn } from '../../src/db/values';
 import { freshDb } from './pglite';
 
 const stamped = pgTable('values_test_stamped', {
@@ -35,6 +35,12 @@ describe('timestampColumn', () => {
     await db.insert(stamped).values({ id: 'a', at: '2026-03-29T00:30:00.000Z' });
     const [row] = await db.select().from(stamped);
     expect(row?.at).toBe('2026-03-29T00:30:00.000Z');
+  });
+});
+
+describe('readTimestamp', () => {
+  it('throws an error naming a value that is not a time', () => {
+    expect(() => readTimestamp('not-a-date')).toThrow('not-a-date');
   });
 });
 
