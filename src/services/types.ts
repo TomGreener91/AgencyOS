@@ -74,7 +74,8 @@ export interface IDataProvider {
   addTouchpoint(touchpoint: Touchpoint): Promise<Touchpoint>;
 
   // CRM relationships
-  getPeople(): Promise<Person[]>;
+  /** Every person, or only `ids` when given. */
+  getPeople(ids?: readonly string[]): Promise<Person[]>;
   savePerson(person: Person): Promise<Person>;
   updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person>;
   updateProjectRelationship(project: Project): Promise<void>;

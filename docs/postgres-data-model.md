@@ -78,6 +78,8 @@ erDiagram
   staff |o--o{ project : leads
   project ||--o{ project_person : involves
   person ||--o{ project_person : "involved in"
+  project ||--o{ project_tag : tagged
+  config_item ||--o{ project_tag : tag
   project ||--o{ quote_group : quoted
   quote_group ||--o{ quote_version : versions
   project ||--o{ project_expense : spends
@@ -130,12 +132,28 @@ erDiagram
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `project`         | A project: status, dates, budget, uplift, levy flag, colour, notes, closure fields, lead.                                   |
 | `project_person`  | People involved in a project.                                                                                               |
+| `project_tag`     | A project's tags.                                                                                                           |
 | `quote_group`     | One quote for a project; its versions share the group.                                                                      |
 | `quote_version`   | A numbered version of a quote. `content` (jsonb) is one snapshot of sections, items, percentage items, expenses and config. |
 | `quote_template`  | A reusable quote layout, with its default contingency.                                                                      |
 | `project_expense` | An actual expense booked against a project.                                                                                 |
 | `allocation`      | Hours booked for a staff member over a date range; `project_id` is null for internal time.                                  |
 | `timesheet`       | Hours logged by a staff member on a project on a day.                                                                       |
+
+## Reads
+
+Organisations, people and projects are read as the app's own records by the loaders in `functions/src/db/records/crm.ts`, behind the `GET /crm/...` routes. Join-table ids come back sorted ascending, answers as `fields: { fieldId: optionIds }`, and a column with no value is left out of the record. The values Firestore triggers used to store are computed in the query:
+
+| Record field                                   | Computed from                                                                                                                           |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| organisation `lastTouchpointAt`                | Latest `touchpoint.date` logged against the unit, or involving a `person` whose `organisation_id` is the unit (sub-units not included). |
+| person `lastTouchpointAt`, `firstTouchpointAt` | Latest and earliest date of the person's touchpoints (`touchpoint_person`).                                                             |
+| person `firstMeetingAt`                        | Earliest of those whose type (`config_item`) has `attrs.countsAsMeeting = true`.                                                        |
+| person `nextStepDueAt`                         | Earliest `due_date` of the person's actions (`action_person`) with `completed_at` null.                                                 |
+| project `influenced`                           | `involved_at` is set and a touchpoint involving one of the project's people (`project_person`) is dated on or before it.                |
+| project `approvedRevenue`                      | `calculateApprovedProjectBudget` (`src/utils/project.ts`) over the project's `Approved` quote versions, read through `quote_group`.     |
+
+Each of these queries has an index test (`expectIndexScan` in `functions/test/db/explain.ts`).
 
 ## Where new data goes
 

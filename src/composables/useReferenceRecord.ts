@@ -1,18 +1,32 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue';
-import { getReferenceRecord } from '@/services/referenceSync.service';
-import type { ReferenceCollection } from '@/utils/crmDerived';
+import { dataService } from '@/services/data.service';
+import type { Organisation, Person } from '@/types';
 import { logger } from '@/utils/logger';
+
+type ReferenceRecords = { organisations: Organisation; people: Person };
+
+const fetchRecord = async <Name extends keyof ReferenceRecords>(
+  name: Name,
+  id: string,
+): Promise<ReferenceRecords[Name] | undefined> => {
+  const found =
+    name === 'organisations'
+      ? await dataService.getOrganisationById(id)
+      : (await dataService.getPeople([id]))[0];
+  return found as ReferenceRecords[Name] | undefined;
+};
 
 /**
  * Resolves one reference record, fetching it directly while the synced store hasn't loaded so a linked page shows at once.
  * Once the store has loaded it alone decides, so a missing or deleted record reads as not found.
  */
-export const useReferenceRecord = <T extends { id: string }>(
-  name: ReferenceCollection,
+export const useReferenceRecord = <Name extends keyof ReferenceRecords>(
+  name: Name,
   id: Ref<string>,
-  fromStore: () => T | undefined,
+  fromStore: () => ReferenceRecords[Name] | undefined,
   storeLoaded: () => boolean,
-): { record: ComputedRef<T | undefined> } => {
+): { record: ComputedRef<ReferenceRecords[Name] | undefined> } => {
+  type T = ReferenceRecords[Name];
   const fetched = ref<T>();
   const fetchedFor = ref('');
   let requestedId = '';
@@ -24,7 +38,7 @@ export const useReferenceRecord = <T extends { id: string }>(
       requestedId = currentId;
       fetched.value = undefined;
       fetchedFor.value = '';
-      void getReferenceRecord<T>(name, currentId)
+      void fetchRecord(name, currentId)
         .then((found) => {
           if (requestedId !== currentId) return;
           fetched.value = found;

@@ -6,7 +6,7 @@ import { useTagContext } from '@/composables/useTagContext';
 import { useUnitActivityCounts } from '@/composables/useUnitActivityCounts';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
-import type { Organisation, Project, ResourceLink, LevelKind } from '@/types';
+import type { Project, ResourceLink, LevelKind } from '@/types';
 import { formatDateRangeLabel, type DateRangeValue } from '@/utils/date';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
@@ -32,7 +32,7 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
   const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
   const { activity } = useUnitActivityCounts(organisationId, includeDescendants, dateRange);
 
-  const { record: unit } = useReferenceRecord<Organisation>(
+  const { record: unit } = useReferenceRecord(
     'organisations',
     organisationId,
     () => orgIndex.value.byId.get(organisationId.value),

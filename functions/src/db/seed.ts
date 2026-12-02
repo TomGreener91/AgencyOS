@@ -70,6 +70,7 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
       t.touchpointStaff,
       t.touchpointPerson,
       t.touchpoint,
+      t.projectTag,
       t.projectPerson,
       t.project,
       t.personConnection,
@@ -389,6 +390,11 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
         'personId',
       ]),
       'project_person',
+    );
+    await insert(
+      t.projectTag,
+      pairs(data.PROJECTS, (p: (typeof data.PROJECTS)[number]) => p.tagIds, ['projectId', 'tagId']),
+      'project_tag',
     );
     await insert(t.projectFieldAnswer, answerRows(data.PROJECTS), 'project_field_answer');
     await insert(

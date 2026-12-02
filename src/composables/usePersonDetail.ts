@@ -18,7 +18,7 @@ export const usePersonDetail = (id: Ref<string>) => {
   const { people, personLookup, orgIndex, isLoaded } = storeToRefs(crmStore);
   const tagContext = useTagContext();
 
-  const { record: person } = useReferenceRecord<Person>(
+  const { record: person } = useReferenceRecord(
     'people',
     id,
     () => personLookup.value.get(id.value),

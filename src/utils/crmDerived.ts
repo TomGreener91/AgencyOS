@@ -4,7 +4,6 @@ import type { ConfigItem, CustomFieldDefinition, CustomFieldValues } from '@/typ
 import { readAttr } from '@/utils/configItems';
 import { resolveFieldValues } from '@/utils/customFields';
 import { ancestorsOf, type OrgIndex } from '@/utils/orgTree';
-import { syncAtMillis } from '@/utils/referenceSync';
 
 /** The CRM collections whose documents carry values derived by Cloud Functions. */
 export type CrmCollection = 'touchpoints' | 'actions' | 'people' | 'organisations' | 'projects';
@@ -25,6 +24,19 @@ export const TRIGGER_OWNED_FIELDS: Record<CrmCollection, readonly string[]> = {
 
 /** The timestamp field triggers stamp on every derived write. */
 export const SYNC_FIELD = 'syncAt';
+
+/** Normalises a stored sync stamp (Firestore timestamp or number) to epoch milliseconds, so stamps can be compared. */
+export function syncAtMillis(value: unknown): number | undefined {
+  if (typeof value === 'number') return value;
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { toMillis?: unknown }).toMillis === 'function'
+  ) {
+    return (value as { toMillis: () => number }).toMillis();
+  }
+  return undefined;
+}
 
 type Equatable = { isEqual: (other: unknown) => boolean };
 

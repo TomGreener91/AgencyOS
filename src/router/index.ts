@@ -38,13 +38,6 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'my_data', title: 'My Data' },
   },
   {
-    // Spike: people read from Postgres through the API. Removed when the CRM moves over.
-    path: '/spike/postgres',
-    name: 'postgres-spike',
-    component: () => import('@/views/PostgresSpikeView.vue'),
-    meta: { permission: 'crm', title: 'Postgres spike' },
-  },
-  {
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardView.vue'),

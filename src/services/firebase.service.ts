@@ -66,7 +66,7 @@ import type { CrmWriteSet } from '@/utils/crmWrites';
 import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
-import { syncAtMillis } from '@/utils/referenceSync';
+import { syncAtMillis } from '@/utils/crmDerived';
 
 const BATCH_WRITE_LIMIT = 450;
 
@@ -339,12 +339,15 @@ export class FirebaseDataProvider implements IDataProvider {
   // --- CRM relationships ---
 
   /**
-   * Lists every person record.
+   * Lists every person record, or only `ids` when given.
    */
-  async getPeople(): Promise<Person[]> {
+  async getPeople(ids?: readonly string[]): Promise<Person[]> {
+    const wanted = ids ? new Set(ids) : undefined;
     return this.handleCommand(
       getDocs(collection(db, 'people')).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Person>(d.data())),
+        s.docs
+          .map((d) => this.withSyncMillis<Person>(d.data()))
+          .filter((p) => !wanted || wanted.has(p.id)),
       ),
       'list',
       'people',

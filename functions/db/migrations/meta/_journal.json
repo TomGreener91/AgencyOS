@@ -22,6 +22,13 @@
       "when": 1796215971504,
       "tag": "0002_acoustic_praxagora",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796217026490,
+      "tag": "0003_far_tomorrow_man",
+      "breakpoints": true
     }
   ]
 }

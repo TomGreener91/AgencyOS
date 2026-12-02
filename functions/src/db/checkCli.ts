@@ -8,6 +8,7 @@ import {
   peopleByLastTouched,
   utilisation,
 } from './queries/crm';
+import { loadCrmProjects, loadOrganisations, loadPeople } from './records/crm';
 
 const urlFromEnvFile = (): string | undefined => {
   try {
@@ -41,6 +42,9 @@ try {
   await timed('utilisation(May–Jul)', () =>
     utilisation(db, { from: '2026-05-01', to: '2026-07-31' }),
   );
+  await timed('loadOrganisations', () => loadOrganisations(db));
+  await timed('loadPeople', () => loadPeople(db));
+  await timed('loadCrmProjects', () => loadCrmProjects(db));
 } finally {
   await close();
 }

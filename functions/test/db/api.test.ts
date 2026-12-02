@@ -2,6 +2,7 @@ import type { Request } from 'firebase-functions/v2/https';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import * as data from '@/data/initialData';
 import { handleApiRequest } from '../../src/api';
 import { defineRoutes, type Route } from '../../src/api/router';
 import type { Db } from '../../src/db/client';
@@ -87,16 +88,57 @@ describe('api', () => {
   });
 
   it('serves people to staff with CRM access, and remembers their sign-in id', async () => {
-    const reply = await call('/crm/people', 'ron', { limit: '5' });
+    const reply = await call('/crm/people', 'ron');
 
     expect(reply.status).toBe(200);
-    expect((reply.body as { people: unknown[] }).people).toHaveLength(5);
+    expect((reply.body as { people: unknown[] }).people).toHaveLength(data.PEOPLE.length);
     const [ron] = await db.select().from(t.staff).where(eq(t.staff.email, 'ron@agency.com'));
     expect(ron?.authUid).toBe('uid_ron');
   });
 
+  it('serves only the people asked for, by a comma list or repeated ids', async () => {
+    const listed = await call('/crm/people', 'ron', { ids: 'pp_riv_2,pp_riv_1' });
+    const repeated = await call('/crm/people', 'ron', {
+      ids: ['pp_riv_1', 'pp_riv_2'],
+    } as unknown as Record<string, string>);
+
+    for (const reply of [listed, repeated]) {
+      expect(reply.status).toBe(200);
+      expect((reply.body as { people: Array<{ id: string }> }).people.map((p) => p.id)).toEqual([
+        'pp_riv_1',
+        'pp_riv_2',
+      ]);
+    }
+  });
+
   it('rejects input outside the rules with a 400', async () => {
-    expect((await call('/crm/people', 'ron', { limit: '9999' })).status).toBe(400);
+    expect((await call('/crm/people', 'ron', { ids: 'not an id!' })).status).toBe(400);
+  });
+
+  it.each([
+    ['/crm/organisations/cl_tech', 'organisation'],
+    ['/crm/people/pp_riv_1', 'person'],
+    ['/crm/projects/prj_1', 'project'],
+  ])('serves one record at %s', async (path, key) => {
+    const reply = await call(path, 'ron');
+
+    expect(reply.status).toBe(200);
+    expect((reply.body as Record<string, { id: string }>)[key]?.id).toBe(path.split('/').at(-1));
+  });
+
+  it.each(['/crm/organisations/cl_none', '/crm/people/pp_none', '/crm/projects/prj_none'])(
+    'answers 404 for a record that does not exist at %s',
+    async (path) => {
+      expect((await call(path, 'ron')).status).toBe(404);
+    },
+  );
+
+  it.each(['/crm/organisations', '/crm/projects'])('serves every record at %s', async (path) => {
+    const reply = await call(path, 'ron');
+    const [list] = Object.values(reply.body as Record<string, unknown[]>);
+
+    expect(reply.status).toBe(200);
+    expect(list?.length).toBeGreaterThan(0);
   });
 
   it('pages an organisation’s activity', async () => {

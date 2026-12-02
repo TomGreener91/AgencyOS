@@ -405,6 +405,19 @@ export const projectPerson = pgTable(
   (t) => [primaryKey({ columns: [t.projectId, t.personId] }), index().on(t.personId)],
 );
 
+export const projectTag = pgTable(
+  'project_tag',
+  {
+    projectId: text()
+      .notNull()
+      .references(() => project.id, { onDelete: 'cascade' }),
+    tagId: text()
+      .notNull()
+      .references(() => configItem.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.projectId, t.tagId] })],
+);
+
 export const quoteGroup = pgTable(
   'quote_group',
   {

@@ -1,4 +1,4 @@
-import { FirebaseDataProvider } from '@/services/firebase.service';
+import { ApiDataProvider } from '@/services/apiData.service';
 import type { IDataProvider } from '@/services/types';
 
 class DataServiceFactory {
@@ -9,7 +9,7 @@ class DataServiceFactory {
    */
   public static getInstance(): IDataProvider {
     if (!DataServiceFactory.instance) {
-      DataServiceFactory.instance = new FirebaseDataProvider();
+      DataServiceFactory.instance = new ApiDataProvider();
     }
     return DataServiceFactory.instance;
   }

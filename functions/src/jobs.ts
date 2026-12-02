@@ -11,7 +11,12 @@ import {
 import { logger } from 'firebase-functions';
 import { HttpsError } from 'firebase-functions/v2/https';
 import type { Touchpoint, Staff } from '@/types';
-import { fieldAnswerIds, SYNC_FIELD, type ReferenceCollection } from '@/utils/crmDerived';
+import {
+  fieldAnswerIds,
+  SYNC_FIELD,
+  syncAtMillis,
+  type ReferenceCollection,
+} from '@/utils/crmDerived';
 import {
   advanceJob,
   JOB_CHUNK_SIZE,
@@ -22,7 +27,6 @@ import {
   type JobStage,
 } from '@/utils/backgroundJobs';
 import { isAdminStaff } from '@/utils/permissions';
-import { syncAtMillis } from '@/utils/referenceSync';
 import { db } from './admin';
 import {
   recomputeAction,

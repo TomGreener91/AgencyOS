@@ -16,6 +16,7 @@ import {
   movedUnit,
   needsSyncStamp,
   REMOVE,
+  syncAtMillis,
   touchpointEffects,
   isDerivedOnlyChange,
   meetingTypeIds,
@@ -30,6 +31,12 @@ import { NO_VALUE } from '@/utils/customFields';
 import { activityByField, type InsightsRecords } from '@/test/insightsReference';
 import { buildOrgIndex } from '@/utils/orgTree';
 import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
+
+describe('syncAtMillis', () => {
+  it('converts timestamp-like values', () => expect(syncAtMillis({ toMillis: () => 42 })).toBe(42));
+  it('keeps numbers', () => expect(syncAtMillis(7)).toBe(7));
+  it('ignores anything else', () => expect(syncAtMillis('x')).toBeUndefined());
+});
 
 describe('sameValue', () => {
   it('compares arrays and objects deeply, ignoring key order', () => {

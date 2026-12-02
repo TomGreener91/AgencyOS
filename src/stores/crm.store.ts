@@ -1,21 +1,21 @@
 import { defineStore } from 'pinia';
-import { computed, ref, shallowRef, type ShallowRef } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import * as crmService from '@/services/crm.service';
 import { dataService } from '@/services/data.service';
-import { referenceSource } from '@/services/referenceSync.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
-import type { ReferenceCollection } from '@/utils/crmDerived';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { buildOrgIndex } from '@/utils/orgTree';
-import { arraySink, startReferenceSync, type ReferenceSync } from '@/utils/referenceSync';
 
 export type CrmActionResult = { ok: boolean; error?: string; id?: string };
+
+/** The kinds of reference record the store holds, each re-readable on its own. */
+export type CrmReferenceKind = 'organisations' | 'people' | 'projects';
 
 const upsert = <T extends { id: string }>(list: T[], items: T[]): T[] => {
   if (items.length === 0) return list;
@@ -34,8 +34,6 @@ export const useCrmStore = defineStore('crm', () => {
   const projects = shallowRef<Project[]>([]);
   const isLoaded = ref(false);
   let loadPromise: Promise<void> | null = null;
-  let referenceSyncs: ReferenceSync[] = [];
-  let syncFailureShown = false;
 
   const orgIndex = computed(() => buildOrgIndex(organisations.value));
   const personLookup = computed(() => new Map(people.value.map((s) => [s.id, s])));
@@ -66,66 +64,55 @@ export const useCrmStore = defineStore('crm', () => {
     useCrmActivityStore().noteWriteSet(set);
   };
 
-  const reportSyncFailure = (name: ReferenceCollection, err: unknown): void => {
-    logger.error(`[crm] ${name} sync failed`, err);
-    if (syncFailureShown) return;
-    syncFailureShown = true;
-    useToastStore().error('Unable to sync CRM data.');
+  const reportLoadFailure = (err: unknown): void => {
+    logger.error('[crm] loading reference records failed', err);
+    useToastStore().error('Unable to load CRM data.');
   };
 
-  const syncReference = <T extends { id: string; syncAt?: number }>(
-    name: ReferenceCollection,
-    held: ShallowRef<T[]>,
-  ): ReferenceSync => {
-    const sync = startReferenceSync(referenceSource<T>(name), arraySink(held), (err) =>
-      reportSyncFailure(name, err),
-    );
-    void sync.settled.then(({ cached, changed, resynced }) => {
-      logger.info(
-        `[crm] ${name}: ${cached} cached, ${changed} changed${resynced ? ', re-read in full' : ''}`,
-      );
-    });
-    return sync;
+  const readers: Record<CrmReferenceKind, () => Promise<void>> = {
+    organisations: async () => {
+      organisations.value = await dataService.getOrganisations();
+    },
+    people: async () => {
+      people.value = await dataService.getPeople();
+    },
+    projects: async () => {
+      projects.value = await dataService.getProjects();
+    },
   };
 
   /**
-   * Stops the reference syncs' listeners and forgets them, so a sign-out doesn't report their shutdown as a sync failure.
-   */
-  const stopReferenceSyncs = (): void => {
-    for (const sync of referenceSyncs) sync.stop();
-    referenceSyncs = [];
-  };
-
-  /** Starts the cache-plus-delta syncs for units, people and projects once; they run until sign-out stops them. */
-  const startReferenceSyncs = (): ReferenceSync[] => {
-    if (referenceSyncs.length === 0) {
-      referenceSyncs = [
-        syncReference('organisations', organisations),
-        syncReference('people', people),
-        syncReference('projects', projects),
-      ];
-      useAuthStore().onBeforeSignOut(stopReferenceSyncs);
-    }
-    return referenceSyncs;
-  };
-
-  /**
-   * Starts the reference syncs once and waits for their first data and the config lists; concurrent callers share one request.
+   * Loads organisations, people, projects and the config lists once; concurrent callers share one request.
    */
   const ensureLoaded = async (): Promise<void> => {
     if (isLoaded.value) return;
     const configLists = useConfigListsStore();
     loadPromise ??= Promise.all([
-      ...startReferenceSyncs().map((sync) => sync.ready),
+      readers.organisations(),
+      readers.people(),
+      readers.projects(),
       configLists.ensureLoaded(),
     ])
       .then(() => {
         isLoaded.value = configLists.isLoaded;
       })
+      .catch(reportLoadFailure)
       .finally(() => {
         loadPromise = null;
       });
     await loadPromise;
+  };
+
+  /**
+   * Re-reads one kind of reference record (or all three) after another browser's change.
+   */
+  const reload = async (kind?: CrmReferenceKind): Promise<void> => {
+    const kinds = kind ? [kind] : (Object.keys(readers) as CrmReferenceKind[]);
+    try {
+      await Promise.all(kinds.map((k) => readers[k]()));
+    } catch (err: unknown) {
+      reportLoadFailure(err);
+    }
   };
 
   /**
@@ -261,7 +248,7 @@ export const useCrmStore = defineStore('crm', () => {
     personLookup,
     projectLookup,
     ensureLoaded,
-    stopReferenceSyncs,
+    reload,
     saveOrganisation,
     savePerson,
     saveTouchpoint,

@@ -48,6 +48,7 @@ describe('seedSample', () => {
       region: data.REGIONS.length,
       allocation: data.ALLOCATIONS.length,
       timesheet: data.TIMESHEETS.length,
+      project_tag: data.PROJECTS.flatMap((p) => p.tagIds ?? []).length,
     });
   });
 
