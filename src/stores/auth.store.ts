@@ -78,8 +78,8 @@ export const useAuthStore = defineStore('auth', () => {
           currentUser.value = { ...session.staff, leaveAllowances: session.leaveAllowances };
           hadSignedInUser = true;
         } catch (err: unknown) {
-          if (err instanceof ApiRequestError && err.status === FORBIDDEN) {
-            authError.value = err.message;
+          if (err instanceof ApiRequestError && err.status === FORBIDDEN && err.fromApi) {
+            authError.value = `Access Denied: ${err.message}`;
             currentUser.value = null;
             await logOut();
             return;

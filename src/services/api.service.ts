@@ -5,6 +5,8 @@ export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** True when the message was written by the API itself, not a fallback for an unreadable reply. */
+    readonly fromApi = false,
   ) {
     super(message);
   }
@@ -35,6 +37,7 @@ async function request<T>(method: Method, url: string, json?: { body: unknown })
     throw new ApiRequestError(
       response.status,
       typeof message === 'string' ? message : 'Something went wrong. Try again.',
+      typeof message === 'string',
     );
   }
   return body as T;

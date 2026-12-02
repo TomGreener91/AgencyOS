@@ -66,7 +66,11 @@ export async function authorise(
       ),
     )
     .limit(1);
-  if (!member) throw new ApiError(403, 'Your account is not on the staff list.');
+  if (!member)
+    throw new ApiError(
+      403,
+      'Your account is not registered as an authorized agency staff member. Please contact an administrator.',
+    );
 
   if (member.archived) throw new ApiError(403, ARCHIVED_MESSAGE);
 

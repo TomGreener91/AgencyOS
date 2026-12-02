@@ -72,13 +72,24 @@ describe('auth store sign-in', () => {
 
   it("shows the API's refusal message and signs out when /me answers 403", async () => {
     const message = 'Your staff account has been archived. Please contact an administrator.';
-    getSession.mockRejectedValue(new ApiRequestError(403, message));
+    getSession.mockRejectedValue(new ApiRequestError(403, message, true));
 
     const store = await signInAs('ron@agency.com');
 
-    expect(store.authError).toBe(message);
+    expect(store.authError).toBe(`Access Denied: ${message}`);
     expect(store.currentUser).toBeNull();
     expect(logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 403 without an API message shows the generic error and does not sign out', async () => {
+    getSession.mockRejectedValue(new ApiRequestError(403, 'Something went wrong. Try again.'));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.authError).toBe(
+      'Unable to verify your agency profile right now. Please refresh or try again.',
+    );
+    expect(logOut).not.toHaveBeenCalled();
   });
 
   it('keeps the generic message and stays signed in for other failures', async () => {

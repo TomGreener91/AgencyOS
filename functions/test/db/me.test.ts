@@ -97,7 +97,13 @@ describe('GET /me', () => {
   });
 
   it('refuses an email that is not on the staff list', async () => {
-    expect((await callMe('stranger')).status).toBe(403);
+    const reply = await callMe('stranger');
+
+    expect(reply.status).toBe(403);
+    expect(reply.body).toEqual({
+      error:
+        'Your account is not registered as an authorized agency staff member. Please contact an administrator.',
+    });
   });
 
   it('reads archived on a permission set', async () => {

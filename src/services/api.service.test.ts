@@ -52,7 +52,7 @@ describe('apiGet', () => {
     );
 
     await expect(apiGet('/crm/people')).rejects.toEqual(
-      new ApiRequestError(403, 'You do not have access to this page.'),
+      new ApiRequestError(403, 'You do not have access to this page.', true),
     );
   });
 });
