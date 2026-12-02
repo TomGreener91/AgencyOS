@@ -225,6 +225,20 @@ describe('commitWriteSet', () => {
     expect(a).toMatchObject({ touchpointId: null, createdBy: null });
   });
 
+  it('saves an action with no organisation and reads it back without one', async () => {
+    const { organisationId: _none, ...unlinked } = action({
+      id: 'act_unlinked',
+      touchpointId: undefined,
+    });
+
+    expect((await write({ actions: [unlinked] })).status).toBe(204);
+    expect((await write({ actions: [{ ...unlinked, organisationId: '' }] })).status).toBe(204);
+
+    const [stored] = await loadActions(db, ['act_unlinked']);
+    expect(stored).not.toHaveProperty('organisationId');
+    expect(stored).not.toHaveProperty('touchpointId');
+  });
+
   it('rejects a set of more than 200 records', async () => {
     const ids = Array.from({ length: 201 }, (_, i) => `act_${i}`);
     expect((await write({ deleteActionIds: ids })).status).toBe(400);

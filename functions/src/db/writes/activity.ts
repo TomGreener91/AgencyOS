@@ -10,7 +10,7 @@ import { replaceAnswers, replaceRows, unique, type Tx } from './crm';
 export type WriteSet = {
   touchpoints: Touchpoint[];
   deleteTouchpointIds: string[];
-  actions: (ActionItem & { organisationId: string })[];
+  actions: ActionItem[];
   deleteActionIds: string[];
 };
 
@@ -82,14 +82,14 @@ async function saveTouchpoint(tx: Tx, record: Touchpoint): Promise<void> {
 }
 
 /** Creates or replaces an action with the people it concerns. */
-async function saveAction(tx: Tx, record: WriteSet['actions'][number]): Promise<void> {
+async function saveAction(tx: Tx, record: ActionItem): Promise<void> {
   const editable = {
     text: record.text,
     dueDate: record.dueDate,
     ownerId: record.ownerId,
     completedAt: record.completedAt ?? null,
     touchpointId: none(record.touchpointId),
-    organisationId: record.organisationId,
+    organisationId: none(record.organisationId),
   };
   const updatedAt = record.updatedAt ?? record.createdAt;
   await tx

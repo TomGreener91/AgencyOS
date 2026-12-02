@@ -83,7 +83,7 @@ type ActionRow = {
   owner_id: string;
   completed_at: string | null;
   touchpoint_id: string | null;
-  organisation_id: string;
+  organisation_id: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -118,13 +118,13 @@ export async function loadActionsWhere(db: Db, filter: SQL, tail?: SQL): Promise
     text: r.text,
     dueDate: r.due_date,
     ownerId: r.owner_id,
-    organisationId: r.organisation_id,
     personIds: r.person_ids,
     createdAt: readTimestamp(r.created_at),
     createdBy: r.created_by ?? '',
     updatedAt: readTimestamp(r.updated_at),
     ...(r.completed_at === null ? {} : { completedAt: readTimestamp(r.completed_at) }),
     ...optional('touchpointId', r.touchpoint_id),
+    ...optional('organisationId', r.organisation_id),
     open: r.open,
     completedOnTime: r.completed_on_time,
     ...optional('touchpointSubject', r.touchpoint_subject),

@@ -1,0 +1,1 @@
+ALTER TABLE "action" ALTER COLUMN "organisation_id" DROP NOT NULL;

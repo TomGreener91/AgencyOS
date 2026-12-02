@@ -558,9 +558,7 @@ export const action = pgTable(
       .references(() => staff.id),
     completedAt: stamp(),
     touchpointId: text().references(() => touchpoint.id, { onDelete: 'cascade' }),
-    organisationId: text()
-      .notNull()
-      .references(() => organisation.id),
+    organisationId: text().references(() => organisation.id),
     createdBy: text().references(() => staff.id),
     ...audit,
   },

@@ -118,7 +118,7 @@ const actionRecord = z.object({
   text: z.string(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   ownerId: z.string().min(1),
-  organisationId: z.string().min(1),
+  organisationId: z.string().optional(),
   personIds: ids,
   completedAt: timestamp.optional(),
   touchpointId: z.string().optional(),

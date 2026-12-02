@@ -304,6 +304,47 @@ describe('actions', () => {
     }
   });
 
+  it('scopes an action with no organisation by its people only', async () => {
+    const fresh = await freshDb();
+    try {
+      await seedSample(fresh.db);
+      await fresh.db.insert(t.action).values({
+        id: 'act_no_org',
+        text: 'Unlinked follow-up',
+        dueDate: '2026-01-02',
+        ownerId: 'st_10',
+        createdAt: '2026-01-01T09:00:00.000Z',
+        updatedAt: '2026-01-01T09:00:00.000Z',
+      });
+      await fresh.db
+        .insert(t.actionPerson)
+        .values({ actionId: 'act_no_org', personId: 'pp_riv_1' });
+      const [person] = await fresh.db
+        .select({ organisationId: t.person.organisationId })
+        .from(t.person)
+        .where(eq(t.person.id, 'pp_riv_1'));
+      const home = person?.organisationId ?? '';
+
+      const own = await overdueActions(fresh.db, TODAY, { unitId: home, includeSubUnits: false });
+      const elsewhere = await overdueActions(fresh.db, TODAY, {
+        unitId: 'cl_acme',
+        includeSubUnits: true,
+      });
+      const everywhere = await overdueActions(fresh.db, TODAY);
+
+      expect(own.items.map((a) => a.id)).toContain('act_no_org');
+      expect(elsewhere.items.map((a) => a.id)).not.toContain('act_no_org');
+      expect(everywhere.items.map((a) => a.id)).toContain('act_no_org');
+      expect(
+        await countOpenOverdueActions(fresh.db, { unitId: home, includeSubUnits: false }, TODAY),
+      ).toBe(own.total);
+      const [loaded] = await loadActions(fresh.db, ['act_no_org']);
+      expect(loaded).not.toHaveProperty('organisationId');
+    } finally {
+      await fresh.close();
+    }
+  });
+
   it("counts one staff member's open and overdue actions", async () => {
     for (const staffId of ['st_1', 'st_9', 'st_10']) {
       const own = ACTIONS.filter((a) => a.ownerId === staffId && !a.completedAt);
