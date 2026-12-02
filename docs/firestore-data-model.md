@@ -1,18 +1,17 @@
 # Firestore Data Model
 
-The map of every collection in the AgencyOS Firestore database: what each holds, how the records link, and where new data belongs. For how the CRM reads, writes and derives its fields, see [crm-data-reference.md](crm-data-reference.md).
+The map of every collection in the AgencyOS Firestore database: what each holds, how the records link, and where new data belongs. The CRM is not here: it lives in Postgres, mapped in [postgres-data-model.md](postgres-data-model.md), and [crm-data-reference.md](crm-data-reference.md) says how it is read and written.
 
 Keep this file current in the same commit as any change to a collection, a sub-collection or a stored field.
 
-> **Moving to Postgres.** The CRM (organisations, people, touchpoints, actions and their configuration) now lives in Postgres behind the `api` Function. Firestore holds none of it: `firestore.rules` deny the browser any read or write on `organisations`, `people`, `touchpoints`, `actions` and `backgroundJobs`. The other modules follow. The tables are in [postgres-data-model.md](postgres-data-model.md); this file describes what Firestore still holds.
+> **Moving to Postgres.** The CRM (organisations, people, touchpoints, actions, their config lists and custom fields, and the CRM's view of projects) lives in Postgres behind the `api` Function. Firestore holds none of it that the app reads: `firestore.rules` deny the browser any read or write on `organisations`, `people`, `touchpoints`, `actions` and `backgroundJobs`. The other modules follow in later plans. This file describes what Firestore still holds.
 
 ## Rules
 
-- **Names match the UI.** A collection or field is named as the app shows it: `organisations`, `people`, `touchpoints`, `actions`. Commercial "client" terms (client rates, the client quote review, the `With Client` project status) are the exception.
+- **Names match the UI.** A collection or field is named as the app shows it. Commercial "client" terms (client rates, the client quote review, the `With Client` project status) are the exception.
 - **Current state only.** Records hold their current levels and roles. Nothing keeps a history of them.
-- **One document per setting.** A custom field holds its own options. An admin list is one sub-collection under `configurations/master`.
-- **No derived fields in Firestore.** The CRM values worked out from other records (last touchpoint, influenced, approved revenue) are computed in Postgres reads, so a Firestore write never stores them.
-- **Activity is never read whole.** Touchpoints and actions are read through the API's paged queries and counts. A guard test enforces this.
+- **One document per setting.** An admin list is one sub-collection under `configurations/master`.
+- **No CRM data in Firestore.** Add CRM data to Postgres through the API. The values the CRM works out from other records (last touchpoint, influenced, approved revenue) are computed by its Postgres reads and never stored.
 
 ## Structure
 
@@ -42,8 +41,6 @@ flowchart LR
   subgraph settings [Settings]
     configurations[configurations]
     master[master]
-    customFields[customFields]
-    crmLists["touchpointTypes, relationshipLevels,<br/>importanceLevels, playbookSections,<br/>tagGroups, tags"]
     orgLists["teams, offices, regions,<br/>sectors, roles, permissions"]
   end
 
@@ -55,50 +52,39 @@ flowchart LR
   projects --> expenses
   staff --> history & leave & leaveAllowances
   configurations --> master
-  master --> customFields & crmLists & orgLists
+  master --> orgLists
 ```
 
 ## How records link
 
 ```mermaid
 erDiagram
-  ORGANISATION ||--o{ ORGANISATION : "parentId (sub-units)"
-  ORGANISATION ||--o{ PERSON : "organisationId"
-  ORGANISATION ||--o{ TOUCHPOINT : "organisationId"
-  ORGANISATION ||--o{ PROJECT : "organisationId"
-  PERSON }o--o{ TOUCHPOINT : "personIds"
-  PERSON }o--o{ ACTION : "personIds"
-  PERSON }o--o{ PROJECT : "personIds"
-  TOUCHPOINT ||--o{ ACTION : "touchpointId"
-  TOUCHPOINT }o--o{ PROJECT : "projectIds"
   PROJECT ||--o{ QUOTE_VERSION : "quotes/{group}/versions"
   PROJECT ||--o{ EXPENSE : "expenses"
   PROJECT ||--o{ ALLOCATION : "projectId"
+  PROJECT ||--o{ TIMESHEET : "projectId"
   STAFF ||--o{ ALLOCATION : "staffId"
   STAFF ||--o{ TIMESHEET : "staffId"
-  STAFF ||--o{ ACTION : "ownerId"
-  STAFF }o--o{ TOUCHPOINT : "internalAttendeeIds"
-  STAFF }o--o{ PERSON : "ownerId, supportingOwnerIds"
-  CUSTOM_FIELD ||--o{ PERSON : "fields[fieldId]"
-  CUSTOM_FIELD ||--o{ ORGANISATION : "fields[fieldId]"
 ```
+
+A project's `organisationId` names an organisation, which is a Postgres row.
 
 ## Collections
 
 ### CRM (moved to Postgres)
 
-`organisations`, `people`, `touchpoints` and `actions` are no longer Firestore collections. See [postgres-data-model.md](postgres-data-model.md) and [crm-data-reference.md](crm-data-reference.md). The `projects` documents below still carry the CRM's project relationship fields.
+`organisations`, `people`, `touchpoints`, `actions`, the CRM config lists (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) and the custom fields are no longer read from Firestore. See [postgres-data-model.md](postgres-data-model.md) and [crm-data-reference.md](crm-data-reference.md). The `projects` documents below are still what the Projects module reads and writes. The CRM reads its own copy of each project from the Postgres `project` table, so a project created in the Projects module is not in that table until the Projects module moves.
 
 ### Projects and quotes
 
-| Path                                                | Type             | What it holds                                                                                                                                                                                                                                                                                                              |
-| --------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/{id}`                                     | `Project`        | A project or pursuit: `name`, `organisationId`, `status` (`Lead`, `Quoting`, `With Client`, `Active`, `Closed`), dates, budget, closure details. CRM side: `personIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`. `influenced` and `approvedRevenue` are computed in Postgres and are not stored. |
-| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`          | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                                                                                                                          |
-| `projects/{id}/expenses/{id}`                       | `ProjectExpense` | An actual project expense: `description`, `amount`, `date`, `category`.                                                                                                                                                                                                                                                    |
-| `quoteTemplates/{id}`                               | `QuoteTemplate`  | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                                                                                                                                  |
-| `allocations/{id}`                                  | `Allocation`     | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                                                                                                                         |
-| `timesheets/{id}`                                   | `Timesheet`      | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                                                                                                                               |
+| Path                                                | Type             | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/{id}`                                     | `Project`        | A project or pursuit: `name`, `organisationId`, `status` (`Lead`, `Quoting`, `With Client`, `Active`, `Closed`), dates, budget, closure details. The CRM's relationship fields (`personIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`) are saved to Postgres, so a sample-seed copy on this document is not read or updated. `influenced` and `approvedRevenue` are computed in Postgres and not stored. |
+| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`          | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                                                                                                                                                                                                                                 |
+| `projects/{id}/expenses/{id}`                       | `ProjectExpense` | An actual project expense: `description`, `amount`, `date`, `category`.                                                                                                                                                                                                                                                                                                                                                           |
+| `quoteTemplates/{id}`                               | `QuoteTemplate`  | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                                                                                                                                                                                                                                         |
+| `allocations/{id}`                                  | `Allocation`     | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                                                                                                                                                                                                                                |
+| `timesheets/{id}`                                   | `Timesheet`      | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                                                                                                                                                                                                                                      |
 
 ### Team and assets
 
@@ -113,30 +99,28 @@ erDiagram
 
 ### Settings
 
-Everything an admin manages lives under the one document `configurations/master`.
+Organisation structure and permissions live under the one document `configurations/master`. The CRM's config lists and custom fields are in Postgres (`config_item`, `custom_field`, `custom_field_option`), read and saved through `/settings/...`; the sample seed still writes a copy of them to `configurations/master` that nothing reads.
 
-| Path                                                            | Type                                 | What it holds                                                                                                                                                                                                               |
-| --------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `configurations/master`                                         | none                                 | The parent document. Its `lastUpdated` is written on seed and read by nothing.                                                                                                                                              |
-| `configurations/master/customFields/{id}`                       | `CustomFieldDefinition`              | A custom field with its settings and options in one document: `name`, `kind`, `appliesTo` (`person`, `organisation`, `project`, `touchpoint`), `filterable`, `reportable`, `inheritInTree`, `order`, `archived`, `options`. |
-| `configurations/master/{list}/{id}`                             | `ConfigItem`                         | A system list item: `name`, `order`, `archived`, `color`, `icon`, `description`, `attrs`. The lists are `touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups` and `tags`.            |
-| `configurations/master/{teams, offices, regions, sectors}/{id}` | `Team`, `Office`, `Region`, `Sector` | Organisation structure for staff and records.                                                                                                                                                                               |
-| `configurations/master/roles/{id}`                              | `StaffRole`                          | A billable role with its rates: `roleName`, `band`, `hourlyRate`, `dailyRate`, `effectiveDate`.                                                                                                                             |
-| `configurations/master/permissions/{id}`                        | `Permission`                         | A permission set: `name`, `access` per module and action.                                                                                                                                                                   |
+| Path                                                            | Type                                 | What it holds                                                                                   |
+| --------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `configurations/master`                                         | none                                 | The parent document. Its `lastUpdated` is written on seed and read by nothing.                  |
+| `configurations/master/{teams, offices, regions, sectors}/{id}` | `Team`, `Office`, `Region`, `Sector` | Organisation structure for staff and records.                                                   |
+| `configurations/master/roles/{id}`                              | `StaffRole`                          | A billable role with its rates: `roleName`, `band`, `hourlyRate`, `dailyRate`, `effectiveDate`. |
+| `configurations/master/permissions/{id}`                        | `Permission`                         | A permission set: `name`, `access` per module and action.                                       |
 
 CRM settings such as the inactive-after period are fixed defaults in `src/config/defaults.ts`, not stored.
 
 ## Where new data goes
 
-| You want to store…                                 | Put it in                                                                                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| A new fact about a person, organisation or project | A field on that record, or an admin-defined custom field (`fields`).                       |
-| Something that happened with people                | A touchpoint row in Postgres, through the API.                                             |
-| Something someone has committed to do              | An action row in Postgres, through the API.                                                |
-| A new admin-editable list                          | A sub-collection under `configurations/master`, registered in `src/config/configLists.ts`. |
-| Options for a custom field                         | The field document's `options` array.                                                      |
-| A value worked out from other records              | Compute it in the Postgres query that reads it. Do not store it.                           |
-| History of changes                                 | Nowhere yet. Agree it first: the CRM keeps current state only.                             |
+| You want to store…                                 | Put it in                                                                                                                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| A new fact about a person, organisation or project | Postgres: a column, or an admin-defined custom field. See [postgres-data-model.md](postgres-data-model.md#where-new-data-goes). |
+| Something that happened with people                | A touchpoint row in Postgres, through the API.                                                                                  |
+| Something someone has committed to do              | An action row in Postgres, through the API.                                                                                     |
+| A new admin-editable CRM list                      | A `list` value in Postgres `config_item`.                                                                                       |
+| A value worked out from other records              | Compute it in the Postgres query that reads it. Do not store it.                                                                |
+| History of changes                                 | Nowhere yet. Agree it first: the CRM keeps current state only.                                                                  |
+| Anything for a module not yet moved                | Its Firestore collection above, until that module moves.                                                                        |
 
 ## Retired collections
 

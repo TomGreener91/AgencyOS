@@ -2,7 +2,7 @@
 
 The map of every table in the AgencyOS Postgres database: what each holds, how the tables link, and where new data belongs. The schema lives in `functions/src/db/schema.ts` (Drizzle ORM). Change it there, then run `npm run db:generate` in `functions/`. Never edit the generated SQL in `functions/db/migrations/` by hand.
 
-Keep this file current in the same commit as any change to a table or column. The design is in [the migration spec](superpowers/specs/2026-12-01-postgres-migration-design.md). The Firestore map it replaces is [firestore-data-model.md](firestore-data-model.md).
+Keep this file current in the same commit as any change to a table or column. The design is in [the migration spec](superpowers/specs/2026-12-01-postgres-migration-design.md). What Firestore still holds is in [firestore-data-model.md](firestore-data-model.md), and how the CRM reads and writes these tables, with the access each API route needs, is in [crm-data-reference.md](crm-data-reference.md).
 
 ## Rules
 
@@ -128,6 +128,8 @@ erDiagram
 
 ### Projects and quotes
 
+Only the CRM uses these tables so far: it reads `project` and its quotes (for `approvedRevenue`) and saves a project's relationship fields. The Projects module still reads and writes Firestore, and the sample seed fills both. A project created in the Projects module is not added to `project`.
+
 | Table             | Holds                                                                                                                       |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `project`         | A project: status, dates, budget, uplift, levy flag, colour, notes, closure fields, lead.                                   |
@@ -175,6 +177,12 @@ Touchpoints and actions are saved by `functions/src/db/writes/activity.ts` (`com
 Config lists and custom fields are read by `functions/src/db/records/settings.ts` behind `GET /settings/...`: items of a system list by `config_item.list`, ordered by `order` then id, and each custom field with its `custom_field_option` rows in the same order. Archived flags, colour, icon, description, parent and `attrs` are left out of the record when empty.
 
 Config item and custom field saves are in `functions/src/db/writes/settings.ts` behind the `/settings/...` routes (access `admin` `manage_config`). A `cf_<fieldId>` list key writes `custom_field_option`; any other key writes `config_item` with that `list`. Deleting a `custom_field` cascades its options and, through them, every answer. See [crm-data-reference.md](crm-data-reference.md#postgres-api-settings).
+
+## Migrations, seed and checks
+
+- `npm run db:generate` (in `functions/`) writes a migration into `functions/db/migrations/` from `schema.ts`; `npm run db:migrate` applies the pending ones to `DATABASE_URL` (from `functions/.env.local`).
+- `npm run db:seed` and the Maintenance reseed (`POST /dev/seed`, emulator only) both run `seedSample` in `functions/src/db/seed.ts`: in one transaction it empties every table, then inserts `src/data/` in dependency order.
+- `npm run test:db` runs the tests in `functions/test/db/` on PGlite, an in-memory Postgres, with the migrations applied. `npm run db:check` times the hard queries on the real database.
 
 ## Where new data goes
 

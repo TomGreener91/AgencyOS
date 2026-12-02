@@ -1,6 +1,6 @@
 # Moving AgencyOS from Firestore to Postgres
 
-Status: proposal for review, 2026-12-01. Nothing here is built yet.
+Status: Plan 1 done (2026-12-02). The CRM runs on Postgres behind the `api` Function. Results: 31 API routes, 43 tables, 166 `test:db` tests passing on PGlite, and the list, activity and Insights queries answer in 30 to 80 ms on the Supabase dev database (`npm run db:check`). The other modules are still on Firestore, to follow in later plans.
 
 AgencyOS moves its data from Firestore to **Postgres**. The browser never talks to the database. It calls a **Firebase Functions API**, and only the API reads and writes Postgres.
 
