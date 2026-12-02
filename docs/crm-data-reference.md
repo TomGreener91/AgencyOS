@@ -63,7 +63,7 @@ The live non-CRM config collections are `configurations/master/{teams, regions, 
 
 A computed or denormalised field has one owner: the code that works out its value. Every CRM derived field is computed by the Postgres API when it reads (`functions/src/db/`), from the source rows, and is never stored or written by the browser. These are the person activity dates, the unit's `lastTouchpointAt`, `project.influenced` and `approvedRevenue` (`isInfluenced` and `calculateApprovedProjectBudget` over the quote versions), the touchpoint scope fields and `hasOpenActions`, the action `touchpointSubject`, and the touchpoint's `fieldValueKeys`. The pure helpers in [`utils/crmDerived.ts`](../src/utils/crmDerived.ts) (`scopeFieldsFor`, `fieldValueKeysFor`, `derivePersonActivity`, `meetingTypeIds`, `isCompletedOnTime`) stay as the oracles the Postgres tests compare against.
 
-- The browser writes `action.open` and `action.completedOnTime` with an action save; the API stores them.
+- `action.open` and `action.completedOnTime` are computed by the API's action query (`open` is `completed_at is null`). The browser never sends them and Postgres never stores them.
 - A Firestore project write drops `influenced`, `approvedRevenue` and any old `syncAt` (`withoutServerFields` in [`crmWriteOps.ts`](../src/services/crmWriteOps.ts)), so a Postgres-computed value is never stored back.
 - Roll-ups for organisations (last touched, counts) are not stored. They are computed on read in `utils/orgRollups.ts`.
 
