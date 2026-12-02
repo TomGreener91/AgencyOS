@@ -12,26 +12,20 @@ export class ApiRequestError extends Error {
 
 const UNAUTHORISED = 401;
 
-/**
- * Reads from the Postgres-backed API as the signed-in user; throws ApiRequestError with a message to show.
- * A refused sign-in is retried once with a freshly issued token, in case the cached one went stale.
- */
-export async function apiGet<T>(
-  path: string,
-  query: Record<string, string | number | undefined> = {},
-): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+/** Calls the API as the signed-in user, retrying once with a fresh token when the sign-in is refused. */
+async function request<T>(method: Method, url: string, json?: { body: unknown }): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new ApiRequestError(UNAUTHORISED, 'Sign in to use AgencyOS.');
-  const params = new URLSearchParams(
-    Object.entries(query).flatMap(([key, value]) =>
-      value === undefined ? [] : [[key, String(value)]],
-    ),
-  );
-  const url = `${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`;
-  const send = async (freshToken: boolean) =>
-    fetch(url, {
-      headers: { Authorization: `Bearer ${await user.getIdToken(freshToken)}` },
-    });
+  const send = async (freshToken: boolean) => {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${await user.getIdToken(freshToken)}`,
+    };
+    if (!json) return fetch(url, { headers });
+    headers['Content-Type'] = 'application/json';
+    return fetch(url, { method, headers, body: JSON.stringify(json.body) });
+  };
 
   let response = await send(false);
   if (response.status === UNAUTHORISED) response = await send(true);
@@ -44,4 +38,29 @@ export async function apiGet<T>(
     );
   }
   return body as T;
+}
+
+/**
+ * Reads from the Postgres-backed API as the signed-in user; throws ApiRequestError with a message to show.
+ * A refused sign-in is retried once with a freshly issued token, in case the cached one went stale.
+ */
+export async function apiGet<T>(
+  path: string,
+  query: Record<string, string | number | undefined> = {},
+): Promise<T> {
+  const params = new URLSearchParams(
+    Object.entries(query).flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, String(value)]],
+    ),
+  );
+  return request<T>('GET', `${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`);
+}
+
+/** Writes to the Postgres-backed API with a JSON body, under the same token, retry and error rules as apiGet. */
+export async function apiSend<T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  return request<T>(method, `${apiBaseUrl}${path}`, { body });
 }

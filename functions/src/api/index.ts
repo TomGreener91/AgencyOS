@@ -4,48 +4,12 @@ import type { Request } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 import { connect, type Db } from '../db/client';
-import { organisationActivity, peopleByLastTouched } from '../db/queries/crm';
 import { ApiError, authorise } from './access';
+import { defineRoutes, type Route } from './router';
+import { crmRoutes } from './routes/crm';
+import { devRoutes } from './routes/dev';
 
-type Route = {
-  method: 'GET';
-  pattern: RegExp;
-  run: (db: Db, req: Request, params: string[]) => Promise<unknown>;
-};
-
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const limit = z.coerce.number().int().min(1).max(200).default(25);
-
-const ROUTES: Route[] = [
-  {
-    method: 'GET',
-    pattern: /^\/crm\/people$/,
-    run: async (db, req) => {
-      await authorise(db, req.headers.authorization, 'crm');
-      const query = z.object({ limit }).parse(req.query);
-      return { people: await peopleByLastTouched(db, query) };
-    },
-  },
-  {
-    method: 'GET',
-    pattern: /^\/crm\/organisations\/([\w-]+)\/activity$/,
-    run: async (db, req, [organisationId]) => {
-      await authorise(db, req.headers.authorization, 'crm');
-      const query = z
-        .object({
-          limit,
-          from: day.optional(),
-          to: day.optional(),
-          afterDate: day.optional(),
-          afterId: z.string().optional(),
-        })
-        .parse(req.query);
-      const after =
-        query.afterDate && query.afterId ? { date: query.afterDate, id: query.afterId } : undefined;
-      return organisationActivity(db, { organisationId: organisationId ?? '', ...query, after });
-    },
-  },
-];
+const ROUTES = defineRoutes(crmRoutes, devRoutes);
 
 let pool: ReturnType<typeof connect> | undefined;
 
@@ -57,14 +21,31 @@ const database = (): Db => {
   return pool.db;
 };
 
+const CONFLICTS: Record<string, string> = {
+  '23503': 'Something this refers to no longer exists. Refresh and try again.',
+  '23505': 'That already exists.',
+};
+
+// Postgres reports constraint breaches by code, on the error itself or on the driver error Drizzle wraps.
+const conflictMessage = (error: unknown): string | undefined => {
+  for (let e = error, depth = 0; e && typeof e === 'object' && depth < 4; depth++) {
+    const code = (e as { code?: unknown }).code;
+    if (typeof code === 'string' && CONFLICTS[code]) return CONFLICTS[code];
+    e = (e as { cause?: unknown }).cause;
+  }
+  return undefined;
+};
+
 /** Routes one request and answers it with JSON, or a status and message the app can show. Tests pass their own database. */
 export async function handleApiRequest(
   req: Request,
   res: { status: (code: number) => { json: (body: unknown) => void } },
   db: () => Db = database,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  routes: Route<any>[] = ROUTES,
 ): Promise<void> {
   const path = req.path.replace(/\/+$/, '') || '/';
-  const route = ROUTES.find((r) => r.method === req.method && r.pattern.test(path));
+  const route = routes.find((r) => r.method === req.method && r.pattern.test(path));
   if (!route) {
     res.status(404).json({ error: 'Not found.' });
     return;
@@ -72,11 +53,17 @@ export async function handleApiRequest(
   const started = Date.now();
   try {
     const params = path.match(route.pattern)?.slice(1) ?? [];
-    res.status(200).json(await route.run(db(), req, params));
+    const database = db();
+    const caller = await authorise(database, req.headers.authorization, route.access);
+    const body: unknown = route.body ? route.body.parse(req.body) : undefined;
+    res.status(200).json(await route.run({ db: database, caller, params, query: req.query, body }));
     logger.info('[api]', { method: req.method, path, ms: Date.now() - started });
   } catch (error) {
+    const conflict = conflictMessage(error);
     if (error instanceof ApiError) {
       res.status(error.status).json({ error: error.message });
+    } else if (conflict) {
+      res.status(409).json({ error: conflict });
     } else if (error instanceof z.ZodError) {
       res.status(400).json({ error: 'The request was not valid.', issues: error.issues });
     } else {

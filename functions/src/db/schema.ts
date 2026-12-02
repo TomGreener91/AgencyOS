@@ -11,15 +11,20 @@ import {
   pgTable,
   primaryKey,
   text,
-  timestamp,
   unique,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { timestampColumn } from './values';
 
-const stamp = () => timestamp({ withTimezone: true, mode: 'string' });
+const stamp = timestampColumn;
 const audit = {
-  createdAt: stamp().notNull().defaultNow(),
-  updatedAt: stamp().notNull().defaultNow(),
+  createdAt: stamp()
+    .notNull()
+    .default(sql`now()`),
+  updatedAt: stamp()
+    .notNull()
+    .default(sql`now()`),
 };
 
 // --- Team and settings ---
@@ -380,7 +385,9 @@ export const project = pgTable(
     leadStaffId: text().references(() => staff.id),
     closureType: text({ enum: ['Won', 'Lost', 'Cancelled'] }),
     closureReason: text(),
-    createdAt: stamp().notNull().defaultNow(),
+    createdAt: stamp()
+      .notNull()
+      .default(sql`now()`),
   },
   (t) => [index().on(t.organisationId)],
 );

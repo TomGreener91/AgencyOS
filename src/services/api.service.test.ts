@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, apiGet } from '@/services/api.service';
+import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 
 const { getIdToken } = vi.hoisted(() => ({
   getIdToken: vi.fn<(fresh?: boolean) => Promise<string>>(),
@@ -54,5 +54,35 @@ describe('apiGet', () => {
     await expect(apiGet('/crm/people')).rejects.toEqual(
       new ApiRequestError(403, 'You do not have access to this page.'),
     );
+  });
+});
+
+describe('apiSend', () => {
+  it('sends a JSON body with the sign-in token', async () => {
+    getIdToken.mockResolvedValue('token-1');
+    const fetchMock = vi.fn(() => reply(200, { saved: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiSend('PUT', '/crm/people/p1', { name: 'Ann' })).resolves.toEqual({
+      saved: true,
+    });
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/crm/people/p1', {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer token-1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ann' }),
+    });
+  });
+
+  it('retries a refused send once with a fresh token', async () => {
+    getIdToken.mockImplementation((fresh) => Promise.resolve(fresh ? 'fresh' : 'stale'));
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => reply(401, { error: 'expired' }))
+      .mockImplementationOnce(() => reply(200, { ok: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiSend('POST', '/crm/people', { name: 'Ann' })).resolves.toEqual({ ok: true });
+    expect(getIdToken).toHaveBeenLastCalledWith(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

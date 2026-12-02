@@ -13,12 +13,15 @@ import * as t from '../db/schema';
 /** A refusal the API turns into an HTTP status and a message the app can show. */
 export class ApiError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404,
+    readonly status: 400 | 401 | 403 | 404 | 409,
     message: string,
   ) {
     super(message);
   }
 }
+
+/** Page and action pairs a route accepts; a caller passes when any one pair passes canAccess. */
+export type Access = Array<[PermissionId, PermissionAction]>;
 
 /** The signed-in staff member a request acts for. */
 export type Caller = { staffId: string; email: string };
@@ -29,12 +32,11 @@ const bearerToken = (header: string | undefined): string => {
   return token;
 };
 
-/** Verifies the caller's token and checks they may use the page; returns who they are. */
+/** Verifies the caller's token and checks they hold any one of the route's permissions; returns who they are. */
 export async function authorise(
   db: Db,
   authorization: string | undefined,
-  pageId: PermissionId,
-  action: PermissionAction = 'view',
+  access: Access,
 ): Promise<Caller> {
   let uid: string;
   let email: string | undefined;
@@ -65,7 +67,9 @@ export async function authorise(
     .innerJoin(t.permission, eq(t.permission.id, t.staffPermission.permissionId))
     .where(eq(t.staffPermission.staffId, member.id));
   const staff = { ...member, permissionIds: assigned.map((p) => p.id) } as Staff;
-  if (!canAccess(staff, assigned as Permission[], pageId, action)) {
+  if (
+    !access.some(([pageId, action]) => canAccess(staff, assigned as Permission[], pageId, action))
+  ) {
     throw new ApiError(403, 'You do not have access to this page.');
   }
 

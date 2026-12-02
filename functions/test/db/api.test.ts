@@ -1,7 +1,9 @@
 import type { Request } from 'firebase-functions/v2/https';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { handleApiRequest } from '../../src/api';
+import { defineRoutes, type Route } from '../../src/api/router';
 import type { Db } from '../../src/db/client';
 import * as t from '../../src/db/schema';
 import { seedSample } from '../../src/db/seed';
@@ -37,12 +39,18 @@ beforeAll(async () => {
 });
 afterAll(() => close());
 
-const call = async (path: string, token?: string, query: Record<string, string> = {}) => {
+const call = async (
+  path: string,
+  token?: string,
+  query: Record<string, string> = {},
+  options: { method?: string; body?: unknown; routes?: ReturnType<typeof defineRoutes> } = {},
+) => {
   const reply: { status?: number; body?: unknown } = {};
   const req = {
-    method: 'GET',
+    method: options.method ?? 'GET',
     path,
     query,
+    body: options.body,
     headers: token ? { authorization: `Bearer ${token}` } : {},
   } as unknown as Request;
   await handleApiRequest(
@@ -56,6 +64,7 @@ const call = async (path: string, token?: string, query: Record<string, string> 
       }),
     },
     () => db,
+    options.routes,
   );
   return reply;
 };
@@ -102,5 +111,92 @@ describe('api', () => {
 
   it('answers 404 for an unknown route', async () => {
     expect((await call('/nope', 'ron')).status).toBe(404);
+  });
+
+  describe('write routes', () => {
+    const echo: Route<{ name: string }> = {
+      method: 'PUT',
+      pattern: /^\/test\/echo$/,
+      access: [['crm', 'edit']],
+      body: z.object({ name: z.string().min(1) }),
+      run: ({ body, caller }) => Promise.resolve({ name: body.name, by: caller.email }),
+    };
+    const testRoutes = defineRoutes(
+      [echo],
+      [
+        {
+          method: 'GET',
+          pattern: /^\/test\/either$/,
+          access: [
+            ['admin', 'view'],
+            ['crm', 'view'],
+          ],
+          run: () => Promise.resolve({ ok: true }),
+        },
+        {
+          method: 'POST',
+          pattern: /^\/test\/orphan$/,
+          access: [['crm', 'view']],
+          run: async ({ db: database }) => {
+            await database
+              .insert(t.staffPermission)
+              .values({ staffId: 'st_missing', permissionId: 'perm_none' });
+          },
+        },
+      ],
+    );
+
+    it('runs a PUT route with a validated JSON body', async () => {
+      const reply = await call(
+        '/test/echo',
+        'ron',
+        {},
+        {
+          method: 'PUT',
+          body: { name: 'Acme' },
+          routes: testRoutes,
+        },
+      );
+
+      expect(reply.status).toBe(200);
+      expect(reply.body).toEqual({ name: 'Acme', by: 'ron@agency.com' });
+    });
+
+    it('answers 400 when the body breaks its schema', async () => {
+      const reply = await call(
+        '/test/echo',
+        'ron',
+        {},
+        {
+          method: 'PUT',
+          body: { name: '' },
+          routes: testRoutes,
+        },
+      );
+
+      expect(reply.status).toBe(400);
+    });
+
+    it("lets in a caller who has any one of the route's permissions", async () => {
+      expect((await call('/test/either', 'ron', {}, { routes: testRoutes })).status).toBe(200);
+      expect((await call('/test/either', 'noCrm', {}, { routes: testRoutes })).status).toBe(403);
+    });
+
+    it('answers 409 with a readable message on a foreign-key violation', async () => {
+      const reply = await call('/test/orphan', 'ron', {}, { method: 'POST', routes: testRoutes });
+
+      expect(reply.status).toBe(409);
+      expect(reply.body).toEqual({
+        error: 'Something this refers to no longer exists. Refresh and try again.',
+      });
+    });
+
+    it('hides the dev seed route outside the emulator', async () => {
+      vi.stubEnv('FUNCTIONS_EMULATOR', '');
+      const reply = await call('/dev/seed', 'ron', {}, { method: 'POST' });
+      vi.unstubAllEnvs();
+
+      expect(reply.status).toBe(404);
+    });
   });
 });

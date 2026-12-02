@@ -1,4 +1,5 @@
 import { usingEmulators } from '@/lib/firebase';
+import { apiSend } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
 import type { SeedDataset } from '@/services/types';
 
@@ -33,6 +34,8 @@ export const seedSampleData = async (options: { wipe: boolean }): Promise<void> 
     PEOPLE: data.PEOPLE,
   };
   await dataService.seedDatabase(dataset);
+  // Postgres is reseeded with the same sample data, only against the local emulator; errors surface to the caller's toast.
+  if (usingEmulators) await apiSend('POST', '/dev/seed');
 };
 
 /**
