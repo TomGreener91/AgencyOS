@@ -56,20 +56,20 @@ The rest of the app is still on Firestore, and some of it touches the CRM.
 
 These are not part of the CRM. The first group is the `rootCollections` list in `wipeDatabase` in [`firebase.service.ts`](../src/services/firebase.service.ts), which is the app's own list of root collections.
 
-| Path                                                             | Purpose                                                                                      |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `staff/{staffId}`                                                | Staff profiles. Sub-collections: `history` (rate and capacity), `leave`, `leaveAllowances`.  |
-| `allocations/{id}`                                               | Resource allocation blocks (project, staff, hours, dates).                                   |
-| `quoteTemplates/{id}`                                            | Reusable quote templates.                                                                    |
-| `timesheets/{id}`                                                | Timesheet entries.                                                                           |
-| `hardware/{id}`                                                  | Hardware inventory items.                                                                    |
-| `projects/{projectId}/expenses/{id}`                             | Actual project expenses. Not a root collection, but under `projects`.                        |
-| `uid_to_staff/{uid}`                                             | Maps a Firebase Auth UID to a staff ID. Written by `updateUidMapping`. Not in the wipe list. |
-| `opportunities`                                                  | Listed in the wipe list only. No code reads or writes it now.                                |
-| `projectExpenses`                                                | Listed in the wipe list only. Expenses now live under `projects/{projectId}/expenses`.       |
-| `roles`, `sectors`, `regions`, `offices`, `teams`, `permissions` | Listed in the wipe list only. The live copies are under `configurations/master/{name}`.      |
-| `leave`                                                          | Listed in the wipe list only. Leave now lives under `staff/{staffId}/leave`.                 |
-| `rateCard`, `rate_card`                                          | Listed in the wipe list only. Legacy names for roles. No code reads or writes them.          |
+| Path                                                             | Purpose                                                                                                                      |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `staff/{staffId}`                                                | Staff profiles. Sub-collections: `history` (rate and capacity), `leave`, `leaveAllowances`.                                  |
+| `allocations/{id}`                                               | Resource allocation blocks (project, staff, hours, dates).                                                                   |
+| `quoteTemplates/{id}`                                            | Reusable quote templates.                                                                                                    |
+| `timesheets/{id}`                                                | Timesheet entries.                                                                                                           |
+| `hardware/{id}`                                                  | Hardware inventory items.                                                                                                    |
+| `projects/{projectId}/expenses/{id}`                             | Actual project expenses. Not a root collection, but under `projects`.                                                        |
+| `uid_to_staff/{uid}`                                             | Maps a Firebase Auth UID to a staff ID. No longer written: the API maps a sign-in to `staff.auth_uid`. Not in the wipe list. |
+| `opportunities`                                                  | Listed in the wipe list only. No code reads or writes it now.                                                                |
+| `projectExpenses`                                                | Listed in the wipe list only. Expenses now live under `projects/{projectId}/expenses`.                                       |
+| `roles`, `sectors`, `regions`, `offices`, `teams`, `permissions` | Listed in the wipe list only. The live copies are under `configurations/master/{name}`.                                      |
+| `leave`                                                          | Listed in the wipe list only. Leave now lives under `staff/{staffId}/leave`.                                                 |
+| `rateCard`, `rate_card`                                          | Listed in the wipe list only. Legacy names for roles. No code reads or writes them.                                          |
 
 The live non-CRM config collections are `configurations/master/{teams, regions, offices, sectors, roles, permissions}`. `organisation.sector_id` and `organisation.region_id` point at the Postgres `sector` and `region` rows, which the seed copies from the same sample data.
 

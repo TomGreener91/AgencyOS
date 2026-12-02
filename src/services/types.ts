@@ -31,6 +31,13 @@ export type StaffFinancialConfig = {
   targetUtilization: number;
 };
 
+/** What sign-in loads in one call: the caller's staff record, every permission set and their leave allowances. */
+export type Session = {
+  staff: Staff;
+  permissions: Permission[];
+  leaveAllowances: LeaveAllowance[];
+};
+
 export type StaffLeaveAllowanceRecord = LeaveAllowance & {
   staffId?: string;
 };
@@ -95,7 +102,7 @@ export interface IDataProvider {
 
   // Staff & HR
   getStaff(): Promise<Staff[]>;
-  getStaffByEmail(email: string): Promise<Staff | undefined>;
+  getSession(): Promise<Session>;
   getStaffHistory(staffId: string): Promise<StaffHistory[]>;
   getStaffConfigForDate(staffId: string, date: string): Promise<StaffHistory | undefined>;
   getTeams(): Promise<Team[]>;
@@ -114,7 +121,6 @@ export interface IDataProvider {
   addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
   updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
   updateStaffProfile(staffId: string, updates: Partial<Staff>): Promise<void>;
-  updateUidMapping(uid: string, staffId: string): Promise<void>;
   deleteStaff(id: string): Promise<void>;
 
   // Locations

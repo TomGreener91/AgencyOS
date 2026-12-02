@@ -886,9 +886,6 @@
           leaveAllowances: staffForm.value.leaveAllowances,
         };
         await dataService.addStaff(created, { ...staffConfigForm.value });
-        if (authUid) {
-          await dataService.updateUidMapping(authUid, created.id);
-        }
         if (authWarning) {
           toastStore.warning(authWarning);
         } else {

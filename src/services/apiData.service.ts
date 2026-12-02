@@ -1,5 +1,7 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
+import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
+import type { Session } from '@/services/types';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 import type {
   ConfigItem,
@@ -23,6 +25,11 @@ const listPath = (key: ConfigListKey): string =>
  * method not yet moved still uses Firestore through the base class.
  */
 export class ApiDataProvider extends FirebaseDataProvider {
+  /** Loads the signed-in staff member, every permission set and their leave allowances in one API call. */
+  async getSession(): Promise<Session> {
+    return getSession();
+  }
+
   /** Lists every organisation, with its last touched date, from the API. */
   override async getOrganisations(): Promise<Organisation[]> {
     return (await apiGet<{ organisations: Organisation[] }>('/crm/organisations')).organisations;

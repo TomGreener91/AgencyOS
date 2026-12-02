@@ -1,0 +1,102 @@
+import { createPinia, setActivePinia } from 'pinia';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiRequestError } from '@/services/api.service';
+import { useAuthStore } from '@/stores/auth.store';
+import type { Session } from '@/services/types';
+
+const { getSession, logOut, signIn } = vi.hoisted(() => ({
+  getSession: vi.fn<() => Promise<Session>>(),
+  logOut: vi.fn<() => Promise<void>>(),
+  signIn: { fire: (_user: { email: string | null } | null) => {} },
+}));
+
+vi.mock('firebase/auth', () => ({
+  onAuthStateChanged: (
+    _auth: unknown,
+    listener: (user: { email: string | null } | null) => void,
+  ) => {
+    signIn.fire = listener;
+    return () => {};
+  },
+}));
+vi.mock('@/lib/firebase', () => ({
+  auth: {},
+  logOut,
+  clearLocalCache: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('@/services/data.service', () => ({ dataService: { getSession } }));
+vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+
+const session: Session = {
+  staff: {
+    id: 'st_10',
+    fullName: 'Ron Swanson',
+    email: 'ron@agency.com',
+    teamId: 't1',
+    officeId: 'o1',
+    jobTitle: 'Director',
+    workingDays: [1, 2, 3, 4, 5],
+    startDate: '2020-01-01',
+    permissionIds: ['perm_admin'],
+  },
+  permissions: [{ id: 'perm_admin', name: 'Administrator', access: {} }],
+  leaveAllowances: [{ year: 2026, base: 200, brought: 0, sold: 0, carryOver: 0 }],
+};
+
+const signInAs = async (email: string | null) => {
+  const store = useAuthStore();
+  const ready = store.initAuth();
+  signIn.fire(email === null ? { email: null } : { email });
+  await ready;
+  return store;
+};
+
+describe('auth store sign-in', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    getSession.mockReset();
+    logOut.mockReset().mockResolvedValue();
+  });
+
+  it('loads the staff member, permissions and allowances from one session call', async () => {
+    getSession.mockResolvedValue(session);
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(store.currentUser?.id).toBe('st_10');
+    expect(store.currentUser?.leaveAllowances).toEqual(session.leaveAllowances);
+    expect(store.permissions).toEqual(session.permissions);
+    expect(store.authError).toBeNull();
+  });
+
+  it("shows the API's refusal message and signs out when /me answers 403", async () => {
+    const message = 'Your staff account has been archived. Please contact an administrator.';
+    getSession.mockRejectedValue(new ApiRequestError(403, message));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.authError).toBe(message);
+    expect(store.currentUser).toBeNull();
+    expect(logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the generic message and stays signed in for other failures', async () => {
+    getSession.mockRejectedValue(new ApiRequestError(500, 'Something went wrong. Try again.'));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.authError).toBe(
+      'Unable to verify your agency profile right now. Please refresh or try again.',
+    );
+    expect(logOut).not.toHaveBeenCalled();
+  });
+
+  it('refuses a provider that supplies no email without calling the API', async () => {
+    const store = await signInAs(null);
+
+    expect(getSession).not.toHaveBeenCalled();
+    expect(store.authError).toContain('did not supply a verified email');
+    expect(logOut).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,0 +1,1 @@
+ALTER TABLE "permission" ADD COLUMN "archived" boolean DEFAULT false NOT NULL;

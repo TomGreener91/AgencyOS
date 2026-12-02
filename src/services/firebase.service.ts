@@ -412,19 +412,6 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Looks up a single staff record by email without fetching the entire directory.
-   */
-  async getStaffByEmail(email: string): Promise<Staff | undefined> {
-    return this.handleCommand(
-      getDocs(query(collection(db, 'staff'), where('email', '==', email), limit(1))).then((s) =>
-        s.empty ? undefined : (s.docs[0].data() as Staff),
-      ),
-      'get',
-      `staff?email=${email}`,
-    );
-  }
-
-  /**
    * Retrieves rate and capacity history records for one staff member or all staff.
    */
   async getStaffHistory(staffId: string): Promise<StaffHistory[]> {
@@ -763,17 +750,6 @@ export abstract class FirebaseDataProvider implements IDataProvider {
       updateDoc(doc(db, 'staff', staffId), sanitized),
       'update',
       `staff/${staffId}`,
-    );
-  }
-
-  /**
-   * Records a Firebase Auth UID to staff ID mapping document.
-   */
-  async updateUidMapping(uid: string, staffId: string): Promise<void> {
-    await this.handleCommand(
-      setDoc(doc(db, 'uid_to_staff', uid), { staffId }),
-      'create',
-      `uid_to_staff/${uid}`,
     );
   }
 

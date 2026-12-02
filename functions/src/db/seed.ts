@@ -188,7 +188,12 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
     );
     await insert(
       t.permission,
-      data.PERMISSIONS.map((p) => ({ id: p.id, name: p.name, access: p.access })),
+      data.PERMISSIONS.map((p) => ({
+        id: p.id,
+        name: p.name,
+        access: p.access,
+        archived: Boolean(p.archived),
+      })),
       'permission',
     );
     await insert(

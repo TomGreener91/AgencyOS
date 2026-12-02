@@ -95,21 +95,21 @@ erDiagram
 
 ### Team, settings and assets
 
-| Table              | Holds                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------------------------------------- |
-| `staff`            | A person on the team: name, unique email, `auth_uid`, team, office, line manager, working days, dates.   |
-| `staff_permission` | Which permission sets a staff member has.                                                                |
-| `permission`       | A named permission set; `access` (jsonb) holds the per-module switches.                                  |
-| `staff_rate`       | Hourly rate, weekly capacity and target utilisation, by effective date (was `staff/history`).            |
-| `leave_request`    | One leave request: dates, hours, type, status.                                                           |
-| `leave_allowance`  | A staff member's leave hours for one year: base, brought forward, sold, carry over.                      |
-| `team`             | Teams staff belong to.                                                                                   |
-| `office`           | Offices, each in a region.                                                                               |
-| `region`           | Regions for offices, organisations and people.                                                           |
-| `sector`           | Sectors for organisations and people.                                                                    |
-| `role`             | A job role and band; `rates` (jsonb) holds `hourlyRate` and `dailyRate`, in force from `effective_date`. |
-| `config_item`      | Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags.             |
-| `hardware`         | A device: type, serial number, condition, office, who it is assigned to.                                 |
+| Table              | Holds                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `staff`            | A person on the team: name, unique email, `auth_uid`, team, office, line manager, working days, dates.    |
+| `staff_permission` | Which permission sets a staff member has.                                                                 |
+| `permission`       | A named permission set; `access` (jsonb) holds the per-module switches; `archived` hides it from pickers. |
+| `staff_rate`       | Hourly rate, weekly capacity and target utilisation, by effective date (was `staff/history`).             |
+| `leave_request`    | One leave request: dates, hours, type, status.                                                            |
+| `leave_allowance`  | A staff member's leave hours for one year: base, brought forward, sold, carry over.                       |
+| `team`             | Teams staff belong to.                                                                                    |
+| `office`           | Offices, each in a region.                                                                                |
+| `region`           | Regions for offices, organisations and people.                                                            |
+| `sector`           | Sectors for organisations and people.                                                                     |
+| `role`             | A job role and band; `rates` (jsonb) holds `hourlyRate` and `dailyRate`, in force from `effective_date`.  |
+| `config_item`      | Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags.              |
+| `hardware`         | A device: type, serial number, condition, office, who it is assigned to.                                  |
 
 ### CRM
 

@@ -87,6 +87,19 @@ describe('api', () => {
     expect((await call('/crm/people', 'noCrm')).status).toBe(403);
   });
 
+  it("'staff' access lets any staff member through whatever their permissions", async () => {
+    const route: Route<undefined> = {
+      method: 'GET',
+      pattern: /^\/open$/,
+      access: 'staff',
+      run: () => Promise.resolve({ ok: true }),
+    };
+    const routes = defineRoutes([route]);
+
+    expect((await call('/open', 'noCrm', {}, { routes })).status).toBe(200);
+    expect((await call('/open', 'stranger', {}, { routes })).status).toBe(403);
+  });
+
   it('serves people to staff with CRM access, and remembers their sign-in id', async () => {
     const reply = await call('/crm/people', 'ron');
 

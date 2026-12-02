@@ -135,6 +135,7 @@ export const permission = pgTable('permission', {
   name: text().notNull(),
   /** Per module: `{ crm: { enabled: true, actions: { edit_organisation: true } } }`. */
   access: jsonb().notNull().default({}),
+  archived: boolean().notNull().default(false),
 });
 
 export const staffPermission = pgTable(

@@ -2,14 +2,13 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { auth, clearLocalCache, logOut } from '@/lib/firebase';
+import { ApiRequestError } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
-import { seedEmptyEmulator } from '@/services/devSeed.service';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
-import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
 import { canAccess, isAdminStaff, resolveRole } from '@/utils/permissions';
 
-const DEV_BOOTSTRAP_ADMIN_EMAIL = 'thomas.greener1991@gmail.com';
+const FORBIDDEN = 403;
 // A frozen tab can block the IndexedDB delete; sign-out reloads after this long regardless.
 const CACHE_CLEAR_TIMEOUT_MS = 3_000;
 
@@ -74,82 +73,17 @@ export const useAuthStore = defineStore('auth', () => {
             return;
           }
 
-          const [foundMember, roles] = await Promise.all([
-            dataService.getStaffByEmail(firebaseUser.email),
-            dataService.getPermissions(),
-          ]);
-
-          permissions.value = roles;
-          let member = foundMember;
-
-          if (!member && (await seedEmptyEmulator())) {
-            logger.info('Seeded the empty local emulator with sample data');
-            permissions.value = await dataService.getPermissions();
-            member = await dataService.getStaffByEmail(firebaseUser.email);
-          }
-
-          if (!member && import.meta.env.DEV && firebaseUser.email === DEV_BOOTSTRAP_ADMIN_EMAIL) {
-            const newAdmin: Staff = {
-              id: firebaseUser.uid,
-              fullName: firebaseUser.displayName ?? 'Admin User',
-              email: firebaseUser.email,
-              authUid: firebaseUser.uid,
-              teamId: 't_mgmt',
-              officeId: 'off_lon',
-              permissionIds: ['perm_admin'],
-              jobTitle: 'System Administrator',
-              avatarUrl: firebaseUser.photoURL ?? undefined,
-              workingDays: [1, 2, 3, 4, 5],
-              leaveAllowances: [
-                {
-                  year: new Date().getFullYear(),
-                  base: 200,
-                  brought: 0,
-                  sold: 0,
-                  carryOver: 0,
-                },
-              ],
-              startDate: formatDateKey(new Date()),
-            };
-            await dataService.addStaff(newAdmin, {
-              hourlyRate: 150,
-              weeklyCapacity: 40,
-              targetUtilization: 0.8,
-            });
-            await dataService.updateUidMapping(firebaseUser.uid, newAdmin.id);
-            member = newAdmin;
-          }
-
-          if (!member) {
-            authError.value =
-              'Access Denied: Your account is not registered as an authorized agency staff member. Please contact an administrator.';
-            currentUser.value = null;
-            await logOut();
-            return;
-          }
-
-          if (member.archived) {
-            authError.value =
-              'Access Denied: Your staff account has been archived. Please contact an administrator.';
-            currentUser.value = null;
-            await logOut();
-            return;
-          }
-
-          const leaveAllowances = await dataService.getStaffAllowances(member.id);
-
-          if (member.authUid !== firebaseUser.uid) {
-            await dataService.updateStaffProfile(member.id, { authUid: firebaseUser.uid });
-            await dataService.updateUidMapping(firebaseUser.uid, member.id);
-            member = { ...member, authUid: firebaseUser.uid };
-          }
-
-          currentUser.value = {
-            ...member,
-            leaveAllowances,
-          };
+          const session = await dataService.getSession();
+          permissions.value = session.permissions;
+          currentUser.value = { ...session.staff, leaveAllowances: session.leaveAllowances };
           hadSignedInUser = true;
         } catch (err: unknown) {
+          if (err instanceof ApiRequestError && err.status === FORBIDDEN) {
+            authError.value = err.message;
+            currentUser.value = null;
+            await logOut();
+            return;
+          }
           logger.error('Failed to initialize authenticated session:', err);
           authError.value =
             'Unable to verify your agency profile right now. Please refresh or try again.';

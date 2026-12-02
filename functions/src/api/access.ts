@@ -20,8 +20,10 @@ export class ApiError extends Error {
   }
 }
 
-/** Page and action pairs a route accepts; a caller passes when any one pair passes canAccess. */
-export type Access = Array<[PermissionId, PermissionAction]>;
+/** Page and action pairs a route accepts (a caller passes when any one pair passes canAccess), or 'staff' for any signed-in staff member. */
+export type Access = Array<[PermissionId, PermissionAction]> | 'staff';
+
+const ARCHIVED_MESSAGE = 'Your staff account has been archived. Please contact an administrator.';
 
 /** The signed-in staff member a request acts for. */
 export type Caller = { staffId: string; email: string };
@@ -32,7 +34,7 @@ const bearerToken = (header: string | undefined): string => {
   return token;
 };
 
-/** Verifies the caller's token and checks they hold any one of the route's permissions; returns who they are. */
+/** Verifies the caller's token, refuses archived staff, and checks they hold any one of the route's permissions; returns who they are. */
 export async function authorise(
   db: Db,
   authorization: string | undefined,
@@ -50,7 +52,12 @@ export async function authorise(
 
   // Matched by sign-in id, or by email the first time a staff member signs in.
   const [member] = await db
-    .select({ id: t.staff.id, email: t.staff.email, fullName: t.staff.fullName })
+    .select({
+      id: t.staff.id,
+      email: t.staff.email,
+      fullName: t.staff.fullName,
+      archived: t.staff.archived,
+    })
     .from(t.staff)
     .where(
       or(
@@ -61,6 +68,8 @@ export async function authorise(
     .limit(1);
   if (!member) throw new ApiError(403, 'Your account is not on the staff list.');
 
+  if (member.archived) throw new ApiError(403, ARCHIVED_MESSAGE);
+
   const assigned = await db
     .select({ id: t.permission.id, name: t.permission.name, access: t.permission.access })
     .from(t.staffPermission)
@@ -68,6 +77,7 @@ export async function authorise(
     .where(eq(t.staffPermission.staffId, member.id));
   const staff = { ...member, permissionIds: assigned.map((p) => p.id) } as Staff;
   if (
+    access !== 'staff' &&
     !access.some(([pageId, action]) => canAccess(staff, assigned as Permission[], pageId, action))
   ) {
     throw new ApiError(403, 'You do not have access to this page.');
