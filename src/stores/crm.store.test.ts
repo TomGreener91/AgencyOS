@@ -4,18 +4,35 @@ import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Organisation, Person, Project } from '@/types';
 
-const { getOrganisations, getPeople, getCrmProjects, getProjects } = vi.hoisted(() => ({
+const {
+  getOrganisations,
+  getPeople,
+  getCrmProjects,
+  getProjects,
+  updateProjectRelationship,
+  saveOrganisationRecord,
+  savePersonRecord,
+} = vi.hoisted(() => ({
   getOrganisations: vi.fn<() => Promise<Organisation[]>>(),
   getPeople: vi.fn<() => Promise<Person[]>>(),
   getCrmProjects: vi.fn<() => Promise<Project[]>>(),
   getProjects: vi.fn<() => Promise<Project[]>>(),
+  updateProjectRelationship: vi.fn<(project: Project) => Promise<Project>>(),
+  saveOrganisationRecord: vi.fn<(next: Organisation) => Promise<Organisation>>(),
+  savePersonRecord: vi.fn<(next: Person) => Promise<Person>>(),
 }));
 
 vi.mock('@/services/data.service', () => ({
-  dataService: { getOrganisations, getPeople, getCrmProjects, getProjects },
+  dataService: {
+    getOrganisations,
+    getPeople,
+    getCrmProjects,
+    getProjects,
+    updateProjectRelationship,
+  },
 }));
-vi.mock('@/services/crm.service', () => ({}));
-vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ currentUser: null }) }));
+vi.mock('@/services/crm.service', () => ({ saveOrganisationRecord, savePersonRecord }));
+vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ currentUser: { id: 'st_1' } }) }));
 vi.mock('@/stores/crmActivity.store', () => ({ useCrmActivityStore: () => ({}) }));
 vi.mock('@/stores/configLists.store', () => ({
   useConfigListsStore: () => ({ ensureLoaded: () => Promise.resolve(), isLoaded: true }),
@@ -84,5 +101,44 @@ describe('crm store', () => {
     expect(store.projects).toEqual([influenced]);
     expect(getCrmProjects).toHaveBeenCalledTimes(2);
     expect(getProjects).not.toHaveBeenCalled();
+  });
+
+  it('lists the organisation the server returned, not the one it sent', async () => {
+    const store = useCrmStore();
+    saveOrganisationRecord.mockResolvedValue({ ...unit, name: 'Acme (stored)' });
+
+    const result = await store.saveOrganisation({ ...unit, name: 'Acme (sent)' });
+
+    expect(result).toEqual({ ok: true, id: 'cl_1' });
+    expect(store.organisations).toEqual([{ ...unit, name: 'Acme (stored)' }]);
+  });
+
+  it('lists the person the server returned, not the one it sent', async () => {
+    const store = useCrmStore();
+    savePersonRecord.mockResolvedValue({ ...person, lastTouchpointAt: '2026-01-01' });
+
+    await store.savePerson(person);
+
+    expect(store.people).toEqual([{ ...person, lastTouchpointAt: '2026-01-01' }]);
+  });
+
+  it('lists the project the server returned after a relationship save', async () => {
+    const store = useCrmStore();
+    updateProjectRelationship.mockResolvedValue({ ...project, influenced: true });
+
+    await store.saveProjectRelationship(project);
+
+    expect(store.projects).toEqual([{ ...project, influenced: true }]);
+  });
+
+  it('tells the person when a save fails and leaves the list alone', async () => {
+    const store = useCrmStore();
+    saveOrganisationRecord.mockRejectedValue(new Error('409'));
+
+    const result = await store.saveOrganisation(unit);
+
+    expect(result.ok).toBe(false);
+    expect(store.organisations).toEqual([]);
+    expect(useToastStore().toasts.map((t) => t.message)).toEqual(['Unable to save "Acme".']);
   });
 });

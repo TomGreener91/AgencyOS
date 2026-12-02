@@ -387,7 +387,7 @@ export class FirebaseDataProvider implements IDataProvider {
   /**
    * Updates only a project's relationship fields (people, pursuit details, tags, custom fields).
    */
-  async updateProjectRelationship(project: Project): Promise<void> {
+  async updateProjectRelationship(project: Project): Promise<Project> {
     await this.handleCommand(
       updateDoc(doc(db, 'projects', project.id), {
         ...this.toFirestoreUpdate(projectRelationshipUpdate(project)),
@@ -396,6 +396,7 @@ export class FirebaseDataProvider implements IDataProvider {
       'update',
       `projects/${project.id}`,
     );
+    return project;
   }
 
   /**

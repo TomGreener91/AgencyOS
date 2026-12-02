@@ -126,9 +126,9 @@ export const useCrmStore = defineStore('crm', () => {
       ? { ...organisation, updatedAt: now }
       : { ...organisation, createdAt: organisation.createdAt ?? now, updatedAt: now };
     try {
-      await crmService.saveOrganisationRecord(record, prev);
-      organisations.value = upsert(organisations.value, [record]);
-      return { ok: true, id: record.id };
+      const saved = await crmService.saveOrganisationRecord(record, prev);
+      organisations.value = upsert(organisations.value, [saved]);
+      return { ok: true, id: saved.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${organisation.name}".`, err);
     }
@@ -188,9 +188,9 @@ export const useCrmStore = defineStore('crm', () => {
    */
   const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
     try {
-      await dataService.updateProjectRelationship(next);
-      projects.value = upsert(projects.value, [next]);
-      return { ok: true, id: next.id };
+      const saved = await dataService.updateProjectRelationship(next);
+      projects.value = upsert(projects.value, [saved]);
+      return { ok: true, id: saved.id };
     } catch (err: unknown) {
       return fail(`Unable to save "${next.name}".`, err);
     }

@@ -100,21 +100,17 @@ export const savePersonRecord = async (
   const now = ctx.now().toISOString();
   if (!ctx.people.has(next.id)) {
     const created = { ...next, createdAt: now, createdBy: ctx.currentStaffId, updatedAt: now };
-    await dataService.savePerson(created);
-    return created;
+    return dataService.savePerson(created);
   }
   const updated = { ...next, updatedAt: now };
-  await dataService.updatePerson(updated, fields && [...fields, 'updatedAt']);
-  return updated;
+  return dataService.updatePerson(updated, fields && [...fields, 'updatedAt']);
 };
 
 /**
- * Creates or updates an organisation unit.
+ * Creates or updates an organisation unit, returning the record as stored.
  */
 export const saveOrganisationRecord = async (
   next: Organisation,
   prev: Organisation | undefined,
-): Promise<void> => {
-  if (prev) await dataService.updateOrganisation(next);
-  else await dataService.addOrganisation(next);
-};
+): Promise<Organisation> =>
+  prev ? dataService.updateOrganisation(next) : dataService.addOrganisation(next);

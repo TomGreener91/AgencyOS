@@ -155,6 +155,10 @@ Organisations, people and projects are read as the app's own records by the load
 
 Each of these queries has an index test (`expectIndexScan` in `functions/test/db/explain.ts`).
 
+## Writes
+
+Organisations, people and project relationships are saved by `functions/src/db/writes/crm.ts` behind the `PUT /crm/...` routes. Each save runs in one transaction: an upsert of the record's columns, then each join table (`organisation_owner`, `organisation_tag`, `person_sector`, `person_supporting_owner`, `person_tag`, `person_connection`, `project_person`, `project_tag`) and answer table is cleared for that record and re-inserted. Empty strings become null before they reach a column. A project save touches only `involved_at`, `strategic_value`, `lead_staff_id` and its sets. See [crm-data-reference.md](crm-data-reference.md#postgres-api-writes).
+
 ## Where new data goes
 
 - **A new fact about an existing thing:** a column on that table.

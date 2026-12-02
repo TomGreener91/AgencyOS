@@ -78,7 +78,7 @@ export interface IDataProvider {
   getPeople(ids?: readonly string[]): Promise<Person[]>;
   savePerson(person: Person): Promise<Person>;
   updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person>;
-  updateProjectRelationship(project: Project): Promise<void>;
+  updateProjectRelationship(project: Project): Promise<Project>;
   getCustomFields(): Promise<CustomFieldDefinition[]>;
   saveCustomField(field: CustomFieldDefinition): Promise<void>;
   deleteCustomField(fieldId: string): Promise<void>;
