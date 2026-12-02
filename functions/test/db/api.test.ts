@@ -111,6 +111,16 @@ describe('api', () => {
     }
   });
 
+  it('serves only the projects asked for', async () => {
+    const reply = await call('/crm/projects', 'ron', { ids: 'prj_2,prj_1' });
+
+    expect(reply.status).toBe(200);
+    expect((reply.body as { projects: Array<{ id: string }> }).projects.map((p) => p.id)).toEqual([
+      'prj_1',
+      'prj_2',
+    ]);
+  });
+
   it('rejects input outside the rules with a 400', async () => {
     expect((await call('/crm/people', 'ron', { ids: 'not an id!' })).status).toBe(400);
   });

@@ -1,6 +1,6 @@
 import { ApiRequestError, apiGet } from '@/services/api.service';
 import { FirebaseDataProvider } from '@/services/firebase.service';
-import type { Organisation, Person } from '@/types';
+import type { Organisation, Person, Project } from '@/types';
 
 const NOT_FOUND = 404;
 
@@ -29,5 +29,12 @@ export class ApiDataProvider extends FirebaseDataProvider {
   override async getPeople(ids?: readonly string[]): Promise<Person[]> {
     if (ids?.length === 0) return [];
     return (await apiGet<{ people: Person[] }>('/crm/people', { ids: ids?.join(',') })).people;
+  }
+
+  /** Lists projects with `influenced` and `approvedRevenue` computed in Postgres; the Projects module keeps `getProjects`. */
+  override async getCrmProjects(ids?: readonly string[]): Promise<Project[]> {
+    if (ids?.length === 0) return [];
+    const query = { ids: ids?.join(',') };
+    return (await apiGet<{ projects: Project[] }>('/crm/projects', query)).projects;
   }
 }

@@ -442,6 +442,16 @@ export class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
+   * Lists projects for the CRM from Firestore, where the triggers store the derived fields; only `ids` when given.
+   */
+  async getCrmProjects(ids?: readonly string[]): Promise<Project[]> {
+    const projects = await this.getProjects();
+    if (!ids) return projects;
+    const wanted = new Set(ids);
+    return projects.filter((p) => wanted.has(p.id));
+  }
+
+  /**
    * Lists projects linked to a specific organisation.
    */
   async getProjectsByOrganisation(organisationId: string): Promise<Project[]> {

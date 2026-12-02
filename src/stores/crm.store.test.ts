@@ -4,14 +4,15 @@ import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Organisation, Person, Project } from '@/types';
 
-const { getOrganisations, getPeople, getProjects } = vi.hoisted(() => ({
+const { getOrganisations, getPeople, getCrmProjects, getProjects } = vi.hoisted(() => ({
   getOrganisations: vi.fn<() => Promise<Organisation[]>>(),
   getPeople: vi.fn<() => Promise<Person[]>>(),
+  getCrmProjects: vi.fn<() => Promise<Project[]>>(),
   getProjects: vi.fn<() => Promise<Project[]>>(),
 }));
 
 vi.mock('@/services/data.service', () => ({
-  dataService: { getOrganisations, getPeople, getProjects },
+  dataService: { getOrganisations, getPeople, getCrmProjects, getProjects },
 }));
 vi.mock('@/services/crm.service', () => ({}));
 vi.mock('@/stores/auth.store', () => ({ useAuthStore: () => ({ currentUser: null }) }));
@@ -30,7 +31,8 @@ describe('crm store', () => {
     setActivePinia(createPinia());
     getOrganisations.mockReset().mockResolvedValue([unit]);
     getPeople.mockReset().mockResolvedValue([person]);
-    getProjects.mockReset().mockResolvedValue([project]);
+    getCrmProjects.mockReset().mockResolvedValue([project]);
+    getProjects.mockReset().mockResolvedValue([]);
   });
 
   it('loads organisations, people and projects once for concurrent callers', async () => {
@@ -41,7 +43,8 @@ describe('crm store', () => {
 
     expect(getOrganisations).toHaveBeenCalledTimes(1);
     expect(getPeople).toHaveBeenCalledTimes(1);
-    expect(getProjects).toHaveBeenCalledTimes(1);
+    expect(getCrmProjects).toHaveBeenCalledTimes(1);
+    expect(getProjects).not.toHaveBeenCalled();
     expect(store.isLoaded).toBe(true);
     expect(store.organisations).toEqual([unit]);
     expect(store.people).toEqual([person]);
@@ -68,5 +71,18 @@ describe('crm store', () => {
 
     expect(store.people).toEqual([renamed]);
     expect(getOrganisations).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-reads projects through the CRM read, not the Projects module’s', async () => {
+    const store = useCrmStore();
+    await store.ensureLoaded();
+    const influenced = { ...project, influenced: true, approvedRevenue: 1200 };
+    getCrmProjects.mockResolvedValue([influenced]);
+
+    await store.reload('projects');
+
+    expect(store.projects).toEqual([influenced]);
+    expect(getCrmProjects).toHaveBeenCalledTimes(2);
+    expect(getProjects).not.toHaveBeenCalled();
   });
 });

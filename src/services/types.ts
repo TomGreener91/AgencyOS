@@ -86,6 +86,8 @@ export interface IDataProvider {
 
   // Projects
   getProjects(): Promise<Project[]>;
+  /** Projects as the CRM shows them, with `influenced` and `approvedRevenue`: every one, or only `ids`. */
+  getCrmProjects(ids?: readonly string[]): Promise<Project[]>;
   getProjectsByOrganisation(organisationId: string): Promise<Project[]>;
   getProjectById(id: string): Promise<Project | undefined>;
   addProject(project: Project): Promise<Project>;

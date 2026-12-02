@@ -76,7 +76,10 @@ export const crmRoutes: Route<undefined>[] = [
     method: 'GET',
     pattern: /^\/crm\/projects$/,
     access: CRM_VIEW,
-    run: async ({ db }) => ({ projects: await loadCrmProjects(db) }),
+    run: async ({ db, query }) => {
+      const { ids } = idsQuery.parse(query);
+      return { projects: await loadCrmProjects(db, ids) };
+    },
   },
   {
     method: 'GET',

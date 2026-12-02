@@ -77,7 +77,7 @@ export const useCrmStore = defineStore('crm', () => {
       people.value = await dataService.getPeople();
     },
     projects: async () => {
-      projects.value = await dataService.getProjects();
+      projects.value = await dataService.getCrmProjects();
     },
   };
 
