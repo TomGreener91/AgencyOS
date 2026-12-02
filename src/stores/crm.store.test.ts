@@ -202,6 +202,24 @@ describe('crm store', () => {
       expect(store.people).toEqual([ann({ lastTouchpointAt: '2026-12-02' })]);
     });
 
+    it('keeps a saved person when an older refresh finishes after the save', async () => {
+      const store = useCrmStore();
+      await store.ensureLoaded();
+      let releaseStale: (people: Person[]) => void = () => undefined;
+      getPeople.mockClear();
+      getPeople.mockImplementationOnce(
+        () => new Promise<Person[]>((resolve) => (releaseStale = resolve)),
+      );
+      savePersonRecord.mockResolvedValue(ann({ fullName: 'Ann Saved' }));
+
+      const stale = store.refreshPeople(['pp_1']);
+      await store.savePerson(ann({ fullName: 'Ann Saved' }));
+      releaseStale([ann({ fullName: 'Ann Old' })]);
+      await stale;
+
+      expect(store.people).toEqual([ann({ fullName: 'Ann Saved' })]);
+    });
+
     it('tells the person when the refresh fails, without throwing', async () => {
       const store = useCrmStore();
       getPeople.mockRejectedValue(new Error('offline'));

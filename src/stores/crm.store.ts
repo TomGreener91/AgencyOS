@@ -65,19 +65,20 @@ export const useCrmStore = defineStore('crm', () => {
   /** The latest refresh requested for each person, so an older, slower answer never overwrites a newer one. */
   const refreshGeneration = new Map<string, number>();
 
+  /** Marks a person's record as just written, so any refresh already in flight for them is dropped. */
+  const advanceGeneration = (id: string): number => {
+    const generation = (refreshGeneration.get(id) ?? 0) + 1;
+    refreshGeneration.set(id, generation);
+    return generation;
+  };
+
   /**
    * Re-reads the given people through the API and upserts them, so dates derived from activity update without a reload.
    */
   const refreshPeople = async (ids: string[]): Promise<void> => {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return;
-    const issued = new Map(
-      unique.map((id) => {
-        const generation = (refreshGeneration.get(id) ?? 0) + 1;
-        refreshGeneration.set(id, generation);
-        return [id, generation] as const;
-      }),
-    );
+    const issued = new Map(unique.map((id) => [id, advanceGeneration(id)] as const));
     try {
       for (let start = 0; start < unique.length; start += REFRESH_CHUNK) {
         const fresh = await dataService.getPeople(unique.slice(start, start + REFRESH_CHUNK));
@@ -109,7 +110,9 @@ export const useCrmStore = defineStore('crm', () => {
       organisations.value = await dataService.getOrganisations();
     },
     people: async () => {
-      people.value = await dataService.getPeople();
+      const fresh = await dataService.getPeople();
+      fresh.forEach((p) => advanceGeneration(p.id));
+      people.value = fresh;
     },
     projects: async () => {
       projects.value = await dataService.getCrmProjects();
@@ -180,6 +183,7 @@ export const useCrmStore = defineStore('crm', () => {
     if (!ctx) return notSignedIn();
     try {
       const saved = await crmService.savePersonRecord(next, ctx, fields);
+      advanceGeneration(saved.id);
       people.value = upsert(people.value, [saved]);
       return { ok: true, id: saved.id };
     } catch (err: unknown) {
