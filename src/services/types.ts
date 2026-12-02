@@ -118,9 +118,9 @@ export interface IDataProvider {
   addTeam(team: Team): Promise<Team>;
   updateTeam(team: Team): Promise<Team>;
   deleteTeam(id: string): Promise<void>;
-  addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
-  updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff>;
-  updateStaffProfile(staffId: string, updates: Partial<Staff>): Promise<void>;
+  addStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
+  updateStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
+  updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void>;
   deleteStaff(id: string): Promise<void>;
 
   // Locations

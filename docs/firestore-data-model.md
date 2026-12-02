@@ -88,14 +88,14 @@ A project's `organisationId` names an organisation, which is a Postgres row.
 
 ### Team and assets
 
-| Path                                | Type             | What it holds                                                                                                                                  |
-| ----------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staff/{id}`                        | `Staff`          | A team member: `fullName`, `email`, `jobTitle`, `teamId`, `officeId`, `lineManagerId`, `permissionIds`, `workingDays`, dates.                  |
-| `staff/{id}/history/{id}`           | `StaffHistory`   | Rate and capacity from a date: `effectiveDate`, `hourlyRate`, `weeklyCapacity`, `targetUtilization`.                                           |
-| `staff/{id}/leave/{id}`             | `LeaveRequest`   | A leave request: `startDate`, `endDate`, `totalHours`, `leaveType`, `status`.                                                                  |
-| `staff/{id}/leaveAllowances/{year}` | `LeaveAllowance` | A year's allowance: `base`, `brought`, `sold`, `carryOver`.                                                                                    |
-| `hardware/{id}`                     | `HardwareItem`   | Equipment: `name`, `type`, `serialNumber`, `condition`, `officeId`, `assignedUserId`, `purchaseDate`.                                          |
-| `uid_to_staff/{uid}`                | none             | Maps a sign-in account (Firebase Auth UID) to a staff id: `staffId`. No longer written: sign-in now maps through `staff.auth_uid` in Postgres. |
+| Path                                | Type             | What it holds                                                                                                                                                                                            |
+| ----------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staff/{id}`                        | `Staff`          | A team member: `fullName`, `email`, `jobTitle`, `teamId`, `officeId`, `lineManagerId`, `permissionIds`, `workingDays`, dates. Saved to Postgres (`staff`, `staff_permission`); not read or written here. |
+| `staff/{id}/history/{id}`           | `StaffHistory`   | Rate and capacity from a date: `effectiveDate`, `hourlyRate`, `weeklyCapacity`, `targetUtilization`. Saved to Postgres (`staff_rate`) as full rows; not read or written here.                            |
+| `staff/{id}/leave/{id}`             | `LeaveRequest`   | A leave request: `startDate`, `endDate`, `totalHours`, `leaveType`, `status`.                                                                                                                            |
+| `staff/{id}/leaveAllowances/{year}` | `LeaveAllowance` | A year's allowance: `base`, `brought`, `sold`, `carryOver`. Saved to Postgres (`leave_allowance`); not read or written here.                                                                             |
+| `hardware/{id}`                     | `HardwareItem`   | Equipment: `name`, `type`, `serialNumber`, `condition`, `officeId`, `assignedUserId`, `purchaseDate`.                                                                                                    |
+| `uid_to_staff/{uid}`                | none             | Maps a sign-in account (Firebase Auth UID) to a staff id: `staffId`. No longer written: sign-in now maps through `staff.auth_uid` in Postgres.                                                           |
 
 ### Settings
 

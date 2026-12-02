@@ -1,8 +1,9 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import * as admin from '@/services/api/admin.api';
+import * as staffApi from '@/services/api/staff.api';
 import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
-import type { Session } from '@/services/types';
+import type { Session, StaffFinancialConfig, StaffLeaveAllowanceRecord } from '@/services/types';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 import { rolesInForceOn } from '@/utils/roles';
 import type {
@@ -13,9 +14,12 @@ import type {
   Person,
   Office,
   Permission,
+  LeaveAllowance,
   Project,
   Region,
   Sector,
+  Staff,
+  StaffHistory,
   StaffRole,
   Team,
 } from '@/types';
@@ -186,6 +190,61 @@ export class ApiDataProvider extends FirebaseDataProvider {
   /** Archives a permission set through the API. */
   override async deletePermission(id: string): Promise<void> {
     return admin.archivePermissionSet(id);
+  }
+
+  /** Lists every staff member from the API. */
+  override async getStaff(): Promise<Staff[]> {
+    return staffApi.getStaff();
+  }
+
+  /** Lists rate rows for one staff member, or for everyone with 'all', from the API. */
+  override async getStaffHistory(staffId: string): Promise<StaffHistory[]> {
+    return staffApi.getStaffHistory(staffId);
+  }
+
+  /** Lists leave allowances for one staff member, or for everyone, from the API. */
+  override async getStaffAllowances(staffId?: string): Promise<StaffLeaveAllowanceRecord[]> {
+    return staffApi.getStaffAllowances(staffId);
+  }
+
+  /** Saves one year of a staff member's leave allowance through the API. */
+  override async updateStaffAllowance(staffId: string, allowance: LeaveAllowance): Promise<void> {
+    return staffApi.saveStaffAllowance(staffId, allowance);
+  }
+
+  /** Creates a staff member through the API, with a starting rate row. */
+  override async addStaff(
+    staff: Staff,
+    config: StaffFinancialConfig,
+    effectiveDate: string,
+  ): Promise<Staff> {
+    return staffApi.createStaff(staff, config, effectiveDate);
+  }
+
+  /** Updates a staff member through the API, recording a rate change from the given date. */
+  override async updateStaff(
+    staff: Staff,
+    config: StaffFinancialConfig,
+    effectiveDate: string,
+  ): Promise<Staff> {
+    return staffApi.saveStaff(staff, config, effectiveDate);
+  }
+
+  /** Sets a staff member's photo address through the API. */
+  override async updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void> {
+    return staffApi.saveStaffAvatar(staffId, avatarUrl);
+  }
+
+  /** Archives a staff member through the API. */
+  override async deleteStaff(id: string): Promise<void> {
+    return staffApi.archiveStaff(id);
+  }
+
+  /** Uploads a photo to Firebase Storage, then saves its address on the staff member through the API. */
+  override async uploadProfilePicture(staffId: string, file: File): Promise<string> {
+    const downloadUrl = await staffApi.uploadAvatarFile(staffId, file);
+    await staffApi.saveStaffAvatar(staffId, downloadUrl);
+    return downloadUrl;
   }
 
   /** Creates an organisation through the API and returns the stored record. */

@@ -10,9 +10,17 @@ import { crmRoutes } from './routes/crm';
 import { meRoutes } from './routes/me';
 import { adminRoutes } from './routes/admin';
 import { settingsRoutes } from './routes/settings';
+import { staffRoutes } from './routes/staff';
 import { devRoutes } from './routes/dev';
 
-const ROUTES = defineRoutes(meRoutes, crmRoutes, settingsRoutes, adminRoutes, devRoutes);
+const ROUTES = defineRoutes(
+  meRoutes,
+  crmRoutes,
+  settingsRoutes,
+  adminRoutes,
+  staffRoutes,
+  devRoutes,
+);
 
 let pool: ReturnType<typeof connect> | undefined;
 

@@ -802,7 +802,11 @@
           archived: false,
           leaveAllowances: staffForm.value.leaveAllowances,
         };
-        await dataService.updateStaff(restoredStaff, { ...staffConfigForm.value });
+        await dataService.updateStaff(
+          restoredStaff,
+          { ...staffConfigForm.value },
+          formatDateKey(new Date()),
+        );
         await props.onRefresh();
         toastStore.success(`Restored archived staff profile for ${trimmedName}.`);
         isModalOpen.value = false;
@@ -835,7 +839,11 @@
           archived: staffForm.value.archived,
           leaveAllowances: staffForm.value.leaveAllowances,
         };
-        await dataService.updateStaff(updated, { ...staffConfigForm.value });
+        await dataService.updateStaff(
+          updated,
+          { ...staffConfigForm.value },
+          formatDateKey(new Date()),
+        );
         toastStore.success(`Updated ${trimmedName}.`);
       } else {
         let authUid: string | undefined;
@@ -885,7 +893,11 @@
           archived: false,
           leaveAllowances: staffForm.value.leaveAllowances,
         };
-        await dataService.addStaff(created, { ...staffConfigForm.value });
+        await dataService.addStaff(
+          created,
+          { ...staffConfigForm.value },
+          formatDateKey(new Date()),
+        );
         if (authWarning) {
           toastStore.warning(authWarning);
         } else {
@@ -915,7 +927,11 @@
         archived: nextArchived,
         endDate: nextArchived ? formatDateKey(new Date()) : undefined,
       };
-      await dataService.updateStaff(updated, props.getLatestConfig(target.id));
+      await dataService.updateStaff(
+        updated,
+        props.getLatestConfig(target.id),
+        formatDateKey(new Date()),
+      );
       await props.onRefresh();
       toastStore.success(
         nextArchived

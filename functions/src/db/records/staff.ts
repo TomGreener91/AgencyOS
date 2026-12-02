@@ -1,7 +1,7 @@
 // Reads staff, permission sets and leave allowances as the app's own records. A staff record carries
 // its permission ids but never leave stats or requests, which the leave screens load themselves.
 import { asc, eq, inArray } from 'drizzle-orm';
-import type { Permission, Staff } from '@/types';
+import type { Permission, Staff, StaffHistory } from '@/types';
 import type { StaffLeaveAllowanceRecord } from '@/services/types';
 import type { Db } from '../client';
 import * as t from '../schema';
@@ -73,5 +73,22 @@ export async function loadAllowances(
     brought: r.brought,
     sold: r.sold,
     carryOver: r.carryOver,
+  }));
+}
+
+/** Lists rate rows for one staff member, or for everyone, ordered by staff then effective date. */
+export async function loadStaffRates(db: Db, staffId?: string): Promise<StaffHistory[]> {
+  const rows = await db
+    .select()
+    .from(t.staffRate)
+    .where(staffId ? eq(t.staffRate.staffId, staffId) : undefined)
+    .orderBy(asc(t.staffRate.staffId), asc(t.staffRate.effectiveDate));
+  return rows.map((r) => ({
+    id: r.id,
+    staffId: r.staffId,
+    effectiveDate: r.effectiveDate,
+    hourlyRate: r.hourlyRate,
+    weeklyCapacity: r.weeklyCapacity,
+    ...optional('targetUtilization', r.targetUtilization),
   }));
 }

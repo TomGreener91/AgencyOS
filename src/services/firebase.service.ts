@@ -55,7 +55,7 @@ import { getStaffHistoryForDate } from '@/utils/capacity';
 import type { CrmWriteSet } from '@/utils/crmWrites';
 import { rolesInForceOn } from '@/utils/roles';
 import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
-import { formatDateKey, parseLocalDate } from '@/utils/date';
+import { parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
 
 const BATCH_WRITE_LIMIT = 450;
@@ -642,7 +642,11 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   /**
    * Creates a staff profile along with its leave allowances and initial financial history record.
    */
-  async addStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
+  async addStaff(
+    staff: Staff,
+    config: StaffFinancialConfig,
+    _effectiveDate: string,
+  ): Promise<Staff> {
     const { leaveAllowances, ...staffData } = staff;
     const sanitized = this.sanitizeRecord(staffData);
     await this.handleCommand(
@@ -677,7 +681,11 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   /**
    * Updates a staff record, syncs leave allowances, and appends a delta financial history entry if changed.
    */
-  async updateStaff(staff: Staff, config: StaffFinancialConfig): Promise<Staff> {
+  async updateStaff(
+    staff: Staff,
+    config: StaffFinancialConfig,
+    effectiveDate: string,
+  ): Promise<Staff> {
     const { leaveAllowances, ...staffData } = staff;
     const sanitized = this.sanitizeRecord(staffData);
     if (staffData.lineManagerId === undefined) {
@@ -699,7 +707,7 @@ export abstract class FirebaseDataProvider implements IDataProvider {
       }
     }
 
-    const today = formatDateKey(new Date());
+    const today = effectiveDate;
     const current = await this.getStaffConfigForDate(staff.id, today);
 
     const delta: Partial<StaffHistory> = {};
@@ -743,12 +751,11 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   }
 
   /**
-   * Applies partial profile updates (such as avatarUrl or authUid) to a staff record.
+   * Sets a staff member's avatar address.
    */
-  async updateStaffProfile(staffId: string, updates: Partial<Staff>): Promise<void> {
-    const sanitized = this.sanitizeRecord(updates);
+  async updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void> {
     await this.handleCommand(
-      updateDoc(doc(db, 'staff', staffId), sanitized),
+      updateDoc(doc(db, 'staff', staffId), { avatarUrl }),
       'update',
       `staff/${staffId}`,
     );
