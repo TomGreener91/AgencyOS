@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionItem } from '@/types';
-import { filterActions, groupActionsByDue } from '@/utils/actionFilters';
+import {
+  filterActions,
+  groupActionsByDue,
+  matchesAction,
+  searchWords,
+} from '@/utils/actionFilters';
 
 const now = new Date(2026, 10, 27, 10);
 
@@ -81,4 +86,59 @@ describe('groupActionsByDue', () => {
       ['later', ['later']],
       ['done', ['done']],
     ]));
+});
+
+const matchCtx = { today: '2026-11-27', staffId: 'st_1' };
+
+describe('matchesAction', () => {
+  it('matches each status', () => {
+    const done = action('d', '2026-11-20', {
+      completedAt: '2026-11-21T10:00:00.000Z',
+      open: false,
+    });
+    const due = action('f', '2026-11-20', { dueDate: '2026-11-27' });
+    expect(matchesAction(action('o', '2026-11-20'), { status: 'overdue' }, matchCtx)).toBe(true);
+    expect(matchesAction(due, { status: 'overdue' }, matchCtx)).toBe(false);
+    expect(matchesAction(due, {}, matchCtx)).toBe(true);
+    expect(matchesAction(done, {}, matchCtx)).toBe(false);
+    expect(matchesAction(done, { status: 'done' }, matchCtx)).toBe(true);
+    expect(matchesAction(done, { status: 'all' }, matchCtx)).toBe(true);
+  });
+
+  it('applies mine and owners together', () => {
+    expect(matchesAction(action('a', '2026-11-20'), { mine: true }, matchCtx)).toBe(true);
+    expect(
+      matchesAction(action('a', '2026-11-20'), { mine: true }, { today: matchCtx.today }),
+    ).toBe(false);
+    expect(
+      matchesAction(action('a', '2026-11-20'), { mine: true, ownerIds: ['st_2'] }, matchCtx),
+    ).toBe(false);
+  });
+
+  it('scopes through scopeIds, or unitIds when sub-units are off', () => {
+    const a = action('a', '2026-11-20', inUnit('uk'));
+    expect(matchesAction(a, { scope: 'grp' }, matchCtx)).toBe(true);
+    expect(matchesAction(a, { scope: 'grp', subUnits: false }, matchCtx)).toBe(false);
+  });
+
+  it('matches search words by text, touchpoint subject or person name ids', () => {
+    const a = action('a', '2026-11-20', {
+      text: 'Send bid',
+      touchpointSubject: 'Kick-off',
+      personIds: ['p1'],
+    });
+    const words = searchWords('  Kick-off   ANN ');
+    expect(words).toEqual(['kick-off', 'ann']);
+    expect(
+      matchesAction(a, { q: 'kick-off ann' }, { ...matchCtx, nameMatches: [[], ['p1']] }),
+    ).toBe(true);
+    expect(
+      matchesAction(a, { q: 'kick-off ann' }, { ...matchCtx, nameMatches: [[], ['p2']] }),
+    ).toBe(false);
+    // A name match counts only for its own word.
+    expect(
+      matchesAction(a, { q: 'ann kick-off' }, { ...matchCtx, nameMatches: [[], ['p1']] }),
+    ).toBe(false);
+    expect(matchesAction(a, { q: 'send' }, matchCtx)).toBe(true);
+  });
 });

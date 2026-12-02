@@ -10,7 +10,7 @@ import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
 
 export type AdminTabId =
-  'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions' | 'lists' | 'maintenance';
+  'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions' | 'lists';
 
 /**
  * Coordinates batched admin dataset loading, granular admin RBAC flags, and financial config lookup.

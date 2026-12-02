@@ -1,117 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
-  actionEffects,
   ancestorIdsFrom,
-  changedFields,
   derivePersonActivity,
   fieldAnswerIds,
-  fieldDefinitionChanged,
-  fieldsChanged,
   fieldValueKeysFor,
   fieldValueKeysFromIndex,
-  influenceInputsChanged,
   isCompletedOnTime,
-  meetingFlagChanged,
-  movedParent,
-  movedUnit,
-  needsSyncStamp,
-  REMOVE,
-  syncAtMillis,
-  touchpointEffects,
-  isDerivedOnlyChange,
   meetingTypeIds,
-  sameValue,
   scopeContextFromIndex,
   scopeFieldsFor,
   unitValuesFromChain,
   type ScopeContext,
 } from '@/utils/crmDerived';
-import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
+import type { CustomFieldDefinition } from '@/types/config';
 import { NO_VALUE } from '@/utils/customFields';
 import { activityByField, type InsightsRecords } from '@/test/insightsReference';
 import { buildOrgIndex } from '@/utils/orgTree';
-import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
-
-describe('syncAtMillis', () => {
-  it('converts timestamp-like values', () => expect(syncAtMillis({ toMillis: () => 42 })).toBe(42));
-  it('keeps numbers', () => expect(syncAtMillis(7)).toBe(7));
-  it('ignores anything else', () => expect(syncAtMillis('x')).toBeUndefined());
-});
-
-describe('sameValue', () => {
-  it('compares arrays and objects deeply, ignoring key order', () => {
-    expect(sameValue({ a: [1, { b: 2 }], c: 1 }, { c: 1, a: [1, { b: 2 }] })).toBe(true);
-    expect(sameValue(['a', 'b'], ['b', 'a'])).toBe(false);
-  });
-  it('uses isEqual when a value has one', () => {
-    const ts = (n: number) => ({ n, isEqual: (o: { n: number }) => o.n === n });
-    expect(sameValue(ts(1), ts(1))).toBe(true);
-    expect(sameValue(ts(1), ts(2))).toBe(false);
-  });
-});
-
-describe('sameValue edge cases', () => {
-  it('distinguishes null from undefined', () => expect(sameValue(null, undefined)).toBe(false));
-  it('distinguishes an array from an object with the same index keys', () => {
-    expect(sameValue(['a'], { 0: 'a' })).toBe(false);
-    expect(sameValue({ 0: 'a' }, ['a'])).toBe(false);
-  });
-  it('compares dates by time', () => {
-    expect(sameValue(new Date(1), new Date(1))).toBe(true);
-    expect(sameValue(new Date(1), new Date(2))).toBe(false);
-  });
-  it('does not treat different Maps as equal', () => {
-    expect(sameValue(new Map([[1, 2]]), new Map([[3, 4]]))).toBe(false);
-    expect(sameValue(new Map(), new Map())).toBe(false);
-  });
-  it('uses isEqual on values nested inside objects', () => {
-    const ts = (n: number) => ({ n, isEqual: (o: { n: number }) => o.n === n });
-    expect(sameValue({ a: [ts(1)] }, { a: [ts(1)] })).toBe(true);
-    expect(sameValue({ a: [ts(1)] }, { a: [ts(2)] })).toBe(false);
-  });
-});
-
-describe('isDerivedOnlyChange', () => {
-  it('applies ownership per collection', () => {
-    const before = { id: 'x' };
-    const after = { id: 'x', lastTouchpointAt: '2026-11-01' };
-    expect(isDerivedOnlyChange('organisations', before, after)).toBe(true);
-    expect(isDerivedOnlyChange('touchpoints', before, after)).toBe(false);
-  });
-  const person = { id: 'p1', fullName: 'Ann', organisationId: 'uk' };
-  it('is true when only trigger-owned or stamp fields changed', () =>
-    expect(
-      isDerivedOnlyChange('people', person, {
-        ...person,
-        lastTouchpointAt: '2026-11-01',
-        syncAt: 5,
-      }),
-    ).toBe(true));
-  it('is false when a user field changed', () =>
-    expect(isDerivedOnlyChange('people', person, { ...person, fullName: 'Bea' })).toBe(false));
-  it('is false for creates and deletes', () => {
-    expect(isDerivedOnlyChange('people', undefined, person)).toBe(false);
-    expect(isDerivedOnlyChange('people', person, undefined)).toBe(false);
-  });
-  it('is true for a write that changed nothing', () =>
-    expect(isDerivedOnlyChange('touchpoints', person, { ...person })).toBe(true));
-});
-
-describe('changedFields', () => {
-  it('keeps only changed keys and marks keys that became undefined for removal', () => {
-    expect(changedFields({ a: 1, b: 2 }, { a: 1, b: undefined, c: 3 })).toEqual({
-      b: REMOVE,
-      c: 3,
-    });
-  });
-  it('ignores keys missing from next, and undefined keys that were already absent', () => {
-    expect(changedFields({ a: 1, keep: 'x' }, { a: 1, gone: undefined })).toEqual({});
-  });
-  it('compares values deeply', () => {
-    expect(changedFields({ ids: ['a', 'b'] }, { ids: ['a', 'b'] })).toEqual({});
-    expect(changedFields({ ids: ['a', 'b'] }, { ids: ['b', 'a'] })).toEqual({ ids: ['b', 'a'] });
-  });
-});
+import type { Organisation, Touchpoint, Person } from '@/types';
 
 describe('scope fields', () => {
   const parents = new Map<string, string | undefined>([
@@ -237,70 +142,6 @@ describe('meetingTypeIds', () => {
   });
 });
 
-const touchpoint = (over: Partial<Touchpoint> = {}): Touchpoint => ({
-  id: 't1',
-  organisationId: 'water',
-  date: '2026-11-01',
-  subject: 'Intro',
-  notes: 'private notes',
-  internalAttendeeIds: ['s1'],
-  externalAttendeeNames: [],
-  ...over,
-});
-
-const action = (over: Partial<ActionItem> = {}): ActionItem => ({
-  id: 'a1',
-  text: 'Call back',
-  dueDate: '2026-11-05T09:00:00Z',
-  ownerId: 'u1',
-  personIds: ['p1'],
-  createdAt: '2026-11-01',
-  createdBy: 'u1',
-  ...over,
-});
-
-describe('touchpointEffects', () => {
-  it('unions people and units across before and after, sorted and de-duplicated', () => {
-    const before = touchpoint({ personIds: ['p2', 'p1'], unitIds: ['water'] });
-    const after = touchpoint({ personIds: ['p1', 'p3'], date: '2026-11-03' });
-    expect(touchpointEffects(before, after, ['rail', 'water'])).toEqual({
-      personIds: ['p1', 'p2', 'p3'],
-      unitIds: ['rail', 'water'],
-      subjectChanged: false,
-    });
-  });
-  it('falls back to the organisationId for an unstamped before and treats missing afterUnitIds as empty', () => {
-    expect(touchpointEffects(touchpoint(), touchpoint()).unitIds).toEqual(['water']);
-    expect(touchpointEffects(undefined, touchpoint()).unitIds).toEqual([]);
-  });
-  it('drops empty ids', () => {
-    expect(
-      touchpointEffects(touchpoint({ organisationId: '' }), undefined, ['', 'a']).unitIds,
-    ).toEqual(['a']);
-  });
-  it('flags a subject change only when both sides exist', () => {
-    expect(touchpointEffects(touchpoint(), touchpoint({ subject: 'New' })).subjectChanged).toBe(
-      true,
-    );
-    expect(touchpointEffects(undefined, touchpoint()).subjectChanged).toBe(false);
-    expect(touchpointEffects(touchpoint(), undefined).subjectChanged).toBe(false);
-  });
-});
-
-describe('actionEffects', () => {
-  it('unions people and touchpoints', () => {
-    const before = action({ personIds: ['p2'], touchpointId: 't1' });
-    const after = action({ personIds: ['p1'], touchpointId: 't2', dueDate: '2026-11-09' });
-    expect(actionEffects(before, after)).toEqual({
-      personIds: ['p1', 'p2'],
-      touchpointIds: ['t1', 't2'],
-    });
-  });
-  it('ignores a missing touchpoint link', () => {
-    expect(actionEffects(undefined, action()).touchpointIds).toEqual([]);
-  });
-});
-
 describe('isCompletedOnTime', () => {
   it('is true for early and same-day completion, false for late or open', () => {
     const due = { dueDate: '2026-11-05' };
@@ -394,32 +235,6 @@ describe('fieldValueKeysFor', () => {
   });
 });
 
-describe('answer key change detectors', () => {
-  it('fieldsChanged ignores creates and empty answers, and catches edits and deletes', () => {
-    expect(fieldsChanged(undefined, { fields: { a: ['x'] } })).toBe(false);
-    expect(fieldsChanged({ fields: { a: ['x'] } }, { fields: { a: ['x'], b: [] } })).toBe(false);
-    expect(fieldsChanged({ fields: { a: ['x'] } }, { fields: { a: ['y'] } })).toBe(true);
-    expect(fieldsChanged({ fields: { a: ['x'] } }, undefined)).toBe(true);
-    expect(fieldsChanged({}, undefined)).toBe(false);
-  });
-  it('fieldDefinitionChanged fires on add, remove, scope and inheritance changes only', () => {
-    const field = {
-      id: 'm',
-      name: 'Market',
-      kind: 'single',
-      appliesTo: ['organisation'],
-      order: 0,
-    } as CustomFieldDefinition;
-    expect(fieldDefinitionChanged(undefined, field)).toBe(true);
-    expect(fieldDefinitionChanged(field, undefined)).toBe(true);
-    expect(fieldDefinitionChanged(field, { ...field, inheritInTree: true })).toBe(true);
-    expect(fieldDefinitionChanged(field, { ...field, appliesTo: ['project'] })).toBe(true);
-    expect(fieldDefinitionChanged(field, { ...field, name: 'Region', archived: true })).toBe(false);
-    const projectOnly = { ...field, appliesTo: ['project'] } as CustomFieldDefinition;
-    expect(fieldDefinitionChanged(undefined, projectOnly)).toBe(false);
-  });
-});
-
 describe('fieldAnswerIds', () => {
   it('lists answered and multi-valued fields, ignoring empty answers', () => {
     expect(fieldAnswerIds({ c: [], b: ['x', 'y'], a: ['x'] })).toEqual({
@@ -427,73 +242,5 @@ describe('fieldAnswerIds', () => {
       multiValuedFieldIds: ['b'],
     });
     expect(fieldAnswerIds()).toEqual({ answeredFieldIds: [], multiValuedFieldIds: [] });
-  });
-});
-
-describe('change detectors', () => {
-  it('movedUnit is true only for an update that changes organisationId', () => {
-    expect(movedUnit({ organisationId: 'a' }, { organisationId: 'b' })).toBe(true);
-    expect(movedUnit({ organisationId: 'a' }, { organisationId: 'a' })).toBe(false);
-    expect(movedUnit(undefined, { organisationId: 'a' })).toBe(false);
-    expect(movedUnit({ organisationId: 'a' }, undefined)).toBe(false);
-  });
-  it('movedParent treats a missing parent and undefined as equal', () => {
-    const unit = (parentId?: string) => ({ id: 'u', name: 'u', parentId }) as Organisation;
-    expect(movedParent(unit(), unit(undefined))).toBe(false);
-    expect(movedParent(unit('a'), unit('b'))).toBe(true);
-    expect(movedParent(unit(), unit('b'))).toBe(true);
-    expect(movedParent(undefined, unit('b'))).toBe(false);
-  });
-  it('influenceInputsChanged reacts to creates, involvedAt and person sets', () => {
-    const project = (over: Partial<Project> = {}) => ({ id: 'p', ...over }) as Project;
-    expect(influenceInputsChanged(undefined, project())).toBe(true);
-    expect(influenceInputsChanged(project(), undefined)).toBe(false);
-    expect(influenceInputsChanged(project({ involvedAt: 'a' }), project({ involvedAt: 'b' }))).toBe(
-      true,
-    );
-    expect(
-      influenceInputsChanged(
-        project({ personIds: ['a', 'b'] }),
-        project({ personIds: ['b', 'a'] }),
-      ),
-    ).toBe(false);
-    expect(influenceInputsChanged(project(), project({ personIds: ['a'] }))).toBe(true);
-    expect(influenceInputsChanged(project(), project({ personIds: [] }))).toBe(false);
-  });
-  it('meetingFlagChanged compares the countsAsMeeting flag', () => {
-    const type = (countsAsMeeting?: boolean) =>
-      ({ id: 't', name: 'T', order: 0, attrs: { countsAsMeeting } }) as ConfigItem;
-    expect(meetingFlagChanged(type(false), type(true))).toBe(true);
-    expect(meetingFlagChanged(type(undefined), type(false))).toBe(false);
-    expect(meetingFlagChanged(undefined, type(true))).toBe(true);
-    expect(meetingFlagChanged(undefined, type(false))).toBe(false);
-    expect(meetingFlagChanged(type(true), undefined)).toBe(true);
-    expect(meetingFlagChanged(type(false), undefined)).toBe(false);
-  });
-  it('needsSyncStamp stamps creates and real edits but not stamped or derived-only writes', () => {
-    expect(needsSyncStamp('organisations', undefined, { id: 'a', name: 'A' })).toBe(true);
-    expect(needsSyncStamp('organisations', undefined, undefined)).toBe(false);
-    expect(
-      needsSyncStamp('organisations', { name: 'A', syncAt: 1 }, { name: 'B', syncAt: 2 }),
-    ).toBe(false);
-    expect(needsSyncStamp('organisations', { name: 'A' }, { name: 'B' })).toBe(true);
-    expect(
-      needsSyncStamp(
-        'people',
-        { name: 'A', lastTouchpointAt: 'x' },
-        { name: 'A', lastTouchpointAt: 'y' },
-      ),
-    ).toBe(false);
-  });
-  it('needsSyncStamp repairs a write that removes syncAt', () => {
-    const stamp = { toMillis: () => 1_000 };
-    expect(needsSyncStamp('organisations', { name: 'A', syncAt: stamp }, { name: 'B' })).toBe(true);
-  });
-  it('needsSyncStamp repairs a write that turns syncAt into a map', () => {
-    const stamp = { toMillis: () => 1_000 };
-    const mangled = { seconds: 1, nanoseconds: 0 };
-    expect(
-      needsSyncStamp('projects', { name: 'A', syncAt: stamp }, { name: 'B', syncAt: mangled }),
-    ).toBe(true);
   });
 });

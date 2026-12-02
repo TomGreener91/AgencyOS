@@ -1,6 +1,6 @@
 // A small CRM for the Insights parity tests, shared by the pure tests and the emulator tests. Its
-// derived fields are stamped with the same pure helpers the triggers and the organisation use, so the
-// callable's counts can be compared with today's browser functions over the same arrays.
+// derived fields are stamped with the same pure helpers the server uses, so the Postgres counts can
+// be compared with the browser functions over the same arrays.
 import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import type {
   ActionItem,

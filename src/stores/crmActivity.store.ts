@@ -1,4 +1,4 @@
-// The session's cache of CRM activity read through the API and the list callables: timeline and
+// The session's cache of CRM activity read through the API: timeline and
 // list pages, counts, touchpoints and their actions (spec §9). Entries expire after five minutes or when the caller's version
 // changes (callers now pass none), and this browser's own saves patch or drop them via `noteWriteSet`.
 import { defineStore } from 'pinia';
@@ -173,7 +173,7 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
     counts.deleteWhere(match);
   };
 
-  // A local write's scope fields are stamped later by the triggers, so its units (and their
+  // A local write's scope fields are derived by the server, so its units (and their
   // ancestors) aren't known here: every unit page and count is dropped instead.
   const dropUnits = (): void => {
     const match = (key: string) => key.includes(':unit:');

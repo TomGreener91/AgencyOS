@@ -46,11 +46,6 @@ export const useInsightsActivity = (
       activityCache.set(key, result, revision.value);
       if (ticket !== activityTicket) return;
       activity.value = result;
-      if (result.truncated) {
-        useToastStore().warning(
-          'These figures are partial. Narrow the filters or dates to see them all.',
-        );
-      }
     } catch (err: unknown) {
       logger.error('[crm] insights activity failed', err);
       if (ticket === activityTicket) useToastStore().error('Unable to load Insights activity.');

@@ -265,7 +265,7 @@ describe('api', () => {
     const reply = await insights(ok);
 
     expect(reply.status).toBe(200);
-    expect(reply.body).toMatchObject({ truncated: false, byType: {}, byStaff: {}, byField: {} });
+    expect(reply.body).toMatchObject({ byType: {}, byStaff: {}, byField: {} });
     expect((reply.body as { touchpoints: number }).touchpoints).toBeGreaterThan(0);
     for (const body of [
       { ...ok, range: { from: 'x', to: 'y' } },

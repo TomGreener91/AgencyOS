@@ -1,4 +1,4 @@
-// Page permission rules shared by the browser (auth.store, the router) and the Functions callables,
+// Page permission rules shared by the browser (auth.store, the router) and the API's route checks,
 // so both sides agree on who may see and change each page.
 import type { PageAccess, Permission, PermissionAction, PermissionId, Staff } from '@/types';
 

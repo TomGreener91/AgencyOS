@@ -9,14 +9,13 @@
 //   Open actions come before done ones.
 import { sql, type SQL } from 'drizzle-orm';
 import type { ActionItem, Touchpoint } from '@/types';
-import type { ActionFilters } from '@/utils/actionFilters';
-import { searchWords } from '@/utils/actionQuery';
+import { searchWords, type ActionFilters } from '@/utils/actionFilters';
 import type {
   ActionsPageInput,
   ListCursor,
   ListPage,
   TouchpointsPageInput,
-} from '@/utils/queryPlan';
+} from '@/utils/listPage';
 import type { TouchpointFilters } from '@/utils/touchpointFilters';
 import type { Db } from '../client';
 import { loadActions, loadTouchpoints } from '../records/activity';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Touchpoint } from '@/types';
-import { filterTouchpoints } from '@/utils/touchpointFilters';
+import { filterTouchpoints, matchesTouchpoint } from '@/utils/touchpointFilters';
 
 // Scope fields as the triggers stamp them, for the tree grp > uk > flood, and riv.
 const SCOPE: Record<string, string[]> = {
@@ -80,4 +80,24 @@ describe('filterTouchpoints', () => {
     expect(ids(filterTouchpoints(list, { shownProjectIds: ['prj_a'] }))).toEqual(['t2']));
   it('searches subject text', () =>
     expect(ids(filterTouchpoints(list, { q: 'subject t2' }))).toEqual(['t2']));
+});
+
+describe('matchesTouchpoint', () => {
+  it('scopes through scopeIds, or unitIds when sub-units are off', () => {
+    const e = tp('x', '2026-11-10');
+    expect(matchesTouchpoint(e, { scope: 'grp' })).toBe(true);
+    expect(matchesTouchpoint(e, { scope: 'grp', subUnits: false })).toBe(false);
+    expect(matchesTouchpoint({ ...e, scopeIds: undefined }, { scope: 'uk' })).toBe(false);
+  });
+  it('reads open actions from hasOpenActions', () => {
+    expect(
+      matchesTouchpoint(tp('x', '2026-11-10', { hasOpenActions: true }), { openActions: true }),
+    ).toBe(true);
+    expect(matchesTouchpoint(tp('x', '2026-11-10'), { openActions: true })).toBe(false);
+  });
+  it('requires every search word in the subject or notes', () => {
+    const e = tp('e', '2026-11-10', { notes: 'bid outline' });
+    expect(matchesTouchpoint(e, { q: 'BID  outline' })).toBe(true);
+    expect(matchesTouchpoint(e, { q: 'bid missing' })).toBe(false);
+  });
 });

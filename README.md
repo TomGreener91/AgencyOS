@@ -44,30 +44,15 @@ On a fresh emulator, the first sign-in with a seeded staff account (for example 
 
 ### Cloud Functions
 
-The CRM's derived values (activity dates, scope fields, `influenced`, `approvedRevenue`) are kept by Cloud Functions in `functions/`. Deploying them needs the Firebase **Blaze** plan.
+The CRM runs on Postgres behind one Function, `api`, in `functions/`. Its derived values (activity dates, scope fields, `influenced`, `approvedRevenue`) are computed when it reads. Deploying it needs the Firebase **Blaze** plan.
 
 - Install the dependencies once: `npm --prefix functions install`.
-- `npm run test:functions` runs the Functions tests in `functions/test/` against a throwaway Firestore emulator (project `demo-agencyos-test`). It uses `firebase.test.json`, whose ports differ from the dev ones, so it can run while `npm run dev` is up.
-- Create `functions/.env.<projectId>` (git-ignored; template in `functions/.env.example`) with `CRM_DATABASE_ID` and `FUNCTIONS_REGION`:
-  - `CRM_DATABASE_ID` must equal `firestoreDatabaseId` in `firebase-applet-config.json`. If it's left at `(default)`, the triggers never fire, and Rebuild fails with "Only admins…" because its staff lookup reads an empty database.
+- `npm --prefix functions run test:db` runs the Functions tests in `functions/test/db/` against PGlite, an in-memory Postgres. They need no emulator.
+- Create `functions/.env.<projectId>` (git-ignored; template in `functions/.env.example`) with `DATABASE_URL`, `CRM_DATABASE_ID` and `FUNCTIONS_REGION`:
+  - `CRM_DATABASE_ID` must equal `firestoreDatabaseId` in `firebase-applet-config.json`, because the API reads staff and permissions from that Firestore database.
   - `FUNCTIONS_REGION` must be the database's location. For a multi-region database, use `us-central1` for `nam5` and `europe-west1` for `eur3`.
 - Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region.
-
-**Deploying, in this order:**
-
-1. **Remove old digests.** If phase 1 was deployed, delete the `crmDigests` collection.
-2. **Deploy Functions and indexes** with `firebase deploy --only functions,firestore:indexes`. It may offer to delete indexes that aren't in `firestore.indexes.json`. Answer no unless you know they're unused.
-3. **Wait for the indexes.** Wait until every index shows as Enabled in the Firebase console. While indexes build, the recomputes fail with `FAILED_PRECONDITION`. Triggers retry, but jobs don't, so a Rebuild started early ends `failed`. Re-run it once the indexes are ready.
-4. **Deploy the web app,** and ask users to reload. Tabs on the old build keep writing, and an old full project update turns `syncAt` into a map. The triggers and Rebuild repair that, but only a reload stops it.
-5. **Run Admin › Maintenance › Rebuild straight away,** so records written before the Functions existed get their derived fields. It's a one-off cost: Rebuild stamps `syncAt` on nearly every organisation unit, person and project, so each open tab re-downloads all three collections once. The new build also reads each collection in full once per browser, because caches filled before it have no completeness marker. Run it when few people are online.
-6. **Smoke check.** Edit a person and confirm their `syncAt` moves in the Firestore console. Then log a touchpoint for them and confirm `lastTouchpointAt` appears on the stored person a few seconds later. Only the triggers write it, so this shows they fire on the right database.
-7. Check the Functions logs for missing-index errors from the Rebuild.
-
-**Until Rebuild finishes:**
-
-- Influenced flags, revenue and the first-meeting median are blank. Revenue fills in last.
-- `nextStepDueAt` can be wrong, because older actions have no `open` flag until Rebuild's action stage runs.
-- A Rebuild killed by the 540-second Function timeout stays `running` for ever. Start a new one.
+- Deploy with `firebase deploy --only functions,firestore`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to, and accept deleting the retired CRM indexes.
 
 ## CRM
 

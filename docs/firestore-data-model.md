@@ -4,28 +4,21 @@ The map of every collection in the AgencyOS Firestore database: what each holds,
 
 Keep this file current in the same commit as any change to a collection, a sub-collection or a stored field.
 
-> **Moving to Postgres.** The CRM collections (`organisations`, `people`, `touchpoints`, `actions` and their configuration) are moving to Postgres, and the other modules follow. The target tables are in [postgres-data-model.md](postgres-data-model.md). Until each module cuts over, this file describes where its data lives today.
+> **Moving to Postgres.** The CRM (organisations, people, touchpoints, actions and their configuration) now lives in Postgres behind the `api` Function. Firestore holds none of it: `firestore.rules` deny the browser any read or write on `organisations`, `people`, `touchpoints`, `actions` and `backgroundJobs`. The other modules follow. The tables are in [postgres-data-model.md](postgres-data-model.md); this file describes what Firestore still holds.
 
 ## Rules
 
 - **Names match the UI.** A collection or field is named as the app shows it: `organisations`, `people`, `touchpoints`, `actions`. Commercial "client" terms (client rates, the client quote review, the `With Client` project status) are the exception.
 - **Current state only.** Records hold their current levels and roles. Nothing keeps a history of them.
 - **One document per setting.** A custom field holds its own options. An admin list is one sub-collection under `configurations/master`.
-- **The browser never writes server-owned fields.** Cloud Functions derive the fields marked _server_ below. Saves leave them alone.
-- **Activity is never read whole.** `touchpoints` and `actions` are read through paged queries, `count()` and callables. A guard test enforces this.
+- **No derived fields in Firestore.** The CRM values worked out from other records (last touchpoint, influenced, approved revenue) are computed in Postgres reads, so a Firestore write never stores them.
+- **Activity is never read whole.** Touchpoints and actions are read through the API's paged queries and counts. A guard test enforces this.
 
 ## Structure
 
 ```mermaid
 flowchart LR
   db[(Firestore)]
-
-  subgraph crm [CRM]
-    organisations[organisations]
-    people[people]
-    touchpoints[touchpoints]
-    actions[actions]
-  end
 
   subgraph delivery [Projects and quotes]
     projects[projects]
@@ -54,13 +47,9 @@ flowchart LR
     orgLists["teams, offices, regions,<br/>sectors, roles, permissions"]
   end
 
-  backgroundJobs[backgroundJobs]
-
-  db --> organisations & people & touchpoints & actions
   db --> projects & quoteTemplates & allocations & timesheets
   db --> staff & hardware & uidToStaff
   db --> configurations
-  db --> backgroundJobs
 
   projects --> quotes --> versions
   projects --> expenses
@@ -96,25 +85,20 @@ erDiagram
 
 ## Collections
 
-### CRM (moving to Postgres)
+### CRM (moved to Postgres)
 
-| Path                 | Type (in `src/types`) | What it holds                                                                                                                                                                                                                                                                                                                                         |
-| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `organisations/{id}` | `Organisation`        | An organisation or one of its sub-units (`parentId` points at the parent). `name`, `relationship` (`external` or `internal`), `status`, `sectorId`, `regionId`, `ownerIds`, `tagIds`, `fields`, `links`, `relationshipLevel`, `importanceLevel`, `archived`. _Server:_ `lastTouchpointAt`, `syncAt`.                                                  |
-| `people/{id}`        | `Person`              | A person we know. `fullName`, `organisationId`, `jobTitle`, contact details, `isMainContact`, `ownerId`, `supportingOwnerIds`, `cadence`, `tagIds`, `fields`, `connections`, `playbook`, `links`, `relationshipLevel`, `importanceLevel`, `archived`. _Server:_ `lastTouchpointAt`, `nextStepDueAt`, `firstTouchpointAt`, `firstMeetingAt`, `syncAt`. |
-| `touchpoints/{id}`   | `Touchpoint`          | A logged contact: `date`, `typeId`, `subject`, `notes`, `organisationId`, `personIds`, `internalAttendeeIds`, `externalAttendeeNames`, `projectIds`, `tagIds`, `fields`, `links`. _Browser on save:_ `answeredFieldIds`, `multiValuedFieldIds`. _Server:_ `unitIds`, `scopeIds`, `hasOpenActions`, `fieldValueKeys`.                                  |
-| `actions/{id}`       | `ActionItem`          | A next step: `text`, `dueDate`, `ownerId`, `completedAt`, `touchpointId` (optional), `organisationId`, `personIds`. _Browser on save:_ `open`, `completedOnTime`. _Server:_ `unitIds`, `scopeIds`, `touchpointSubject`.                                                                                                                               |
+`organisations`, `people`, `touchpoints` and `actions` are no longer Firestore collections. See [postgres-data-model.md](postgres-data-model.md) and [crm-data-reference.md](crm-data-reference.md). The `projects` documents below still carry the CRM's project relationship fields.
 
 ### Projects and quotes
 
-| Path                                                | Type             | What it holds                                                                                                                                                                                                                                                                                   |
-| --------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/{id}`                                     | `Project`        | A project or pursuit: `name`, `organisationId`, `status` (`Lead`, `Quoting`, `With Client`, `Active`, `Closed`), dates, budget, closure details. CRM side: `personIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`. _Server:_ `influenced`, `approvedRevenue`, `syncAt`. |
-| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`          | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                                                                                               |
-| `projects/{id}/expenses/{id}`                       | `ProjectExpense` | An actual project expense: `description`, `amount`, `date`, `category`.                                                                                                                                                                                                                         |
-| `quoteTemplates/{id}`                               | `QuoteTemplate`  | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                                                                                                       |
-| `allocations/{id}`                                  | `Allocation`     | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                                                                                              |
-| `timesheets/{id}`                                   | `Timesheet`      | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                                                                                                    |
+| Path                                                | Type             | What it holds                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/{id}`                                     | `Project`        | A project or pursuit: `name`, `organisationId`, `status` (`Lead`, `Quoting`, `With Client`, `Active`, `Closed`), dates, budget, closure details. CRM side: `personIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`. `influenced` and `approvedRevenue` are computed in Postgres and are not stored. |
+| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`          | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                                                                                                                          |
+| `projects/{id}/expenses/{id}`                       | `ProjectExpense` | An actual project expense: `description`, `amount`, `date`, `category`.                                                                                                                                                                                                                                                    |
+| `quoteTemplates/{id}`                               | `QuoteTemplate`  | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                                                                                                                                  |
+| `allocations/{id}`                                  | `Allocation`     | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                                                                                                                         |
+| `timesheets/{id}`                                   | `Timesheet`      | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                                                                                                                               |
 
 ### Team and assets
 
@@ -142,34 +126,27 @@ Everything an admin manages lives under the one document `configurations/master`
 
 CRM settings such as the inactive-after period are fixed defaults in `src/config/defaults.ts`, not stored.
 
-### Background work
-
-| Path                  | Type            | What it holds                                                                                                                                                                                                                                                                                                      |
-| --------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `backgroundJobs/{id}` | `BackgroundJob` | Work an edit queues when it touches many records (an organisation moving, a custom field's scope changing, the Admin Rebuild), run 400 records at a time. `kind`, `subjectId`, `state`, `stage`, `cursor`, `step`, `processed`, `error`. `expireAt` is set a week after it ends, and a TTL policy then deletes it. |
-
 ## Where new data goes
 
 | You want to store…                                 | Put it in                                                                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | A new fact about a person, organisation or project | A field on that record, or an admin-defined custom field (`fields`).                       |
-| Something that happened with people                | A `touchpoints` document.                                                                  |
-| Something someone has committed to do              | An `actions` document.                                                                     |
+| Something that happened with people                | A touchpoint row in Postgres, through the API.                                             |
+| Something someone has committed to do              | An action row in Postgres, through the API.                                                |
 | A new admin-editable list                          | A sub-collection under `configurations/master`, registered in `src/config/configLists.ts`. |
 | Options for a custom field                         | The field document's `options` array.                                                      |
-| A value worked out from other records              | A _server_ field kept by a Cloud Function trigger, not by the browser.                     |
-| Work across many records after an edit             | A `backgroundJobs` kind with its stages in `src/utils/backgroundJobs.ts`.                  |
+| A value worked out from other records              | Compute it in the Postgres query that reads it. Do not store it.                           |
 | History of changes                                 | Nowhere yet. Agree it first: the CRM keeps current state only.                             |
 
 ## Retired collections
 
-These names are no longer used. The app's wipe still clears them so older data goes too.
+These names are no longer used. The app's wipe still clears the pre-Postgres ones that rules do not deny, so older data goes too. Data left in the denied CRM collections and `backgroundJobs` is unreachable from the browser; clear it from the console or the emulator.
 
 | Name                                                                                                                                            | Replaced by                                                                            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `clients`, `stakeholders`, `engagements`                                                                                                        | `organisations`, `people`, `touchpoints`                                               |
-| `crmJobs`                                                                                                                                       | `backgroundJobs`                                                                       |
+| `clients`, `stakeholders`, `engagements`                                                                                                        | Postgres `organisations`, `people`, `touchpoints`                                      |
+| `crmJobs`, `backgroundJobs`                                                                                                                     | Nothing: the Postgres CRM needs no background jobs.                                    |
 | `levelHistory`                                                                                                                                  | Nothing: only current levels are kept.                                                 |
-| `crmDigests`                                                                                                                                    | The `crmInsights` callable, which counts on demand.                                    |
+| `crmDigests`                                                                                                                                    | The Insights route of the `api` Function, which counts on demand.                      |
 | `configurations/master/cf_{fieldId}`                                                                                                            | The field document's `options`. Not wiped by name: delete by hand.                     |
 | `opportunities`, `projectExpenses`, `leave`, `rateCard`, `rate_card`, and root `roles`, `sectors`, `regions`, `offices`, `teams`, `permissions` | Projects, `projects/{id}/expenses`, `staff/{id}/leave`, and `configurations/master/*`. |

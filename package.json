@@ -16,7 +16,6 @@
     "health-check": "node scripts/health-check.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:functions": "firebase emulators:exec --config firebase.test.json --only firestore --project demo-agencyos-test \"npm --prefix functions test\"",
     "lint": "npm run lint:eslint && npm run lint:styles && npm run lint:prettier && npm run lint:types",
     "lint:fix": "npm run lint:eslint:fix && npm run lint:styles:fix && npm run lint:prettier:fix",
     "lint:eslint": "eslint .",

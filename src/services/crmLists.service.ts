@@ -2,14 +2,14 @@
 // and pages them in Postgres, so this stays a thin transport; caching lives in the crmActivity store.
 import { apiSend } from '@/services/api.service';
 import type { ActionItem, Touchpoint } from '@/types';
-import type { ActionsPageInput, ListPage, TouchpointsPageInput } from '@/utils/queryPlan';
+import type { ActionsPageInput, ListPage, TouchpointsPageInput } from '@/utils/listPage';
 
 export type {
   ActionsPageInput,
   ListCursor,
   ListPage,
   TouchpointsPageInput,
-} from '@/utils/queryPlan';
+} from '@/utils/listPage';
 
 /** Reads one page of the Touchpoints list from the server. */
 export const queryTouchpointsPage = (input: TouchpointsPageInput): Promise<ListPage<Touchpoint>> =>

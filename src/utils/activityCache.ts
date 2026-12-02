@@ -1,6 +1,6 @@
 // The session's in-memory cache of activity reads (timeline pages, counts, touchpoints, actions).
 // Entries expire after a TTL, and an entry stored with a version misses once the caller's version
-// changes (a person's or unit's `syncAt`), so a page never outlives the data it was read from.
+// changes, so a page never outlives the data it was read from.
 
 /** How long a cached activity read stays fresh: five minutes. */
 export const ACTIVITY_CACHE_TTL_MS = 300_000;

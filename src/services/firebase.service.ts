@@ -9,25 +9,16 @@ import {
   limit,
   query,
   runTransaction,
-  serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
-  type DocumentData,
   type DocumentReference,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { CONFIG_LIST_KEYS } from '@/config/configLists';
 import { db, storage } from '@/lib/firebase';
-import {
-  organisationUpdate,
-  DELETE_FIELD,
-  projectRelationshipUpdate,
-  personProfileUpdate,
-  withoutServerFields,
-  type UpdatePayload,
-} from '@/services/crmWriteOps';
+import { withoutServerFields } from '@/services/crmWriteOps';
 import type {
   IDataProvider,
   SeedDataset,
@@ -41,7 +32,6 @@ import type {
   ConfigListKey,
   CustomFieldListKey,
   CustomFieldDefinition,
-  Touchpoint,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -66,7 +56,6 @@ import type { CrmWriteSet } from '@/utils/crmWrites';
 import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
 import { formatDateKey, parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
-import { syncAtMillis } from '@/utils/crmDerived';
 
 const BATCH_WRITE_LIMIT = 450;
 
@@ -84,7 +73,7 @@ type BatchOp =
 /**
  * Firestore-backed implementation of IDataProvider with chunked batching and scoped queries.
  */
-export class FirebaseDataProvider implements IDataProvider {
+export abstract class FirebaseDataProvider implements IDataProvider {
   private async handleCommand<T>(
     promise: Promise<T>,
     operation: string,
@@ -118,23 +107,8 @@ export class FirebaseDataProvider implements IDataProvider {
     return result;
   }
 
-  /** Maps a stored sync stamp to epoch milliseconds, keeping it on the record only when present. */
-  private withSyncMillis<T extends { syncAt?: number }>(data: DocumentData): T {
-    const { syncAt, ...rest } = data;
-    const millis = syncAtMillis(syncAt);
-    return (millis === undefined ? rest : { ...rest, syncAt: millis }) as T;
-  }
-
   private sanitizeRecord<T extends object>(obj: T): Record<string, unknown> {
     return (this.sanitizeValue(obj) as Record<string, unknown>) ?? {};
-  }
-
-  private toFirestoreUpdate<T>(payload: UpdatePayload<T>): Record<string, unknown> {
-    const result: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(payload)) {
-      result[key] = value === DELETE_FIELD ? deleteField() : this.sanitizeValue(value);
-    }
-    return result;
   }
 
   private async commitChunkedOps(ops: BatchOp[]): Promise<void> {
@@ -163,11 +137,6 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async wipeDatabase(): Promise<void> {
     const rootCollections = [
-      'organisations',
-      'touchpoints',
-      'people',
-      'actions',
-      'backgroundJobs',
       'opportunities',
       'staff',
       'projects',
@@ -265,167 +234,17 @@ export class FirebaseDataProvider implements IDataProvider {
     }
   }
 
-  // --- Organisations ---
-
-  /**
-   * Lists all CRM organisations.
-   */
-  async getOrganisations(): Promise<Organisation[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'organisations')).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Organisation>(d.data())),
-      ),
-      'list',
-      'organisations',
-    );
-  }
-
-  /**
-   * Retrieves a single CRM organisation by ID.
-   */
-  async getOrganisationById(id: string): Promise<Organisation | undefined> {
-    return this.handleCommand(
-      getDoc(doc(db, 'organisations', id)).then((d) =>
-        d.exists() ? this.withSyncMillis<Organisation>(d.data()) : undefined,
-      ),
-      'get',
-      `organisations/${id}`,
-    );
-  }
-
-  /**
-   * Persists a new CRM organisation document.
-   */
-  async addOrganisation(organisation: Organisation): Promise<Organisation> {
-    const sanitized = { ...this.sanitizeRecord(organisation), syncAt: serverTimestamp() };
-    await this.handleCommand(
-      setDoc(doc(db, 'organisations', organisation.id), sanitized),
-      'create',
-      `organisations/${organisation.id}`,
-    );
-    return organisation;
-  }
-
-  /**
-   * Updates an existing CRM organisation document.
-   */
-  async updateOrganisation(organisation: Organisation): Promise<Organisation> {
-    await this.handleCommand(
-      updateDoc(doc(db, 'organisations', organisation.id), {
-        ...this.toFirestoreUpdate(organisationUpdate(organisation)),
-        syncAt: serverTimestamp(),
-      }),
-      'update',
-      `organisations/${organisation.id}`,
-    );
-    return organisation;
-  }
-
-  // --- Touchpoints ---
-
-  /**
-   * Persists a new organisation touchpoint log.
-   */
-  async addTouchpoint(touchpoint: Touchpoint): Promise<Touchpoint> {
-    const sanitized = this.sanitizeRecord(touchpoint);
-    await this.handleCommand(
-      setDoc(doc(db, 'touchpoints', touchpoint.id), sanitized),
-      'create',
-      `touchpoints/${touchpoint.id}`,
-    );
-    return touchpoint;
-  }
-
-  // --- CRM relationships ---
-
-  /**
-   * Lists every person record, or only `ids` when given.
-   */
-  async getPeople(ids?: readonly string[]): Promise<Person[]> {
-    const wanted = ids ? new Set(ids) : undefined;
-    return this.handleCommand(
-      getDocs(collection(db, 'people')).then((s) =>
-        s.docs
-          .map((d) => this.withSyncMillis<Person>(d.data()))
-          .filter((p) => !wanted || wanted.has(p.id)),
-      ),
-      'list',
-      'people',
-    );
-  }
-
-  /**
-   * Creates a person record.
-   */
-  async savePerson(person: Person): Promise<Person> {
-    await this.handleCommand(
-      setDoc(doc(db, 'people', person.id), {
-        ...this.sanitizeRecord(person),
-        syncAt: serverTimestamp(),
-      }),
-      'save',
-      `people/${person.id}`,
-    );
-    return person;
-  }
-
-  /**
-   * Updates a person's profile fields (or only the given ones) without touching scores, activity or stage.
-   */
-  async updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person> {
-    await this.handleCommand(
-      updateDoc(doc(db, 'people', person.id), {
-        ...this.toFirestoreUpdate(personProfileUpdate(person, fields)),
-        syncAt: serverTimestamp(),
-      }),
-      'update',
-      `people/${person.id}`,
-    );
-    return person;
-  }
-
-  /**
-   * Updates only a project's relationship fields (people, pursuit details, tags, custom fields).
-   */
-  async updateProjectRelationship(project: Project): Promise<Project> {
-    await this.handleCommand(
-      updateDoc(doc(db, 'projects', project.id), {
-        ...this.toFirestoreUpdate(projectRelationshipUpdate(project)),
-        syncAt: serverTimestamp(),
-      }),
-      'update',
-      `projects/${project.id}`,
-    );
-    return project;
-  }
-
-  /**
-   * Writes a planned CRM change (touchpoints, actions, deletions) in one batch.
-   */
-  async commitCrmWriteSet(set: CrmWriteSet): Promise<void> {
-    const ops: BatchOp[] = [
-      ...set.touchpoints.map<BatchOp>((e) => ({
-        type: 'set',
-        ref: doc(db, 'touchpoints', e.id),
-        data: this.sanitizeRecord(e),
-      })),
-      ...set.deleteTouchpointIds.map<BatchOp>((id) => ({
-        type: 'delete',
-        ref: doc(db, 'touchpoints', id),
-      })),
-      ...set.actions.map<BatchOp>((a) => ({
-        type: 'set',
-        ref: doc(db, 'actions', a.id),
-        data: this.sanitizeRecord(a),
-      })),
-      ...set.deleteActionIds.map<BatchOp>((id) => ({
-        type: 'delete',
-        ref: doc(db, 'actions', id),
-      })),
-    ];
-    if (ops.length === 0) return;
-    await this.handleCommand(this.commitChunkedOps(ops), 'commit', 'crm');
-  }
+  // The CRM runs on Postgres: ApiDataProvider implements these, so Firestore has no CRM reads or writes.
+  abstract getOrganisations(): Promise<Organisation[]>;
+  abstract getOrganisationById(id: string): Promise<Organisation | undefined>;
+  abstract addOrganisation(organisation: Organisation): Promise<Organisation>;
+  abstract updateOrganisation(organisation: Organisation): Promise<Organisation>;
+  abstract getPeople(ids?: readonly string[]): Promise<Person[]>;
+  abstract savePerson(person: Person): Promise<Person>;
+  abstract updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person>;
+  abstract updateProjectRelationship(project: Project): Promise<Project>;
+  abstract commitCrmWriteSet(set: CrmWriteSet): Promise<void>;
+  abstract getCrmProjects(ids?: readonly string[]): Promise<Project[]>;
 
   // --- Projects ---
 
@@ -434,22 +253,10 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getProjects(): Promise<Project[]> {
     return this.handleCommand(
-      getDocs(collection(db, 'projects')).then((s) =>
-        s.docs.map((d) => this.withSyncMillis<Project>(d.data())),
-      ),
+      getDocs(collection(db, 'projects')).then((s) => s.docs.map((d) => d.data() as Project)),
       'list',
       'projects',
     );
-  }
-
-  /**
-   * Lists projects for the CRM from Firestore, where the triggers store the derived fields; only `ids` when given.
-   */
-  async getCrmProjects(ids?: readonly string[]): Promise<Project[]> {
-    const projects = await this.getProjects();
-    if (!ids) return projects;
-    const wanted = new Set(ids);
-    return projects.filter((p) => wanted.has(p.id));
   }
 
   /**
@@ -459,7 +266,7 @@ export class FirebaseDataProvider implements IDataProvider {
     return this.handleCommand(
       getDocs(
         query(collection(db, 'projects'), where('organisationId', '==', organisationId)),
-      ).then((s) => s.docs.map((d) => this.withSyncMillis<Project>(d.data()))),
+      ).then((s) => s.docs.map((d) => d.data() as Project)),
       'list',
       'projects',
     );
@@ -470,9 +277,7 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async getProjectById(id: string): Promise<Project | undefined> {
     return this.handleCommand(
-      getDoc(doc(db, 'projects', id)).then((d) =>
-        d.exists() ? this.withSyncMillis<Project>(d.data()) : undefined,
-      ),
+      getDoc(doc(db, 'projects', id)).then((d) => (d.exists() ? (d.data() as Project) : undefined)),
       'get',
       `projects/${id}`,
     );
@@ -483,8 +288,7 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async addProject(project: Project): Promise<Project> {
     const sanitized = {
-      ...this.sanitizeRecord(withoutServerFields('projects', project)),
-      syncAt: serverTimestamp(),
+      ...this.sanitizeRecord(withoutServerFields(project)),
     };
     await this.handleCommand(
       setDoc(doc(db, 'projects', project.id), sanitized),
@@ -499,8 +303,7 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async updateProject(project: Project): Promise<Project> {
     const sanitized = {
-      ...this.sanitizeRecord(withoutServerFields('projects', project)),
-      syncAt: serverTimestamp(),
+      ...this.sanitizeRecord(withoutServerFields(project)),
     };
     await this.handleCommand(
       updateDoc(doc(db, 'projects', project.id), sanitized),
@@ -515,7 +318,7 @@ export class FirebaseDataProvider implements IDataProvider {
    */
   async updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined> {
     await this.handleCommand(
-      updateDoc(doc(db, 'projects', id), { status, syncAt: serverTimestamp() }),
+      updateDoc(doc(db, 'projects', id), { status }),
       'update',
       `projects/${id}`,
     );
@@ -1384,7 +1187,6 @@ export class FirebaseDataProvider implements IDataProvider {
     ) {
       batch.update(doc(db, 'projects', project.id), {
         status: 'Active',
-        syncAt: serverTimestamp(),
       });
     }
 
@@ -1698,11 +1500,6 @@ export class FirebaseDataProvider implements IDataProvider {
       }
     };
 
-    addSimpleCollection('organisations', data.ORGANISATIONS);
-    addSimpleCollection('touchpoints', data.TOUCHPOINTS);
-    addSimpleCollection('people', data.PEOPLE);
-
-    addSimpleCollection('actions', data.ACTIONS);
     addSimpleCollection('projects', data.PROJECTS);
     addSimpleCollection('allocations', data.ALLOCATIONS);
     addSimpleCollection('quoteTemplates', data.QUOTE_TEMPLATES);

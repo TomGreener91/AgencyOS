@@ -30,8 +30,6 @@ export type InsightsActivity = {
   /** Per field, touchpoints per value id, with `none` for no answer. Zero counts are left out. */
   byField: Record<string, Record<string, number>>;
   steps: { due: number; onTime: number };
-  /** A bounded read hit its cap, so the read figures are a lower bound. */
-  truncated: boolean;
 };
 
 /** A range as query bounds: `>= from` and `< toExclusive`, so timestamps on the last day still match. */
@@ -143,6 +141,5 @@ export function activityFromRecords(
   return {
     ...touchpointFigures(touchpoints, input),
     steps: stepFigures(actions, input),
-    truncated: false,
   };
 }

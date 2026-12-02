@@ -33,10 +33,8 @@ export type Organisation = {
   archived?: boolean;
   createdAt?: string;
   updatedAt?: string;
-  /** Derived by Cloud Functions: date of the latest touchpoint with this organisation. */
+  /** Derived in Postgres: date of the latest touchpoint with this organisation. */
   lastTouchpointAt?: string;
-  /** Derived-sync stamp in milliseconds; stored as a Firestore Timestamp. */
-  syncAt?: number;
 };
 
 export type Touchpoint = {
@@ -60,17 +58,13 @@ export type Touchpoint = {
   createdAt?: string;
   createdBy?: string;
   updatedAt?: string;
-  /** Derived by Cloud Functions: ids of the scopes this touchpoint falls under. */
+  /** Derived in Postgres: ids of the scopes this touchpoint falls under. */
   scopeIds?: string[];
-  /** Derived by Cloud Functions: ids of the units this touchpoint falls under. */
+  /** Derived in Postgres: ids of the units this touchpoint falls under. */
   unitIds?: string[];
-  /** Derived by Cloud Functions: whether any linked action is still open. */
+  /** Derived in Postgres: whether any linked action is still open. */
   hasOpenActions?: boolean;
-  /** Derived by Cloud Functions: custom field ids that have an answer. */
-  answeredFieldIds?: string[];
-  /** Derived by Cloud Functions: custom field ids holding more than one value. */
-  multiValuedFieldIds?: string[];
-  /** Derived by Cloud Functions: `fieldId:value` answer tokens, with `fieldId:` when unanswered. */
+  /** Derived in Postgres: `fieldId:value` answer tokens, with `fieldId:` when unanswered. */
   fieldValueKeys?: string[];
 };
 
@@ -216,12 +210,10 @@ export type Project = {
   leadStaffId?: string;
   tagIds?: string[];
   fields?: CustomFieldValues;
-  /** Derived by Cloud Functions: whether a touchpoint shows or discusses this project. */
+  /** Derived in Postgres: whether a touchpoint shows or discusses this project. */
   influenced?: boolean;
-  /** Derived by Cloud Functions: approved revenue rolled up for this project. */
+  /** Derived in Postgres: approved revenue rolled up for this project. */
   approvedRevenue?: number;
-  /** Derived-sync stamp in milliseconds; stored as a Firestore Timestamp. */
-  syncAt?: number;
 };
 
 // Actual Project Expenses (distinct from Quote estimates)

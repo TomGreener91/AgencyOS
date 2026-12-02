@@ -4,7 +4,7 @@ import { dataService } from '@/services/data.service';
 import type { SeedDataset } from '@/services/types';
 
 /**
- * Loads the fictional sample data into Firestore, wiping it first when asked; `postgres` also reseeds Postgres (emulator only).
+ * Loads the fictional sample data into Firestore (the CRM data goes to Postgres only), wiping it first when asked; `postgres` also reseeds Postgres (emulator only).
  */
 export const seedSampleData = async (options: {
   wipe: boolean;
@@ -20,9 +20,6 @@ export const seedSampleData = async (options: {
     PERMISSIONS: data.PERMISSIONS,
     ROLES: data.ROLES,
     STAFF: data.STAFF,
-    ORGANISATIONS: data.ORGANISATIONS,
-    TOUCHPOINTS: data.TOUCHPOINTS,
-    ACTIONS: data.ACTIONS,
     PROJECTS: data.PROJECTS,
     ALLOCATIONS: data.ALLOCATIONS,
     HARDWARE: data.HARDWARE,
@@ -34,7 +31,6 @@ export const seedSampleData = async (options: {
     STAFF_HISTORY: data.STAFF_HISTORY,
     CONFIG_LISTS: data.CONFIG_LISTS,
     CUSTOM_FIELDS: data.CUSTOM_FIELDS,
-    PEOPLE: data.PEOPLE,
   };
   await dataService.seedDatabase(dataset);
   // Postgres is reseeded with the same sample data, only against the local emulator; errors surface to the caller's toast.

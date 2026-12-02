@@ -145,7 +145,7 @@ const optionKey = (fieldId: string, optionId: string | null): string =>
 
 /**
  * Counts the Insights activity figures for one set of filters and period, exactly: every touchpoint
- * and next step is counted in SQL, so `truncated` is always false. Zero counts are left out.
+ * and next step is counted in SQL. Zero counts are left out.
  */
 export async function insightsActivity(
   db: Db,
@@ -188,6 +188,5 @@ export async function insightsActivity(
     byStaff,
     byField,
     steps,
-    truncated: false,
   };
 }

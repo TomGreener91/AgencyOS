@@ -1,11 +1,9 @@
 import type {
-  ActionItem,
   CustomFieldDefinition,
   Allocation,
   Organisation,
   ConfigItem,
   ConfigListKey,
-  Touchpoint,
   HardwareItem,
   LeaveAllowance,
   LeaveRequest,
@@ -38,8 +36,6 @@ export type StaffLeaveAllowanceRecord = LeaveAllowance & {
 };
 
 export interface SeedDataset {
-  ORGANISATIONS?: Organisation[];
-  TOUCHPOINTS?: Touchpoint[];
   STAFF?: Staff[];
   PROJECTS?: Project[];
   ALLOCATIONS?: Allocation[];
@@ -59,8 +55,6 @@ export interface SeedDataset {
   STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
   CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
   CUSTOM_FIELDS?: CustomFieldDefinition[];
-  PEOPLE?: Person[];
-  ACTIONS?: ActionItem[];
 }
 
 export interface IDataProvider {
@@ -69,9 +63,6 @@ export interface IDataProvider {
   getOrganisationById(id: string): Promise<Organisation | undefined>;
   addOrganisation(organisation: Organisation): Promise<Organisation>;
   updateOrganisation(organisation: Organisation): Promise<Organisation>;
-
-  // Touchpoints
-  addTouchpoint(touchpoint: Touchpoint): Promise<Touchpoint>;
 
   // CRM relationships
   /** Every person, or only `ids` when given. */

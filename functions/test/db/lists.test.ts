@@ -5,10 +5,14 @@
 // actions by id ascending.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ActionItem, Touchpoint } from '@/types';
-import { filterActions, type ActionFilters } from '@/utils/actionFilters';
-import { searchWords, type ActionMatchContext } from '@/utils/actionQuery';
+import {
+  filterActions,
+  searchWords,
+  type ActionFilters,
+  type ActionMatchContext,
+} from '@/utils/actionFilters';
 import { ancestorIdsFrom, scopeFieldsFor, type ScopeContext } from '@/utils/crmDerived';
-import type { ListCursor, ListPage } from '@/utils/queryPlan';
+import type { ListCursor, ListPage } from '@/utils/listPage';
 import { normaliseSearchText } from '@/utils/text';
 import { filterTouchpoints, type TouchpointFilters } from '@/utils/touchpointFilters';
 import type { Db } from '../../src/db/client';
