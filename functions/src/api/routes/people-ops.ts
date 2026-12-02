@@ -24,6 +24,7 @@ import { hardwareBody, leaveBody } from '../schemas/people-ops';
 type Pair = Exclude<Access, 'staff'>[number];
 
 const LEAVE_READ: Pair[] = [
+  'view',
   'view_own',
   'request_own',
   'edit_own',

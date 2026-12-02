@@ -17,6 +17,7 @@ const TOKENS: Record<string, { uid: string; email: string }> = {
   ann: { uid: 'uid_ann', email: 'ann@agency.com' },
   bob: { uid: 'uid_bob', email: 'bob@agency.com' },
   hal: { uid: 'uid_hal', email: 'hal@agency.com' },
+  ivy: { uid: 'uid_ivy', email: 'ivy@agency.com' },
 };
 
 vi.mock('firebase-admin/auth', () => ({
@@ -49,6 +50,11 @@ beforeAll(async () => {
       },
     },
     {
+      id: 'perm_leave_page',
+      name: 'Leave page only',
+      access: { leave: { enabled: true, actions: {} } },
+    },
+    {
       id: 'perm_kit',
       name: 'Hardware viewer',
       access: { hardware: { enabled: true, actions: { view: true } } },
@@ -58,11 +64,13 @@ beforeAll(async () => {
     { id: 'st_ann', fullName: 'Ann Data', email: 'ann@agency.com' },
     { id: 'st_bob', fullName: 'Bob Leave', email: 'bob@agency.com' },
     { id: 'st_hal', fullName: 'Hal Kit', email: 'hal@agency.com' },
+    { id: 'st_ivy', fullName: 'Ivy Page', email: 'ivy@agency.com' },
   ]);
   await db.insert(t.staffPermission).values([
     { staffId: 'st_ann', permissionId: 'perm_mydata' },
     { staffId: 'st_bob', permissionId: 'perm_leave' },
     { staffId: 'st_hal', permissionId: 'perm_kit' },
+    { staffId: 'st_ivy', permissionId: 'perm_leave_page' },
   ]);
 }, 60_000);
 afterAll(() => close());
@@ -181,6 +189,14 @@ describe('leave requests', () => {
     const other = await call('GET', '/leave/requests', undefined, 'ann', { staffId: 'st_bob' });
     expect(other.status).toBe(403);
     expect((await call('GET', '/leave/requests', undefined, 'ann')).status).toBe(403);
+  });
+
+  it('a staff member with Leave enabled and no actions can list their own leave', async () => {
+    const own = leave({ staffId: 'st_ivy' });
+    await call('POST', '/leave/requests', { request: own });
+    const reply = await call('GET', '/leave/requests', undefined, 'ivy', { staffId: 'st_ivy' });
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect((reply.body as { requests: LeaveRequest[] }).requests).toEqual([own]);
   });
 
   it('refuses leave changes from someone with no leave action', async () => {
