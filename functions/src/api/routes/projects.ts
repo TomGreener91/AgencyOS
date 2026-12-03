@@ -131,7 +131,8 @@ export const projectsRoutes: Route<any>[] = [
     body: expenseBody,
     run: async ({ db, params: [id = ''], body }) => {
       matching(id, body.expense.projectId);
-      await db.transaction((tx) => saveExpense(tx, body.expense));
+      if (!(await db.transaction((tx) => saveExpense(tx, body.expense))))
+        throw new ApiError(409, 'That expense belongs to another project.');
       return undefined;
     },
   }),

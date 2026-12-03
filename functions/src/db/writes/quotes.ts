@@ -15,8 +15,13 @@ const snapshot = (quote: Quote) => ({
   config: quote.config,
 });
 
-/** Creates the quote's group if it is new, and saves the version, replacing one with the same id; false when the group belongs to another project. */
+/** Creates the quote's group if it is new, and saves the version, replacing one with the same id in the same group; false when the group belongs to another project or the version id to another group. */
 export async function saveQuote(tx: Tx, quote: Quote): Promise<boolean> {
+  const [storedVersion] = await tx
+    .select({ groupId: t.quoteVersion.groupId })
+    .from(t.quoteVersion)
+    .where(eq(t.quoteVersion.id, quote.id));
+  if (storedVersion && storedVersion.groupId !== quote.quoteGroupId) return false;
   await tx
     .insert(t.quoteGroup)
     .values({ id: quote.quoteGroupId, projectId: quote.projectId })
@@ -36,11 +41,16 @@ export async function saveQuote(tx: Tx, quote: Quote): Promise<boolean> {
     externalLevyPercent: quote.externalLevyPercent ?? null,
     content: snapshot(quote),
   };
-  await tx
+  const saved = await tx
     .insert(t.quoteVersion)
     .values({ id: quote.id, groupId: quote.quoteGroupId, ...columns })
-    .onConflictDoUpdate({ target: t.quoteVersion.id, set: columns });
-  return true;
+    .onConflictDoUpdate({
+      target: t.quoteVersion.id,
+      set: columns,
+      setWhere: eq(t.quoteVersion.groupId, quote.quoteGroupId),
+    })
+    .returning({ id: t.quoteVersion.id });
+  return saved.length > 0;
 }
 
 /** Saves an existing quote version's fields; false when it does not exist in that group and project. */

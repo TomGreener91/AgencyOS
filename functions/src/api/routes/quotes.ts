@@ -68,7 +68,7 @@ export const quotesRoutes: Route<any>[] = [
       if (stored ? stored.status !== quote.status : quote.status === 'Approved')
         await requireApprover(db, caller);
       if (!(await db.transaction((tx) => saveQuote(tx, quote))))
-        throw new ApiError(409, 'That quote group belongs to another project.');
+        throw new ApiError(409, 'That quote belongs to another project or quote group.');
       return { quote: await loadQuote(db, quote.id) };
     },
   }),

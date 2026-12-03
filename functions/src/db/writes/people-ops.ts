@@ -24,15 +24,18 @@ const hardwareColumns = (item: HardwareItem) => ({
   purchaseDate: none(item.purchaseDate),
 });
 
-/** Creates a leave request, replacing one that already has its id. */
-export async function createLeaveRequest(db: Db, request: LeaveRequest): Promise<void> {
-  await db
+/** Creates a leave request, replacing one of the same staff member that already has its id; false when the id is another staff member's. */
+export async function createLeaveRequest(db: Db, request: LeaveRequest): Promise<boolean> {
+  const saved = await db
     .insert(t.leaveRequest)
     .values({ id: request.id, staffId: request.staffId, ...leaveColumns(request) })
     .onConflictDoUpdate({
       target: t.leaveRequest.id,
-      set: { staffId: request.staffId, ...leaveColumns(request) },
-    });
+      set: leaveColumns(request),
+      setWhere: eq(t.leaveRequest.staffId, request.staffId),
+    })
+    .returning({ id: t.leaveRequest.id });
+  return saved.length > 0;
 }
 
 /** Updates a leave request of that staff member; false when there is none. */

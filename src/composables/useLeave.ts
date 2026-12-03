@@ -9,6 +9,7 @@ import { useToastStore } from '@/stores/toast.store';
 import type { LeaveAllowance, LeaveRequest, LeaveType, Staff } from '@/types';
 import { formatDateKey, getWorkingDaysCount, parseLocalDate } from '@/utils/date';
 import { createEntityId } from '@/utils/id';
+import { canModifyLeave, canReviewLeave, type LeaveActor } from '@/utils/leaveRules';
 import { logger } from '@/utils/logger';
 
 const STANDARD_DAY_HOURS = 8;
@@ -65,6 +66,18 @@ export const useLeave = () => {
   const canApproveEveryone = computed(() => authStore.hasAccess('leave', 'approve_everyone'));
   const canManageAllowances = computed(() => authStore.hasAccess('leave', 'manage_allowances'));
   const canApprove = computed(() => canApproveReports.value || canApproveEveryone.value);
+
+  const leaveActor = computed<LeaveActor | null>(() =>
+    currentUser.value
+      ? {
+          id: currentUser.value.id,
+          isAdmin: isAdmin.value,
+          canEditOwn: canEditOwn.value,
+          canApproveReports: canApproveReports.value,
+          canApproveEveryone: canApproveEveryone.value,
+        }
+      : null,
+  );
 
   const needsOrgScope = computed(
     () =>
@@ -275,22 +288,16 @@ export const useLeave = () => {
    * Determines whether the current user is allowed to approve or reject a given leave request (blocking self-approval).
    */
   const canReviewRequest = (req: LeaveRequest): boolean => {
-    const user = currentUser.value;
-    if (!user || req.status !== 'Pending' || req.staffId === user.id) return false;
-    if (isAdmin.value || canApproveEveryone.value) return true;
+    if (!leaveActor.value) return false;
     const requester = staffLookup.value.get(req.staffId);
-    return canApproveReports.value && requester?.lineManagerId === user.id;
+    return canReviewLeave(leaveActor.value, req, requester?.lineManagerId);
   };
 
   /**
    * Determines whether the active user may edit or withdraw a leave request (non-admins limited to own Pending requests).
    */
-  const canModifyRequest = (req: LeaveRequest): boolean => {
-    const user = currentUser.value;
-    if (!user) return false;
-    if (isAdmin.value) return true;
-    return req.staffId === user.id && req.status === 'Pending' && canEditOwn.value;
-  };
+  const canModifyRequest = (req: LeaveRequest): boolean =>
+    leaveActor.value ? canModifyLeave(leaveActor.value, req) : false;
 
   const pendingApprovalCount = computed(
     () => teamLeaves.value.filter((req) => canReviewRequest(req)).length,

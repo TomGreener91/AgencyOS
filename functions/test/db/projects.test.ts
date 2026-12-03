@@ -418,6 +418,23 @@ describe('project expenses', () => {
     expect((await call('POST', `/projects/${second.id}/expenses`, { expense })).status).toBe(400);
   });
 
+  it('an expense id from another project answers 409 and leaves that expense as it was', async () => {
+    const first = newProject();
+    const second = newProject();
+    await create(first);
+    await create(second);
+    const expense = expenseOf(first.id);
+    await call('POST', `/projects/${first.id}/expenses`, { expense });
+
+    const stray = { ...expense, projectId: second.id, amount: 999 };
+    expect((await call('POST', `/projects/${second.id}/expenses`, { expense: stray })).status).toBe(
+      409,
+    );
+
+    expect(await expensesOf(first.id)).toEqual([expense]);
+    expect(await expensesOf(second.id)).toEqual([]);
+  });
+
   it('answers 409 for an expense on a project that does not exist', async () => {
     const reply = await call('POST', '/projects/prj_t_gone/expenses', {
       expense: expenseOf('prj_t_gone'),

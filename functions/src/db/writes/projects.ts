@@ -84,13 +84,19 @@ export async function saveProjectNotes(
   return updated.length > 0;
 }
 
-/** Records an expense, replacing one with the same id as the app always has; it never moves between projects. */
-export async function saveExpense(tx: Tx, expense: ProjectExpense): Promise<void> {
+/** Records an expense, replacing one of the same project with the same id as the app always has; false when the id is another project's. */
+export async function saveExpense(tx: Tx, expense: ProjectExpense): Promise<boolean> {
   const { description, amount, date, category } = expense;
-  await tx.insert(t.projectExpense).values(expense).onConflictDoUpdate({
-    target: t.projectExpense.id,
-    set: { description, amount, date, category },
-  });
+  const saved = await tx
+    .insert(t.projectExpense)
+    .values(expense)
+    .onConflictDoUpdate({
+      target: t.projectExpense.id,
+      set: { description, amount, date, category },
+      setWhere: eq(t.projectExpense.projectId, expense.projectId),
+    })
+    .returning({ id: t.projectExpense.id });
+  return saved.length > 0;
 }
 
 /** Removes an expense from a project; nothing happens when it is already gone. */

@@ -18,6 +18,13 @@ import {
   updateLeaveRequest,
 } from '../../db/writes/people-ops';
 import { ApiError, type Access } from '../access';
+import {
+  assertHardwareUpdate,
+  assertLeaveCreate,
+  assertLeaveDelete,
+  assertLeaveUpdate,
+  rightsOf,
+} from '../peopleOpsRules';
 import type { Route } from '../router';
 import { hardwareBody, leaveBody } from '../schemas/people-ops';
 
@@ -36,6 +43,16 @@ const LEAVE_READ: Pair[] = [
   'manage_allowances',
 ].map((action): Pair => ['leave', action]);
 
+// Reading leave beyond the caller's own takes a team or organisation action: sick leave is health data.
+const LEAVE_READ_OTHERS: Pair[] = [
+  'view_reports',
+  'approve_reports',
+  'view_department',
+  'view_everyone',
+  'approve_everyone',
+  'manage_allowances',
+].map((action): Pair => ['leave', action]);
+
 const LEAVE_WRITE: Pair[] = [
   ['leave', 'request_own'],
   ['leave', 'edit_own'],
@@ -44,6 +61,8 @@ const LEAVE_WRITE: Pair[] = [
 ];
 
 const HARDWARE_READ: Pair[] = [['hardware', 'view']];
+
+const HARDWARE_MANAGE: Pair[] = [['hardware', 'manage_inventory']];
 
 const HARDWARE_WRITE: Pair[] = [
   ['hardware', 'manage_inventory'],
@@ -78,7 +97,7 @@ export const peopleOpsRoutes: Route<any>[] = [
     access: [...LEAVE_READ, ['my_data', 'view']],
     run: async ({ db, caller, query }) => {
       const staffId = staffIdOf(query);
-      if (staffId !== caller.staffId && !(await holdsAny(db, caller.staffId, LEAVE_READ)))
+      if (staffId !== caller.staffId && !(await holdsAny(db, caller.staffId, LEAVE_READ_OTHERS)))
         throw new ApiError(403, 'You can only see your own leave.');
       return { requests: await loadLeaveRequests(db, staffId) };
     },
@@ -88,8 +107,11 @@ export const peopleOpsRoutes: Route<any>[] = [
     pattern: /^\/leave\/requests$/,
     access: LEAVE_WRITE,
     body: leaveBody,
-    run: async ({ db, body }) => {
-      await createLeaveRequest(db, body.request);
+    run: async ({ db, caller, body }) => {
+      const stored = await loadLeaveRequest(db, body.request.id);
+      assertLeaveCreate(await rightsOf(db, caller.staffId), body.request, stored);
+      if (!(await createLeaveRequest(db, body.request)))
+        throw new ApiError(409, 'That leave request belongs to another staff member.');
       const request = await loadLeaveRequest(db, body.request.id);
       if (!request) throw missing('leave request');
       return { request };
@@ -100,8 +122,11 @@ export const peopleOpsRoutes: Route<any>[] = [
     pattern: /^\/leave\/requests\/([\w-]+)$/,
     access: LEAVE_WRITE,
     body: leaveBody,
-    run: async ({ db, params: [id], body }) => {
+    run: async ({ db, caller, params: [id], body }) => {
       if (body.request.id !== id) throw new ApiError(400, 'The record does not match its address.');
+      const stored = await loadLeaveRequest(db, body.request.id);
+      if (!stored) throw missing('leave request');
+      await assertLeaveUpdate(db, await rightsOf(db, caller.staffId), body.request, stored);
       if (!(await updateLeaveRequest(db, body.request))) throw missing('leave request');
       const request = await loadLeaveRequest(db, body.request.id);
       if (!request) throw missing('leave request');
@@ -112,7 +137,10 @@ export const peopleOpsRoutes: Route<any>[] = [
     method: 'DELETE',
     pattern: /^\/leave\/requests\/([\w-]+)$/,
     access: LEAVE_WRITE,
-    run: async ({ db, params: [id = ''] }) => {
+    run: async ({ db, caller, params: [id = ''] }) => {
+      const stored = await loadLeaveRequest(db, id);
+      if (!stored) return undefined;
+      assertLeaveDelete(await rightsOf(db, caller.staffId), stored);
       await deleteLeaveRequest(db, id);
       return undefined;
     },
@@ -131,7 +159,7 @@ export const peopleOpsRoutes: Route<any>[] = [
   route({
     method: 'POST',
     pattern: /^\/hardware$/,
-    access: HARDWARE_WRITE,
+    access: HARDWARE_MANAGE,
     body: hardwareBody,
     run: async ({ db, body }) => {
       await createHardware(db, body.item);
@@ -145,8 +173,11 @@ export const peopleOpsRoutes: Route<any>[] = [
     pattern: /^\/hardware\/([\w-]+)$/,
     access: HARDWARE_WRITE,
     body: hardwareBody,
-    run: async ({ db, params: [id], body }) => {
+    run: async ({ db, caller, params: [id], body }) => {
       if (body.item.id !== id) throw new ApiError(400, 'The record does not match its address.');
+      const stored = await loadHardwareItem(db, body.item.id);
+      if (!stored) throw missing('hardware item');
+      assertHardwareUpdate(await rightsOf(db, caller.staffId), stored, body.item);
       if (!(await updateHardware(db, body.item))) throw missing('hardware item');
       const item = await loadHardwareItem(db, body.item.id);
       if (!item) throw missing('hardware item');
@@ -156,7 +187,7 @@ export const peopleOpsRoutes: Route<any>[] = [
   route({
     method: 'DELETE',
     pattern: /^\/hardware\/([\w-]+)$/,
-    access: HARDWARE_WRITE,
+    access: HARDWARE_MANAGE,
     run: async ({ db, params: [id = ''] }) => {
       if (!(await archiveHardware(db, id))) throw missing('hardware item');
       return undefined;

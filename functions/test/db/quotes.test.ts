@@ -210,6 +210,16 @@ describe('quotes', () => {
     expect(await quotesOf(quote.projectId)).toHaveLength(1);
   });
 
+  it('a version id from another group answers 409 and leaves that version as it was', async () => {
+    const first = newQuote(await makeProject());
+    await save(first);
+    const stray = newQuote(await makeProject(), { id: first.id, description: 'Overwritten' });
+
+    expect((await save(stray)).status).toBe(409);
+
+    expect(await readQuote(first.id)).toEqual(first);
+  });
+
   it('a group of another project answers 409 and stores nothing', async () => {
     const first = newQuote(await makeProject());
     await save(first);
