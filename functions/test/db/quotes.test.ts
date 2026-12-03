@@ -1,6 +1,6 @@
 // Quotes and quote templates through their routes. Every test makes its own ids and records, so
 // none depends on another or on file order.
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { Request } from 'firebase-functions/v2/https';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as data from '@/data/initialData';
@@ -292,6 +292,41 @@ describe('quotes', () => {
 
     expect((await readQuote(quote.id))?.status).toBe('Approved');
     expect((await projectOf(projectId)).status).toBe('Closed');
+  });
+
+  it('approving keeps an Active project Active', async () => {
+    const projectId = await makeProject('Active');
+    const quote = newQuote(projectId, { status: 'Sent' });
+    await save(quote);
+
+    expect((await call('POST', `/quotes/${quote.id}/approve`)).status).toBe(204);
+
+    expect((await readQuote(quote.id))?.status).toBe('Approved');
+    expect((await projectOf(projectId)).status).toBe('Active');
+  });
+
+  it('a failure while moving the project rolls the approval back', async () => {
+    const projectId = await makeProject('Quoting');
+    const quote = newQuote(projectId, { status: 'Sent' });
+    await save(quote);
+    await db.execute(
+      sql.raw(`create function refuse_project_update() returns trigger as $body$
+        begin raise exception 'project update refused'; end $body$ language plpgsql`),
+    );
+    await db.execute(
+      sql.raw(`create trigger refuse_update before update on project
+        for each row when (old.id = '${projectId}') execute function refuse_project_update()`),
+    );
+
+    try {
+      expect((await call('POST', `/quotes/${quote.id}/approve`)).status).toBe(500);
+    } finally {
+      await db.execute(sql.raw('drop trigger refuse_update on project'));
+      await db.execute(sql.raw('drop function refuse_project_update()'));
+    }
+
+    expect((await readQuote(quote.id))?.status).toBe('Sent');
+    expect((await projectOf(projectId)).status).toBe('Quoting');
   });
 
   it('approving an unknown quote answers 404 and changes nothing', async () => {
