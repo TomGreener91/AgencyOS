@@ -25,7 +25,7 @@ import {
   savePerson,
   saveProjectRelationship,
 } from '../../db/writes/crm';
-import { ApiError, type Access } from '../access';
+import { ApiError, PROJECT_READ, type Access } from '../access';
 import type { Route } from '../router';
 import {
   organisationBody,
@@ -51,6 +51,9 @@ const CRM_VIEW: Access = [
   ['crm', 'view'],
   ['touchpoints', 'view'],
 ];
+
+// The Projects pages show organisation names, so every module that lists projects may read them.
+const ORGANISATION_READ: Access = [...PROJECT_READ, ['touchpoints', 'view']];
 
 const recordId = z.string().regex(/^[\w-]+$/);
 
@@ -329,13 +332,13 @@ export const crmRoutes: Route<any>[] = [
   {
     method: 'GET',
     pattern: /^\/crm\/organisations$/,
-    access: CRM_VIEW,
+    access: ORGANISATION_READ,
     run: async ({ db }) => ({ organisations: await loadOrganisations(db) }),
   },
   {
     method: 'GET',
     pattern: /^\/crm\/organisations\/([\w-]+)$/,
-    access: CRM_VIEW,
+    access: ORGANISATION_READ,
     run: async ({ db, params: [id = ''] }) => ({
       organisation: await single(loadOrganisations(db, [id]), 'organisation'),
     }),

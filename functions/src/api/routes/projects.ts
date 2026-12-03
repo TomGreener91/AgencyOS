@@ -13,7 +13,7 @@ import {
   saveProjectStatus,
   updateProject,
 } from '../../db/writes/projects';
-import { ApiError, type Access } from '../access';
+import { ApiError, PROJECT_READ, type Access } from '../access';
 import type { Route } from '../router';
 import {
   expenseBody,
@@ -27,13 +27,7 @@ import {
   type StatusBody,
 } from '../schemas/projects';
 
-const READ: Access = [
-  ['projects', 'view'],
-  ['crm', 'view'],
-  ['resources', 'view'],
-  ['dashboard', 'view'],
-  ['my_data', 'view'],
-];
+const READ: Access = PROJECT_READ;
 
 const WRITE: Access = [
   ['projects', 'create_project'],

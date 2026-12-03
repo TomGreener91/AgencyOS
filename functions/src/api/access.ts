@@ -23,6 +23,15 @@ export class ApiError extends Error {
 /** Page and action pairs a route accepts (a caller passes when any one pair passes canAccess), or 'staff' for any signed-in staff member. */
 export type Access = Array<[PermissionId, PermissionAction]> | 'staff';
 
+/** Every module that lists projects, and so shows organisation names, may read them. */
+export const PROJECT_READ: Array<[PermissionId, PermissionAction]> = [
+  ['projects', 'view'],
+  ['crm', 'view'],
+  ['resources', 'view'],
+  ['dashboard', 'view'],
+  ['my_data', 'view'],
+];
+
 const ARCHIVED_MESSAGE = 'Your staff account has been archived. Please contact an administrator.';
 
 /** The signed-in staff member a request acts for. */

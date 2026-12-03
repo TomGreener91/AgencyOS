@@ -312,41 +312,43 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 
 Every CRM and settings route in [`functions/src/api/routes/`](../functions/src/api/routes/) and the access it needs; the other modules' routes are in [api-reference.md](api-reference.md). A caller passes when they hold **any one** of the listed page and action pairs; an admin passes every pair. Details are in the sections linked.
 
-| Route                                          | Access (any one)                                                      | Section                            |
-| ---------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
-| `GET /crm/organisations`                       | `crm` `view`, `touchpoints` `view`                                    | [Reads](#postgres-api-reads)       |
-| `GET /crm/organisations/:id`                   | same                                                                  | [Reads](#postgres-api-reads)       |
-| `GET /crm/people`                              | same                                                                  | [Reads](#postgres-api-reads)       |
-| `GET /crm/people/:id`                          | same                                                                  | [Reads](#postgres-api-reads)       |
-| `GET /crm/projects`                            | same                                                                  | [Reads](#postgres-api-reads)       |
-| `GET /crm/projects/:id`                        | same                                                                  | [Reads](#postgres-api-reads)       |
-| `PUT /crm/organisations/:id`                   | `crm` `edit_organisation`, `crm` `create_organisation`                | [Writes](#postgres-api-writes)     |
-| `PUT /crm/people/:id`                          | `crm` `manage_contacts`, `crm` `edit_organisation`                    | [Writes](#postgres-api-writes)     |
-| `PUT /crm/projects/:id/relationship`           | `crm` `edit_organisation`, `crm` `create_organisation`                | [Writes](#postgres-api-writes)     |
-| `POST /crm/write-sets`                         | `touchpoints` `create`, `touchpoints` `edit`                          | [Writes](#postgres-api-writes)     |
-| `GET /crm/activity/timeline`                   | `crm` `view`, `touchpoints` `view`                                    | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/timeline/count`             | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/touchpoints/:id`            | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/actions/:id`                | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/actions`                    | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/overdue/count`              | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/overdue`                    | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/mine/overdue`               | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/mine/counts`                | same                                                                  | [Activity](#postgres-api-activity) |
-| `GET /crm/activity/field-usage/:fieldId`       | same, or `admin` `manage_config`                                      | [Activity](#postgres-api-activity) |
-| `POST /crm/lists/touchpoints`                  | `touchpoints` `view`                                                  | [Lists](#postgres-api-lists)       |
-| `POST /crm/lists/actions`                      | `touchpoints` `view`                                                  | [Lists](#postgres-api-lists)       |
-| `POST /crm/insights/activity`                  | `crm` `view`                                                          | [Insights](#postgres-api-insights) |
-| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view`, `projects` `view` | [Settings](#postgres-api-settings) |
-| `GET /settings/custom-fields`                  | same                                                                  | [Settings](#postgres-api-settings) |
-| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                                               | [Settings](#postgres-api-settings) |
-| `PUT /settings/config-lists/:key/:id`          | same                                                                  | [Settings](#postgres-api-settings) |
-| `POST /settings/config-lists/:key/:id/archive` | same                                                                  | [Settings](#postgres-api-settings) |
-| `PUT /settings/custom-fields/:id`              | same                                                                  | [Settings](#postgres-api-settings) |
-| `DELETE /settings/custom-fields/:id`           | same                                                                  | [Settings](#postgres-api-settings) |
-| `POST /dev/seed`                               | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` is `true`     | [Seeding](#seeding)                |
+| Route                                          | Access (any one)                                                                         | Section                            |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------- |
+| `GET /crm/organisations`                       | `projects`, `crm`, `resources`, `dashboard` or `my_data` `view`, or `touchpoints` `view` | [Reads](#postgres-api-reads)       |
+| `GET /crm/organisations/:id`                   | same                                                                                     | [Reads](#postgres-api-reads)       |
+| `GET /crm/people`                              | `crm` `view`, `touchpoints` `view`                                                       | [Reads](#postgres-api-reads)       |
+| `GET /crm/people/:id`                          | `crm` `view`, `touchpoints` `view`                                                       | [Reads](#postgres-api-reads)       |
+| `GET /crm/projects`                            | `crm` `view`, `touchpoints` `view`                                                       | [Reads](#postgres-api-reads)       |
+| `GET /crm/projects/:id`                        | `crm` `view`, `touchpoints` `view`                                                       | [Reads](#postgres-api-reads)       |
+| `PUT /crm/organisations/:id`                   | `crm` `edit_organisation`, `crm` `create_organisation`                                   | [Writes](#postgres-api-writes)     |
+| `PUT /crm/people/:id`                          | `crm` `manage_contacts`, `crm` `edit_organisation`                                       | [Writes](#postgres-api-writes)     |
+| `PUT /crm/projects/:id/relationship`           | `crm` `edit_organisation`, `crm` `create_organisation`                                   | [Writes](#postgres-api-writes)     |
+| `POST /crm/write-sets`                         | `touchpoints` `create`, `touchpoints` `edit`                                             | [Writes](#postgres-api-writes)     |
+| `GET /crm/activity/timeline`                   | `crm` `view`, `touchpoints` `view`                                                       | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/timeline/count`             | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/touchpoints/:id`            | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/actions/:id`                | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/actions`                    | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/overdue/count`              | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/overdue`                    | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/mine/overdue`               | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/mine/counts`                | same                                                                                     | [Activity](#postgres-api-activity) |
+| `GET /crm/activity/field-usage/:fieldId`       | same, or `admin` `manage_config`                                                         | [Activity](#postgres-api-activity) |
+| `POST /crm/lists/touchpoints`                  | `touchpoints` `view`                                                                     | [Lists](#postgres-api-lists)       |
+| `POST /crm/lists/actions`                      | `touchpoints` `view`                                                                     | [Lists](#postgres-api-lists)       |
+| `POST /crm/insights/activity`                  | `crm` `view`                                                                             | [Insights](#postgres-api-insights) |
+| `GET /settings/config-lists/:key`              | `crm` `view`, `touchpoints` `view`, `admin` `view`, `projects` `view`                    | [Settings](#postgres-api-settings) |
+| `GET /settings/custom-fields`                  | same                                                                                     | [Settings](#postgres-api-settings) |
+| `PUT /settings/config-lists/:key/order`        | `admin` `manage_config`                                                                  | [Settings](#postgres-api-settings) |
+| `PUT /settings/config-lists/:key/:id`          | same                                                                                     | [Settings](#postgres-api-settings) |
+| `POST /settings/config-lists/:key/:id/archive` | same                                                                                     | [Settings](#postgres-api-settings) |
+| `PUT /settings/custom-fields/:id`              | same                                                                                     | [Settings](#postgres-api-settings) |
+| `DELETE /settings/custom-fields/:id`           | same                                                                                     | [Settings](#postgres-api-settings) |
+| `POST /dev/seed`                               | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` is `true`                        | [Seeding](#seeding)                |
 
 The browser's router applies `canAccess` to each page, so a staff member without access is turned away before any request; the API refuses the same request with a 403 if one is sent anyway.
+
+`GET /crm/organisations` and `GET /crm/organisations/:id` are open to every module that lists projects, because the Projects pages show organisation names. People, touchpoints and every write stay behind the CRM actions.
 
 ### Seeding
 

@@ -14,6 +14,8 @@ import { freshDb } from './pglite';
 const TOKENS: Record<string, { uid: string; email: string }> = {
   ron: { uid: 'uid_ron', email: 'ron@agency.com' },
   viewer: { uid: 'uid_viewer', email: 'viewer@agency.com' },
+  projectsOnly: { uid: 'uid_po', email: 'po@agency.com' },
+  nobody: { uid: 'uid_nobody', email: 'nobody@agency.com' },
 };
 
 vi.mock('firebase-admin/auth', () => ({
@@ -42,6 +44,26 @@ beforeAll(async () => {
   await db
     .insert(t.staffPermission)
     .values({ staffId: 'st_viewer', permissionId: 'perm_crm_viewer' });
+  await db.insert(t.permission).values([
+    {
+      id: 'perm_po',
+      name: 'Projects only',
+      access: { projects: { enabled: true, actions: { view: true } } },
+    },
+    {
+      id: 'perm_none',
+      name: 'Leave only',
+      access: { leave: { enabled: true, actions: { view_own: true } } },
+    },
+  ]);
+  await db.insert(t.staff).values([
+    { id: 'st_po', fullName: 'Projects Only', email: 'po@agency.com' },
+    { id: 'st_nobody', fullName: 'No Access', email: 'nobody@agency.com' },
+  ]);
+  await db.insert(t.staffPermission).values([
+    { staffId: 'st_po', permissionId: 'perm_po' },
+    { staffId: 'st_nobody', permissionId: 'perm_none' },
+  ]);
 });
 afterAll(() => close());
 
@@ -53,6 +75,28 @@ const put = async (path: string, body: unknown, token = 'ron') => {
       path,
       query: {},
       body,
+      headers: { authorization: `Bearer ${token}` },
+    } as unknown as Request,
+    {
+      status: (code) => ({
+        json: (json) => {
+          reply.status = code;
+          reply.body = json;
+        },
+      }),
+    },
+    () => db,
+  );
+  return reply;
+};
+
+const get = async (path: string, token: string) => {
+  const reply: { status?: number; body?: unknown } = {};
+  await handleApiRequest(
+    {
+      method: 'GET',
+      path,
+      query: {},
       headers: { authorization: `Bearer ${token}` },
     } as unknown as Request,
     {
@@ -172,6 +216,15 @@ describe('crm writes', () => {
     expect(saved.fullName).toBe('Nia New');
     expect(saved.connections).toEqual([{ personId: 'pp_riv_1', type: 'works_with' }]);
     expect(saved.createdBy).toBe('st_9');
+  });
+
+  it('lets projects-only staff read organisation names, and refuses staff with no related access', async () => {
+    expect((await get('/crm/organisations', 'projectsOnly')).status).toBe(200);
+    expect((await get('/crm/organisations/cl_tech', 'projectsOnly')).status).toBe(200);
+    expect((await get('/crm/organisations', 'viewer')).status).toBe(200);
+    expect((await get('/crm/organisations', 'nobody')).status).toBe(403);
+    expect((await get('/crm/organisations/cl_tech', 'nobody')).status).toBe(403);
+    expect((await get('/crm/people', 'projectsOnly')).status).toBe(403);
   });
 
   it('refuses an organisation save from staff without edit rights', async () => {
