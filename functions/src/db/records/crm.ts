@@ -290,7 +290,8 @@ export const projectsQuery = (ids?: readonly string[], organisationId?: string):
     and ${organisationId === undefined ? sql`true` : sql`pr.organisation_id = ${organisationId}`}
   order by pr.id`;
 
-type QuoteRow = {
+/** A quote version row as the quote queries select it. */
+export type QuoteRow = {
   id: string;
   group_id: string;
   project_id: string;
@@ -302,11 +303,28 @@ type QuoteRow = {
   content: Pick<Quote, 'sections' | 'items' | 'percentageItems' | 'expenses' | 'config'>;
 };
 
+/** The columns every quote query selects, which `quoteOf` maps back to a `Quote`. */
+export const QUOTE_COLUMNS: SQL = sql`
+  v.id, v.group_id, g.project_id, v.version, v.status, v.description,
+  v.date_created::text as date_created,
+  v.external_levy_percent::float8 as external_levy_percent, v.content`;
+
+/** Maps a quote version row to the app's `Quote`. */
+export const quoteOf = (q: QuoteRow): Quote => ({
+  ...q.content,
+  id: q.id,
+  quoteGroupId: q.group_id,
+  projectId: q.project_id,
+  version: q.version,
+  status: q.status,
+  description: q.description,
+  dateCreated: q.date_created,
+  ...optional('externalLevyPercent', q.external_levy_percent),
+});
+
 /** The approved quote versions of the projects asked for (all projects when `ids` is undefined). */
 export const approvedQuotesQuery = (ids?: readonly string[]): SQL => sql`
-  select v.id, v.group_id, g.project_id, v.version, v.status, v.description,
-    v.date_created::text as date_created,
-    v.external_levy_percent::float8 as external_levy_percent, v.content
+  select ${QUOTE_COLUMNS}
   from quote_group g
   join quote_version v on v.group_id = g.id
   where ${idFilter(sql`g.project_id`, ids)} and v.status = 'Approved'`;
@@ -327,17 +345,7 @@ export async function loadProjects(
     quoteIds?.length === 0 ? [] : await rowsOf<QuoteRow>(db, approvedQuotesQuery(quoteIds));
   const quotesByProject = new Map<string, Quote[]>();
   for (const q of quotes) {
-    const quote: Quote = {
-      ...q.content,
-      id: q.id,
-      quoteGroupId: q.group_id,
-      projectId: q.project_id,
-      version: q.version,
-      status: q.status,
-      description: q.description,
-      dateCreated: q.date_created,
-      ...optional('externalLevyPercent', q.external_levy_percent),
-    };
+    const quote = quoteOf(q);
     quotesByProject.set(q.project_id, [...(quotesByProject.get(q.project_id) ?? []), quote]);
   }
   return rows.map((r) => ({

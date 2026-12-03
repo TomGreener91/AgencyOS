@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiDataProvider } from '@/services/apiData.service';
-import type { Organisation, Person, Project } from '@/types';
+import type { Organisation, Person, Project, Quote } from '@/types';
 
 const { apiSend } = vi.hoisted(() => ({ apiSend: vi.fn() }));
 
@@ -111,5 +111,24 @@ describe('ApiDataProvider settings', () => {
       field: { id: 'f1', name: 'F', kind: 'single', appliesTo: ['person'], order: 1 },
     });
     expect(apiSend).toHaveBeenNthCalledWith(2, 'DELETE', '/settings/custom-fields/f1');
+  });
+
+  it('approves a quote through the approve route and never writes the project itself', async () => {
+    apiSend.mockResolvedValue(undefined);
+    const quote = { id: 'qv_1', quoteGroupId: 'qg_1', projectId: 'prj_1' } as Quote;
+
+    await provider.approveQuoteAndActivateProject(quote, { id: 'prj_1' } as Project);
+
+    expect(apiSend).toHaveBeenCalledTimes(1);
+    expect(apiSend).toHaveBeenCalledWith('POST', '/quotes/qv_1/approve');
+  });
+
+  it('refuses to approve a quote with no group', async () => {
+    const quote = { id: 'qv_1', projectId: 'prj_1' } as Quote;
+
+    await expect(
+      provider.approveQuoteAndActivateProject(quote, { id: 'prj_1' } as Project),
+    ).rejects.toThrow('missing projectId or quoteGroupId');
+    expect(apiSend).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@ import * as admin from '@/services/api/admin.api';
 import * as hardwareApi from '@/services/api/hardware.api';
 import * as leaveApi from '@/services/api/leave.api';
 import * as projectsApi from '@/services/api/projects.api';
+import * as quotesApi from '@/services/api/quotes.api';
 import * as staffApi from '@/services/api/staff.api';
 import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
@@ -24,6 +25,8 @@ import type {
   Project,
   ProjectExpense,
   ProjectStatus,
+  Quote,
+  QuoteTemplate,
   Region,
   Sector,
   Staff,
@@ -134,6 +137,36 @@ export class ApiDataProvider extends FirebaseDataProvider {
   /** Removes an expense from a project through the API. */
   override async deleteProjectExpense(projectId: string, id: string): Promise<void> {
     return projectsApi.deleteProjectExpense(projectId, id);
+  }
+
+  /** Lists quote versions of one project, or of all projects, from the API. */
+  override async getQuotesByProject(projectId: string): Promise<Quote[]> {
+    return quotesApi.getQuotesByProject(projectId);
+  }
+
+  /** Reads one quote version from the API; undefined when it doesn't exist. */
+  override async getQuoteById(id: string): Promise<Quote | undefined> {
+    return quotesApi.getQuoteById(id);
+  }
+
+  /** Saves a quote version through the API, creating its group when new. */
+  override async addQuote(quote: Quote): Promise<Quote> {
+    return quotesApi.addQuote(quote);
+  }
+
+  /** Saves an existing quote version through the API. */
+  override async updateQuote(quote: Quote): Promise<Quote> {
+    return quotesApi.updateQuote(quote);
+  }
+
+  /** Approves a quote and activates its project through the API, in one transaction. */
+  override async approveQuoteAndActivateProject(quote: Quote, _project: Project): Promise<void> {
+    return quotesApi.approveQuote(quote);
+  }
+
+  /** Lists the reusable quote templates from the API. */
+  override async getQuoteTemplates(): Promise<QuoteTemplate[]> {
+    return quotesApi.getQuoteTemplates();
   }
 
   /**
