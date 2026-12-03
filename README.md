@@ -36,7 +36,7 @@ The login screen can show one-click debug accounts for the seeded staff. They on
 
 ### Sample data
 
-Sample data lives in Postgres only. `npm run db:seed` in `functions/` loads it, and the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
+Sample data lives in Postgres only. On a fresh machine run `npm run db:seed` in `functions/` first (sign-in fails until Postgres has staff), and, once you are signed in, the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
 
 ### Tests
 

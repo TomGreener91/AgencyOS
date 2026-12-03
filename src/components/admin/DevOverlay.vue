@@ -53,7 +53,7 @@
     <AppConfirmModal
       :is-open="isConfirmOpen"
       title="Confirm Database Wipe & Re-seed"
-      message="This deletes every document in the local emulator and reloads the sample data. Live data is not touched. Continue?"
+      message="This empties every table in the local Postgres database and reloads the sample data. Live data is not touched. Continue?"
       confirm-label="Wipe & Re-seed"
       variant="danger"
       :loading="loading"

@@ -103,7 +103,7 @@
           >
             {{
               usingEmulators
-                ? 'Local emulators: data stays on this machine. Reseed sample data from the dev overlay.'
+                ? 'Local emulators: data stays on this machine. Load sample data with npm run db:seed in functions/ (the dev overlay can reseed once you are signed in).'
                 : 'Connected to the live Firebase project.'
             }}
           </p>

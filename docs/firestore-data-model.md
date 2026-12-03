@@ -95,14 +95,14 @@ A project's `organisationId` names an organisation, which is a Postgres row.
 
 ### Settings
 
-Organisation structure and permissions live under the one document `configurations/master`. The CRM's config lists and custom fields are in Postgres (`config_item`, `custom_field`, `custom_field_option`), read and saved through `/settings/...`; the sample seed still writes a copy of them to `configurations/master` that nothing reads.
+Organisation structure and permissions live under the one document `configurations/master`. The CRM's config lists and custom fields are in Postgres (`config_item`, `custom_field`, `custom_field_option`), read and saved through `/settings/...`; the sample seed writes nothing to Firestore.
 
-| Path                                                            | Type                                 | What it holds                                                                                   |
-| --------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `configurations/master`                                         | none                                 | The parent document. Its `lastUpdated` is written on seed and read by nothing.                  |
-| `configurations/master/{teams, offices, regions, sectors}/{id}` | `Team`, `Office`, `Region`, `Sector` | Organisation structure for staff and records.                                                   |
-| `configurations/master/roles/{id}`                              | `StaffRole`                          | A billable role with its rates: `roleName`, `band`, `hourlyRate`, `dailyRate`, `effectiveDate`. |
-| `configurations/master/permissions/{id}`                        | `Permission`                         | A permission set: `name`, `access` per module and action.                                       |
+| Path                                                            | Type                                 | What it holds                                                                                     |
+| --------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `configurations/master`                                         | none                                 | The parent document. Nothing reads or writes it now; the sample seed no longer touches Firestore. |
+| `configurations/master/{teams, offices, regions, sectors}/{id}` | `Team`, `Office`, `Region`, `Sector` | Organisation structure for staff and records.                                                     |
+| `configurations/master/roles/{id}`                              | `StaffRole`                          | A billable role with its rates: `roleName`, `band`, `hourlyRate`, `dailyRate`, `effectiveDate`.   |
+| `configurations/master/permissions/{id}`                        | `Permission`                         | A permission set: `name`, `access` per module and action.                                         |
 
 CRM settings such as the inactive-after period are fixed defaults in `src/config/defaults.ts`, not stored.
 
