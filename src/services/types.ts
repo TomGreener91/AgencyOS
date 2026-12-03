@@ -42,28 +42,6 @@ export type StaffLeaveAllowanceRecord = LeaveAllowance & {
   staffId?: string;
 };
 
-export interface SeedDataset {
-  STAFF?: Staff[];
-  PROJECTS?: Project[];
-  ALLOCATIONS?: Allocation[];
-  QUOTE_TEMPLATES?: QuoteTemplate[];
-  TIMESHEETS?: Timesheet[];
-  LEAVE_REQUESTS?: LeaveRequest[];
-  SECTORS?: Sector[];
-  REGIONS?: Region[];
-  OFFICES?: Office[];
-  TEAMS?: Team[];
-  PERMISSIONS?: Permission[];
-  ROLES?: StaffRole[];
-  HARDWARE?: HardwareItem[];
-  QUOTES?: Quote[];
-  PROJECT_EXPENSES?: ProjectExpense[];
-  STAFF_HISTORY?: StaffHistory[];
-  STAFF_HISTORY_MAP?: Record<string, StaffHistory[]>;
-  CONFIG_LISTS?: Partial<Record<ConfigListKey, ConfigItem[]>>;
-  CUSTOM_FIELDS?: CustomFieldDefinition[];
-}
-
 export interface IDataProvider {
   // Organisations
   getOrganisations(): Promise<Organisation[]>;
@@ -187,8 +165,4 @@ export interface IDataProvider {
 
   // Media
   uploadProfilePicture(staffId: string, file: File): Promise<string>;
-
-  // System
-  seedDatabase(data: SeedDataset): Promise<void>;
-  wipeDatabase(): Promise<void>;
 }

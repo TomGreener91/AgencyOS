@@ -1,4 +1,5 @@
-import { eq } from 'drizzle-orm';
+import { eq, is, sql } from 'drizzle-orm';
+import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as data from '@/data/initialData';
 import type { Db } from '../../src/db/client';
@@ -73,5 +74,67 @@ describe('seedSample', () => {
   it('can run again over its own data', async () => {
     const counts = await seedSample(db);
     expect(counts.person).toBe(data.PEOPLE.length);
+  });
+
+  it('leaves exactly the seed rows when reseeding over data created since the last seed', async () => {
+    const seeded = await seedSample(db);
+    const countOf = async (): Promise<Record<string, number>> => {
+      const tables = Object.values(t).filter(
+        (v): v is PgTable => typeof v === 'object' && v !== null && is(v, PgTable),
+      );
+      const counts: Record<string, number> = {};
+      for (const table of tables) {
+        const [row] = await db.select({ n: sql<number>`count(*)::int` }).from(table);
+        counts[getTableConfig(table).name] = row?.n ?? 0;
+      }
+      return counts;
+    };
+    const baseline = await countOf();
+
+    const [project] = await db.select().from(t.project).limit(1);
+    const [member] = await db.select().from(t.staff).limit(1);
+    const [organisation] = await db.select().from(t.organisation).limit(1);
+    const [version] = await db.select().from(t.quoteVersion).limit(1);
+    const [allocation] = await db.select().from(t.allocation).limit(1);
+    const [person] = await db.select().from(t.person).limit(1);
+    if (!project || !member || !organisation || !version || !allocation || !person) {
+      throw new Error('No seed rows.');
+    }
+    await db.insert(t.staff).values({
+      id: 'extra-staff',
+      fullName: 'Extra',
+      email: 'extra@example.test',
+      lineManagerId: member.id,
+    });
+    await db
+      .insert(t.project)
+      .values({ ...project, id: 'extra-project', leadStaffId: 'extra-staff' });
+    await db
+      .insert(t.allocation)
+      .values({
+        ...allocation,
+        id: 'extra-allocation',
+        projectId: 'extra-project',
+        staffId: 'extra-staff',
+      });
+    await db.insert(t.timesheet).values({
+      id: 'extra-timesheet',
+      projectId: 'extra-project',
+      staffId: 'extra-staff',
+      date: '2026-01-05',
+      hoursLogged: 2,
+    });
+    await db.insert(t.quoteGroup).values({ id: 'extra-group', projectId: 'extra-project' });
+    await db
+      .insert(t.quoteVersion)
+      .values({ ...version, id: 'extra-version', groupId: 'extra-group' });
+    await db.insert(t.person).values({ ...person, id: 'extra-person', ownerId: 'extra-staff' });
+
+    expect(await countOf()).not.toEqual(baseline);
+    const reseeded = await seedSample(db);
+
+    expect(reseeded).toEqual(seeded);
+    expect(await countOf()).toEqual(baseline);
+    expect(await db.select().from(t.staff).where(eq(t.staff.id, 'extra-staff'))).toEqual([]);
   });
 });

@@ -103,7 +103,7 @@
           >
             {{
               usingEmulators
-                ? 'Local emulators: data stays on this machine, and a fresh one fills with sample data on first sign-in.'
+                ? 'Local emulators: data stays on this machine. Reseed sample data from the dev overlay.'
                 : 'Connected to the live Firebase project.'
             }}
           </p>

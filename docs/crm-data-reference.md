@@ -46,14 +46,14 @@ The API reads the signed-in caller's staff record and permissions from these Pos
 
 The rest of the app is still on Firestore, and some of it touches the CRM.
 
-| Firestore path                                                                             | Type and file                                                                        | What the CRM does with it                                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/{projectId}/quotes/{quoteGroupId}/versions/{versionId}`                          | `Quote` in [`types/index.ts`](../src/types/index.ts)                                 | One version of a quote, written by `addQuote`, `updateQuote` and `approveQuoteAndActivateProject`. The CRM reads the Postgres `quote_version` row instead.                                                                                                  |
-| `configurations/master/{listKey}/{itemId}`, `configurations/master/customFields/{fieldId}` | `ConfigItem`, `CustomFieldDefinition` in [`types/config.ts`](../src/types/config.ts) | Not read or written by the CRM. The sample seed (`seedDatabase`) still writes a copy of the CRM config lists and custom fields to Firestore, and the base `FirebaseDataProvider` methods for them are overridden by `ApiDataProvider`, so the copy is dead. |
+| Firestore path                                                                             | Type and file                                                                        | What the CRM does with it                                                                                                                                  |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/{projectId}/quotes/{quoteGroupId}/versions/{versionId}`                          | `Quote` in [`types/index.ts`](../src/types/index.ts)                                 | One version of a quote, written by `addQuote`, `updateQuote` and `approveQuoteAndActivateProject`. The CRM reads the Postgres `quote_version` row instead. |
+| `configurations/master/{listKey}/{itemId}`, `configurations/master/customFields/{fieldId}` | `ConfigItem`, `CustomFieldDefinition` in [`types/config.ts`](../src/types/config.ts) | Not read or written by the CRM. The sample seed no longer writes Firestore at all.                                                                         |
 
 ### Other collections
 
-These are not part of the CRM. The first group is the `rootCollections` list in `wipeDatabase` in [`firebase.service.ts`](../src/services/firebase.service.ts), which is the app's own list of root collections.
+These are not part of the CRM. The first group is the app's own list of root collections.
 
 | Path                                                             | Purpose                                                                                                                      |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -368,7 +368,7 @@ The browser's router applies `canAccess` to each page, so a staff member without
 
 ### Seeding
 
-`POST /dev/seed` ([`routes/dev.ts`](../functions/src/api/routes/dev.ts)) runs `seedSample` ([`db/seed.ts`](../functions/src/db/seed.ts)): in one transaction it empties every table and inserts the sample data from `src/data/`, and answers `{ seeded }` with the row count per table. Only the Maintenance reseed in the dev overlay calls it (`seedSampleData({ wipe: true, postgres: true })`), and only against the emulators. It wipes Firestore first and then seeds Firestore as well. `npm run db:seed` runs the same `seedSample` against `DATABASE_URL`.
+`POST /dev/seed` ([`routes/dev.ts`](../functions/src/api/routes/dev.ts)) runs `seedSample` ([`db/seed.ts`](../functions/src/db/seed.ts)): in one transaction it empties every table and inserts the sample data from `src/data/`, and answers `{ seeded }` with the row count per table. Only the Maintenance reseed in the dev overlay calls it (`seedSampleData()`), and only against the emulators. `npm run db:seed` runs the same `seedSample` against `DATABASE_URL`.
 
 ---
 

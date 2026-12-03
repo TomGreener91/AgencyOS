@@ -36,7 +36,7 @@ The login screen can show one-click debug accounts for the seeded staff. They on
 
 ### Sample data
 
-On a fresh emulator, the first sign-in with a seeded staff account (for example a debug account) loads the seed in `src/data/` into the Firestore emulator. The CRM's records (organisations, people, touchpoints, actions, their configuration and projects) live in Postgres: `npm run db:seed` in `functions/` loads them, and the dev overlay's **Hard Reset DB** wipes the local emulator, reloads it and reseeds Postgres too (through `POST /dev/seed`, which answers 404 outside the emulator). It is disabled when the app is connected to the live project, and the overlay shows which one you are on.
+Sample data lives in Postgres only. `npm run db:seed` in `functions/` loads it, and the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
 
 ### Tests
 
