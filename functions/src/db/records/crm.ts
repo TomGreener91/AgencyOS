@@ -267,7 +267,7 @@ type ProjectRow = {
  * The projects query: each project with its people, tags and answers, and whether a touchpoint
  * with one of its people is dated on or before it became involved (the pipeline's influenced rule).
  */
-export const projectsQuery = (ids?: readonly string[]): SQL => sql`
+export const projectsQuery = (ids?: readonly string[], organisationId?: string): SQL => sql`
   select pr.id, pr.organisation_id, pr.name, pr.description, pr.status,
     pr.start_date::text as start_date, pr.due_date::text as due_date,
     pr.estimated_budget_value::float8 as estimated_budget_value,
@@ -287,6 +287,7 @@ export const projectsQuery = (ids?: readonly string[]): SQL => sql`
     ) as influenced
   from project pr
   where ${idFilter(sql`pr.id`, ids)}
+    and ${organisationId === undefined ? sql`true` : sql`pr.organisation_id = ${organisationId}`}
   order by pr.id`;
 
 type QuoteRow = {
@@ -310,12 +311,20 @@ export const approvedQuotesQuery = (ids?: readonly string[]): SQL => sql`
   join quote_version v on v.group_id = g.id
   where ${idFilter(sql`g.project_id`, ids)} and v.status = 'Approved'`;
 
-/** Loads projects (all, or only `ids`) with their influenced flag and approved revenue. */
-export async function loadCrmProjects(db: Db, ids?: string[]): Promise<Project[]> {
-  const [rows, quotes] = await Promise.all([
-    rowsOf<ProjectRow>(db, projectsQuery(ids)),
-    rowsOf<QuoteRow>(db, approvedQuotesQuery(ids)),
-  ]);
+/**
+ * Loads projects (all, only `ids`, or only one organisation's) with their influenced flag and
+ * approved revenue.
+ */
+export async function loadProjects(
+  db: Db,
+  ids?: string[],
+  organisationId?: string,
+): Promise<Project[]> {
+  const rows = await rowsOf<ProjectRow>(db, projectsQuery(ids, organisationId));
+  // An organisation filter is known only from the rows, so its quotes are asked for by their ids.
+  const quoteIds = organisationId === undefined ? ids : rows.map((r) => r.id);
+  const quotes =
+    quoteIds?.length === 0 ? [] : await rowsOf<QuoteRow>(db, approvedQuotesQuery(quoteIds));
   const quotesByProject = new Map<string, Quote[]>();
   for (const q of quotes) {
     const quote: Quote = {

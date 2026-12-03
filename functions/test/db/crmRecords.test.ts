@@ -9,7 +9,7 @@ import { calculateApprovedProjectBudget } from '@/utils/project';
 import type { Db } from '../../src/db/client';
 import {
   approvedQuotesQuery,
-  loadCrmProjects,
+  loadProjects,
   loadOrganisations,
   loadPeople,
   organisationsQuery,
@@ -173,9 +173,9 @@ describe('loadPeople', () => {
   });
 });
 
-describe('loadCrmProjects', () => {
+describe('loadProjects', () => {
   it('returns every sample project as stored', async () => {
-    const loaded = byId(await loadCrmProjects(db));
+    const loaded = byId(await loadProjects(db));
     const defaults = { isExternal: false, personIds: [], tagIds: [] };
 
     expect(loaded.size).toBe(data.PROJECTS.length);
@@ -189,7 +189,7 @@ describe('loadCrmProjects', () => {
   });
 
   it('marks a project influenced exactly when isInfluenced does', async () => {
-    const loaded = await loadCrmProjects(db);
+    const loaded = await loadProjects(db);
     const expected = new Map(data.PROJECTS.map((p) => [p.id, isInfluenced(p, data.TOUCHPOINTS)]));
 
     expect(new Set(expected.values())).toEqual(new Set([true, false]));
@@ -197,7 +197,7 @@ describe('loadCrmProjects', () => {
   });
 
   it('totals approved revenue as calculateApprovedProjectBudget does', async () => {
-    const loaded = await loadCrmProjects(db);
+    const loaded = await loadProjects(db);
     const expected = new Map(
       data.PROJECTS.map((p) => [
         p.id,

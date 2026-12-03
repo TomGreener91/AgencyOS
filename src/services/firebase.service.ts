@@ -18,7 +18,6 @@ import {
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { CONFIG_LIST_KEYS } from '@/config/configLists';
 import { db, storage } from '@/lib/firebase';
-import { withoutServerFields } from '@/services/crmWriteOps';
 import type {
   IDataProvider,
   SeedDataset,
@@ -247,157 +246,19 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   abstract commitCrmWriteSet(set: CrmWriteSet): Promise<void>;
   abstract getCrmProjects(ids?: readonly string[]): Promise<Project[]>;
 
-  // --- Projects ---
-
-  /**
-   * Lists all agency projects.
-   */
-  async getProjects(): Promise<Project[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'projects')).then((s) => s.docs.map((d) => d.data() as Project)),
-      'list',
-      'projects',
-    );
-  }
-
-  /**
-   * Lists projects linked to a specific organisation.
-   */
-  async getProjectsByOrganisation(organisationId: string): Promise<Project[]> {
-    return this.handleCommand(
-      getDocs(
-        query(collection(db, 'projects'), where('organisationId', '==', organisationId)),
-      ).then((s) => s.docs.map((d) => d.data() as Project)),
-      'list',
-      'projects',
-    );
-  }
-
-  /**
-   * Retrieves a single project by ID.
-   */
-  async getProjectById(id: string): Promise<Project | undefined> {
-    return this.handleCommand(
-      getDoc(doc(db, 'projects', id)).then((d) => (d.exists() ? (d.data() as Project) : undefined)),
-      'get',
-      `projects/${id}`,
-    );
-  }
-
-  /**
-   * Creates a new project document.
-   */
-  async addProject(project: Project): Promise<Project> {
-    const sanitized = {
-      ...this.sanitizeRecord(withoutServerFields(project)),
-    };
-    await this.handleCommand(
-      setDoc(doc(db, 'projects', project.id), sanitized),
-      'create',
-      `projects/${project.id}`,
-    );
-    return project;
-  }
-
-  /**
-   * Updates an existing project document.
-   */
-  async updateProject(project: Project): Promise<Project> {
-    const sanitized = {
-      ...this.sanitizeRecord(withoutServerFields(project)),
-    };
-    await this.handleCommand(
-      updateDoc(doc(db, 'projects', project.id), sanitized),
-      'update',
-      `projects/${project.id}`,
-    );
-    return project;
-  }
-
-  /**
-   * Updates a project's workflow status and returns the refreshed record.
-   */
-  async updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined> {
-    await this.handleCommand(
-      updateDoc(doc(db, 'projects', id), { status }),
-      'update',
-      `projects/${id}`,
-    );
-    return this.getProjectById(id);
-  }
-
-  // --- Project Expenses ---
-
-  /**
-   * Lists actual expenses recorded under a project.
-   */
-  async getProjectExpenses(projectId: string): Promise<ProjectExpense[]> {
-    return this.handleCommand(
-      getDocs(collection(db, 'projects', projectId, 'expenses')).then((s) =>
-        s.docs.map((d) => d.data() as ProjectExpense),
-      ),
-      'list',
-      `projects/${projectId}/expenses`,
-    );
-  }
-
-  /**
-   * Adds an actual expense item to a project sub-collection.
-   */
-  async addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense> {
-    if (!expense.projectId) {
-      throw new Error('Expense must have a projectId');
-    }
-    const sanitized = this.sanitizeRecord(expense);
-    await this.handleCommand(
-      setDoc(doc(db, 'projects', expense.projectId, 'expenses', expense.id), sanitized),
-      'create',
-      `projects/${expense.projectId}/expenses/${expense.id}`,
-    );
-    return expense;
-  }
-
-  /**
-   * Deletes an actual expense item from a project.
-   */
-  async deleteProjectExpense(projectId: string, id: string): Promise<void> {
-    await this.handleCommand(
-      deleteDoc(doc(db, 'projects', projectId, 'expenses', id)),
-      'delete',
-      `projects/${projectId}/expenses/${id}`,
-    );
-  }
-
-  /**
-   * Computes productive allocated hours and uplifted internal cost for a project using batched staff history lookups.
-   */
-  async calculateProjectBurnRate(
+  // The Projects module runs on Postgres: ApiDataProvider implements these, so Firestore has no project or expense reads or writes.
+  abstract getProjects(): Promise<Project[]>;
+  abstract getProjectsByOrganisation(organisationId: string): Promise<Project[]>;
+  abstract getProjectById(id: string): Promise<Project | undefined>;
+  abstract addProject(project: Project): Promise<Project>;
+  abstract updateProject(project: Project): Promise<Project>;
+  abstract updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined>;
+  abstract getProjectExpenses(projectId: string): Promise<ProjectExpense[]>;
+  abstract addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense>;
+  abstract deleteProjectExpense(projectId: string, id: string): Promise<void>;
+  abstract calculateProjectBurnRate(
     projectId: string,
-  ): Promise<{ totalHours: number; totalCost: number }> {
-    const project = await this.getProjectById(projectId);
-    if (!project) return { totalHours: 0, totalCost: 0 };
-    const uplift = project.defaultUpliftMultiplier ?? 1.6;
-
-    const allAllocations = await this.getAllocationsByProject(projectId);
-    const productiveAllocations = allAllocations.filter((a) => a.billableType === 'Productive');
-    if (productiveAllocations.length === 0) return { totalHours: 0, totalCost: 0 };
-
-    const uniqueStaffIds = Array.from(new Set(productiveAllocations.map((a) => a.staffId)));
-    const staffHistories = await Promise.all(uniqueStaffIds.map((id) => this.getStaffHistory(id)));
-    const combinedHistory = staffHistories.flat();
-
-    let totalCost = 0;
-    let totalHours = 0;
-
-    for (const alloc of productiveAllocations) {
-      const config = getStaffHistoryForDate(alloc.staffId, alloc.startDate, combinedHistory);
-      const internalHourlyRate = config?.hourlyRate ?? 0;
-      totalCost += alloc.hours * (internalHourlyRate * uplift);
-      totalHours += alloc.hours;
-    }
-
-    return { totalHours, totalCost };
-  }
+  ): Promise<{ totalHours: number; totalCost: number }>;
 
   // --- Staff ---
 

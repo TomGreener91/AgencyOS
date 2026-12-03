@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Organisation, Person, Project } from '@/types';
 import { handleApiRequest } from '../../src/api';
 import type { Db } from '../../src/db/client';
-import { loadCrmProjects, loadOrganisations, loadPeople } from '../../src/db/records/crm';
+import { loadProjects, loadOrganisations, loadPeople } from '../../src/db/records/crm';
 import * as t from '../../src/db/schema';
 import { seedSample } from '../../src/db/seed';
 import { freshDb } from './pglite';
@@ -79,7 +79,7 @@ const person = async (id: string): Promise<Person> => {
   return record;
 };
 const project = async (id: string): Promise<Project> => {
-  const [record] = await loadCrmProjects(db, [id]);
+  const [record] = await loadProjects(db, [id]);
   if (!record) throw new Error(`no project ${id}`);
   return record;
 };

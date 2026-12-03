@@ -23,7 +23,6 @@ flowchart LR
     projects[projects]
     quotes[quotes]
     versions[versions]
-    expenses[expenses]
     quoteTemplates[quoteTemplates]
     allocations[allocations]
     timesheets[timesheets]
@@ -49,7 +48,6 @@ flowchart LR
   db --> configurations
 
   projects --> quotes --> versions
-  projects --> expenses
   staff --> history & leave & leaveAllowances
   configurations --> master
   master --> orgLists
@@ -60,7 +58,6 @@ flowchart LR
 ```mermaid
 erDiagram
   PROJECT ||--o{ QUOTE_VERSION : "quotes/{group}/versions"
-  PROJECT ||--o{ EXPENSE : "expenses"
   PROJECT ||--o{ ALLOCATION : "projectId"
   PROJECT ||--o{ TIMESHEET : "projectId"
   STAFF ||--o{ ALLOCATION : "staffId"
@@ -73,18 +70,17 @@ A project's `organisationId` names an organisation, which is a Postgres row.
 
 ### CRM (moved to Postgres)
 
-`organisations`, `people`, `touchpoints`, `actions`, the CRM config lists (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) and the custom fields are no longer read from Firestore. See [postgres-data-model.md](postgres-data-model.md) and [crm-data-reference.md](crm-data-reference.md). The `projects` documents below are still what the Projects module reads and writes. The CRM reads its own copy of each project from the Postgres `project` table, so a project created in the Projects module is not in that table until the Projects module moves.
+`organisations`, `people`, `touchpoints`, `actions`, the CRM config lists (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) and the custom fields are no longer read from Firestore. See [postgres-data-model.md](postgres-data-model.md) and [crm-data-reference.md](crm-data-reference.md). Projects and their actual expenses are in Postgres too (see [postgres-data-model.md](postgres-data-model.md)); only their quotes are still read from Firestore, under `projects/{id}/quotes`.
 
 ### Projects and quotes
 
-| Path                                                | Type             | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| --------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/{id}`                                     | `Project`        | A project or pursuit: `name`, `organisationId`, `status` (`Lead`, `Quoting`, `With Client`, `Active`, `Closed`), dates, budget, closure details. The CRM's relationship fields (`personIds`, `involvedAt`, `strategicValue`, `leadStaffId`, `tagIds`, `fields`) are saved to Postgres, so a sample-seed copy on this document is not read or updated. `influenced` and `approvedRevenue` are computed in Postgres and not stored. |
-| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`          | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                                                                                                                                                                                                                                 |
-| `projects/{id}/expenses/{id}`                       | `ProjectExpense` | An actual project expense: `description`, `amount`, `date`, `category`.                                                                                                                                                                                                                                                                                                                                                           |
-| `quoteTemplates/{id}`                               | `QuoteTemplate`  | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                                                                                                                                                                                                                                         |
-| `allocations/{id}`                                  | `Allocation`     | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                                                                                                                                                                                                                                |
-| `timesheets/{id}`                                   | `Timesheet`      | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                                                                                                                                                                                                                                      |
+| Path                                                | Type            | What it holds                                                                                                                                                                                                        |
+| --------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/{id}`                                     | none            | Projects and their actual expenses are in Postgres (`project`, `project_expense`), served by the `/projects` API routes. The Firestore `projects/{id}` path remains only as the parent of the quote documents below. |
+| `projects/{id}/quotes/{quoteGroupId}/versions/{id}` | `Quote`         | One version of a quote: `version`, `status`, `sections`, `items`, `percentageItems`, `expenses`, `config`. The `quotes/{quoteGroupId}` document groups the versions of one quote.                                    |
+| `quoteTemplates/{id}`                               | `QuoteTemplate` | A reusable quote layout: `sections`, `items`, `percentageItems`, `expenses`, `defaultContingencyPercent`.                                                                                                            |
+| `allocations/{id}`                                  | `Allocation`    | Staff time booked on a project: `projectId`, `staffId`, `hours`, `startDate`, `endDate`, `status`, `billableType`.                                                                                                   |
+| `timesheets/{id}`                                   | `Timesheet`     | Hours logged: `projectId`, `staffId`, `date`, `hoursLogged`.                                                                                                                                                         |
 
 ### Team and assets
 

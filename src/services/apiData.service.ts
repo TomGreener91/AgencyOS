@@ -2,11 +2,13 @@ import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import * as admin from '@/services/api/admin.api';
 import * as hardwareApi from '@/services/api/hardware.api';
 import * as leaveApi from '@/services/api/leave.api';
+import * as projectsApi from '@/services/api/projects.api';
 import * as staffApi from '@/services/api/staff.api';
 import { getSession } from '@/services/api/me.api';
 import { FirebaseDataProvider } from '@/services/firebase.service';
 import type { Session, StaffFinancialConfig, StaffLeaveAllowanceRecord } from '@/services/types';
 import type { CrmWriteSet } from '@/utils/crmWrites';
+import { getStaffHistoryForDate } from '@/utils/capacity';
 import { rolesInForceOn } from '@/utils/roles';
 import type {
   ConfigItem,
@@ -20,6 +22,8 @@ import type {
   Permission,
   LeaveAllowance,
   Project,
+  ProjectExpense,
+  ProjectStatus,
   Region,
   Sector,
   Staff,
@@ -73,6 +77,85 @@ export class ApiDataProvider extends FirebaseDataProvider {
     if (ids?.length === 0) return [];
     const query = { ids: ids?.join(',') };
     return (await apiGet<{ projects: Project[] }>('/crm/projects', query)).projects;
+  }
+
+  /** Lists every project from the API, with `influenced` and `approvedRevenue`. */
+  override async getProjects(): Promise<Project[]> {
+    return projectsApi.getProjects();
+  }
+
+  /** Lists one organisation's projects from the API. */
+  override async getProjectsByOrganisation(organisationId: string): Promise<Project[]> {
+    return projectsApi.getProjectsByOrganisation(organisationId);
+  }
+
+  /** Reads one project from the API; undefined when it doesn't exist. */
+  override async getProjectById(id: string): Promise<Project | undefined> {
+    return projectsApi.getProjectById(id);
+  }
+
+  /** Creates a project through the API and returns the stored record. */
+  override async addProject(project: Project): Promise<Project> {
+    return projectsApi.addProject(project);
+  }
+
+  /** Saves a project's delivery fields through the API and returns the stored record. */
+  override async updateProject(project: Project): Promise<Project> {
+    return projectsApi.saveProject(project);
+  }
+
+  /** Moves a project to a new status through the API and returns the stored record. */
+  override async updateProjectStatus(
+    id: string,
+    status: ProjectStatus,
+  ): Promise<Project | undefined> {
+    return projectsApi.saveProjectStatus(id, status);
+  }
+
+  /** Lists a project's actual expenses from the API. */
+  override async getProjectExpenses(projectId: string): Promise<ProjectExpense[]> {
+    return projectsApi.getProjectExpenses(projectId);
+  }
+
+  /** Logs an expense against its project through the API. */
+  override async addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense> {
+    return projectsApi.addProjectExpense(expense);
+  }
+
+  /** Removes an expense from a project through the API. */
+  override async deleteProjectExpense(projectId: string, id: string): Promise<void> {
+    return projectsApi.deleteProjectExpense(projectId, id);
+  }
+
+  /**
+   * Computes productive allocated hours and uplifted internal cost for a project using batched staff history lookups.
+   */
+  override async calculateProjectBurnRate(
+    projectId: string,
+  ): Promise<{ totalHours: number; totalCost: number }> {
+    const project = await this.getProjectById(projectId);
+    if (!project) return { totalHours: 0, totalCost: 0 };
+    const uplift = project.defaultUpliftMultiplier ?? 1.6;
+
+    const allAllocations = await this.getAllocationsByProject(projectId);
+    const productiveAllocations = allAllocations.filter((a) => a.billableType === 'Productive');
+    if (productiveAllocations.length === 0) return { totalHours: 0, totalCost: 0 };
+
+    const uniqueStaffIds = Array.from(new Set(productiveAllocations.map((a) => a.staffId)));
+    const staffHistories = await Promise.all(uniqueStaffIds.map((id) => this.getStaffHistory(id)));
+    const combinedHistory = staffHistories.flat();
+
+    let totalCost = 0;
+    let totalHours = 0;
+
+    for (const alloc of productiveAllocations) {
+      const config = getStaffHistoryForDate(alloc.staffId, alloc.startDate, combinedHistory);
+      const internalHourlyRate = config?.hourlyRate ?? 0;
+      totalCost += alloc.hours * (internalHourlyRate * uplift);
+      totalHours += alloc.hours;
+    }
+
+    return { totalHours, totalCost };
   }
 
   /** Lists every team from the API. */

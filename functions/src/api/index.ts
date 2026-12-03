@@ -11,6 +11,7 @@ import { meRoutes } from './routes/me';
 import { adminRoutes } from './routes/admin';
 import { settingsRoutes } from './routes/settings';
 import { staffRoutes } from './routes/staff';
+import { projectsRoutes } from './routes/projects';
 import { peopleOpsRoutes } from './routes/people-ops';
 import { devRoutes } from './routes/dev';
 
@@ -21,6 +22,7 @@ const ROUTES = defineRoutes(
   adminRoutes,
   staffRoutes,
   peopleOpsRoutes,
+  projectsRoutes,
   devRoutes,
 );
 

@@ -8,7 +8,7 @@ import { countTimeline, overdueActions, timelinePage } from './queries/activity'
 import { fieldBreakdown, peopleByLastTouched, utilisation } from './queries/crm';
 import { insightsActivity } from './queries/insights';
 import { actionsPage, touchpointsPage } from './queries/lists';
-import { loadCrmProjects, loadOrganisations, loadPeople, rowsOf } from './records/crm';
+import { loadProjects, loadOrganisations, loadPeople, rowsOf } from './records/crm';
 import { loadConfigList, loadCustomFields } from './records/settings';
 
 const urlFromEnvFile = (): string | undefined => {
@@ -99,7 +99,7 @@ try {
   );
   await timed('loadOrganisations', () => loadOrganisations(db));
   await timed('loadPeople', () => loadPeople(db));
-  await timed('loadCrmProjects', () => loadCrmProjects(db));
+  await timed('loadProjects', () => loadProjects(db));
 } finally {
   await close();
 }

@@ -17,7 +17,7 @@ import {
 import { insightsActivity } from '../../db/queries/insights';
 import { actionsPage, touchpointsPage } from '../../db/queries/lists';
 import { loadActions, loadTouchpoints } from '../../db/records/activity';
-import { loadCrmProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
+import { loadProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
 import { commitWriteSet } from '../../db/writes/activity';
 import {
   PERSON_FIELDS,
@@ -131,7 +131,7 @@ const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>, Route<Project
         const id = matchingId(pathId, body.project.id);
         const found = await db.transaction((tx) => saveProjectRelationship(tx, body.project));
         if (!found) throw new ApiError(404, 'That project no longer exists.');
-        return { project: await single(loadCrmProjects(db, [id]), 'project') };
+        return { project: await single(loadProjects(db, [id]), 'project') };
       },
     },
   ];
@@ -363,7 +363,7 @@ export const crmRoutes: Route<any>[] = [
     access: CRM_VIEW,
     run: async ({ db, query }) => {
       const { ids } = idsQuery.parse(query);
-      return { projects: await loadCrmProjects(db, ids) };
+      return { projects: await loadProjects(db, ids) };
     },
   },
   {
@@ -371,7 +371,7 @@ export const crmRoutes: Route<any>[] = [
     pattern: /^\/crm\/projects\/([\w-]+)$/,
     access: CRM_VIEW,
     run: async ({ db, params: [id = ''] }) => ({
-      project: await single(loadCrmProjects(db, [id]), 'project'),
+      project: await single(loadProjects(db, [id]), 'project'),
     }),
   },
   ...activityRoutes,
