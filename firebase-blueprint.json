@@ -120,7 +120,16 @@
         "endDate": { "type": "string", "format": "date" },
         "archived": { "type": "boolean" }
       },
-      "required": ["id", "fullName", "email", "teamId", "officeId", "jobTitle", "workingDays", "startDate"]
+      "required": [
+        "id",
+        "fullName",
+        "email",
+        "teamId",
+        "officeId",
+        "jobTitle",
+        "workingDays",
+        "startDate"
+      ]
     },
     "HardwareItem": {
       "title": "HardwareItem",
@@ -130,7 +139,10 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "serialNumber": { "type": "string" },
-        "type": { "type": "string", "enum": ["Laptop", "Phone", "Tablet", "Monitor", "Accessory", "Other"] },
+        "type": {
+          "type": "string",
+          "enum": ["Laptop", "Phone", "Tablet", "Monitor", "Accessory", "Other"]
+        },
         "officeId": { "type": "string" },
         "assignedUserId": { "type": "string" },
         "purchaseDate": { "type": "string", "format": "date" },
@@ -160,7 +172,10 @@
         "clientId": { "type": "string" },
         "name": { "type": "string" },
         "description": { "type": "string" },
-        "status": { "type": "string", "enum": ["Lead", "Quoting", "With Client", "Active", "Closed"] },
+        "status": {
+          "type": "string",
+          "enum": ["Lead", "Quoting", "With Client", "Active", "Closed"]
+        },
         "startDate": { "type": "string", "format": "date" },
         "dueDate": { "type": "string", "format": "date" },
         "estimatedBudgetValue": { "type": "number" },
@@ -184,7 +199,10 @@
         "description": { "type": "string" },
         "amount": { "type": "number" },
         "date": { "type": "string", "format": "date" },
-        "category": { "type": "string", "enum": ["Software", "Travel", "Equipment", "External", "Other"] }
+        "category": {
+          "type": "string",
+          "enum": ["Software", "Travel", "Equipment", "External", "Other"]
+        }
       },
       "required": ["id", "projectId", "description", "amount", "date", "category"]
     },
@@ -203,7 +221,16 @@
         "billableType": { "type": "string", "enum": ["Billable", "Non-Billable"] },
         "notes": { "type": "string" }
       },
-      "required": ["id", "projectId", "staffId", "hours", "startDate", "endDate", "status", "billableType"]
+      "required": [
+        "id",
+        "projectId",
+        "staffId",
+        "hours",
+        "startDate",
+        "endDate",
+        "status",
+        "billableType"
+      ]
     },
     "StaffRole": {
       "title": "StaffRole",
@@ -250,7 +277,15 @@
         "config": { "type": "object" },
         "totalAmount": { "type": "number" }
       },
-      "required": ["id", "quoteGroupId", "projectId", "version", "status", "dateCreated", "totalAmount"]
+      "required": [
+        "id",
+        "quoteGroupId",
+        "projectId",
+        "version",
+        "status",
+        "dateCreated",
+        "totalAmount"
+      ]
     },
     "QuoteTemplate": {
       "title": "QuoteTemplate",
@@ -273,7 +308,10 @@
         "startDate": { "type": "string", "format": "date" },
         "endDate": { "type": "string", "format": "date" },
         "totalHours": { "type": "number" },
-        "leaveType": { "type": "string", "enum": ["Annual", "Sick", "Compassionate", "Bank Holiday", "Unpaid"] },
+        "leaveType": {
+          "type": "string",
+          "enum": ["Annual", "Sick", "Compassionate", "Bank Holiday", "Unpaid"]
+        },
         "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] }
       },
       "required": ["id", "staffId", "startDate", "endDate", "totalHours", "leaveType", "status"]
@@ -303,27 +341,5 @@
       },
       "required": ["id", "name", "access"]
     }
-  },
-  "firestore": {
-    "/configurations/master/sectors": { "schema": "Sector", "description": "Global sectors list" },
-    "/configurations/master/regions": { "schema": "Region", "description": "Agency operating regions" },
-    "/configurations/master/offices": { "schema": "Office", "description": "Agency physical offices" },
-    "/configurations/master/teams": { "schema": "Team", "description": "Internal departments/teams" },
-    "/configurations/master/permissions": { "schema": "Permission", "description": "System access definitions and permissions" },
-    "/configurations/master/roles": { "schema": "StaffRole", "description": "Global role rate definitions" },
-    "/hardware": { "schema": "HardwareItem", "description": "Inventory of hardware" },
-    "/clients": { "schema": "Client", "description": "Agency clients" },
-    "/engagements": { "schema": "Engagement", "description": "Log of client interactions" },
-    "/staff": { "schema": "Staff", "description": "Staff directory" },
-    "/staff/{staffId}/leave": { "schema": "LeaveRequest", "description": "Abscence tracker per staff member" },
-    "/staff/{staffId}/leaveAllowances": { "schema": "LeaveAllowance", "description": "Yearly leave allowance" },
-    "/staff/{staffId}/history": { "schema": "StaffHistory", "description": "Staff cost rates and capacity history grouped by staff" },
-    "/projects": { "schema": "Project", "description": "Project tracker" },
-    "/projects/{projectId}/expenses": { "schema": "ProjectExpense", "description": "Expenses logged per project" },
-    "/allocations": { "schema": "Allocation", "description": "Resource schedule" },
-    "/projects/{projectId}/quotes": { "schema": "QuoteGroup", "description": "Quote groups per project" },
-    "/projects/{projectId}/quotes/{quoteGroupId}/versions": { "schema": "QuoteVersion", "description": "Quote versions within a group" },
-    "/quoteTemplates": { "schema": "QuoteTemplate", "description": "Reusable quote skeletons" },
-    "/timesheets": { "schema": "Timesheet", "description": "Actual hours logged" }
   }
 }

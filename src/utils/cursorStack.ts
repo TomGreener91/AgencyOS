@@ -1,4 +1,4 @@
-// The start cursors of the pages visited in a cursor-paged list. Firestore can only page forward,
+// The start cursors of the pages visited in a cursor-paged list. The API only pages forward by cursor,
 // so going back pops to the previous page's start cursor; `depth()` is the current page's index.
 
 /** A stack of page start cursors: `current()` starts the page shown, `undefined` the first page. */

@@ -1,4 +1,4 @@
-// Reads one touchpoint or action by id through the activity store (cache first, then Firestore),
+// Reads one touchpoint or action by id through the activity store (cache first, then the API),
 // re-reading after this browser's saves so an open view or form shows the saved copy.
 import { storeToRefs } from 'pinia';
 import { ref, shallowRef, watch, type Ref } from 'vue';

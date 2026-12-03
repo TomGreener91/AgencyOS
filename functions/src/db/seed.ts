@@ -1,5 +1,5 @@
 // Loads the fictional sample data (src/data/initialData.ts) into Postgres: the same records the
-// Firestore emulator gets, reshaped into tables. Lists of ids become join-table rows.
+// app uses, reshaped into tables. Lists of ids become join-table rows.
 import * as data from '@/data/initialData';
 import type { CustomFieldValues } from '@/types';
 import { isCustomFieldKey } from '@/utils/customFields';

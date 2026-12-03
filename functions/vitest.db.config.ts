@@ -1,4 +1,4 @@
-// Query tests against PGlite (in-memory Postgres). Separate from the Firestore emulator tests.
+// Query tests against PGlite (in-memory Postgres).
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 

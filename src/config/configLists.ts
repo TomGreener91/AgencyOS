@@ -19,7 +19,7 @@ const TAGGABLE_ENTITY_OPTIONS: Array<ConfigOption & { value: TaggableEntity }> =
 /** Labels for the record types fields and tags can apply to. */
 export const RECORD_TYPE_OPTIONS = TAGGABLE_ENTITY_OPTIONS;
 
-/** Registry of the system fields (lists the app's logic depends on); values themselves live in Firestore. */
+/** Registry of the system fields (lists the app's logic depends on); values themselves live in Postgres. */
 export const CONFIG_LISTS: Record<SystemListKey, ConfigListDefinition> = {
   touchpointTypes: defineConfigList({
     key: 'touchpointTypes',
