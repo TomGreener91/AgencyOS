@@ -142,7 +142,7 @@ As an admin, I want tag names capped at 20 characters, so that they fit as hover
 
 **F3. Connectors.** As an admin, I want to bring in records from our other CRM, Monday.com and Excel, using their IDs as references only.
 
-**F4. Permissions.** As an admin, I want to control who can see and edit CRM records, enforced in Firestore rules.
+**F4. Permissions.** As an admin, I want to control who can see and edit CRM records, enforced by the API.
 
 **F5. Email digests.** As an owner, I want a weekly email of overdue actions and lapsed relationships.
 

@@ -91,7 +91,7 @@ Status: **Built** (in the app), **Next** (this round), **Future** (wanted, not s
 | Central dashboard combining CRM and delivery                                      | Future |                                          |
 | World map of relationships                                                        | Future |                                          |
 | Connectors: other CRM, Monday.com, Excel (external IDs as references)             | Future |                                          |
-| CRM permissions and Firestore rules                                               | Future | Must land before production              |
+| CRM permissions and API access rules                                              | Future | Must land before production              |
 | Email digests of reminders                                                        | Future |                                          |
 | Number, date, text and stage custom field types                                   | Future |                                          |
 

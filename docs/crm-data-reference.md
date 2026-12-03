@@ -1,6 +1,6 @@
 # CRM Data Reference
 
-For the map of every Postgres table, see [postgres-data-model.md](postgres-data-model.md). For what Firestore still holds, see [firestore-data-model.md](firestore-data-model.md).
+For the map of every Postgres table, see [postgres-data-model.md](postgres-data-model.md). For the routes the CRM does not own (projects, quotes, staff, leave, hardware, allocations and Admin), see [api-reference.md](api-reference.md).
 
 This file describes how CRM data is stored, read, written and cached **in the code as it is today**. It is not a plan. The design of the move to Postgres is in [the migration design](superpowers/specs/2026-12-01-postgres-migration-design.md). Do not describe planned features here as if they exist.
 
@@ -10,15 +10,15 @@ It is written for the project's lead developer and for coding agents. Paths are 
 
 ## 1. Overview
 
-- The CRM runs on Postgres. The browser never talks to the database: all access goes through `dataService`, an [`ApiDataProvider`](../src/services/apiData.service.ts), which calls the single `api` Firebase Function (`GET`, `PUT`, `POST` and `DELETE` routes under `/crm/` and `/settings/`) with the signed-in user's Firebase ID token. [Routes and access](#routes-and-access) lists every route and the permission it needs. `ApiDataProvider` inherits the other modules' methods, still on Firestore, from [`FirebaseDataProvider`](../src/services/firebase.service.ts), which declares the CRM methods abstract and holds no CRM code. `firestore.rules` deny the browser any read or write on `organisations`, `people`, `touchpoints`, `actions` and `backgroundJobs`.
+- The CRM runs on Postgres. The browser never talks to the database: all access goes through `dataService`, an [`ApiDataProvider`](../src/services/apiData.service.ts), which calls the single `api` Firebase Function (`GET`, `PUT`, `POST` and `DELETE` routes under `/crm/` and `/settings/`) with the signed-in user's Firebase ID token. [Routes and access](#routes-and-access) lists every route and the permission it needs.
 - The CRM's records are Postgres tables ([postgres-data-model.md](postgres-data-model.md)): organisations (and their sub-units), people, touchpoints, actions, the config lists, the custom fields and their answers, and the `project` rows the CRM reads. Only current state is kept: levels and roles have no history.
 - Projects live in Postgres only. The CRM and the Projects module both read the `project` tables (`loadProjects`), and the Projects module saves the delivery columns through `/projects`; the CRM saves the relationship fields through `/crm/projects/:id/relationship`.
 - The CRM holds its reference records whole in one Pinia store, [`crm.store.ts`](../src/stores/crm.store.ts), and filters, sorts and rolls up in the browser. `organisations`, `people` and `projects` are read once from the API, then re-read with `reload()`. `touchpoints` and `actions` are never read whole: the person and organisation pages, the touchpoint view and forms, saves, reminders, Insights and custom field usage read through the [activity API](#direct-activity-queries) and the `crmActivity` store's session cache. The Touchpoints and Actions lists read cursor pages from the [list routes](#postgres-api-lists), and Insights reads its activity figures from the [insights route](#postgres-api-insights). The browser does not load quote versions: the API computes each project's `approvedRevenue`. See [How the CRM reads](#4-how-the-crm-reads).
 - Config lists and custom fields (tags, touchpoint types, level names and so on) are read from the API and loaded whole by a second store, `configLists.store.ts`.
 - The `functions/` package (the `crm` Functions codebase) exports one Function, `api`. See [Cloud Functions](#6-cloud-functions).
-- `firestore.indexes.json` holds no CRM indexes: the CRM queries run in Postgres. See [Indexes](#7-indexes).
+- The CRM's indexes are Postgres indexes, declared with each table. See [Indexes](#7-indexes).
 - The derived values (the person activity dates, the unit's `lastTouchpointAt`, `influenced`, `approvedRevenue`, `hasOpenActions`, the action's `open`, `completedOnTime` and `touchpointSubject`, and the Insights field counts) are computed by the Postgres API when it reads. Nothing stores them and the browser never writes them. See [Field ownership](#3-field-ownership).
-- `npm run db:seed` (in `functions/`) and the Maintenance reseed fill Postgres with the sample data. The Firestore organisation keeps its persistent IndexedDB cache for the modules that still use it, and the CRM no longer reads through it. See [Caching](#8-caching).
+- `npm run db:seed` (in `functions/`) and the Maintenance reseed fill Postgres with the sample data. See [Caching](#8-caching).
 
 ---
 
@@ -40,37 +40,19 @@ It is written for the project's lead developer and for coding agents. Paths are 
 | Sectors and regions the records point at                                     | `sector`, `region`                                                                                                              | Seed only                                                                                                                     | Not read by the CRM routes.                                                            |
 | Staff and permissions the API checks                                         | `staff`, `staff_permission`, `permission`                                                                                       | Seed only                                                                                                                     | Read by every request to decide who the caller is and what they may do.                |
 
-The API reads the signed-in caller's staff record and permissions from these Postgres tables, not from Firestore. The Admin pages still edit staff and permissions in Firestore, so changing them there does not change what the API allows until staff move to Postgres.
+The API reads the signed-in caller's staff record and permissions from these Postgres tables. Admin saves staff and permission sets through the [staff and admin routes](api-reference.md), so a change there applies to the caller's next request.
 
-### Firestore, for the CRM
+### Other tables the CRM touches
 
-The rest of the app is still on Firestore, and some of it touches the CRM.
+Firestore was removed: every module is on Postgres. The CRM reads these tables that other modules own.
 
-| Firestore path                                                                             | Type and file                                                                        | What the CRM does with it                                                                                                                                  |
-| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/{projectId}/quotes/{quoteGroupId}/versions/{versionId}`                          | `Quote` in [`types/index.ts`](../src/types/index.ts)                                 | One version of a quote, written by `addQuote`, `updateQuote` and `approveQuoteAndActivateProject`. The CRM reads the Postgres `quote_version` row instead. |
-| `configurations/master/{listKey}/{itemId}`, `configurations/master/customFields/{fieldId}` | `ConfigItem`, `CustomFieldDefinition` in [`types/config.ts`](../src/types/config.ts) | Not read or written by the CRM. The sample seed no longer writes Firestore at all.                                                                         |
+| Table                                                      | Owner route                                         | What the CRM does with it                                                                                                                               |
+| ---------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quote_group`, `quote_version`                             | `/quotes` ([api-reference.md](api-reference.md))    | Read to compute each project's `approvedRevenue` from the `Approved` versions. The CRM never writes them.                                               |
+| `project` (delivery columns)                               | `/projects` ([api-reference.md](api-reference.md))  | Read by the CRM; it saves only `involved_at`, `strategic_value`, `lead_staff_id` and the person and tag sets, through `/crm/projects/:id/relationship`. |
+| `team`, `office`, `region`, `sector`, `role`, `permission` | `/admin/...` ([api-reference.md](api-reference.md)) | `organisation.sector_id` and `organisation.region_id` point at `sector` and `region`. The CRM never writes them.                                        |
 
-### Other collections
-
-These are not part of the CRM. The first group is the app's own list of root collections.
-
-| Path                                                             | Purpose                                                                                                                      |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `staff/{staffId}`                                                | Staff profiles. Sub-collections: `history` (rate and capacity), `leave`, `leaveAllowances`.                                  |
-| `allocations/{id}`                                               | Resource allocation blocks (project, staff, hours, dates).                                                                   |
-| `quoteTemplates/{id}`                                            | Reusable quote templates.                                                                                                    |
-| `timesheets/{id}`                                                | Timesheet entries.                                                                                                           |
-| `hardware/{id}`                                                  | Hardware inventory items.                                                                                                    |
-| `projects/{projectId}/expenses/{id}`                             | Actual project expenses. Not a root collection, but under `projects`.                                                        |
-| `uid_to_staff/{uid}`                                             | Maps a Firebase Auth UID to a staff ID. No longer written: the API maps a sign-in to `staff.auth_uid`. Not in the wipe list. |
-| `opportunities`                                                  | Listed in the wipe list only. No code reads or writes it now.                                                                |
-| `projectExpenses`                                                | Listed in the wipe list only. Expenses now live under `projects/{projectId}/expenses`.                                       |
-| `roles`, `sectors`, `regions`, `offices`, `teams`, `permissions` | Listed in the wipe list only. The live copies are under `configurations/master/{name}`.                                      |
-| `leave`                                                          | Listed in the wipe list only. Leave now lives under `staff/{staffId}/leave`.                                                 |
-| `rateCard`, `rate_card`                                          | Listed in the wipe list only. Legacy names for roles. No code reads or writes them.                                          |
-
-The live non-CRM config collections are `configurations/master/{teams, regions, offices, sectors, roles, permissions}`. `organisation.sector_id` and `organisation.region_id` point at the Postgres `sector` and `region` rows, which the seed copies from the same sample data.
+The full table map and each table's owner route are in [postgres-data-model.md](postgres-data-model.md).
 
 ---
 
@@ -186,7 +168,7 @@ The routes are in the same file, the body schemas in [`functions/src/api/schemas
 - **Join sets are replaced.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` delete and re-insert a record's owners, tags, sectors, supporting owners, connections, people and answers (a set, so repeated ids collapse). An answer's field comes from its option, not from the `fields` key.
 - **Blank is null.** Every optional reference and date goes through `none()`, so `''` is stored as null.
 - **Partial person save.** With `fields`, only those columns and join sets are written (plus `updatedAt`); names that are not writable person fields are ignored. For a person that does not exist yet, `fields` is ignored and the person is written in full.
-- **Audit fields** (`createdAt`, `createdBy`, `updatedAt`) come from the browser, as on Firestore. An update never changes `createdAt` or `createdBy`.
+- **Audit fields** (`createdAt`, `createdBy`, `updatedAt`) come from the browser, from the browser. An update never changes `createdAt` or `createdBy`.
 - **Errors.** A reference to a missing organisation, staff member, tag or option is a 409 (Postgres 23503); a body that breaks its schema is a 400; a caller without the access is a 403.
 - **Not accepted.** Derived values (`lastTouchpointAt`, `influenced`, `approvedRevenue`, the person activity dates) and a project's budget, status and dates.
 - **In the store.** `saveOrganisation`, `savePerson` and `saveProjectRelationship` put the record the server returned into their list, not the one they sent. Tests: [`crmWrites.test.ts`](../functions/test/db/crmWrites.test.ts).
@@ -237,7 +219,7 @@ The Projects pages read config lists and custom fields, so `projects` `view` is 
 | `PUT /settings/custom-fields/:id`              | `admin` `manage_config`                                               | `{ field }` (settings only) | `{ field }` with its options                               |
 | `DELETE /settings/custom-fields/:id`           | `admin` `manage_config`                                               | none                        | `{ deleted: id }`                                          |
 
-- **Keys.** `:key` is a system list (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) or `cf_<fieldId>` (`^cf_[w-]+$`); anything else is a 400. System items are `config_item` rows with that `list`; `cf_<fieldId>` addresses the field's rows in `custom_field_option`, as `customFieldIdOf` does on Firestore.
+- **Keys.** `:key` is a system list (`touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`) or `cf_<fieldId>` (`^cf_[w-]+$`); anything else is a 400. System items are `config_item` rows with that `list`; `cf_<fieldId>` addresses the field's rows in `custom_field_option`, as `customFieldIdOf` does.
 - **Route order.** The `/order` route is registered before `/:key/:id`, so `order` is never read as an item id.
 - **Saves.** An item is an upsert in one transaction. An id that already belongs to another list, or an option for a field that does not exist, is a 409. The id in the body must equal the id in the path (400). Archiving or reordering an item the list does not hold is a 404 (archive) or a no-op (reorder, which numbers the listed ids 1, 2, 3 and leaves the rest).
 - **Custom fields.** `PUT` keeps the stored options whatever the body holds (options are edited through the `cf_` list). `DELETE` removes the field, and the foreign keys cascade its options and every `*_field_answer` row for them.
@@ -246,7 +228,7 @@ The Projects pages read config lists and custom fields, so `projects` `view` is 
 
 ### Direct activity queries
 
-[`services/crmActivity.service.ts`](../src/services/crmActivity.service.ts) reads touchpoints and actions through the Postgres API (`apiGet`). Each function keeps its name and signature from the Firestore version. The shared types and caps (`TimelineSubject`, `TimelineCursor`, `OWN_OVERDUE_CAP`, `INSIGHTS_OVERDUE_CAP`) live in [`utils/crmActivity.ts`](../src/utils/crmActivity.ts) and are re-exported by the service. The routes and queries are in [Postgres API: activity](#postgres-api-activity).
+[`services/crmActivity.service.ts`](../src/services/crmActivity.service.ts) reads touchpoints and actions through the Postgres API (`apiGet`). The shared types and caps (`TimelineSubject`, `TimelineCursor`, `OWN_OVERDUE_CAP`, `INSIGHTS_OVERDUE_CAP`) live in [`utils/crmActivity.ts`](../src/utils/crmActivity.ts) and are re-exported by the service. The routes and queries are in [Postgres API: activity](#postgres-api-activity).
 
 | Function                                          | Route                                                                                                                                                                                                                                 |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -322,13 +304,13 @@ The `functions/` package is the `crm` Functions codebase (2nd gen, `nodejs24` ru
 
 **Who may call.** [`authorise`](../functions/src/api/access.ts) verifies the ID token with the Firebase Admin SDK, finds the `staff` row by `auth_uid` (or, if none matches, by case-insensitive email), loads that staff member's `staff_permission` and `permission` rows, and passes when any one of the route's `[PermissionId, action]` pairs passes `canAccess` ([`utils/permissions.ts`](../src/utils/permissions.ts), the rule the browser's router uses). It then stores the `auth_uid` on the staff row if it differs. The route handler gets the caller's `staffId`: `mine` routes and the Actions list's `mine` filter use it, never an id sent by the browser.
 
-**Connection.** `DATABASE_URL` is read from the Function's environment: `functions/.env.local` for the emulator, `functions/.env.<projectId>` for a deploy. Each Function instance opens one pool of at most five connections, with TLS, on its first request ([`db/client.ts`](../functions/src/db/client.ts)). `FUNCTIONS_REGION` sets the region (default `us-central1`; the app's `VITE_FUNCTIONS_REGION` must match). [`config.ts`](../functions/src/config.ts) still reads `CRM_DATABASE_ID` for the Admin Firestore handle in [`admin.ts`](../functions/src/admin.ts); no route uses that handle, and `admin.ts` is imported only to initialise the Admin SDK for token checks.
+**Connection.** `DATABASE_URL` is read from the Function's environment: `functions/.env.local` for the emulator, `functions/.env.<projectId>` for a deploy. Each Function instance opens one pool of at most five connections, with TLS, on its first request ([`db/client.ts`](../functions/src/db/client.ts)). `FUNCTIONS_REGION` sets the region (default `us-central1`; the app's `VITE_FUNCTIONS_REGION` must match). [`admin.ts`](../functions/src/admin.ts) initialises the Firebase Admin SDK for token checks, and is the only use of it.
 
 **Tests and tools.** `functions/test/db/` holds the Postgres tests, which `npm --prefix functions run test:db` runs on PGlite. `npm run db:migrate`, `db:seed`, `db:generate` and `db:check` are in [README.md](../README.md#cloud-functions-and-postgres).
 
 ### Routes and access
 
-Every route in [`functions/src/api/routes/`](../functions/src/api/routes/) and the access it needs. A caller passes when they hold **any one** of the listed page and action pairs; an admin passes every pair. Details are in the sections linked.
+Every CRM and settings route in [`functions/src/api/routes/`](../functions/src/api/routes/) and the access it needs; the other modules' routes are in [api-reference.md](api-reference.md). A caller passes when they hold **any one** of the listed page and action pairs; an admin passes every pair. Details are in the sections linked.
 
 | Route                                          | Access (any one)                                                      | Section                            |
 | ---------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------- |
@@ -374,9 +356,7 @@ The browser's router applies `canAccess` to each page, so a staff member without
 
 ## 7. Indexes
 
-[`firestore.indexes.json`](../firestore.indexes.json) holds no CRM indexes: every CRM query runs in Postgres, and the file keeps only the field overrides the other modules need. The Postgres indexes are declared with each table in [`schema.ts`](../functions/src/db/schema.ts) and listed in [postgres-data-model.md](postgres-data-model.md); the hot queries have an `expectIndexScan` test, and `npm run db:check` times them on the real database.
-
-`firebase deploy --only firestore:indexes` may offer to delete indexes in the project that are not in this file. For the retired CRM indexes and the `backgroundJobs` TTL policy, answer yes.
+Every CRM query runs in Postgres. The indexes are declared with each table in [`schema.ts`](../functions/src/db/schema.ts) and listed in [postgres-data-model.md](postgres-data-model.md); the hot queries have an `expectIndexScan` test, and `npm run db:check` times them on the real database.
 
 ---
 
@@ -393,26 +373,14 @@ The browser's router applies `canAccess` to each page, so a staff member without
 
 **Insights cache.** `useInsightsActivity` keeps two more caches made by `createActivityCache`, module-level for the session: Insights activity results and overdue reads, keyed by the whole request, with the `crmActivity` store's `revision` as the version, so a local save misses them. They expire after five minutes like the rest.
 
-**Firestore's persistent cache.** [`lib/firebase.ts`](../src/lib/firebase.ts) creates `db` with `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }) }, databaseId)`. The CRM no longer reads Firestore, so it fills this cache only through the modules that still do.
-
-- The cache is IndexedDB. `CACHE_SIZE_UNLIMITED` turns off the SDK's garbage collection, so cached documents are never evicted.
-- `persistentMultipleTabManager()` shares one cache between all open tabs.
-- Every Firestore read and listener in the app fills it. A plain `getDocs` or `getDoc` still asks the server first, and is answered from the cache only when the server can't be reached.
-- Under the emulators the database id is omitted, so `db` uses `(default)`. Otherwise it is `firestoreDatabaseId` from `firebase-applet-config.json`.
-- `initializeFirestore` can run only once per app and database. A `globalThis` flag (`__agencyosFirestoreInitialized`) makes a hot-reloaded module call `getFirestore` instead. `connectFirestoreEmulator` stays behind the existing `__agencyosEmulatorsConnected` flag.
-- Where IndexedDB can't be opened (some private browsing modes), the SDK logs a warning and falls back to a memory cache.
-
 **Cleared on sign-out.** `logout()` in [`auth.store.ts`](../src/stores/auth.store.ts) runs in this order:
 
 1. The before-sign-out hooks registered with `onBeforeSignOut` (`useCrmReminders` closes its listeners there). A hook that throws is logged and the rest still run.
 2. `logOut()`.
-3. `clearLocalCache()` from `lib/firebase.ts`, which removes every `crm-ref-complete:*` key from `localStorage`, then calls `terminate(db)` and `clearIndexedDbPersistence(db)`. It is raced against a 3-second timeout (`CACHE_CLEAR_TIMEOUT_MS`), because another tab that is frozen can block the IndexedDB delete. A failed clear, or the timeout, is logged with `logger.error`, and the sign-out still completes.
-4. It resets the session state and calls `window.location.reload()`, because a terminated `db` can't be used again.
+3. It resets the session state and calls `window.location.reload()`, so no signed-in state survives in the page.
 
-- Only `logout()` clears the cache. The auth listener's own sign-outs (no email, no staff record, an archived account) call `logOut()` directly and leave it in place.
-- Deleting the database terminates the Firestore organisation in any other open tab. Each tab tracks whether it has had a signed-in staff member. When its auth listener then reports no user, it calls `window.location.reload()` and starts again with a fresh organisation, and the router sends it to the login page. A tab that has never had a member doesn't reload, so the first `null` at start-up and the listener's own refusals keep their error banner. `logout()` clears the flag before `logOut()`, so the signing-out tab reloads only after `clearLocalCache()` has finished or timed out.
-
-**Completeness markers.** `clearLocalCache()` still removes any `crm-ref-complete:*` keys from `localStorage`. The Firestore reference sync that set them is gone, and keys it left behind are harmless.
+- The auth listener's own sign-outs (no email, no staff record, an archived account) call `logOut()` directly.
+- A tab that has had a signed-in staff member and then sees the user signed out (another tab signed out) reloads, and the router sends it to the login page. A tab that has never had a member doesn't reload, so the first `null` at start-up and the listener's own refusals keep their error banner. `logout()` clears the flag before `logOut()`.
 
 ---
 

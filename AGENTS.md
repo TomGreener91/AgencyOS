@@ -14,7 +14,7 @@
 - `src/composables/`: Shared stateful logic. Extract logic here if a component script exceeds 50 lines.
 - `src/router/`: Routes must use dynamic imports (`() => import('@/views/Foo.vue')`).
 - `src/utils/logger.ts`: **No `console.log`**. Use imported `logger` (`logger.info()`, `logger.error()`).
-- `docs/firestore-data-model.md`: Diagram and map of every Firestore collection and where new data belongs. Update it in the same commit as any change to a collection, sub-collection or stored field.
+- `docs/postgres-data-model.md`: Diagram and map of every Postgres table and where new data belongs. Update it in the same commit as any change to a table, column or stored field.
 - `docs/crm-data-reference.md`: How CRM data is stored, read and written. Update it in the same commit as any change to a CRM collection, stored field, field owner, index, query path, Function or cache.
 
 ## Vue SFC & Component Standards

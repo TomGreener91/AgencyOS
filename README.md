@@ -36,7 +36,7 @@ The login screen can show one-click debug accounts for the seeded staff. They on
 
 ### Sample data
 
-Sample data lives in Postgres only. On a fresh machine run `npm run db:seed` in `functions/` first (the app refuses you until Postgres has your staff record), and, once you are signed in, the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
+Sample data lives in Postgres only. On a fresh machine run `npm run db:migrate` and then `npm run db:seed` in `functions/` first (the app refuses you until Postgres has your staff record), and, once you are signed in, the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
 
 ### Tests
 
@@ -44,7 +44,7 @@ Sample data lives in Postgres only. On a fresh machine run `npm run db:seed` in 
 
 ### Cloud Functions and Postgres
 
-The CRM runs on Postgres behind one Function, `api`, in `functions/`. The browser never talks to the database: it calls the API with its Firebase sign-in token, and the API checks the caller's staff record and permissions in Postgres before each query. Derived values (activity dates, `influenced`, `approvedRevenue`, open actions) are computed when the API reads, never stored. Deploying it needs the Firebase **Blaze** plan. The design is in `docs/superpowers/specs/2026-12-01-postgres-migration-design.md`, the tables in `docs/postgres-data-model.md` and the routes in `docs/crm-data-reference.md`.
+The CRM runs on Postgres behind one Function, `api`, in `functions/`. The browser never talks to the database: it calls the API with its Firebase sign-in token, and the API checks the caller's staff record and permissions in Postgres before each query. Derived values (activity dates, `influenced`, `approvedRevenue`, open actions) are computed when the API reads, never stored. Deploying it needs the Firebase **Blaze** plan. The design is in `docs/superpowers/specs/2026-12-01-postgres-migration-design.md`, the tables in `docs/postgres-data-model.md`, the CRM routes in `docs/crm-data-reference.md` and every other route in `docs/api-reference.md`.
 
 1. Install the dependencies once: `npm --prefix functions install`.
 2. Create `functions/.env.local` (git-ignored) with `DATABASE_URL=<a Postgres connection string>`. Any Postgres works; development uses a hosted Supabase project. The Functions emulator loads this file, and so do the `db:` commands below. Never commit it.
@@ -63,7 +63,7 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 
 For a deploy, put `FUNCTIONS_REGION` (the region the Function deploys to, default `us-central1`) and `DATABASE_URL` in `functions/.env.<projectId>` (git-ignored; `functions/.env.example` lists the names). The deployed Function reads `DATABASE_URL` from its environment. Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region as `FUNCTIONS_REGION`.
 
-Deploy with `firebase deploy --only functions`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to, and accept deleting the retired CRM indexes.
+Deploy with `firebase deploy --only functions`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
 
 ## CRM
 
@@ -74,7 +74,7 @@ The CRM tracks relationships through two linked records:
 
 Around them: **touchpoints** (log from the sidebar or any person/organisation page, with any number of actions; click one to read it or add an update), **actions** (their own records, with an Actions tab for My actions and All actions), the **pipeline** (projects from Lead to won or lost with the people they came from and "influenced" and single-thread flags, filtered on the Projects page and edited from each project's "Where it came from" card), and **Insights** in four sub-pages: Overview, Relationships (level spread and movement, influence map of importance × relationship, relationship cover), Activity (by team member, type and any reportable custom field) and Pipeline.
 
-For a diagram of every Postgres table and what it holds, see [docs/postgres-data-model.md](docs/postgres-data-model.md). For what Firestore still holds, see [docs/firestore-data-model.md](docs/firestore-data-model.md). For how CRM data is stored, read and written, and the access each API route needs, see [docs/crm-data-reference.md](docs/crm-data-reference.md). Touchpoints and actions are never loaded whole: screens read paged queries and counts from the API, and `src/guards/noWholeActivityReads.test.ts` fails the tests if a whole read comes back.
+For a diagram of every Postgres table and what it holds, see [docs/postgres-data-model.md](docs/postgres-data-model.md). For every other route, its body and the access it needs, see [docs/api-reference.md](docs/api-reference.md). For how CRM data is stored, read and written, and the access each API route needs, see [docs/crm-data-reference.md](docs/crm-data-reference.md). Touchpoints and actions are never loaded whole: screens read paged queries and counts from the API, and `src/guards/noWholeActivityReads.test.ts` fails the tests if a whole read comes back.
 
 ### Configuring it for your organisation
 
