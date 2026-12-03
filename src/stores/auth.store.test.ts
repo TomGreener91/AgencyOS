@@ -80,7 +80,7 @@ describe('auth store sign-in', () => {
     expect(logOut).toHaveBeenCalledTimes(1);
   });
 
-  it('a 403 without an API message shows the generic error and does not sign out', async () => {
+  it('a 403 without an API message shows the generic error and signs out so the next sign-in fires', async () => {
     getSession.mockRejectedValue(new ApiRequestError(403, 'Something went wrong. Try again.'));
 
     const store = await signInAs('ron@agency.com');
@@ -88,10 +88,10 @@ describe('auth store sign-in', () => {
     expect(store.authError).toBe(
       'Unable to verify your agency profile right now. Please refresh or try again.',
     );
-    expect(logOut).not.toHaveBeenCalled();
+    expect(logOut).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the generic message and stays signed in for other failures', async () => {
+  it('keeps the generic message and signs out for other failures', async () => {
     getSession.mockRejectedValue(new ApiRequestError(500, 'Something went wrong. Try again.'));
 
     const store = await signInAs('ron@agency.com');
@@ -99,7 +99,33 @@ describe('auth store sign-in', () => {
     expect(store.authError).toBe(
       'Unable to verify your agency profile right now. Please refresh or try again.',
     );
-    expect(logOut).not.toHaveBeenCalled();
+    expect(logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs out after a 401 so signing in again fires the listener', async () => {
+    getSession.mockRejectedValue(
+      new ApiRequestError(401, 'Your sign-in has expired. Sign in again.'),
+    );
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.authError).toBe(
+      'Unable to verify your agency profile right now. Please refresh or try again.',
+    );
+    expect(store.currentUser).toBeNull();
+    expect(logOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the error banner when the sign-out itself fails', async () => {
+    getSession.mockRejectedValue(new TypeError('network down'));
+    logOut.mockRejectedValue(new Error('sign-out failed'));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.authError).toBe(
+      'Unable to verify your agency profile right now. Please refresh or try again.',
+    );
+    expect(logOut).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a provider that supplies no email without calling the API', async () => {

@@ -86,6 +86,10 @@ export const useAuthStore = defineStore('auth', () => {
           authError.value =
             'Unable to verify your agency profile right now. Please refresh or try again.';
           currentUser.value = null;
+          // Drop the Firebase session too, or signing in again with the same uid never re-fires this listener.
+          await logOut().catch((signOutError: unknown) => {
+            logger.warn('Failed to sign out after a failed session load:', signOutError);
+          });
         } finally {
           isLoading.value = false;
           authReady.value = true;
