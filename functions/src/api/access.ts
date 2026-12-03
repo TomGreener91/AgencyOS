@@ -37,6 +37,27 @@ const ARCHIVED_MESSAGE = 'Your staff account has been archived. Please contact a
 /** The signed-in staff member a request acts for. */
 export type Caller = { staffId: string; email: string };
 
+/** Whether a signed-in caller holds an action on a page, for routes whose rule depends on the body. */
+export async function callerCan(
+  db: Db,
+  caller: Caller,
+  pageId: PermissionId,
+  action: PermissionAction,
+): Promise<boolean> {
+  const [member] = await db
+    .select({ id: t.staff.id, email: t.staff.email, fullName: t.staff.fullName })
+    .from(t.staff)
+    .where(eq(t.staff.id, caller.staffId));
+  if (!member) return false;
+  const assigned = await db
+    .select({ id: t.permission.id, name: t.permission.name, access: t.permission.access })
+    .from(t.staffPermission)
+    .innerJoin(t.permission, eq(t.permission.id, t.staffPermission.permissionId))
+    .where(eq(t.staffPermission.staffId, member.id));
+  const staff = { ...member, permissionIds: assigned.map((p) => p.id) } as Staff;
+  return canAccess(staff, assigned as Permission[], pageId, action);
+}
+
 const bearerToken = (header: string | undefined): string => {
   const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
   if (!token) throw new ApiError(401, 'Sign in to use AgencyOS.');

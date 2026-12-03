@@ -390,6 +390,55 @@ describe('quote access', () => {
     );
   });
 
+  it('a quote writer without approval cannot change a status or create an Approved quote', async () => {
+    const quote = newQuote(await makeProject('Quoting'));
+    await save(quote);
+    const put = (body: Quote, token: string) =>
+      call('PUT', `/quotes/${quote.id}`, { quote: body }, token);
+
+    expect((await put({ ...quote, status: 'Approved' }, 'quoter')).status).toBe(403);
+    expect((await put({ ...quote, status: 'Sent' }, 'quoter')).status).toBe(403);
+    expect((await save(newQuote(quote.projectId, { status: 'Approved' }), 'quoter')).status).toBe(
+      403,
+    );
+    expect((await readQuote(quote.id))?.status).toBe('Draft');
+  });
+
+  it('a quote writer may save content while the status stays as stored', async () => {
+    const quote = newQuote(await makeProject('Quoting'));
+    await save(quote);
+
+    const reply = await call(
+      'PUT',
+      `/quotes/${quote.id}`,
+      { quote: { ...quote, description: 'Reworded' } },
+      'quoter',
+    );
+
+    expect(reply.status).toBe(200);
+    expect((await readQuote(quote.id))?.description).toBe('Reworded');
+    expect((await save(newQuote(quote.projectId), 'quoter')).status).toBe(200);
+  });
+
+  it('an approver may change a status and create an Approved quote', async () => {
+    const quote = newQuote(await makeProject('Quoting'));
+    await save(quote);
+
+    expect(
+      (
+        await call(
+          'PUT',
+          `/quotes/${quote.id}`,
+          { quote: { ...quote, status: 'Approved' } },
+          'approver',
+        )
+      ).status,
+    ).toBe(200);
+    expect((await save(newQuote(quote.projectId, { status: 'Approved' }), 'approver')).status).toBe(
+      200,
+    );
+  });
+
   it('a CRM-only user cannot read quotes', async () => {
     expect((await call('GET', '/quotes', undefined, 'crm')).status).toBe(403);
     expect((await call('GET', '/quote-templates', undefined, 'crm')).status).toBe(403);
