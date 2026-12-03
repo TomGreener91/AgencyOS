@@ -53,15 +53,17 @@ export const useAuthStore = defineStore('auth', () => {
     unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       void (async () => {
         isLoading.value = true;
-        authError.value = null;
 
         try {
           if (!firebaseUser) {
+            // Keep authError: the sign-out after a refused session fires this branch and must not hide why.
             currentUser.value = null;
             // Another tab signed out, so reload to drop this tab's signed-in state.
             if (hadSignedInUser) window.location.reload();
             return;
           }
+
+          authError.value = null;
 
           if (!firebaseUser.email) {
             authError.value =

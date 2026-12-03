@@ -69,6 +69,27 @@ describe('auth store sign-in', () => {
     expect(store.authError).toBeNull();
   });
 
+  it('keeps the error banner when the sign-out fires the listener again with no user', async () => {
+    const message = 'Your staff account has been archived. Please contact an administrator.';
+    getSession.mockRejectedValueOnce(new ApiRequestError(403, message, true));
+    getSession.mockRejectedValueOnce(new ApiRequestError(401, 'Your sign-in has expired.', true));
+    logOut.mockImplementation(async () => {
+      signIn.fire(null);
+      await Promise.resolve();
+    });
+
+    const refused = await signInAs('ron@agency.com');
+    await vi.waitFor(() => expect(refused.isLoading).toBe(false));
+    expect(refused.authError).toBe(`Access Denied: ${message}`);
+
+    signIn.fire({ email: 'ron@agency.com' });
+    await vi.waitFor(() => expect(logOut).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(refused.isLoading).toBe(false));
+    expect(refused.authError).toBe(
+      'Unable to verify your agency profile right now. Please refresh or try again.',
+    );
+  });
+
   it("shows the API's refusal message and signs out when /me answers 403", async () => {
     const message = 'Your staff account has been archived. Please contact an administrator.';
     getSession.mockRejectedValue(new ApiRequestError(403, message, true));
