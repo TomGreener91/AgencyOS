@@ -19,6 +19,7 @@ const TOKENS: Record<string, { uid: string; email: string }> = {
   viewer: { uid: 'uid_viewer', email: 'viewer@agency.com' },
   quoter: { uid: 'uid_quoter', email: 'quoter@agency.com' },
   mydata: { uid: 'uid_mydata', email: 'mydata@agency.com' },
+  financier: { uid: 'uid_financier', email: 'financier@agency.com' },
 };
 
 vi.mock('firebase-admin/auth', () => ({
@@ -52,16 +53,23 @@ beforeAll(async () => {
       name: 'My Data only',
       access: { my_data: { enabled: true, actions: { view: true } } },
     },
+    {
+      id: 'perm_financier',
+      name: 'Financials reader',
+      access: { projects: { enabled: true, actions: { view: true, view_financials: true } } },
+    },
   ]);
   await db.insert(t.staff).values([
     { id: 'st_viewer', fullName: 'View Only', email: 'viewer@agency.com' },
     { id: 'st_quoter', fullName: 'Quote Writer', email: 'quoter@agency.com' },
     { id: 'st_mydata', fullName: 'My Data', email: 'mydata@agency.com' },
+    { id: 'st_financier', fullName: 'Financier', email: 'financier@agency.com' },
   ]);
   await db.insert(t.staffPermission).values([
     { staffId: 'st_viewer', permissionId: 'perm_crm_viewer' },
     { staffId: 'st_quoter', permissionId: 'perm_quoter' },
     { staffId: 'st_mydata', permissionId: 'perm_mydata' },
+    { staffId: 'st_financier', permissionId: 'perm_financier' },
   ]);
 }, 60_000);
 afterAll(() => close());
@@ -429,5 +437,22 @@ describe('project expenses', () => {
     expect(
       (await call('GET', `/projects/${project.id}/expenses`, undefined, 'viewer')).status,
     ).toBe(403);
+  });
+
+  it('refuses a financials reader saving or deleting expenses, though they may read them', async () => {
+    const project = newProject();
+    await create(project);
+    const expense = expenseOf(project.id);
+    await call('POST', `/projects/${project.id}/expenses`, { expense });
+    const base = `/projects/${project.id}/expenses`;
+
+    expect((await call('GET', base, undefined, 'financier')).status).toBe(200);
+    expect((await call('POST', base, { expense: expenseOf(project.id) }, 'financier')).status).toBe(
+      403,
+    );
+    expect((await call('DELETE', `${base}/${expense.id}`, undefined, 'financier')).status).toBe(
+      403,
+    );
+    expect(await expensesOf(project.id)).toEqual([expense]);
   });
 });

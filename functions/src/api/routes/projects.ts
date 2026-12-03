@@ -42,7 +42,6 @@ const EXPENSES_READ: Access = [
 // Anyone who may add notes and expenses in the project screen: project editors and quote creators.
 const EXPENSES_WRITE: Access = [
   ['projects', 'edit_project'],
-  ['projects', 'view_financials'],
   ['projects', 'create_quote'],
 ];
 
