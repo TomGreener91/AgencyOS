@@ -80,13 +80,14 @@ export async function authorise(
     throw new ApiError(401, 'Your sign-in has expired. Sign in again.');
   }
 
-  // Matched by sign-in id, or by email the first time a staff member signs in.
+  // Matched by sign-in id first; by email only for a row no sign-in has claimed yet.
   const [member] = await db
     .select({
       id: t.staff.id,
       email: t.staff.email,
       fullName: t.staff.fullName,
       archived: t.staff.archived,
+      authUid: t.staff.authUid,
     })
     .from(t.staff)
     .where(
@@ -95,8 +96,9 @@ export async function authorise(
         email ? sql`lower(${t.staff.email}) = lower(${email})` : sql`false`,
       ),
     )
+    .orderBy(sql`(${t.staff.authUid} = ${uid}) desc nulls last`)
     .limit(1);
-  if (!member)
+  if (!member || (member.authUid !== null && member.authUid !== uid))
     throw new ApiError(
       403,
       'Your account is not registered as an authorized agency staff member. Please contact an administrator.',
@@ -120,6 +122,6 @@ export async function authorise(
   await db
     .update(t.staff)
     .set({ authUid: uid })
-    .where(sql`${t.staff.id} = ${member.id} and ${t.staff.authUid} is distinct from ${uid}`);
+    .where(sql`${t.staff.id} = ${member.id} and ${t.staff.authUid} is null`);
   return { staffId: member.id, email: member.email };
 }

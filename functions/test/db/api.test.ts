@@ -15,6 +15,9 @@ const TOKENS: Record<string, { uid: string; email?: string }> = {
   ron: { uid: 'uid_ron', email: 'ron@agency.com' },
   stranger: { uid: 'uid_stranger', email: 'stranger@example.com' },
   noCrm: { uid: 'uid_nocrm', email: 'nocrm@agency.com' },
+  bindFirst: { uid: 'uid_bind', email: 'bind@agency.com' },
+  bindTwin: { uid: 'uid_bind_twin', email: 'Bind@Agency.com' },
+  dual: { uid: 'uid_dual', email: 'dual-a@agency.com' },
 };
 
 vi.mock('firebase-admin/auth', () => ({
@@ -37,6 +40,11 @@ beforeAll(async () => {
     .insert(t.staff)
     .values({ id: 'st_nocrm', fullName: 'No Crm', email: 'nocrm@agency.com' });
   await db.insert(t.staffPermission).values({ staffId: 'st_nocrm', permissionId: 'perm_none' });
+  await db.insert(t.staff).values([
+    { id: 'st_bind', fullName: 'Bind', email: 'bind@agency.com' },
+    { id: 'st_dual_a', fullName: 'Dual A', email: 'dual-a@agency.com' },
+    { id: 'st_dual_b', fullName: 'Dual B', email: 'dual-b@agency.com', authUid: 'uid_dual' },
+  ]);
 });
 afterAll(() => close());
 
@@ -98,6 +106,48 @@ describe('api', () => {
 
     expect((await call('/open', 'noCrm', {}, { routes })).status).toBe(200);
     expect((await call('/open', 'stranger', {}, { routes })).status).toBe(403);
+  });
+
+  describe('sign-in matching', () => {
+    const whoAmI = defineRoutes([
+      {
+        method: 'GET',
+        pattern: /^\/who$/,
+        access: 'staff',
+        run: ({ caller }) => Promise.resolve({ staffId: caller.staffId }),
+      } satisfies Route<undefined>,
+    ]);
+    const who = (token: string) => call('/who', token, {}, { routes: whoAmI });
+    const boundUid = async (id: string) =>
+      (await db.select().from(t.staff).where(eq(t.staff.id, id)))[0]?.authUid;
+
+    it('binds a staff row to the uid on first sign-in and accepts that uid again', async () => {
+      expect(await boundUid('st_bind')).toBeNull();
+      expect((await who('bindFirst')).status).toBe(200);
+      expect(await boundUid('st_bind')).toBe('uid_bind');
+      expect((await who('bindFirst')).status).toBe(200);
+      expect(await boundUid('st_bind')).toBe('uid_bind');
+    });
+
+    it('refuses another uid with the same email once the row is bound, and keeps the binding', async () => {
+      await who('bindFirst');
+
+      const reply = await who('bindTwin');
+
+      expect(reply.status).toBe(403);
+      expect((reply.body as { error?: string }).error ?? JSON.stringify(reply.body)).toContain(
+        'not registered as an authorized agency staff member',
+      );
+      expect(await boundUid('st_bind')).toBe('uid_bind');
+    });
+
+    it('prefers the row bound to the uid over one that matches by email', async () => {
+      const reply = await who('dual');
+
+      expect(reply.status).toBe(200);
+      expect((reply.body as { staffId: string }).staffId).toBe('st_dual_b');
+      expect(await boundUid('st_dual_a')).toBeNull();
+    });
   });
 
   it('serves people to staff with CRM access, and remembers their sign-in id', async () => {
