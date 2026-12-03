@@ -6,10 +6,10 @@ This file describes the routes as built. Update it in the same commit as any cha
 
 ## Conventions
 
-- **Auth.** Every request carries `Authorization: Bearer <Firebase ID token>`. The API finds the caller's `staff` row (by `auth_uid`, else by email) and loads their permission sets. A caller passes when they hold **any one** of the route's `[page, action]` pairs, checked with `canAccess` ([`utils/permissions.ts`](../src/utils/permissions.ts)); an admin passes every pair. `staff` in the Access column means any signed-in staff member.
+- **Auth.** Every request carries `Authorization: Bearer <Firebase ID token>`. The API finds the caller's `staff` row (by `auth_uid`; by email only while that row has no `auth_uid` yet, which the first sign-in then sets) and loads their permission sets. An email match on a row already bound to a different sign-in id is a 403, as is any archived staff member on every route. Email verification is not required, as admin-provisioned email and password accounts are unverified. A caller passes when they hold **any one** of the route's `[page, action]` pairs, checked with `canAccess` ([`utils/permissions.ts`](../src/utils/permissions.ts)); an admin passes every pair. `staff` in the Access column means any signed-in staff member.
 - **Bodies.** JSON, validated with Zod. Unknown keys are stripped, so a derived field a client still sends never reaches the database. A body whose id differs from the path id is a 400.
 - **Answers.** 200 with JSON, or 204 when the route answers nothing. Errors are `{ error }` with a message the app shows in a toast: 400 bad body or query, 401 no or bad token, 403 not allowed, 404 no such route or record, 409 a foreign-key (23503) or unique (23505) breach in Postgres, 500 anything else.
-- **Delete archives.** `DELETE` on an admin record or a staff member sets `archived`; it never removes the row, as Firestore did not. The exceptions are `DELETE /leave/requests/:id`, `/allocations/:id` and `/projects/:id/expenses/:expenseId`, which remove the row.
+- **Delete archives.** `DELETE` on an admin record or a staff member sets `archived`; it never removes the row, as the Firestore app did. The exceptions are `DELETE /leave/requests/:id`, `/allocations/:id` and `/projects/:id/expenses/:expenseId`, which remove the row.
 - **Writes are transactions.** A save that touches several tables runs in one transaction.
 
 ## Session
@@ -86,7 +86,7 @@ The CRM's relationship fields are saved by `PUT /crm/projects/:id/relationship`,
 | `PUT /projects/:id/status`                 | same                                                                                      | `{ status }`: `Lead`, `Quoting`, `With Client`, `Active` or `Closed`                | `{ project }`                                                           |
 | `PUT /projects/:id/notes`                  | `projects` `edit_project`, `create_quote`                                                 | `{ kind: 'briefing' \| 'closeout', notes }`                                         | `{ project }`                                                           |
 | `GET /projects/:id/expenses`               | `projects` `view_financials`, `view`                                                      | none                                                                                | `{ expenses: [...] }`, in id order                                      |
-| `POST /projects/:id/expenses`              | `projects` `edit_project`, `view_financials`, `create_quote`                              | `{ expense: { id, projectId, description, amount, date, category } }`               | 204; saves or replaces the expense                                      |
+| `POST /projects/:id/expenses`              | `projects` `edit_project`, `create_quote`                                                 | `{ expense: { id, projectId, description, amount, date, category } }`               | 204; saves or replaces the expense                                      |
 | `DELETE /projects/:id/expenses/:expenseId` | same                                                                                      | none                                                                                | 204; removes the row                                                    |
 
 Expense `category` is `Software`, `Travel`, `Equipment`, `External` or `Other`. The project's `createdAt`, `startDate` and `dueDate` are optional or empty; an empty date is stored as null.
@@ -102,7 +102,7 @@ Expense `category` is `Software`, `Travel`, `Equipment`, `External` or `Other`. 
 | `POST /quotes/:id/approve` | `projects` `approve_quote`                 | none                                                                                  | 204; approves the version and, in the same transaction, moves a `Lead`, `Quoting` or `With Client` project to `Active` |
 | `GET /quote-templates`     | `projects` `view`                          | none                                                                                  | `{ quoteTemplates: [...] }`                                                                                            |
 
-`quote.status` is `Draft`, `Sent`, `Approved` or `Rejected`. Quote templates are read only through the API; the seed writes them.
+`quote.status` is `Draft`, `Sent`, `Approved` or `Rejected`. Saving content needs `create_quote` or `approve_quote`, but changing a stored quote's status, or creating one as `Approved`, on `POST` or `PUT` needs `approve_quote`; `create_quote` alone is a 403. `view_financials` reads expenses but never writes them. Quote templates are read only through the API; the seed writes them.
 
 ## Resourcing and timesheets
 
@@ -127,3 +127,7 @@ Several modules read allocations (the dashboard, Resourcing, Projects and My Dat
 ## Settings and the CRM
 
 `/settings/...` (config lists and custom fields) and `/crm/...` are in [crm-data-reference.md](crm-data-reference.md#routes-and-access).
+
+## Known gaps
+
+The API enforces page and action level access only. Row-level rules, such as whose leave request or hardware record a caller may touch, are still enforced in the browser as they were under Firestore. Moving them into the API is a tracked follow-up before go-live.
