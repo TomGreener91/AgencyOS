@@ -340,7 +340,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         kind === 'briefing'
           ? { ...project.value, briefingNotes: notes }
           : { ...project.value, closeoutNotes: notes };
-      await dataService.updateProject(updated);
+      await dataService.updateProjectNotes(project.value.id, kind, notes);
       project.value = updated;
       toastStore.success(kind === 'briefing' ? 'Briefing notes saved.' : 'Closeout notes saved.');
     } catch (err: unknown) {

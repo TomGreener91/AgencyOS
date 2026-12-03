@@ -32,6 +32,10 @@ export type ProjectBody = z.infer<typeof projectBody>;
 export const statusBody = z.object({ status });
 export type StatusBody = z.infer<typeof statusBody>;
 
+/** One of a project's two notes, replaced as written. */
+export const notesBody = z.object({ kind: z.enum(['briefing', 'closeout']), notes: z.string() });
+export type NotesBody = z.infer<typeof notesBody>;
+
 /** The only filter the project list accepts. */
 export const projectsListQuery = z.object({ organisationId: z.string().min(1).optional() });
 

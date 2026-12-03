@@ -253,6 +253,11 @@ export abstract class FirebaseDataProvider implements IDataProvider {
   abstract addProject(project: Project): Promise<Project>;
   abstract updateProject(project: Project): Promise<Project>;
   abstract updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined>;
+  abstract updateProjectNotes(
+    projectId: string,
+    kind: 'briefing' | 'closeout',
+    notes: string,
+  ): Promise<void>;
   abstract getProjectExpenses(projectId: string): Promise<ProjectExpense[]>;
   abstract addProjectExpense(expense: ProjectExpense): Promise<ProjectExpense>;
   abstract deleteProjectExpense(projectId: string, id: string): Promise<void>;

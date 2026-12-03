@@ -112,6 +112,15 @@ export class ApiDataProvider extends FirebaseDataProvider {
     return projectsApi.saveProjectStatus(id, status);
   }
 
+  /** Saves a project's briefing or closeout notes through the API. */
+  override async updateProjectNotes(
+    projectId: string,
+    kind: 'briefing' | 'closeout',
+    notes: string,
+  ): Promise<void> {
+    return projectsApi.saveProjectNotes(projectId, kind, notes);
+  }
+
   /** Lists a project's actual expenses from the API. */
   override async getProjectExpenses(projectId: string): Promise<ProjectExpense[]> {
     return projectsApi.getProjectExpenses(projectId);

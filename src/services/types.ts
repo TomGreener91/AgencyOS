@@ -91,6 +91,11 @@ export interface IDataProvider {
   addProject(project: Project): Promise<Project>;
   updateProject(project: Project): Promise<Project>;
   updateProjectStatus(id: string, status: ProjectStatus): Promise<Project | undefined>;
+  updateProjectNotes(
+    projectId: string,
+    kind: 'briefing' | 'closeout',
+    notes: string,
+  ): Promise<void>;
 
   // Project Expenses (Actuals)
   getProjectExpenses(projectId: string): Promise<ProjectExpense[]>;

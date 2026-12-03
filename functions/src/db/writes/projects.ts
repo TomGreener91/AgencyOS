@@ -69,6 +69,21 @@ export async function saveProjectStatus(
   return updated.length > 0;
 }
 
+/** Replaces a project's briefing or closeout notes and nothing else; false when the project does not exist. */
+export async function saveProjectNotes(
+  tx: Tx,
+  id: string,
+  kind: 'briefing' | 'closeout',
+  notes: string,
+): Promise<boolean> {
+  const updated = await tx
+    .update(t.project)
+    .set(kind === 'briefing' ? { briefingNotes: none(notes) } : { closeoutNotes: none(notes) })
+    .where(eq(t.project.id, id))
+    .returning({ id: t.project.id });
+  return updated.length > 0;
+}
+
 /** Records an expense, replacing one with the same id as the app always has; it never moves between projects. */
 export async function saveExpense(tx: Tx, expense: ProjectExpense): Promise<void> {
   const { description, amount, date, category } = expense;

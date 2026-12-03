@@ -342,6 +342,32 @@ describe('projects', () => {
     expect((await read(project.id)).name).toBe(project.name);
   });
 
+  it('lets a quote writer save notes but not the rest of the project', async () => {
+    const project = newProject({ briefingNotes: 'Old', closeoutNotes: 'Keep' });
+    await create(project);
+    const before = await read(project.id);
+    const notes = (token: string, body: object, id = project.id) =>
+      call('PUT', `/projects/${id}/notes`, body, token);
+
+    const reply = await notes('quoter', { kind: 'briefing', notes: 'New' });
+
+    expect([200, 204]).toContain(reply.status);
+    expect(await read(project.id)).toEqual({ ...before, briefingNotes: 'New' });
+    const edit = await call(
+      'PUT',
+      `/projects/${project.id}`,
+      { project: { ...project, name: 'No' } },
+      'quoter',
+    );
+    expect(edit.status).toBe(403);
+    await notes('quoter', { kind: 'closeout', notes: '' });
+    expect((await read(project.id)).closeoutNotes).toBeUndefined();
+    expect((await notes('viewer', { kind: 'briefing', notes: 'x' })).status).toBe(403);
+    expect((await notes('ron', { kind: 'briefing', notes: 'x' }, 'prj_t_missing')).status).toBe(
+      404,
+    );
+  });
+
   it('lets crm and My Data callers read projects', async () => {
     const project = newProject();
     await create(project);

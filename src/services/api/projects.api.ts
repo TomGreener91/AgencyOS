@@ -35,6 +35,15 @@ export const saveProject = async (project: Project): Promise<Project> =>
 export const saveProjectStatus = async (id: string, status: ProjectStatus): Promise<Project> =>
   (await apiSend<{ project: Project }>('PUT', `${address(id)}/status`, { status })).project;
 
+/** Saves a project's briefing or closeout notes without touching its other fields. */
+export const saveProjectNotes = async (
+  id: string,
+  kind: 'briefing' | 'closeout',
+  notes: string,
+): Promise<void> => {
+  await apiSend<{ project: Project }>('PUT', `${address(id)}/notes`, { kind, notes });
+};
+
 /** Lists the actual expenses logged against a project. */
 export const getProjectExpenses = async (projectId: string): Promise<ProjectExpense[]> =>
   (await apiGet<{ expenses: ProjectExpense[] }>(`${address(projectId)}/expenses`)).expenses;

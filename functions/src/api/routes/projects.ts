@@ -9,6 +9,7 @@ import {
   createProject,
   deleteExpense,
   saveExpense,
+  saveProjectNotes,
   saveProjectStatus,
   updateProject,
 } from '../../db/writes/projects';
@@ -16,10 +17,12 @@ import { ApiError, type Access } from '../access';
 import type { Route } from '../router';
 import {
   expenseBody,
+  notesBody,
   projectBody,
   projectsListQuery,
   statusBody,
   type ExpenseBody,
+  type NotesBody,
   type ProjectBody,
   type StatusBody,
 } from '../schemas/projects';
@@ -46,6 +49,12 @@ const EXPENSES_READ: Access = [
 const EXPENSES_WRITE: Access = [
   ['projects', 'edit_project'],
   ['projects', 'view_financials'],
+  ['projects', 'create_quote'],
+];
+
+// Quote writers may keep the project's notes, as the project screen has always let them.
+const NOTES_WRITE: Access = [
+  ['projects', 'edit_project'],
   ['projects', 'create_quote'],
 ];
 
@@ -131,6 +140,17 @@ export const projectsRoutes: Route<any>[] = [
       matching(id, body.expense.projectId);
       await db.transaction((tx) => saveExpense(tx, body.expense));
       return undefined;
+    },
+  }),
+  route<NotesBody>({
+    method: 'PUT',
+    pattern: /^\/projects\/([\w-]+)\/notes$/,
+    access: NOTES_WRITE,
+    body: notesBody,
+    run: async ({ db, params: [id = ''], body }) => {
+      if (!(await db.transaction((tx) => saveProjectNotes(tx, id, body.kind, body.notes))))
+        throw gone();
+      return { project: await reload(db, id) };
     },
   }),
   route({
