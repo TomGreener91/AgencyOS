@@ -1,7 +1,7 @@
 import { onAuthStateChanged } from 'firebase/auth';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { auth, clearLocalCache, logOut } from '@/lib/firebase';
+import { auth, logOut } from '@/lib/firebase';
 import { ApiRequestError } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
@@ -9,8 +9,6 @@ import { logger } from '@/utils/logger';
 import { canAccess, isAdminStaff, resolveRole } from '@/utils/permissions';
 
 const FORBIDDEN = 403;
-// A frozen tab can block the IndexedDB delete; sign-out reloads after this long regardless.
-const CACHE_CLEAR_TIMEOUT_MS = 3_000;
 
 /**
  * Manages authenticated staff session state, RBAC permission merging, and Auth lifecycle sync.
@@ -60,7 +58,7 @@ export const useAuthStore = defineStore('auth', () => {
         try {
           if (!firebaseUser) {
             currentUser.value = null;
-            // Another tab signed out and deleted the shared cache, which terminated this tab's Firestore organisation.
+            // Another tab signed out, so reload to drop this tab's signed-in state.
             if (hadSignedInUser) window.location.reload();
             return;
           }
@@ -126,36 +124,13 @@ export const useAuthStore = defineStore('auth', () => {
     }
   };
 
-  const clearLocalCacheWithinTimeout = async (): Promise<void> => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timedOut = new Promise<'timed-out'>((resolve) => {
-      timer = setTimeout(() => resolve('timed-out'), CACHE_CLEAR_TIMEOUT_MS);
-    });
-    try {
-      const outcome = await Promise.race([
-        clearLocalCache().then(() => 'cleared' as const),
-        timedOut,
-      ]);
-      if (outcome === 'timed-out') {
-        logger.error(
-          `Clearing the local Firestore cache took over ${CACHE_CLEAR_TIMEOUT_MS} ms on sign-out; reloading anyway.`,
-        );
-      }
-    } catch (err: unknown) {
-      logger.error('Failed to clear the local Firestore cache on sign-out:', err);
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
   /**
-   * Stops live listeners, signs out, deletes the local Firestore cache, then reloads, because the terminated organisation cannot be reused.
+   * Stops live listeners, signs out, then reloads so no signed-in state survives in the page.
    */
   const logout = async (): Promise<void> => {
     hadSignedInUser = false;
     runBeforeSignOutHooks();
     await logOut();
-    await clearLocalCacheWithinTimeout();
     currentUser.value = null;
     authError.value = null;
     window.location.reload();

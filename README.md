@@ -20,7 +20,7 @@ View your app in AI Studio: https://ai.studio/apps/e030b735-5075-4b5e-8641-85d18
 
 ### Local Firebase emulators
 
-`npm run dev` starts the Firebase Auth, Firestore, Functions and Storage emulators for a demo project (`demo-agencyos`) and runs the app against them, so local work never reads or writes live data. It builds the `functions/` package first (installing its dependencies if they are missing) and rebuilds it on change while the emulators run. The emulator UI is at http://127.0.0.1:4000. Data is kept between runs in `.firebase-emulator-data/` (git-ignored); delete that folder to start from scratch.
+`npm run dev` starts the Firebase Auth, Functions and Storage emulators for a demo project (`demo-agencyos`) and runs the app against them, so local work never reads or writes live data. It builds the `functions/` package first (installing its dependencies if they are missing) and rebuilds it on change while the emulators run. The emulator UI is at http://127.0.0.1:4000. Data is kept between runs in `.firebase-emulator-data/` (git-ignored); delete that folder to start from scratch.
 
 | Command             | What it does                                              |
 | ------------------- | --------------------------------------------------------- |
@@ -28,7 +28,7 @@ View your app in AI Studio: https://ai.studio/apps/e030b735-5075-4b5e-8641-85d18
 | `npm run emulators` | Emulators only, e.g. to run the app from another terminal |
 | `npm run dev:live`  | The app against the live Firebase project. Use with care  |
 
-The emulator ports live in `firebase.json`. The emulators enforce the same `firestore.rules` as the live project, and `storage.rules` for uploads.
+The emulator ports live in `firebase.json`. The Storage emulator enforces `storage.rules` for uploads.
 
 ### Debug accounts (local development only)
 
@@ -63,7 +63,7 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 
 For a deploy, put `FUNCTIONS_REGION` (the region the Function deploys to, default `us-central1`) and `DATABASE_URL` in `functions/.env.<projectId>` (git-ignored; `functions/.env.example` lists the names). The deployed Function reads `DATABASE_URL` from its environment. Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region as `FUNCTIONS_REGION`.
 
-Deploy with `firebase deploy --only functions,firestore`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to, and accept deleting the retired CRM indexes.
+Deploy with `firebase deploy --only functions`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to, and accept deleting the retired CRM indexes.
 
 ## CRM
 

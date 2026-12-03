@@ -22,7 +22,6 @@ vi.mock('firebase/auth', () => ({
 vi.mock('@/lib/firebase', () => ({
   auth: {},
   logOut,
-  clearLocalCache: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('@/services/data.service', () => ({ dataService: { getSession } }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

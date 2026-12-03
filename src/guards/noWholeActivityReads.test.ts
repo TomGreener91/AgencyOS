@@ -10,8 +10,6 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const sourceDirs = ['src', join('functions', 'src')];
 
 const WHOLE_READERS = /getAllTouchpoints|getActions\(/;
-const UNQUERIED_READ =
-  /(?:getDocs|onSnapshot)\(\s*collection\(\s*db\s*,\s*['"](?:touchpoints|actions)['"]/;
 
 const isSource = (name: string): boolean =>
   /\.(ts|vue)$/.test(name) && !/\.(test|spec)\.ts$/.test(name);
@@ -32,7 +30,4 @@ const offenders = (pattern: RegExp): string[] =>
 describe('no whole activity reads', () => {
   it('has no whole-collection readers for touchpoints or actions', () =>
     expect(offenders(WHOLE_READERS)).toEqual([]));
-
-  it('reads those collections only through query()', () =>
-    expect(offenders(UNQUERIED_READ)).toEqual([]));
 });

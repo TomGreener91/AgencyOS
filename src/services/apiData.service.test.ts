@@ -9,7 +9,6 @@ vi.mock('@/services/api.service', () => ({
   apiGet: vi.fn(),
   apiSend,
 }));
-vi.mock('@/services/firebase.service', () => ({ FirebaseDataProvider: class {} }));
 
 const provider = new ApiDataProvider();
 

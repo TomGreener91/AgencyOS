@@ -192,16 +192,6 @@ describe('organisation-written flags', () => {
     }
     expect(set.actions.map((a) => a.completedAt)).toEqual([undefined, now]);
   });
-  it('records answered and multi-valued fields on the saved touchpoint', () => {
-    const set = planTouchpointSave({
-      ...base,
-      next: { ...t('2026-11-26', ['p1'], 'tp'), fields: { f1: ['a', 'b'], f2: [] } },
-    });
-    expect(set.touchpoints[0]).toMatchObject({
-      answeredFieldIds: ['f1'],
-      multiValuedFieldIds: ['f1'],
-    });
-  });
 });
 
 describe('planActionDelete', () => {

@@ -1,5 +1,5 @@
 import type { ActionItem, Touchpoint } from '@/types';
-import { derivePersonActivity, fieldAnswerIds } from '@/utils/crmDerived';
+import { derivePersonActivity } from '@/utils/crmDerived';
 
 export type CrmWriteSet = {
   touchpoints: Touchpoint[];
@@ -65,7 +65,6 @@ export const planTouchpointSave = (input: {
   const stamped: Touchpoint = prev
     ? { ...next, updatedAt: now }
     : { ...next, createdAt: next.createdAt ?? now, createdBy: next.createdBy ?? changedBy };
-  const saved: Touchpoint = { ...stamped, ...fieldAnswerIds(stamped.fields) };
 
   const existing = input.existingActions.filter((a) => a.touchpointId === next.id);
   const byId = new Map(existing.map((a) => [a.id, a]));
@@ -99,7 +98,7 @@ export const planTouchpointSave = (input: {
   const deleteActionIds = input.actionDrafts
     ? existing.filter((a) => !kept.has(a.id)).map((a) => a.id)
     : [];
-  return { ...EMPTY, touchpoints: [saved], actions: upserts, deleteActionIds };
+  return { ...EMPTY, touchpoints: [stamped], actions: upserts, deleteActionIds };
 };
 
 /**

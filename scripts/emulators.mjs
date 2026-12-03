@@ -1,4 +1,4 @@
-// Starts the local Firebase emulators (Auth, Firestore, Functions, Storage) for the demo project,
+// Starts the local Firebase emulators (Auth, Functions, Storage) for the demo project,
 // keeping their data between runs in .firebase-emulator-data. The Functions bundle is built first,
 // then rebuilt on change while the emulators run.
 //   node scripts/emulators.mjs start          -> emulators only
