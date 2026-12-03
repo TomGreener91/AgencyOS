@@ -130,17 +130,17 @@ erDiagram
 
 Only the CRM uses these tables so far: it reads `project` and its quotes (for `approvedRevenue`) and saves a project's relationship fields. The Projects module still reads and writes Firestore, and the sample seed fills both. A project created in the Projects module is not added to `project`.
 
-| Table             | Holds                                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `project`         | A project: status, dates, budget, uplift, levy flag, colour, notes, closure fields, lead.                                   |
-| `project_person`  | People involved in a project.                                                                                               |
-| `project_tag`     | A project's tags.                                                                                                           |
-| `quote_group`     | One quote for a project; its versions share the group.                                                                      |
-| `quote_version`   | A numbered version of a quote. `content` (jsonb) is one snapshot of sections, items, percentage items, expenses and config. |
-| `quote_template`  | A reusable quote layout, with its default contingency.                                                                      |
-| `project_expense` | An actual expense booked against a project.                                                                                 |
-| `allocation`      | Hours booked for a staff member over a date range; `project_id` is null for internal time.                                  |
-| `timesheet`       | Hours logged by a staff member on a project on a day.                                                                       |
+| Table             | Holds                                                                                                                                              |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `project`         | A project: status, dates, budget, uplift, levy flag, colour, notes, closure fields, lead.                                                          |
+| `project_person`  | People involved in a project.                                                                                                                      |
+| `project_tag`     | A project's tags.                                                                                                                                  |
+| `quote_group`     | One quote for a project; its versions share the group.                                                                                             |
+| `quote_version`   | A numbered version of a quote. `content` (jsonb) is one snapshot of sections, items, percentage items, expenses and config.                        |
+| `quote_template`  | A reusable quote layout, with its default contingency.                                                                                             |
+| `project_expense` | An actual expense booked against a project.                                                                                                        |
+| `allocation`      | Hours booked for a staff member over a date range; `project_id` is null for internal time. Indexed by (`staff_id`, `start_date`) and `project_id`. |
+| `timesheet`       | Hours logged by a staff member on a project on a day.                                                                                              |
 
 ## Reads
 

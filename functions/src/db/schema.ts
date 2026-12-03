@@ -627,7 +627,7 @@ export const allocation = pgTable(
     billableType: text(),
     notes: text(),
   },
-  (t) => [index().on(t.staffId, t.startDate)],
+  (t) => [index().on(t.staffId, t.startDate), index().on(t.projectId)],
 );
 
 export const timesheet = pgTable(

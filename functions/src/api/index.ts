@@ -13,6 +13,7 @@ import { settingsRoutes } from './routes/settings';
 import { staffRoutes } from './routes/staff';
 import { projectsRoutes } from './routes/projects';
 import { quotesRoutes } from './routes/quotes';
+import { deliveryRoutes } from './routes/delivery';
 import { peopleOpsRoutes } from './routes/people-ops';
 import { devRoutes } from './routes/dev';
 
@@ -25,6 +26,7 @@ const ROUTES = defineRoutes(
   peopleOpsRoutes,
   projectsRoutes,
   quotesRoutes,
+  deliveryRoutes,
   devRoutes,
 );
 

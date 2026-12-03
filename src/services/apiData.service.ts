@@ -1,5 +1,6 @@
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import * as admin from '@/services/api/admin.api';
+import * as deliveryApi from '@/services/api/delivery.api';
 import * as hardwareApi from '@/services/api/hardware.api';
 import * as leaveApi from '@/services/api/leave.api';
 import * as projectsApi from '@/services/api/projects.api';
@@ -17,6 +18,7 @@ import type {
   CustomFieldDefinition,
   HardwareItem,
   LeaveRequest,
+  Allocation,
   Organisation,
   Person,
   Office,
@@ -33,6 +35,7 @@ import type {
   StaffHistory,
   StaffRole,
   Team,
+  Timesheet,
 } from '@/types';
 
 const NOT_FOUND = 404;
@@ -167,6 +170,41 @@ export class ApiDataProvider extends FirebaseDataProvider {
   /** Lists the reusable quote templates from the API. */
   override async getQuoteTemplates(): Promise<QuoteTemplate[]> {
     return quotesApi.getQuoteTemplates();
+  }
+
+  /** Lists all resource allocations from the API. */
+  override async getAllocations(): Promise<Allocation[]> {
+    return deliveryApi.getAllocations();
+  }
+
+  /** Lists one project's allocations from the API. */
+  override async getAllocationsByProject(projectId: string): Promise<Allocation[]> {
+    return deliveryApi.getAllocationsByProject(projectId);
+  }
+
+  /** Lists one staff member's allocations from the API. */
+  override async getAllocationsByStaff(staffId: string): Promise<Allocation[]> {
+    return deliveryApi.getAllocationsByStaff(staffId);
+  }
+
+  /** Saves a new allocation through the API. */
+  override async addAllocation(alloc: Allocation): Promise<Allocation> {
+    return deliveryApi.addAllocation(alloc);
+  }
+
+  /** Saves changes to an allocation through the API. */
+  override async updateAllocation(alloc: Allocation): Promise<Allocation> {
+    return deliveryApi.updateAllocation(alloc);
+  }
+
+  /** Deletes an allocation through the API. */
+  override async deleteAllocation(id: string): Promise<void> {
+    return deliveryApi.deleteAllocation(id);
+  }
+
+  /** Lists all timesheet entries from the API. */
+  override async getTimesheets(): Promise<Timesheet[]> {
+    return deliveryApi.getTimesheets();
   }
 
   /**
