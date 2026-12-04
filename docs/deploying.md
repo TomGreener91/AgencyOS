@@ -1,7 +1,8 @@
 # Deploying
 
 The branch decides where a push goes. `.github/workflows/deploy.yml` runs the checks, applies pending
-database migrations, then deploys Hosting and Functions to that environment's Firebase project:
+database migrations, then deploys Hosting, Functions and the Storage rules (`storage.rules`) to that
+environment's Firebase project:
 
 | Push to | Deploys the GitHub environment |
 | ------- | ------------------------------ |
@@ -43,10 +44,12 @@ two releases: first code that no longer uses it, then the migration that drops i
 ## Turn an environment on
 
 1. **Firebase project** (one per environment), on the Blaze plan, with Authentication >
-   Email/Password enabled and a web app added (Project settings > Your apps).
+   Email/Password enabled and a web app added (Project settings > Your apps). Set up Storage too
+   (Storage > Get started, in production mode, in the `FUNCTIONS_REGION` region): staff photos are
+   kept there, and the deploy fails if the project has no Storage bucket for its rules.
 2. **Service account key**: Google Cloud console > IAM > Service accounts > create one with
-   Firebase Hosting Admin, Cloud Functions Admin, Cloud Run Admin, Artifact Registry Administrator,
-   Cloud Build Editor and Service Account User. Create a JSON key. If a first deploy reports a missing
+   Firebase Hosting Admin, Firebase Rules Admin, Cloud Functions Admin, Cloud Run Admin, Artifact
+   Registry Administrator, Cloud Build Editor and Service Account User. Create a JSON key. If a first deploy reports a missing
    permission, add the role it names.
 3. **GitHub environment**: repo Settings > Environments > New environment, named `uat` or
    `production`. Under Deployment branches, allow only the matching branch (`main` for

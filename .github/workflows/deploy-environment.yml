@@ -1,4 +1,4 @@
-# Migrates the database, then deploys Hosting and Functions for one GitHub environment.
+# Migrates the database, then deploys Hosting, Functions and the Storage rules for one GitHub environment.
 # deploy.yml runs checks.yml first, so this only runs once the tests and migration checks pass.
 name: Deploy environment
 
@@ -78,7 +78,7 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      - name: Deploy Hosting and Functions
+      - name: Deploy Hosting, Functions and Storage rules
         env:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
@@ -91,4 +91,4 @@ jobs:
           VITE_DEBUG_ACCOUNT_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD }}
         run: >
           npx firebase deploy --project "$FIREBASE_PROJECT_ID"
-          --only hosting,functions --non-interactive --force
+          --only hosting,functions,storage --non-interactive --force
