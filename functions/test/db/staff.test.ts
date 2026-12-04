@@ -21,12 +21,19 @@ const TOKENS: Record<string, { uid: string; email: string }> = {
   teamer: { uid: 'uid_teamer', email: 'teamer@agency.com' },
 };
 
+// Emails the fake Auth already holds a sign-in for.
+const EXISTING_SIGN_INS = new Set(['taken@agency.com']);
+
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
     verifyIdToken: (token: string) => {
       const account = TOKENS[token];
       return account ? Promise.resolve(account) : Promise.reject(new Error('bad token'));
     },
+    createUser: ({ email }: { email: string }) =>
+      EXISTING_SIGN_INS.has(email)
+        ? Promise.reject(Object.assign(new Error('exists'), { code: 'auth/email-already-exists' }))
+        : Promise.resolve({ uid: `uid_${email}` }),
   }),
 }));
 
@@ -187,6 +194,47 @@ describe('creating staff', () => {
     expect(await rowOf(staff.id)).toBeUndefined();
     expect(await allowancesOf(staff.id)).toEqual([]);
     expect(await ratesOf(staff.id)).toEqual([]);
+  });
+});
+
+describe('creating staff with a sign-in', () => {
+  const createWith = (staff: Staff, password: string) =>
+    call('POST', '/staff', { staff, config: BASE, effectiveDate: '2026-12-02', password });
+
+  it('creates the sign-in and links it to the new row', async () => {
+    const staff = member();
+
+    const reply = await createWith(staff, 'first-pass');
+
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect((reply.body as { signIn?: unknown }).signIn).toEqual({ status: 'created' });
+    expect((await rowOf(staff.id))?.authUid).toBe(`uid_${staff.email}`);
+  });
+
+  it('leaves an existing sign-in for the email to link at its first sign-in', async () => {
+    const staff = member({ email: 'taken@agency.com' });
+
+    const reply = await createWith(staff, 'first-pass');
+
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect((reply.body as { signIn?: unknown }).signIn).toEqual({ status: 'exists' });
+    expect((await rowOf(staff.id))?.authUid).toBeNull();
+  });
+
+  it('refuses a password under 8 characters and writes nothing', async () => {
+    const staff = member();
+
+    expect((await createWith(staff, 'short')).status).toBe(400);
+    expect(await rowOf(staff.id)).toBeUndefined();
+  });
+
+  it('answers without a sign-in when no password is sent', async () => {
+    const staff = member();
+
+    const reply = await save('POST', staff, '2026-12-02');
+
+    expect(reply.body).not.toHaveProperty('signIn');
+    expect((await rowOf(staff.id))?.authUid).toBeNull();
   });
 });
 

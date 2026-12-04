@@ -8,6 +8,7 @@ import * as quotesApi from '@/services/api/quotes.api';
 import * as staffApi from '@/services/api/staff.api';
 import { getSession } from '@/services/api/me.api';
 import type {
+  CreatedStaff,
   IDataProvider,
   Session,
   StaffFinancialConfig,
@@ -383,13 +384,14 @@ export class ApiDataProvider implements IDataProvider {
     return staffApi.saveStaffAllowance(staffId, allowance);
   }
 
-  /** Creates a staff member through the API, with a starting rate row. */
+  /** Creates a staff member through the API, with a starting rate row and, given a password, their sign-in. */
   async addStaff(
     staff: Staff,
     config: StaffFinancialConfig,
     effectiveDate: string,
-  ): Promise<Staff> {
-    return staffApi.createStaff(staff, config, effectiveDate);
+    password?: string,
+  ): Promise<CreatedStaff> {
+    return staffApi.createStaff(staff, config, effectiveDate, password);
   }
 
   /** Updates a staff member through the API, recording a rate change from the given date. */

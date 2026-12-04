@@ -31,6 +31,13 @@ export type StaffFinancialConfig = {
   targetUtilization: number;
 };
 
+/** What became of the sign-in asked for with a new staff member: made, already there (linked at their first sign-in), or not made, and why. */
+export type StaffSignIn =
+  { status: 'created' } | { status: 'exists' } | { status: 'failed'; message: string };
+
+/** A newly created staff member and, when a password was given, what became of their sign-in. */
+export type CreatedStaff = { staff: Staff; signIn?: StaffSignIn };
+
 /** What sign-in loads in one call: the caller's staff record, every permission set and their leave allowances. */
 export type Session = {
   staff: Staff;
@@ -101,7 +108,12 @@ export interface IDataProvider {
   addTeam(team: Team): Promise<Team>;
   updateTeam(team: Team): Promise<Team>;
   deleteTeam(id: string): Promise<void>;
-  addStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
+  addStaff(
+    staff: Staff,
+    config: StaffFinancialConfig,
+    effectiveDate: string,
+    password?: string,
+  ): Promise<CreatedStaff>;
   updateStaff(staff: Staff, config: StaffFinancialConfig, effectiveDate: string): Promise<Staff>;
   updateStaffTeam(staffId: string, teamId: string): Promise<void>;
   updateStaffAvatar(staffId: string, avatarUrl: string): Promise<void>;

@@ -46,8 +46,11 @@ two releases: first code that no longer uses it, then the migration that drops i
 1. **Firebase project** (one per environment), on the Blaze plan, with Authentication >
    Email/Password enabled and a web app added (Project settings > Your apps). Under Authentication >
    Settings > User actions, turn **Enable create (sign-up) off**. This is required: the API links a
-   new sign-in to the staff member with the same email, so only admins may create accounts, in the
-   Firebase console. Google sign-in is unaffected. Set up Storage too (Storage > Get started, in
+   new sign-in to the staff member with the same email, so only admins may create accounts: from the
+   Staff page (Add Staff Member, which the API creates with the Admin SDK) or in the Firebase console.
+   Google sign-in is unaffected. The API runs as the project's default compute service account; if
+   adding a staff member reports that Firebase Auth refused the sign-in, give that account Firebase
+   Authentication Admin. Set up Storage too (Storage > Get started, in
    production mode, in the `FUNCTIONS_REGION` region): staff photos are kept there, and the deploy
    fails if the project has no Storage bucket for its rules.
 2. **Service account key**: Google Cloud console > IAM > Service accounts > create one with

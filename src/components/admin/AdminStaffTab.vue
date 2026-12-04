@@ -471,7 +471,6 @@
 </template>
 
 <script setup lang="ts">
-  import { updateProfile } from 'firebase/auth';
   import { Archive, ArchiveRestore, Edit2, Eye, EyeOff, Plus, UserMinus } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
@@ -483,7 +482,6 @@
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
-  import { createUserWithEmailAndPassword, getAdminAuth } from '@/lib/firebase';
   import { dataService } from '@/services/data.service';
   import type { StaffFinancialConfig } from '@/services/types';
   import { useConfigStore } from '@/stores/config.store';
@@ -846,41 +844,8 @@
         );
         toastStore.success(`Updated ${trimmedName}.`);
       } else {
-        let authUid: string | undefined;
-        let authWarning: string | null = null;
-
-        if (staffPassword.value) {
-          const adminAuth = getAdminAuth();
-          try {
-            const cred = await createUserWithEmailAndPassword(
-              adminAuth,
-              trimmedEmail,
-              staffPassword.value,
-            );
-            await updateProfile(cred.user, { displayName: trimmedName });
-            authUid = cred.user.uid;
-          } catch (authErr: unknown) {
-            const code =
-              typeof authErr === 'object' && authErr !== null && 'code' in authErr
-                ? String((authErr as { code?: unknown }).code)
-                : '';
-            if (code !== 'auth/email-already-in-use') {
-              logger.warn('Failed to create Firebase Auth account for staff member:', authErr);
-              authWarning =
-                'Staff profile saved, but Auth account creation failed. Check password/email rules.';
-            }
-          } finally {
-            try {
-              await adminAuth.signOut();
-            } catch (signOutErr: unknown) {
-              logger.warn('Failed to sign out secondary admin auth instance:', signOutErr);
-            }
-          }
-        }
-
         const created: Staff = {
-          id: authUid ?? createEntityId('st'),
-          authUid,
+          id: createEntityId('st'),
           fullName: trimmedName,
           email: trimmedEmail,
           teamId: staffForm.value.teamId,
@@ -893,13 +858,22 @@
           archived: false,
           leaveAllowances: staffForm.value.leaveAllowances,
         };
-        await dataService.addStaff(
+        // The API makes the sign-in with the Admin SDK: deployed projects turn sign-up from the page off.
+        const { signIn } = await dataService.addStaff(
           created,
           { ...staffConfigForm.value },
           formatDateKey(new Date()),
+          staffPassword.value || undefined,
         );
-        if (authWarning) {
-          toastStore.warning(authWarning);
+        if (signIn?.status === 'failed') {
+          logger.warn(`Sign-in not created for ${trimmedEmail}:`, signIn.message);
+          toastStore.warning(
+            `Created staff profile for ${trimmedName}, but not their sign-in. ${signIn.message}`,
+          );
+        } else if (signIn?.status === 'exists') {
+          toastStore.success(
+            `Created staff profile for ${trimmedName}. They already have a sign-in, which links when they next sign in.`,
+          );
         } else {
           toastStore.success(`Created staff profile for ${trimmedName}.`);
         }

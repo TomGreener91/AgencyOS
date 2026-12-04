@@ -39,7 +39,14 @@ export const staffBody = z.object({
     targetUtilization: z.number().finite(),
   }),
   effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-}) as z.ZodType<{ staff: Staff; config: StaffFinancialConfig; effectiveDate: string }>;
+  // Creating only: the new staff member's first password, for the sign-in the API makes.
+  password: z.string().min(8).optional(),
+}) as z.ZodType<{
+  staff: Staff;
+  config: StaffFinancialConfig;
+  effectiveDate: string;
+  password?: string;
+}>;
 
 /** One leave allowance to create or replace. */
 export const allowanceBody = z.object({ allowance: allowanceFields }) as z.ZodType<{

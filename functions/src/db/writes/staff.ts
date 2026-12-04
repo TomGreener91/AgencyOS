@@ -1,6 +1,6 @@
 // Writes staff: the profile row, its permission sets, leave allowances and rate history. A save is
 // several statements, so the route runs it in one transaction.
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { LeaveAllowance, Staff, StaffHistory } from '@/types';
 import type { StaffFinancialConfig } from '@/services/types';
@@ -82,6 +82,14 @@ export async function createStaff(
     effectiveDate: none(staff.startDate) ?? effectiveDate,
     ...rateValues(config),
   });
+}
+
+/** Links a staff member to a sign-in id the API just created, unless they already have one. */
+export async function bindStaffSignIn(db: Db, staffId: string, authUid: string): Promise<void> {
+  await db
+    .update(t.staff)
+    .set({ authUid })
+    .where(and(eq(t.staff.id, staffId), isNull(t.staff.authUid)));
 }
 
 /** Rate rows for one staff member up to a day, oldest first. */

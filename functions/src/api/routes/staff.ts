@@ -1,12 +1,15 @@
 // Staff routes: the staff list, rate history, leave allowances, saving a profile, the photo and archiving.
 // Anyone on staff may read; saving needs admin manage_staff. "Delete" archives, as the app always has.
+import { getAuth } from 'firebase-admin/auth';
 import type { LeaveAllowance, Staff, StaffHistory } from '@/types';
-import type { StaffFinancialConfig } from '@/services/types';
+import type { StaffFinancialConfig, StaffSignIn } from '@/services/types';
 import { canAccess } from '@/utils/permissions';
+import { createStaffSignIn } from '../../auth/staffSignIn';
 import type { Db } from '../../db/client';
 import { loadAllowances, loadPermissions, loadStaff, loadStaffRates } from '../../db/records/staff';
 import {
   archiveStaff,
+  bindStaffSignIn,
   createStaff,
   saveAllowance,
   saveAvatar,
@@ -19,7 +22,26 @@ import { allowanceBody, avatarBody, staffBody, teamBody } from '../schemas/staff
 
 const MANAGE_STAFF: Access = [['admin', 'manage_staff']];
 
-type StaffSave = { staff: Staff; config: StaffFinancialConfig; effectiveDate: string };
+type StaffSave = {
+  staff: Staff;
+  config: StaffFinancialConfig;
+  effectiveDate: string;
+  password?: string;
+};
+
+/** Makes a new staff member's sign-in and links it to their row. The local API has no Firebase Auth. */
+const signInFor = async (db: Db, staff: Staff, password: string): Promise<StaffSignIn> => {
+  if (process.env.AGENCYOS_LOCAL_API === 'true') {
+    return { status: 'failed', message: 'The local API has no Firebase Auth.' };
+  }
+  const { signIn, uid } = await createStaffSignIn(getAuth(), {
+    email: staff.email,
+    password,
+    fullName: staff.fullName,
+  });
+  if (uid) await bindStaffSignIn(db, staff.id, uid);
+  return signIn;
+};
 
 const gone = (): ApiError => new ApiError(404, 'That staff member no longer exists.');
 
@@ -40,17 +62,20 @@ const saveRoute = (method: 'POST' | 'PUT'): Route<StaffSave> => ({
   access: MANAGE_STAFF,
   body: staffBody,
   run: async ({ db, params: [id], body }) => {
-    const { staff, config, effectiveDate } = body;
+    const { staff, config, effectiveDate, password } = body;
     if (id !== undefined && staff.id !== id)
       throw new ApiError(400, 'The record does not match its address.');
+    let signIn: StaffSignIn | undefined;
     if (method === 'POST') {
       await db.transaction((tx) => createStaff(tx, staff, config, effectiveDate));
+      // After the row is saved, so a refused sign-in still leaves the profile, as the page reports.
+      if (password) signIn = await signInFor(db, staff, password);
     } else if (!(await db.transaction((tx) => updateStaff(tx, staff, config, effectiveDate)))) {
       throw gone();
     }
     const [saved] = await loadStaff(db, [staff.id]);
     if (!saved) throw gone();
-    return { staff: saved };
+    return signIn ? { staff: saved, signIn } : { staff: saved };
   },
 });
 

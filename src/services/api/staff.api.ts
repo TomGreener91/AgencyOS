@@ -3,7 +3,11 @@ import { storage } from '@/lib/firebase';
 import { apiGet, apiSend } from '@/services/api.service';
 import { logger } from '@/utils/logger';
 import type { LeaveAllowance, Staff, StaffHistory } from '@/types';
-import type { StaffFinancialConfig, StaffLeaveAllowanceRecord } from '@/services/types';
+import type {
+  CreatedStaff,
+  StaffFinancialConfig,
+  StaffLeaveAllowanceRecord,
+} from '@/services/types';
 
 const address = (id: string): string => `/staff/${encodeURIComponent(id)}`;
 
@@ -24,13 +28,14 @@ export const getStaffAllowances = async (staffId?: string): Promise<StaffLeaveAl
   (await apiGet<{ allowances: StaffLeaveAllowanceRecord[] }>('/staff/allowances', { staffId }))
     .allowances;
 
-/** Creates a staff member with a starting rate and returns the stored record. */
+/** Creates a staff member with a starting rate and, given a password, their sign-in; returns the stored record and what became of the sign-in. */
 export const createStaff = async (
   staff: Staff,
   config: StaffFinancialConfig,
   effectiveDate: string,
-): Promise<Staff> =>
-  (await apiSend<{ staff: Staff }>('POST', '/staff', { staff, config, effectiveDate })).staff;
+  password?: string,
+): Promise<CreatedStaff> =>
+  apiSend<CreatedStaff>('POST', '/staff', { staff, config, effectiveDate, password });
 
 /** Saves a staff member, recording a rate change from `effectiveDate`, and returns the stored record. */
 export const saveStaff = async (
