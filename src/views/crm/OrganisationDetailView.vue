@@ -211,8 +211,9 @@
         <OrgDetailsCard
           :unit="unit"
           :main-contact-ids="rollup?.mainContactIds ?? []"
-          :can-add-person="canEdit"
-          @add-person="personOpen = true"
+          :contact-options="contactOptions"
+          :can-edit-contacts="canEdit"
+          @update:main-contacts="setMainContacts"
         />
         <LevelsCard
           subject-type="organisation"
@@ -347,6 +348,7 @@
     saveLinks,
     toggleArchived,
     setLevel,
+    setMainContacts,
   } = useOrganisationDetail(organisationId);
   const canLog = computed(
     () =>
@@ -378,6 +380,9 @@
         (a, b) =>
           Number(b.isMainContact) - Number(a.isMainContact) || a.fullName.localeCompare(b.fullName),
       ),
+  );
+  const contactOptions = computed(() =>
+    scopedPeople.value.map((p) => ({ id: p.id, label: p.fullName, subLabel: p.jobTitle })),
   );
   const { page: peoplePage, setPage: setPeoplePage } = usePagination(scopedPeople, {
     pageSize: DETAIL_PAGE_SIZE.people,

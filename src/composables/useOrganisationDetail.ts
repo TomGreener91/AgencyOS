@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Project, ResourceLink, LevelKind } from '@/types';
 import { formatDateRangeLabel, type DateRangeValue } from '@/utils/date';
+import { mainContactChanges } from '@/utils/mainContacts';
 import { computeOrgRollup } from '@/utils/orgRollups';
 import {
   ancestorsOf,
@@ -115,6 +116,22 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
     await crmStore.saveOrganisation({ ...unit.value, [field]: value });
   };
 
+  /**
+   * Makes exactly `ids` the main contacts, flagging or unflagging only the people that change.
+   */
+  const setMainContacts = async (ids: string[]): Promise<void> => {
+    const { add, remove } = mainContactChanges(rollup.value?.mainContactIds ?? [], ids);
+    const byId = new Map(crmStore.people.map((p) => [p.id, p]));
+    const changes = [
+      ...add.map((id) => ({ id, isMainContact: true })),
+      ...remove.map((id) => ({ id, isMainContact: false })),
+    ];
+    for (const { id, isMainContact } of changes) {
+      const person = byId.get(id);
+      if (person) await crmStore.savePerson({ ...person, isMainContact }, ['isMainContact']);
+    }
+  };
+
   return {
     unit,
     ancestors,
@@ -135,5 +152,6 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
     saveLinks,
     toggleArchived,
     setLevel,
+    setMainContacts,
   };
 };

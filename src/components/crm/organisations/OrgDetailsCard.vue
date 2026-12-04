@@ -55,22 +55,21 @@
       </ul>
     </div>
     <div class="mt-3 rounded-lg border border-slate-200/80 bg-slate-50 p-3">
-      <div class="mb-2 flex items-center justify-between gap-2">
-        <h3 class="text-xs font-semibold tracking-wider text-slate-600 uppercase">
-          Main Contact(s)
-        </h3>
-        <button
-          v-if="canAddPerson"
-          type="button"
-          class="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-          @click="emit('addPerson')"
-        >
-          <UserPlus class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Add Person</span>
-        </button>
-      </div>
+      <h3 class="mb-2 text-xs font-semibold tracking-wider text-slate-600 uppercase">
+        Main Contact(s)
+      </h3>
+      <AppSearchableSelect
+        v-if="canEditContacts"
+        class="mb-3"
+        :options="contactOptions"
+        :model-value="mainContactIds"
+        :placeholder="contactOptions.length ? 'Choose main contacts…' : 'No people here yet'"
+        :disabled="contactOptions.length === 0"
+        aria-label="Main contacts"
+        @update:model-value="emit('update:mainContacts', $event)"
+      />
       <div v-if="contacts.length === 0" class="text-sm text-slate-500 italic">
-        No main contacts flagged yet.
+        No main contacts chosen yet.
       </div>
       <ul v-else class="flex flex-col gap-2">
         <li v-for="person in contacts" :key="person.id" class="flex items-start gap-2.5">
@@ -107,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-  import { Globe, Mail, MapPin, Phone, Star, UserPlus } from 'lucide-vue-next';
+  import { Globe, Mail, MapPin, Phone, Star } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, type Component } from 'vue';
   import { RouterLink } from 'vue-router';
@@ -115,17 +114,24 @@
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useStaffStore } from '@/stores/staff.store';
-  import type { Organisation, Person, Staff } from '@/types';
+  import type { Organisation, Person, SelectOption, Staff } from '@/types';
 
   const props = withDefaults(
-    defineProps<{ unit: Organisation; mainContactIds?: string[]; canAddPerson?: boolean }>(),
-    { mainContactIds: () => [], canAddPerson: false },
+    defineProps<{
+      unit: Organisation;
+      mainContactIds?: string[];
+      /** The people a main contact can be chosen from: this organisation's, not archived. */
+      contactOptions?: SelectOption[];
+      canEditContacts?: boolean;
+    }>(),
+    { mainContactIds: () => [], contactOptions: () => [], canEditContacts: false },
   );
-  const emit = defineEmits<{ addPerson: [] }>();
+  const emit = defineEmits<{ 'update:mainContacts': [ids: string[]] }>();
   const { staffList } = storeToRefs(useStaffStore());
   const { personLookup } = storeToRefs(useCrmStore());
 
