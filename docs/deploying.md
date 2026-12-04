@@ -70,6 +70,7 @@ two releases: first code that no longer uses it, then the migration that drops i
    | ------------------------------- | -------------------------------------------------- |
    | Firebase Hosting Admin          | the app                                            |
    | Firebase Rules Admin            | the Storage rules                                  |
+   | Firebase Storage Admin          | finding the Storage bucket the rules apply to      |
    | Cloud Functions Admin           | the API Function                                   |
    | Cloud Run Admin                 | the API Function                                   |
    | Artifact Registry Administrator | the API Function                                   |
