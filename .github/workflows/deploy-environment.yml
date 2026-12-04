@@ -90,6 +90,19 @@ jobs:
           DEBUG_ACCOUNT_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD }}
         run: npm --prefix functions run auth:debug-users
 
+      # Without a bucket in firebase.json the CLI asks Firebase for the project's default bucket, an API
+      # that can answer 404 on a project whose Storage is set up. Naming the bucket skips that lookup.
+      - name: Point the Storage rules at the bucket
+        env:
+          STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const config = JSON.parse(fs.readFileSync("firebase.json", "utf8"));
+            config.storage = [{ bucket: process.env.STORAGE_BUCKET, rules: config.storage.rules }];
+            fs.writeFileSync("firebase.json", JSON.stringify(config, null, 2));
+          '
+
       - name: Deploy Hosting, Functions and Storage rules
         env:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}

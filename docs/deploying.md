@@ -87,16 +87,16 @@ two releases: first code that no longer uses it, then the migration that drops i
    waits for approval.
 4. **Environment variables** (from the web app's config):
 
-   | Variable                            | Example                                |
-   | ----------------------------------- | -------------------------------------- |
-   | `VITE_FIREBASE_API_KEY`             | `AIza...`                              |
-   | `VITE_FIREBASE_AUTH_DOMAIN`         | `my-project.firebaseapp.com`           |
-   | `VITE_FIREBASE_PROJECT_ID`          | `my-project`                           |
-   | `VITE_FIREBASE_STORAGE_BUCKET`      | `my-project.firebasestorage.app`       |
-   | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `1234567890`                           |
-   | `VITE_FIREBASE_APP_ID`              | `1:1234567890:web:abc`                 |
-   | `FUNCTIONS_REGION`                  | `europe-west2` (default `us-central1`) |
-   | `ALLOW_DEBUG_LOGINS`                | `true` on UAT only (see below)         |
+   | Variable                            | Example                                                          |
+   | ----------------------------------- | ---------------------------------------------------------------- |
+   | `VITE_FIREBASE_API_KEY`             | `AIza...`                                                        |
+   | `VITE_FIREBASE_AUTH_DOMAIN`         | `my-project.firebaseapp.com`                                     |
+   | `VITE_FIREBASE_PROJECT_ID`          | `my-project`                                                     |
+   | `VITE_FIREBASE_STORAGE_BUCKET`      | `my-project.firebasestorage.app`; the Storage rules deploy to it |
+   | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `1234567890`                                                     |
+   | `VITE_FIREBASE_APP_ID`              | `1:1234567890:web:abc`                                           |
+   | `FUNCTIONS_REGION`                  | `europe-west2` (default `us-central1`)                           |
+   | `ALLOW_DEBUG_LOGINS`                | `true` on UAT only (see below)                                   |
 
 5. **Environment secrets**:
 
