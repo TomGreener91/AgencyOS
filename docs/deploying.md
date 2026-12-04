@@ -1,8 +1,14 @@
 # Deploying
 
-Every push to `main` runs `.github/workflows/deploy.yml`. For each environment a repo turns on, it
-runs the tests, applies pending database migrations, then deploys Hosting and Functions to that
-environment's Firebase project. Production waits for UAT when both are on.
+The branch decides where a push goes. `.github/workflows/deploy.yml` runs the tests, applies pending
+database migrations, then deploys Hosting and Functions to that environment's Firebase project:
+
+| Push to | Deploys the GitHub environment |
+| ------- | ------------------------------ |
+| `main`  | `production`                   |
+| `uat`   | `uat`                          |
+
+A repo with no `uat` branch never deploys UAT. Pushes to any other branch deploy nothing.
 
 ## Turn an environment on
 
@@ -13,8 +19,9 @@ environment's Firebase project. Production waits for UAT when both are on.
    Cloud Build Editor and Service Account User. Create a JSON key. If a first deploy reports a missing
    permission, add the role it names.
 3. **GitHub environment**: repo Settings > Environments > New environment, named `uat` or
-   `production`. For production, add yourself under Required reviewers so each deploy waits for
-   approval.
+   `production`. Under Deployment branches, allow only the matching branch (`main` for
+   production, `uat` for UAT). For production, add yourself under Required reviewers so each deploy
+   waits for approval.
 4. **Environment variables** (from the web app's config):
 
    | Variable                            | Example                                |
@@ -36,9 +43,6 @@ environment's Firebase project. Production waits for UAT when both are on.
    | `DATABASE_URL`             | the Supabase session pooler URL (port 5432)                   |
    | `DEBUG_ACCOUNT_PASSWORD`   | UAT only; it is built into the page, so never a real password |
 
-6. **Repository variable** (Settings > Secrets and variables > Actions > Variables):
-   `DEPLOY_UAT=true` and/or `DEPLOY_PRODUCTION=true`.
-
 A new database starts empty: the workflow migrates it, but seed sample data yourself with
 `npm run db:seed:prod -- --confirm-empty` from `functions/` (UAT only).
 
@@ -55,11 +59,16 @@ git remote add origin https://github.com/<org>/cd-agencyOS.git
 git push -u origin main
 ```
 
-Then set up its `uat` and `production` environments as above. To take new releases:
+Then set up its `uat` and `production` environments as above, and create the `uat` branch once:
+`git checkout -b uat` then `git push -u origin uat`.
+
+To take a new release, bring it into `uat` first, then promote it to `main`:
 
 ```sh
+git checkout uat
 git pull upstream main
-git push
+git push              # deploys UAT
+git checkout main
+git merge --ff-only uat
+git push              # deploys production, once approved
 ```
-
-The push deploys UAT, then production once approved.
