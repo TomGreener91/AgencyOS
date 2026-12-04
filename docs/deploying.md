@@ -66,17 +66,17 @@ two releases: first code that no longer uses it, then the migration that drops i
    **Service account key**: Google Cloud console > IAM > Service accounts > create one with these
    roles, then create a JSON key:
 
-   | Role                            | Needed for                                         |
-   | ------------------------------- | -------------------------------------------------- |
-   | Firebase Hosting Admin          | the app                                            |
-   | Firebase Rules Admin            | the Storage rules                                  |
-   | Firebase Storage Admin          | finding the Storage bucket the rules apply to      |
-   | Cloud Functions Admin           | the API Function                                   |
-   | Cloud Run Admin                 | the API Function                                   |
-   | Artifact Registry Administrator | the API Function                                   |
-   | Cloud Build Editor              | the API Function                                   |
-   | Service Account User            | the API Function                                   |
-   | Firebase Authentication Admin   | creating the debug sign-ins (`ALLOW_DEBUG_LOGINS`) |
+   | Role                             | Needed for                                         |
+   | -------------------------------- | -------------------------------------------------- |
+   | Firebase Hosting Admin           | the app                                            |
+   | Firebase Rules Admin             | the Storage rules                                  |
+   | Cloud Storage for Firebase Admin | finding the Storage bucket the rules apply to      |
+   | Cloud Functions Admin            | the API Function                                   |
+   | Cloud Run Admin                  | the API Function                                   |
+   | Artifact Registry Administrator  | the API Function                                   |
+   | Cloud Build Editor               | the API Function                                   |
+   | Service Account User             | the API Function                                   |
+   | Firebase Authentication Admin    | creating the debug sign-ins (`ALLOW_DEBUG_LOGINS`) |
 
    If a deploy reports a missing permission (`auth/insufficient-permission`, `403`), add the role it
    names and re-run the failed job.
