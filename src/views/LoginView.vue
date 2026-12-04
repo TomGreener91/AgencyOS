@@ -235,7 +235,10 @@
   type LoginMode = 'options' | 'email' | 'forgot';
 
   const debugAccountPassword = import.meta.env.VITE_DEBUG_ACCOUNT_PASSWORD;
-  const showDebugAccounts = import.meta.env.DEV && Boolean(debugAccountPassword);
+  // A deployed build shows them only for UAT, when VITE_ALLOW_DEBUG_LOGINS is "true" at build time.
+  const showDebugAccounts =
+    (import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG_LOGINS === 'true') &&
+    Boolean(debugAccountPassword);
 
   const DEBUG_ACCOUNTS = [
     {

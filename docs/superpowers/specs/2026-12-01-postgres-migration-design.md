@@ -10,6 +10,7 @@ AgencyOS moves its data from Firestore to **Postgres**. The browser never talks 
 
 - **During development**, the database is a hosted **Supabase** project, for its browser table editor.
 - **For go-live**, it is **Cloud SQL for PostgreSQL** in the same Google Cloud project as everything else.
+- **For now (decided 2026-12-04)**, production is a second, separate **Supabase** project, changed only through migrations, and the web app moves from Netlify to Firebase Hosting. Cloud SQL stays the later target.
 - **People running the open-source version** can use any Postgres.
 
 Changing database means changing one connection string.

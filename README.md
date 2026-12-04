@@ -30,9 +30,11 @@ View your app in AI Studio: https://ai.studio/apps/e030b735-5075-4b5e-8641-85d18
 
 The emulator ports live in `firebase.json`. The Storage emulator enforces `storage.rules` for uploads.
 
-### Debug accounts (local development only)
+### Debug accounts
 
-The login screen can show one-click debug accounts for the seeded staff. They only appear in dev builds, and only when `VITE_DEBUG_ACCOUNT_PASSWORD` is set in `.env` (see `.env.example`). The same password is used by the dev overlay's "provision auth users" action. Never set this variable for a deployed environment.
+The login screen can show one-click debug accounts for the seeded staff. They appear in dev builds when `VITE_DEBUG_ACCOUNT_PASSWORD` is set in `.env` (see `.env.example`). The same password is used by the dev overlay's "provision auth users" action.
+
+For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set at build time (in `.env.production`). The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
 
 ### Sample data
 
@@ -61,9 +63,26 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 | `npm run db:check`    | Times the CRM's list, activity, Insights and loader queries against `DATABASE_URL`, to confirm they are fast on the real database. |
 | `npm run test:db`     | Runs the Functions tests in `functions/test/db/` against PGlite, an in-memory Postgres. They need no database or emulator.         |
 
-For a deploy, put `FUNCTIONS_REGION` (the region the Function deploys to, default `us-central1`) and `DATABASE_URL` in `functions/.env.<projectId>` (git-ignored; `functions/.env.example` lists the names). The deployed Function reads `DATABASE_URL` from its environment. Set `VITE_FUNCTIONS_REGION` in the web app's `.env` to the same region as `FUNCTIONS_REGION`.
+### Environments and deploying
 
-Deploy with `firebase deploy --only functions`. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
+| Environment | Web app and Functions                        | Database              | `DATABASE_URL` lives in      |
+| ----------- | -------------------------------------------- | --------------------- | ---------------------------- |
+| Development | Local emulators (`npm run dev`)              | Supabase dev project  | `functions/.env.local`       |
+| Production  | Firebase Hosting and Functions, live project | Supabase prod project | `functions/.env.<projectId>` |
+
+Both files are git-ignored. The emulator runs as `demo-agencyos`, so it never loads the production file. Change the production database only through migrations; browse it in the Supabase Table Editor.
+
+The `db:` commands use `functions/.env.local` unless `DB_ENV_FILE` names another file. To apply migrations to production (PowerShell, in `functions/`):
+
+```powershell
+$env:DB_ENV_FILE='.env.<projectId>'; npm run db:migrate; Remove-Item Env:DB_ENV_FILE
+```
+
+`db:seed` empties every table, so against any file but `.env.local` it also needs `SEED_CONFIRM` set to the same file name.
+
+For a deploy, put `FUNCTIONS_REGION` (the region the Function deploys to, default `us-central1`) and `DATABASE_URL` in `functions/.env.<projectId>` (`functions/.env.example` lists the names). The deployed Function reads `DATABASE_URL` from its environment. Put `VITE_FUNCTIONS_REGION`, set to the same region, in `.env.production` for the web build.
+
+Deploy with `firebase deploy --project <projectId>`. It builds the web app into `dist/` for Hosting and the Functions bundle, then deploys both; `--only hosting` or `--only functions` deploys one. Firebase Auth authorises the Hosting domains (`<projectId>.web.app`, `<projectId>.firebaseapp.com`) by default; add any custom domain under Authentication → Settings. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
 
 ## CRM
 

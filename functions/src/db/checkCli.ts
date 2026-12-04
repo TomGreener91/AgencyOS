@@ -11,9 +11,12 @@ import { actionsPage, touchpointsPage } from './queries/lists';
 import { loadProjects, loadOrganisations, loadPeople, rowsOf } from './records/crm';
 import { loadConfigList, loadCustomFields } from './records/settings';
 
+/** The file DATABASE_URL is read from: .env.local (development) unless DB_ENV_FILE names another, such as the production one. */
+const envFile = process.env.DB_ENV_FILE ?? '.env.local';
+
 const urlFromEnvFile = (): string | undefined => {
   try {
-    const line = readFileSync('.env.local', 'utf8')
+    const line = readFileSync(envFile, 'utf8')
       .split(/\r?\n/)
       .find((l) => l.startsWith('DATABASE_URL='));
     return line?.slice('DATABASE_URL='.length).trim() || undefined;
@@ -23,7 +26,7 @@ const urlFromEnvFile = (): string | undefined => {
 };
 
 const url = process.env.DATABASE_URL ?? urlFromEnvFile();
-if (!url) throw new Error('Set DATABASE_URL in functions/.env.local first.');
+if (!url) throw new Error(`Set DATABASE_URL in functions/${envFile} first.`);
 
 const { db, close } = connect(url);
 const timed = async (

@@ -208,11 +208,11 @@
       </div>
 
       <div class="space-y-6">
-        <OrgDetailsCard :unit="unit" />
-        <MainContactsStrip
-          :person-ids="rollup?.mainContactIds ?? []"
-          :can-add="canEdit"
-          @add="personOpen = true"
+        <OrgDetailsCard
+          :unit="unit"
+          :main-contact-ids="rollup?.mainContactIds ?? []"
+          :can-add-person="canEdit"
+          @add-person="personOpen = true"
         />
         <LevelsCard
           subject-type="organisation"
@@ -289,7 +289,6 @@
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
-  import MainContactsStrip from '@/components/crm/organisations/MainContactsStrip.vue';
   import OrgAccountMap from '@/components/crm/organisations/OrgAccountMap.vue';
   import OrgDetailsCard from '@/components/crm/organisations/OrgDetailsCard.vue';
   import OrgProjectsCard from '@/components/crm/organisations/OrgProjectsCard.vue';
