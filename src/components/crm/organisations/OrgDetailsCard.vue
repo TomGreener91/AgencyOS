@@ -55,18 +55,26 @@
       </ul>
     </div>
     <div class="mt-3 rounded-lg border border-slate-200/80 bg-slate-50 p-3">
-      <h3 class="mb-2 text-xs font-semibold tracking-wider text-slate-600 uppercase">
-        Main Contact(s)
-      </h3>
-      <AppSearchableSelect
-        v-if="canEditContacts"
-        class="mb-3"
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <h3 class="text-xs font-semibold tracking-wider text-slate-600 uppercase">
+          Main Contact(s)
+        </h3>
+        <button
+          v-if="canEditContacts"
+          type="button"
+          class="text-primary inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+          @click="contactsOpen = true"
+        >
+          <component :is="contacts.length ? Pencil : Plus" class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{{ contacts.length ? 'Edit' : 'Add' }}</span>
+        </button>
+      </div>
+      <MainContactsModal
+        :is-open="contactsOpen"
         :options="contactOptions"
-        :model-value="mainContactIds"
-        :placeholder="contactOptions.length ? 'Choose main contacts…' : 'No people here yet'"
-        :disabled="contactOptions.length === 0"
-        aria-label="Main contacts"
-        @update:model-value="emit('update:mainContacts', $event)"
+        :selected-ids="mainContactIds"
+        @close="contactsOpen = false"
+        @save="saveContacts"
       />
       <div v-if="contacts.length === 0" class="text-sm text-slate-500 italic">
         No main contacts chosen yet.
@@ -106,15 +114,15 @@
 </template>
 
 <script setup lang="ts">
-  import { Globe, Mail, MapPin, Phone, Star } from 'lucide-vue-next';
+  import { Globe, Mail, MapPin, Pencil, Phone, Plus, Star } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { computed, type Component } from 'vue';
+  import { computed, ref, type Component } from 'vue';
   import { RouterLink } from 'vue-router';
   import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
+  import MainContactsModal from '@/components/crm/organisations/MainContactsModal.vue';
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
@@ -132,6 +140,12 @@
     { mainContactIds: () => [], contactOptions: () => [], canEditContacts: false },
   );
   const emit = defineEmits<{ 'update:mainContacts': [ids: string[]] }>();
+
+  const contactsOpen = ref(false);
+  const saveContacts = (ids: string[]): void => {
+    emit('update:mainContacts', ids);
+    contactsOpen.value = false;
+  };
   const { staffList } = storeToRefs(useStaffStore());
   const { personLookup } = storeToRefs(useCrmStore());
 
