@@ -2,8 +2,8 @@ import { computed, ref, watch, type Ref, type WatchSource } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { paginate } from '@/utils/pagination';
 
-/** Default page sizes: 24 suits card grids of 2, 3 or 4 columns; tables and lists use 25. */
-export const PAGE_SIZE = { cards: 24, rows: 25 } as const;
+/** Default page sizes: 12 suits card grids of 2, 3 or 4 columns; touchpoints are long, so their list is shortest. */
+export const PAGE_SIZE = { cards: 12, touchpoints: 10, actions: 15 } as const;
 
 /** Shorter pages for the lists inside a person or organisation page, so each section stays compact. */
 export const DETAIL_PAGE_SIZE = { touchpoints: 5, projects: 10, people: 10 } as const;

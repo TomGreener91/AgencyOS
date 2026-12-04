@@ -81,19 +81,19 @@ Status: **Built** (in the app), **Next** (this round), **Future** (wanted, not s
 
 ## Platform
 
-| Feature                                                                           | Status | Notes                                    |
-| --------------------------------------------------------------------------------- | ------ | ---------------------------------------- |
-| Debug sign-in accounts (dev only, gated by an env variable)                       | Built  |                                          |
-| Dev overlay: reset the database with fictional sample data                        | Built  |                                          |
-| Local Firebase emulators for development (`npm run dev`)                          | Built  | Live project: `npm run dev:live`         |
-| Paginated lists: People, Organisations, Projects, Touchpoints, Actions, timelines | Built  | 25 rows / 24 cards; page kept in the URL |
-| Unit tests for pure logic and seed integrity (Vitest)                             | Built  |                                          |
-| Central dashboard combining CRM and delivery                                      | Future |                                          |
-| World map of relationships                                                        | Future |                                          |
-| Connectors: other CRM, Monday.com, Excel (external IDs as references)             | Future |                                          |
-| CRM permissions and API access rules                                              | Future | Must land before production              |
-| Email digests of reminders                                                        | Future |                                          |
-| Number, date, text and stage custom field types                                   | Future |                                          |
+| Feature                                                                           | Status | Notes                                                                                            |
+| --------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------ |
+| Debug sign-in accounts (dev only, gated by an env variable)                       | Built  |                                                                                                  |
+| Dev overlay: reset the database with fictional sample data                        | Built  |                                                                                                  |
+| Local Firebase emulators for development (`npm run dev`)                          | Built  | Live project: `npm run dev:live`                                                                 |
+| Paginated lists: People, Organisations, Projects, Touchpoints, Actions, timelines | Built  | 10 touchpoints / 15 actions / 12 cards (`PAGE_SIZE` in `usePagination.ts`); page kept in the URL |
+| Unit tests for pure logic and seed integrity (Vitest)                             | Built  |                                                                                                  |
+| Central dashboard combining CRM and delivery                                      | Future |                                                                                                  |
+| World map of relationships                                                        | Future |                                                                                                  |
+| Connectors: other CRM, Monday.com, Excel (external IDs as references)             | Future |                                                                                                  |
+| CRM permissions and API access rules                                              | Future | Must land before production                                                                      |
+| Email digests of reminders                                                        | Future |                                                                                                  |
+| Number, date, text and stage custom field types                                   | Future |                                                                                                  |
 
 ## Known issues and backlog
 

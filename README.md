@@ -65,24 +65,26 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 
 ### Environments and deploying
 
-| Environment | Web app and Functions                        | Database              | `DATABASE_URL` lives in      |
-| ----------- | -------------------------------------------- | --------------------- | ---------------------------- |
-| Development | Local emulators (`npm run dev`)              | Supabase dev project  | `functions/.env.local`       |
-| Production  | Firebase Hosting and Functions, live project | Supabase prod project | `functions/.env.<projectId>` |
+| Environment | Web app and Functions                        | Database              | `DATABASE_URL` lives in |
+| ----------- | -------------------------------------------- | --------------------- | ----------------------- |
+| Development | Local emulators (`npm run dev`)              | Supabase dev project  | `functions/.env.local`  |
+| Production  | Firebase Hosting and Functions, live project | Supabase prod project | `functions/.env.prod`   |
 
-Both files are git-ignored. The emulator runs as `demo-agencyos`, so it never loads the production file. Change the production database only through migrations; browse it in the Supabase Table Editor.
+Both files are git-ignored; `functions/.env.example` lists what goes in them (`DATABASE_URL`, and `FUNCTIONS_REGION` for production). The emulator runs as `demo-agencyos`, so it never loads the production file. Change the production database only through migrations; browse it in the Supabase Table Editor.
 
-The `db:` commands use `functions/.env.local` unless `DB_ENV_FILE` names another file. To apply migrations to production (PowerShell, in `functions/`):
+The `db:` scripts use the development database. Each has a `:prod` twin, run in `functions/`, that uses `functions/.env.prod` instead:
 
-```powershell
-$env:DB_ENV_FILE='.env.<projectId>'; npm run db:migrate; Remove-Item Env:DB_ENV_FILE
-```
+| Command                                   | What it does                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run db:migrate:prod`                 | Applies pending migrations to production. Run it before each deploy that adds one. |
+| `npm run db:seed:prod -- --confirm-empty` | Empties production and loads the sample data. Refused without the flag.            |
+| `npm run db:check:prod`                   | Times the main queries against production.                                         |
 
-`db:seed` empties every table, so against any file but `.env.local` it also needs `SEED_CONFIRM` set to the same file name.
+`.firebaserc` (git-ignored, since each deployment has its own) maps the alias `prod` to the live Firebase project, so `firebase deploy --project prod` loads `functions/.env.prod`. Put `VITE_FUNCTIONS_REGION`, set to the same region as `FUNCTIONS_REGION`, in `.env.production` for the web build.
 
-For a deploy, put `FUNCTIONS_REGION` (the region the Function deploys to, default `us-central1`) and `DATABASE_URL` in `functions/.env.<projectId>` (`functions/.env.example` lists the names). The deployed Function reads `DATABASE_URL` from its environment. Put `VITE_FUNCTIONS_REGION`, set to the same region, in `.env.production` for the web build.
+Deploy with `firebase deploy --project prod`. It builds the web app into `dist/` for Hosting and the Functions bundle, then deploys both; `--only hosting` or `--only functions` deploys one. Firebase Auth authorises the Hosting domains (`<projectId>.web.app`, `<projectId>.firebaseapp.com`) by default; add any custom domain under Authentication → Settings.
 
-Deploy with `firebase deploy --project <projectId>`. It builds the web app into `dist/` for Hosting and the Functions bundle, then deploys both; `--only hosting` or `--only functions` deploys one. Firebase Auth authorises the Hosting domains (`<projectId>.web.app`, `<projectId>.firebaseapp.com`) by default; add any custom domain under Authentication → Settings. Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
+Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
 
 ## CRM
 

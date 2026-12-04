@@ -42,11 +42,11 @@ export const useTouchpointList = () => {
     (f: Partial<TouchpointFilters>, cursor) =>
       activity.touchpointsPage({
         filters: f,
-        pageSize: PAGE_SIZE.rows,
+        pageSize: PAGE_SIZE.touchpoints,
         cursor,
         today: formatDateKey(new Date()),
       }),
-    { pageSize: PAGE_SIZE.rows, errorMessage: 'Unable to load touchpoints.' },
+    { pageSize: PAGE_SIZE.touchpoints, errorMessage: 'Unable to load touchpoints.' },
   );
   const chips = computed<FilterChip[]>(() => {
     const f = filters.value;

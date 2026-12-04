@@ -48,8 +48,8 @@ export const useActionList = () => {
   const { page, truncated, loading, error, next, prev } = useListPages(
     computed(() => filters.value),
     (f: Partial<ActionFilters>, cursor) =>
-      activity.actionsPage({ filters: f, pageSize: PAGE_SIZE.rows, cursor, today }),
-    { pageSize: PAGE_SIZE.rows, errorMessage: 'Unable to load actions.' },
+      activity.actionsPage({ filters: f, pageSize: PAGE_SIZE.actions, cursor, today }),
+    { pageSize: PAGE_SIZE.actions, errorMessage: 'Unable to load actions.' },
   );
   const groups = computed(() => groupActionsByDue(page.value.items, now));
 

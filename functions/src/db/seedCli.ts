@@ -20,11 +20,9 @@ const urlFromEnvFile = (): string | undefined => {
 const url = process.env.DATABASE_URL ?? urlFromEnvFile();
 if (!url) throw new Error(`Set DATABASE_URL in functions/${envFile} first.`);
 
-// Seeding empties every table, so any database but the development one needs its file named twice.
-if (envFile !== '.env.local' && process.env.SEED_CONFIRM !== envFile) {
-  throw new Error(
-    `Seeding empties ${envFile}'s database. Set SEED_CONFIRM=${envFile} to go ahead.`,
-  );
+// Seeding empties every table, so any database but the development one needs an explicit flag.
+if (envFile !== '.env.local' && !process.argv.includes('--confirm-empty')) {
+  throw new Error(`Seeding empties ${envFile}'s database. Add --confirm-empty to go ahead.`);
 }
 
 const { db, close } = connect(url);
