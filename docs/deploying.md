@@ -53,11 +53,33 @@ two releases: first code that no longer uses it, then the migration that drops i
    Authentication Admin. Set up Storage too (Storage > Get started, in
    production mode, in the `FUNCTIONS_REGION` region): staff photos are kept there, and the deploy
    fails if the project has no Storage bucket for its rules.
-2. **Service account key**: Google Cloud console > IAM > Service accounts > create one with
-   Firebase Hosting Admin, Firebase Rules Admin, Cloud Functions Admin, Cloud Run Admin, Artifact
-   Registry Administrator, Cloud Build Editor and Service Account User, plus Firebase Authentication
-   Admin where `ALLOW_DEBUG_LOGINS` is on. Create a JSON key. If a first deploy reports a missing
-   permission, add the role it names.
+2. **Google Cloud APIs**: the deploy cannot turn APIs on, so in Google Cloud console > APIs &
+   Services > Enable APIs, turn on Cloud Functions, Cloud Run Admin, Cloud Build, Artifact Registry,
+   Eventarc and Firebase Extensions, or run:
+
+   ```powershell
+   gcloud services enable cloudfunctions.googleapis.com run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com eventarc.googleapis.com firebaseextensions.googleapis.com --project <project-id>
+   ```
+
+   A deploy that stops with `Permissions denied enabling <api>` names one still off.
+
+   **Service account key**: Google Cloud console > IAM > Service accounts > create one with these
+   roles, then create a JSON key:
+
+   | Role                            | Needed for                                         |
+   | ------------------------------- | -------------------------------------------------- |
+   | Firebase Hosting Admin          | the app                                            |
+   | Firebase Rules Admin            | the Storage rules                                  |
+   | Cloud Functions Admin           | the API Function                                   |
+   | Cloud Run Admin                 | the API Function                                   |
+   | Artifact Registry Administrator | the API Function                                   |
+   | Cloud Build Editor              | the API Function                                   |
+   | Service Account User            | the API Function                                   |
+   | Firebase Authentication Admin   | creating the debug sign-ins (`ALLOW_DEBUG_LOGINS`) |
+
+   If a deploy reports a missing permission (`auth/insufficient-permission`, `403`), add the role it
+   names and re-run the failed job.
+
 3. **GitHub environment**: repo Settings > Environments > New environment, named `uat` or
    `production`. Under Deployment branches, allow only the matching branch (`main` for
    production, `uat` for UAT). For production, add yourself under Required reviewers so each deploy
