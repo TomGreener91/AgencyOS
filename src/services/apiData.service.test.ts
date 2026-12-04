@@ -10,6 +10,8 @@ vi.mock('@/services/api.service', () => ({
   apiSend,
 }));
 
+vi.mock('@/lib/firebase', () => ({ storage: {} }));
+
 const provider = new ApiDataProvider();
 
 describe('ApiDataProvider writes', () => {
