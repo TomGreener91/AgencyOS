@@ -4,7 +4,7 @@ Status: Plan 2 done (2026-12-03). Every module runs on Postgres behind the `api`
 
 - **Speed:** warm list, activity and Insights queries take 27 to 80 ms on the Supabase dev database (`npm run db:check`). The first query after the database was idle took 151 ms, over the 100 ms target.
 - **Root lint and build are red** because of errors that were already there, in files the CRM work did not touch: 14 ESLint errors (6 in `ProjectDetailView.vue`), 6 prettier failures, and `vue-tsc` stops on the 8 known `ProjectDetailView.vue` errors. `vite build` passes.
-- **Open items that block deploy:** a database credential is committed in `functions/.env.example` and must be rotated and replaced with a placeholder. Plan 2 closed the Admin and Projects split. The API now checks whose leave and hardware records a caller may change. Still open before go-live: a decision on verified email at sign-in, and narrowing leave lists to a manager's reports; see `docs/api-reference.md` Known gaps.
+- **Deploy blockers:** none open. `functions/.env.example` holds a placeholder `DATABASE_URL`, and local history was rewritten so no commit holds the real one; it was never pushed. Plan 2 closed the Admin and Projects split. The API checks whose leave and hardware records a caller may change. Sign-in without a verified email and unnarrowed leave lists are accepted for now; see `docs/api-reference.md` Known gaps.
 
 AgencyOS moves its data from Firestore to **Postgres**. The browser never talks to the database. It calls a **Firebase Functions API**, and only the API reads and writes Postgres.
 

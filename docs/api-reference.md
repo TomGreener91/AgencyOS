@@ -136,4 +136,7 @@ Several modules read allocations (the dashboard, Resourcing, Projects and My Dat
 
 ## Known gaps
 
-- A caller with `view_reports`, `approve_reports` or `view_department` may read everyone's leave, not only their reports' or team's; the Leave page narrows the list in the browser.
+These are accepted for now, not scheduled fixes.
+
+- A caller with `view_reports`, `approve_reports` or `view_department` may read everyone's leave, not only their reports' or team's; the Leave page narrows the list in the browser. Leave is already shared across the team, so this is accepted until resourcing needs it.
+- Sign-in does not require a verified email address. Admins add each user's email themselves, so a wrong address is an admin error, not something the API guards against.
