@@ -1,0 +1,26 @@
+# Deploys on every push to main. Each repo opts in per environment with a repository variable:
+#   DEPLOY_UAT=true         deploys the "uat" GitHub environment
+#   DEPLOY_PRODUCTION=true  deploys the "production" GitHub environment (after UAT, when both are on)
+# Settings and secrets live on each GitHub environment; see docs/deploying.md.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  uat:
+    if: vars.DEPLOY_UAT == 'true'
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: uat
+    secrets: inherit
+
+  production:
+    needs: uat
+    if: ${{ !cancelled() && vars.DEPLOY_PRODUCTION == 'true' && needs.uat.result != 'failure' }}
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: production
+    secrets: inherit

@@ -65,6 +65,8 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 
 ### Environments and deploying
 
+Pushes to `main` deploy automatically once a repo sets up its environments: see [docs/deploying.md](docs/deploying.md), which also covers running a private company copy.
+
 | Environment | Web app and Functions                        | Database              | `DATABASE_URL` lives in |
 | ----------- | -------------------------------------------- | --------------------- | ----------------------- |
 | Development | Local emulators (`npm run dev`)              | Supabase dev project  | `functions/.env.local`  |
