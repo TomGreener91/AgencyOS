@@ -4,7 +4,7 @@
 //   node scripts/emulators.mjs start          -> emulators only
 //   node scripts/emulators.mjs exec <command> -> emulators, then <command> (e.g. vite) against them
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const PROJECT_ID = 'demo-agencyos';
 const DATA_DIR = '.firebase-emulator-data';
@@ -56,3 +56,44 @@ const child = spawn('firebase', args, {
   env: { ...process.env, VITE_USE_FIREBASE_EMULATORS: 'true' },
 });
 child.on('exit', (code) => process.exit(code ?? 0));
+
+// The emulator starts one API worker per request that arrives while the others are busy, and a cold
+// worker can take over 30 seconds. The app sends several requests at once on load, so this starts
+// WARM_WORKERS of them in parallel, each until the API itself answers (401: no sign-in token).
+const WARM_WORKERS = 4;
+const functionsRegion = () => {
+  try {
+    const line = readFileSync(`${FUNCTIONS_DIR}/.env.local`, 'utf8')
+      .split(/\r?\n/)
+      .find((l) => l.startsWith('FUNCTIONS_REGION='));
+    return line?.slice('FUNCTIONS_REGION='.length).trim() || 'us-central1';
+  } catch {
+    return 'us-central1';
+  }
+};
+const warmWorker = async (url, started) => {
+  while (Date.now() - started < 180_000) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+      if (response.status < 500) return true;
+    } catch {
+      // Not listening yet, or the worker is still starting.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return false;
+};
+const warmApi = async () => {
+  const url = `http://127.0.0.1:5001/${PROJECT_ID}/${functionsRegion()}/api/me`;
+  const started = Date.now();
+  const warmed = await Promise.all(
+    Array.from({ length: WARM_WORKERS }, () => warmWorker(url, started)),
+  );
+  const seconds = Math.round((Date.now() - started) / 1000);
+  if (warmed.every(Boolean)) {
+    console.info(`i  api: ${WARM_WORKERS} workers warm and answering (${seconds}s).`);
+  } else {
+    console.warn('!  api: did not answer within 3 minutes; the app will offer Retry.');
+  }
+};
+void warmApi();

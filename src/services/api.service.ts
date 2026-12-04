@@ -13,20 +13,47 @@ export class ApiRequestError extends Error {
 }
 
 const UNAUTHORISED = 401;
+/** Status of an ApiRequestError when the server never answered: unreachable, or slower than the timeout. */
+export const NO_REPLY = 0;
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
+/** Options for one call. `timeoutMs` gives up on a server that has not answered by then. */
+export interface RequestOptions {
+  timeoutMs?: number;
+}
+
 /** Calls the API as the signed-in user, retrying once with a fresh token when the sign-in is refused. */
-async function request<T>(method: Method, url: string, json?: { body: unknown }): Promise<T> {
+async function request<T>(
+  method: Method,
+  url: string,
+  json?: { body: unknown },
+  options: RequestOptions = {},
+): Promise<T> {
   const user = auth.currentUser;
   if (!user) throw new ApiRequestError(UNAUTHORISED, 'Sign in to use AgencyOS.');
+  const signal = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
   const send = async (freshToken: boolean) => {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${await user.getIdToken(freshToken)}`,
     };
-    if (!json) return fetch(url, { headers });
-    headers['Content-Type'] = 'application/json';
-    return fetch(url, { method, headers, body: JSON.stringify(json.body) });
+    const init: RequestInit = json
+      ? {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(json.body),
+        }
+      : { headers };
+    try {
+      return await fetch(url, signal ? { ...init, signal } : init);
+    } catch {
+      throw new ApiRequestError(
+        NO_REPLY,
+        signal?.aborted
+          ? 'The AgencyOS server took too long to answer.'
+          : "Can't reach the AgencyOS server.",
+      );
+    }
   };
 
   let response = await send(false);
@@ -50,13 +77,19 @@ async function request<T>(method: Method, url: string, json?: { body: unknown })
 export async function apiGet<T>(
   path: string,
   query: Record<string, string | number | undefined> = {},
+  options: RequestOptions = {},
 ): Promise<T> {
   const params = new URLSearchParams(
     Object.entries(query).flatMap(([key, value]) =>
       value === undefined ? [] : [[key, String(value)]],
     ),
   );
-  return request<T>('GET', `${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`);
+  return request<T>(
+    'GET',
+    `${apiBaseUrl}${path}${params.size ? `?${params}` : ''}`,
+    undefined,
+    options,
+  );
 }
 
 /** Writes to the Postgres-backed API with a JSON body, under the same token, retry and error rules as apiGet. */

@@ -112,8 +112,41 @@ describe('auth store sign-in', () => {
     expect(logOut).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the generic message and signs out for other failures', async () => {
+  it('keeps the sign-in and offers a retry when the server cannot be reached', async () => {
+    getSession.mockRejectedValue(new ApiRequestError(0, "Can't reach the AgencyOS server."));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.sessionError).toBe("Can't reach the AgencyOS server.");
+    expect(store.currentUser).toBeNull();
+    expect(store.authReady).toBe(true);
+    expect(logOut).not.toHaveBeenCalled();
+  });
+
+  it('offers a retry without signing out when the server fails with a 5xx', async () => {
     getSession.mockRejectedValue(new ApiRequestError(500, 'Something went wrong. Try again.'));
+
+    const store = await signInAs('ron@agency.com');
+
+    expect(store.sessionError).toBe('Something went wrong. Try again.');
+    expect(logOut).not.toHaveBeenCalled();
+  });
+
+  it('retrySession loads the staff member once the server answers', async () => {
+    getSession
+      .mockRejectedValueOnce(new ApiRequestError(0, "Can't reach the AgencyOS server."))
+      .mockResolvedValueOnce(session);
+
+    const store = await signInAs('ron@agency.com');
+    await store.retrySession();
+
+    expect(getSession).toHaveBeenCalledTimes(2);
+    expect(store.currentUser?.id).toBe('st_10');
+    expect(store.sessionError).toBeNull();
+  });
+
+  it('keeps the generic message and signs out for other failures', async () => {
+    getSession.mockRejectedValue(new Error('Unexpected reply'));
 
     const store = await signInAs('ron@agency.com');
 

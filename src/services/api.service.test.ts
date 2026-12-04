@@ -18,6 +18,39 @@ afterEach(() => {
   getIdToken.mockReset();
 });
 
+describe('apiGet when the server does not answer', () => {
+  it('turns a network failure into a status 0 error', async () => {
+    getIdToken.mockResolvedValue('token-1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    );
+
+    await expect(apiGet('/me')).rejects.toMatchObject({
+      status: 0,
+      message: "Can't reach the AgencyOS server.",
+    });
+  });
+
+  it('gives up after timeoutMs with a status 0 error', async () => {
+    getIdToken.mockResolvedValue('token-1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          }),
+      ),
+    );
+
+    await expect(apiGet('/me', {}, { timeoutMs: 10 })).rejects.toMatchObject({
+      status: 0,
+      message: 'The AgencyOS server took too long to answer.',
+    });
+  });
+});
+
 describe('apiGet', () => {
   it('sends the sign-in token and the query, and returns the body', async () => {
     getIdToken.mockResolvedValue('token-1');

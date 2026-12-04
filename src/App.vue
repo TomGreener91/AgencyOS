@@ -1,5 +1,38 @@
 <template>
-  <AppLoadingScreen v-if="!routeReady" full-page message="Initialising AgencyOS..." />
+  <div
+    v-if="sessionError"
+    class="bg-bg-base flex min-h-screen items-center justify-center p-4"
+    role="alert"
+  >
+    <AppCard class="w-full max-w-md border-t-4 border-t-amber-500 text-center shadow-xl">
+      <div
+        class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50"
+        aria-hidden="true"
+      >
+        <ServerCrash class="h-7 w-7 text-amber-600" />
+      </div>
+      <h1 class="mb-2 text-xl font-bold text-slate-900">AgencyOS isn't answering</h1>
+      <p class="mb-1 text-sm text-slate-600">{{ sessionError }}</p>
+      <p class="mb-6 text-sm text-slate-500">
+        It may still be starting up. You're still signed in, so try again in a moment.
+      </p>
+      <div class="flex flex-col justify-center gap-3 sm:flex-row">
+        <button type="button" class="btn-primary" :disabled="isLoading" @click="retry">
+          <RefreshCw
+            class="h-4 w-4"
+            :class="{ 'motion-safe:animate-spin': isLoading }"
+            aria-hidden="true"
+          />
+          <span>{{ isLoading ? 'Trying again…' : 'Retry' }}</span>
+        </button>
+        <button type="button" class="btn-secondary" :disabled="isLoading" @click="signOut">
+          Sign Out
+        </button>
+      </div>
+    </AppCard>
+  </div>
+
+  <AppLoadingScreen v-else-if="!routeReady" full-page message="Initialising AgencyOS..." />
 
   <div
     v-else-if="capturedError"
@@ -31,7 +64,7 @@
 </template>
 
 <script setup lang="ts">
-  import { AlertTriangle } from 'lucide-vue-next';
+  import { AlertTriangle, RefreshCw, ServerCrash } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, onErrorCaptured, onMounted, ref, watch } from 'vue';
   import { RouterView, useRoute, useRouter } from 'vue-router';
@@ -45,7 +78,17 @@
   const route = useRoute();
   const router = useRouter();
   const authStore = useAuthStore();
-  const { authReady } = storeToRefs(authStore);
+  const { authReady, sessionError, isLoading } = storeToRefs(authStore);
+
+  // A failed session leaves the guard on the sign-in page; once the staff member loads, that page
+  // mounts again and sends them on to their saved target.
+  const retry = (): void => {
+    void authStore.retrySession();
+  };
+
+  const signOut = (): void => {
+    void authStore.logout();
+  };
 
   // Until the first navigation resolves the route has no matches; rendering the shell then would
   // load data for a signed-out visitor before the guard redirects them to the login page.

@@ -2,13 +2,18 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { auth, logOut } from '@/lib/firebase';
-import { ApiRequestError } from '@/services/api.service';
+import { ApiRequestError, NO_REPLY } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { logger } from '@/utils/logger';
 import { canAccess, isAdminStaff, resolveRole } from '@/utils/permissions';
 
 const FORBIDDEN = 403;
+const FIRST_SERVER_ERROR = 500;
+
+/** True when the API never answered or failed on its side, so trying again may work. */
+const isServerUnavailable = (err: unknown): err is ApiRequestError =>
+  err instanceof ApiRequestError && (err.status === NO_REPLY || err.status >= FIRST_SERVER_ERROR);
 
 /**
  * Manages authenticated staff session state, RBAC permission merging, and Auth lifecycle sync.
@@ -19,6 +24,8 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoading = ref(true);
   const authReady = ref(false);
   const authError = ref<string | null>(null);
+  /** Set when signed in but the API did not answer or failed (status 0 or 5xx); the app offers Retry. */
+  const sessionError = ref<string | null>(null);
 
   let unsubscribeAuth: (() => void) | null = null;
   let authReadyPromise: Promise<void> | null = null;
@@ -37,6 +44,30 @@ export const useAuthStore = defineStore('auth', () => {
    */
   const hasAccess = (pageId: PermissionId, action: PermissionAction = 'view'): boolean =>
     canAccess(currentUser.value, permissions.value, pageId, action);
+
+  const loadSession = async (): Promise<void> => {
+    const session = await dataService.getSession();
+    permissions.value = session.permissions;
+    currentUser.value = { ...session.staff, leaveAllowances: session.leaveAllowances };
+    sessionError.value = null;
+    hadSignedInUser = true;
+  };
+
+  /**
+   * Asks the API for the session again after it did not answer, keeping the Firebase sign-in.
+   */
+  const retrySession = async (): Promise<void> => {
+    isLoading.value = true;
+    try {
+      await loadSession();
+    } catch (err: unknown) {
+      logger.warn('Retrying the session failed:', err);
+      sessionError.value =
+        err instanceof ApiRequestError ? err.message : "Can't reach the AgencyOS server.";
+    } finally {
+      isLoading.value = false;
+    }
+  };
 
   /**
    * Attaches the Firebase Auth state listener once and resolves readiness once initial session sync finishes.
@@ -58,12 +89,14 @@ export const useAuthStore = defineStore('auth', () => {
           if (!firebaseUser) {
             // Keep authError: the sign-out after a refused session fires this branch and must not hide why.
             currentUser.value = null;
+            sessionError.value = null;
             // Another tab signed out, so reload to drop this tab's signed-in state.
             if (hadSignedInUser) window.location.reload();
             return;
           }
 
           authError.value = null;
+          sessionError.value = null;
 
           if (!firebaseUser.email) {
             authError.value =
@@ -73,11 +106,14 @@ export const useAuthStore = defineStore('auth', () => {
             return;
           }
 
-          const session = await dataService.getSession();
-          permissions.value = session.permissions;
-          currentUser.value = { ...session.staff, leaveAllowances: session.leaveAllowances };
-          hadSignedInUser = true;
+          await loadSession();
         } catch (err: unknown) {
+          if (isServerUnavailable(err)) {
+            logger.warn('The API did not answer the session request:', err);
+            sessionError.value = err.message;
+            currentUser.value = null;
+            return;
+          }
           if (err instanceof ApiRequestError && err.status === FORBIDDEN && err.fromApi) {
             authError.value = `Access Denied: ${err.message}`;
             currentUser.value = null;
@@ -175,10 +211,12 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading,
     authReady,
     authError,
+    sessionError,
     isAdmin,
     userRole,
     hasAccess,
     initAuth,
+    retrySession,
     waitForAuthReady,
     onBeforeSignOut,
     logout,
