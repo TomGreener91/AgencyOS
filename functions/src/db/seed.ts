@@ -34,10 +34,29 @@ const pairs = <K extends string, V extends string>(
     ),
   );
 
-/** Empties every table, then inserts the sample data in dependency order, in one transaction. */
-export async function seedSample(db: Db): Promise<Record<string, number>> {
+/** Seeding stopped because the database holds data that is not the sample data. */
+export class SeedRefusedError extends Error {}
+
+/** Options for seedSample. `replaceRealData` empties a database even when it is not sample data. */
+export type SeedOptions = { replaceRealData?: boolean };
+
+/** Empties every table, then inserts the sample data in dependency order, in one transaction. Refuses a database with staff but no sample-data marker unless `replaceRealData` is set. */
+export async function seedSample(
+  db: Db,
+  { replaceRealData = false }: SeedOptions = {},
+): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   await db.transaction(async (tx) => {
+    if (!replaceRealData) {
+      const [hasStaff] = await tx.select({ id: t.staff.id }).from(t.staff).limit(1);
+      const [isSample] = await tx.select().from(t.sampleData).limit(1);
+      if (hasStaff && !isSample) {
+        throw new SeedRefusedError(
+          'This database holds data that is not the sample data, so seeding would delete it.',
+        );
+      }
+    }
+
     const insert = async <T extends Parameters<typeof tx.insert>[0]>(
       table: T,
       rows: Array<T['$inferInsert']>,
@@ -50,6 +69,7 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
     };
 
     for (const table of [
+      t.sampleData,
       t.hardware,
       t.leaveRequest,
       t.leaveAllowance,
@@ -551,6 +571,8 @@ export async function seedSample(db: Db): Promise<Record<string, number>> {
       })),
       'timesheet',
     );
+
+    await tx.insert(t.sampleData).values({});
   });
   return counts;
 }

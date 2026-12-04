@@ -1,4 +1,4 @@
-import { apiBaseUrl, auth } from '@/lib/firebase';
+import { apiBaseUrl, currentSignIn } from '@/lib/firebase';
 
 /** A failed API call, carrying the message the API wrote for the person using the app. */
 export class ApiRequestError extends Error {
@@ -30,7 +30,7 @@ async function request<T>(
   json?: { body: unknown },
   options: RequestOptions = {},
 ): Promise<T> {
-  const user = auth.currentUser;
+  const user = currentSignIn();
   if (!user) throw new ApiRequestError(UNAUTHORISED, 'Sign in to use AgencyOS.');
   const signal = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
   const send = async (freshToken: boolean) => {

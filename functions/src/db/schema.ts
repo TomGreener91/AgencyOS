@@ -645,3 +645,13 @@ export const timesheet = pgTable(
   },
   (t) => [index().on(t.staffId, t.date)],
 );
+
+// --- Development ---
+
+// One row when the database holds the fictional sample data, written by seedSample. Seeding refuses to
+// empty a database that has staff but no row here, so a real database is never wiped by mistake.
+export const sampleData = pgTable('sample_data', {
+  loadedAt: stamp()
+    .primaryKey()
+    .default(sql`now()`),
+});

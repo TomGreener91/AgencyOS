@@ -4,7 +4,7 @@ import type { Request } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';
 import { connect, type Db } from '../db/client';
-import { ApiError, authorise } from './access';
+import { ApiError, authorise, type TokenVerifier } from './access';
 import { defineRoutes, type Route } from './router';
 import { crmRoutes } from './routes/crm';
 import { meRoutes } from './routes/me';
@@ -55,13 +55,14 @@ const conflictMessage = (error: unknown): string | undefined => {
   return undefined;
 };
 
-/** Routes one request and answers it with JSON, or a status and message the app can show. Tests pass their own database. */
+/** Routes one request and answers it with JSON, or a status and message the app can show. Tests and the local API pass their own database and token check. */
 export async function handleApiRequest(
   req: Request,
   res: { status: (code: number) => { json: (body: unknown) => void } },
   db: () => Db = database,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   routes: Route<any>[] = ROUTES,
+  verifyToken?: TokenVerifier,
 ): Promise<void> {
   const path = req.path.replace(/\/+$/, '') || '/';
   const route = routes.find((r) => r.method === req.method && r.pattern.test(path));
@@ -73,7 +74,7 @@ export async function handleApiRequest(
   try {
     const params = path.match(route.pattern)?.slice(1) ?? [];
     const database = db();
-    const caller = await authorise(database, req.headers.authorization, route.access);
+    const caller = await authorise(database, req.headers.authorization, route.access, verifyToken);
     const body: unknown = route.body ? route.body.parse(req.body) : undefined;
     const result = await route.run({ db: database, caller, params, query: req.query, body });
     // A route that has nothing to say answers 204 with no body.

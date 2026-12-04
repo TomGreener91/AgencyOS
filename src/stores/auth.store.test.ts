@@ -10,18 +10,12 @@ const { getSession, logOut, signIn } = vi.hoisted(() => ({
   signIn: { fire: (_user: { email: string | null } | null) => {} },
 }));
 
-vi.mock('firebase/auth', () => ({
-  onAuthStateChanged: (
-    _auth: unknown,
-    listener: (user: { email: string | null } | null) => void,
-  ) => {
+vi.mock('@/lib/firebase', () => ({
+  logOut,
+  onSignInChanged: (listener: (user: { email: string | null } | null) => void) => {
     signIn.fire = listener;
     return () => {};
   },
-}));
-vi.mock('@/lib/firebase', () => ({
-  auth: {},
-  logOut,
 }));
 vi.mock('@/services/data.service', () => ({ dataService: { getSession } }));
 vi.mock('@/utils/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));

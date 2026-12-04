@@ -126,9 +126,9 @@ Several modules read allocations (the dashboard, Resourcing, Projects and My Dat
 
 ## Development
 
-| Route            | Access                                                            | Body | Answer                                                              |
-| ---------------- | ----------------------------------------------------------------- | ---- | ------------------------------------------------------------------- |
-| `POST /dev/seed` | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` is `true` | none | `{ seeded }`: the row count per table, after emptying and reseeding |
+| Route            | Access                                                                                                                               | Body | Answer                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---- | ------------------------------------------------------------------- |
+| `POST /dev/seed` | `admin` `view`; answers 404 unless `FUNCTIONS_EMULATOR` or `AGENCYOS_LOCAL_API` is `true`; 409 on a database that is not sample data | none | `{ seeded }`: the row count per table, after emptying and reseeding |
 
 ## Settings and the CRM
 

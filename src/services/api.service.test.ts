@@ -7,7 +7,7 @@ const { getIdToken } = vi.hoisted(() => ({
 
 vi.mock('@/lib/firebase', () => ({
   apiBaseUrl: 'http://api.test',
-  auth: { currentUser: { getIdToken } },
+  currentSignIn: () => ({ email: 'ron@agency.com', getIdToken }),
 }));
 
 const reply = (status: number, body: unknown) =>

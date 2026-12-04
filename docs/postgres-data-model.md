@@ -95,21 +95,22 @@ erDiagram
 
 ### Team, settings and assets
 
-| Table              | Holds                                                                                                     |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `staff`            | A person on the team: name, unique email, `auth_uid`, team, office, line manager, working days, dates.    |
-| `staff_permission` | Which permission sets a staff member has.                                                                 |
-| `permission`       | A named permission set; `access` (jsonb) holds the per-module switches; `archived` hides it from pickers. |
-| `staff_rate`       | Hourly rate, weekly capacity and target utilisation, by effective date (was `staff/history`).             |
-| `leave_request`    | One leave request: dates, hours, type, status.                                                            |
-| `leave_allowance`  | A staff member's leave hours for one year: base, brought forward, sold, carry over.                       |
-| `team`             | Teams staff belong to.                                                                                    |
-| `office`           | Offices, each in a region.                                                                                |
-| `region`           | Regions for offices, organisations and people.                                                            |
-| `sector`           | Sectors for organisations and people.                                                                     |
-| `role`             | A job role and band; `rates` (jsonb) holds `hourlyRate` and `dailyRate`, in force from `effective_date`.  |
-| `config_item`      | Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags.              |
-| `hardware`         | A device: type, serial number, condition, office, who it is assigned to.                                  |
+| Table              | Holds                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `staff`            | A person on the team: name, unique email, `auth_uid`, team, office, line manager, working days, dates.     |
+| `staff_permission` | Which permission sets a staff member has.                                                                  |
+| `permission`       | A named permission set; `access` (jsonb) holds the per-module switches; `archived` hides it from pickers.  |
+| `staff_rate`       | Hourly rate, weekly capacity and target utilisation, by effective date (was `staff/history`).              |
+| `leave_request`    | One leave request: dates, hours, type, status.                                                             |
+| `leave_allowance`  | A staff member's leave hours for one year: base, brought forward, sold, carry over.                        |
+| `team`             | Teams staff belong to.                                                                                     |
+| `office`           | Offices, each in a region.                                                                                 |
+| `region`           | Regions for offices, organisations and people.                                                             |
+| `sector`           | Sectors for organisations and people.                                                                      |
+| `role`             | A job role and band; `rates` (jsonb) holds `hourlyRate` and `dailyRate`, in force from `effective_date`.   |
+| `config_item`      | Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags.               |
+| `hardware`         | A device: type, serial number, condition, office, who it is assigned to.                                   |
+| `sample_data`      | One row when the database holds the fictional sample data; seeding refuses a database with staff but none. |
 
 ### CRM
 
@@ -205,7 +206,7 @@ Config item and custom field saves are in `functions/src/db/writes/settings.ts` 
 ## Migrations, seed and checks
 
 - `npm run db:generate` (in `functions/`) writes a migration into `functions/db/migrations/` from `schema.ts`; `npm run db:migrate` applies the pending ones to `DATABASE_URL` (from the root `.env`).
-- `npm run db:seed` and the Maintenance reseed (`POST /dev/seed`, emulator only) both run `seedSample` in `functions/src/db/seed.ts`: in one transaction it empties every table, then inserts `src/data/` in dependency order.
+- `npm run db:seed` and the Maintenance reseed (`POST /dev/seed`, emulator and `npm run dev:local` only) both run `seedSample` in `functions/src/db/seed.ts`: in one transaction it empties every table, then inserts `src/data/` in dependency order and writes the `sample_data` row. It refuses a database that has staff but no `sample_data` row, so a real database is never emptied by mistake; `npm run db:seed -- --confirm-empty` overrides that.
 - `npm run test:db` runs the tests in `functions/test/db/` on PGlite, an in-memory Postgres, with the migrations applied. `npm run db:check` times the hard queries on the real database.
 
 ## Where new data goes

@@ -22,6 +22,8 @@ AgencyOS is an operating system for a creative agency: a CRM for the organisatio
 4. Optionally set `VITE_DEBUG_ACCOUNT_PASSWORD` in `.env` to any value, for one-click sign-in as the sample staff.
 5. Run `npm run dev` and open the URL it prints.
 
+To check the UI quickly without steps 2–4, Java or a database, run `npm run dev:local` (see [Local API](#local-api-no-emulators)).
+
 ### Local Firebase emulators
 
 `npm run dev` starts the Firebase Auth, Functions and Storage emulators for a demo project (`demo-agencyos`) and runs the app against them, so local work never reads or writes live data. It builds the `functions/` package first (installing its dependencies if they are missing) and rebuilds it on change while the emulators run. The emulator UI is at http://127.0.0.1:4000. Data is kept between runs in `.firebase-emulator-data/` (git-ignored); delete that folder to start from scratch.
@@ -30,9 +32,17 @@ AgencyOS is an operating system for a creative agency: a CRM for the organisatio
 | ------------------- | --------------------------------------------------------- |
 | `npm run dev`       | Emulators plus the app (the default for local work)       |
 | `npm run emulators` | Emulators only, e.g. to run the app from another terminal |
-| `npm run dev:live`  | The app against the live Firebase project. Use with care  |
+| `npm run dev:local` | The app against the local API, no emulators (see below)   |
 
 The emulator ports live in `firebase.json`. The Storage emulator enforces `storage.rules` for uploads.
+
+There is no command that runs local code against a deployed project. To try changes on real services, deploy them to UAT; to try local API code on UAT data, run `npm run dev` with the UAT `DATABASE_URL` set in the shell for that run.
+
+### Local API (no emulators)
+
+`npm run dev:local` runs the real API routes (`functions/src/local/localApi.ts`) on a plain Node server over PGlite, an in-memory Postgres, and the app against it. At every start it applies the migrations and loads the sample data, and everything is gone when it stops, so it needs no Java, emulators, Supabase or `.env`. Sign in by picking a sample staff member on the login screen; there is no password. The API code is not rebuilt on change: restart the command to pick up a change in `functions/`.
+
+It does not run Firebase Auth or Storage, so email, Google and password sign-in and file uploads do not work. The API port is 5005; set `LOCAL_API_PORT` to change it.
 
 ### Debug accounts
 
@@ -42,7 +52,7 @@ For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_
 
 ### Sample data
 
-Sample data lives in Postgres only. On a fresh machine run `npm run db:migrate` and then `npm run db:seed` in `functions/` first (the app refuses you until Postgres has your staff record), and, once you are signed in, the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator). The overlay is disabled when the app is connected to the live project, and shows which one you are on.
+Sample data lives in Postgres only. On a fresh machine run `npm run db:migrate` and then `npm run db:seed` in `functions/` first (the app refuses you until Postgres has your staff record), and, once you are signed in, the dev overlay's **Hard Reset DB** wipes and reseeds every table through `POST /dev/seed` (the only reseed path; it answers 404 outside the emulator and `npm run dev:local`). Seeding refuses a database that has staff but was not loaded with the sample data (it has no `sample_data` row), so pointing `DATABASE_URL` at a real database cannot wipe it; `npm run db:seed -- --confirm-empty` overrides that, for example once on a development database seeded before this check existed. The overlay shows which backend you are on.
 
 ### Tests
 

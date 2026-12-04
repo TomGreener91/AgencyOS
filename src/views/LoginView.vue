@@ -94,17 +94,22 @@
               <p class="text-xs font-bold text-slate-900">{{ account.name }}</p>
             </button>
           </div>
-          <p class="mt-3 text-center text-xs font-medium text-slate-600 italic">
+          <p
+            v-if="!usingLocalApi"
+            class="mt-3 text-center text-xs font-medium text-slate-600 italic"
+          >
             Note: Debug accounts are auto-created if they do not exist yet.
           </p>
           <p
             class="mt-2 text-center text-xs font-semibold"
-            :class="usingEmulators ? 'text-emerald-700' : 'text-amber-700'"
+            :class="usingEmulators || usingLocalApi ? 'text-emerald-700' : 'text-amber-700'"
           >
             {{
-              usingEmulators
-                ? 'Local emulators: data stays on this machine. Load sample data with npm run db:seed in functions/ (the dev overlay can reseed once you are signed in).'
-                : 'Connected to the live Firebase project.'
+              usingLocalApi
+                ? 'Local API: in-memory sample data, reloaded each time npm run dev:local starts. No password needed.'
+                : usingEmulators
+                  ? 'Local emulators: data stays on this machine. Load sample data with npm run db:seed in functions/ (the dev overlay can reseed once you are signed in).'
+                  : 'Connected to the live Firebase project.'
             }}
           </p>
         </div>
@@ -226,8 +231,10 @@
     createUserWithEmailAndPassword,
     loginWithEmail,
     sendPasswordResetEmail,
+    signInLocally,
     signInWithGoogle,
     usingEmulators,
+    usingLocalApi,
   } from '@/lib/firebase';
   import { useAuthStore } from '@/stores/auth.store';
   import { logger } from '@/utils/logger';
@@ -236,9 +243,11 @@
 
   const debugAccountPassword = import.meta.env.VITE_DEBUG_ACCOUNT_PASSWORD;
   // A deployed build shows them only for UAT, when VITE_ALLOW_DEBUG_LOGINS is "true" at build time.
+  // The local API (npm run dev:local) needs no password, so it always shows them.
   const showDebugAccounts =
-    (import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG_LOGINS === 'true') &&
-    Boolean(debugAccountPassword);
+    usingLocalApi ||
+    ((import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG_LOGINS === 'true') &&
+      Boolean(debugAccountPassword));
 
   const DEBUG_ACCOUNTS = [
     {
@@ -347,6 +356,11 @@
     loading.value = true;
     error.value = null;
     authStore.clearAuthError();
+    if (usingLocalApi) {
+      await signInLocally(debugEmail);
+      loading.value = false;
+      return;
+    }
     if (!showDebugAccounts || !debugAccountPassword) {
       loading.value = false;
       return;

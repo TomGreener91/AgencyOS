@@ -11,13 +11,20 @@
 
     <p
       class="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow"
-      :class="usingEmulators ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'"
+      :class="runsLocally ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'"
     >
-      <component :is="usingEmulators ? HardDrive : Cloud" class="h-3.5 w-3.5" aria-hidden="true" />
-      {{ usingEmulators ? 'Local emulators' : 'Live Firebase project' }}
+      <component :is="runsLocally ? HardDrive : Cloud" class="h-3.5 w-3.5" aria-hidden="true" />
+      {{
+        usingLocalApi
+          ? 'Local API (in memory)'
+          : usingEmulators
+            ? 'Local emulators'
+            : 'Live Firebase project'
+      }}
     </p>
 
     <button
+      v-if="!usingLocalApi"
       type="button"
       :disabled="provisioning || loading"
       class="focus-visible:ring-primary flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white shadow-lg transition-colors hover:bg-indigo-700 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
@@ -33,11 +40,11 @@
 
     <button
       type="button"
-      :disabled="loading || provisioning || !usingEmulators"
+      :disabled="loading || provisioning || !runsLocally"
       :title="
-        usingEmulators
+        runsLocally
           ? undefined
-          : 'Resetting only runs against the local emulators. Start the app with npm run dev.'
+          : 'Resetting only runs locally. Start the app with npm run dev or npm run dev:local.'
       "
       class="focus-visible:ring-danger flex items-center gap-2 rounded-full bg-rose-600 px-5 py-2.5 text-sm font-bold text-white shadow-2xl transition-colors hover:bg-rose-700 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
       @click="isConfirmOpen = true"
@@ -53,7 +60,11 @@
     <AppConfirmModal
       :is-open="isConfirmOpen"
       title="Confirm Database Wipe & Re-seed"
-      message="This empties every table in the Postgres database the emulators use (DATABASE_URL) and reloads the sample data. Live data is not touched. Continue?"
+      :message="
+        usingLocalApi
+          ? 'This reloads the sample data into the in-memory database of the local API. Continue?'
+          : 'This empties every table in the Postgres database the emulators use (DATABASE_URL) and reloads the sample data. It refuses a database that is not sample data. Continue?'
+      "
       confirm-label="Wipe & Re-seed"
       variant="danger"
       :loading="loading"
@@ -69,12 +80,14 @@
   import { onBeforeUnmount, ref } from 'vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import * as INITIAL_DATA from '@/data/initialData';
-  import { getAdminAuth, usingEmulators } from '@/lib/firebase';
+  import { getAdminAuth, usingEmulators, usingLocalApi } from '@/lib/firebase';
+  import { ApiRequestError } from '@/services/api.service';
   import { seedSampleData } from '@/services/devSeed.service';
   import { useToastStore } from '@/stores/toast.store';
   import { logger } from '@/utils/logger';
 
   const toastStore = useToastStore();
+  const runsLocally = usingEmulators || usingLocalApi;
 
   const isConfirmOpen = ref(false);
   const loading = ref(false);
@@ -96,8 +109,8 @@
   const performReset = async (): Promise<void> => {
     loading.value = true;
     try {
-      if (!usingEmulators) {
-        toastStore.error('Resetting only runs against the local emulators.');
+      if (!runsLocally) {
+        toastStore.error('Resetting only runs locally.');
         return;
       }
       await seedSampleData();
@@ -106,7 +119,11 @@
       window.location.reload();
     } catch (err: unknown) {
       logger.error('Database reset failed:', err);
-      toastStore.error('Database reset failed. Check logs for details.');
+      toastStore.error(
+        err instanceof ApiRequestError && err.fromApi
+          ? err.message
+          : 'Database reset failed. Check logs for details.',
+      );
     } finally {
       loading.value = false;
     }

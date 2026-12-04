@@ -3,6 +3,7 @@ import {
   connectAuthEmulator,
   getAuth,
   GoogleAuthProvider,
+  onAuthStateChanged,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -14,14 +15,21 @@ import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import firebaseTooling from '../../firebase.json';
 import { EMULATOR_PROJECT_ID, readFirebaseConfig } from '@/lib/firebaseConfig';
+import { localSession, type SignedInUser } from '@/lib/localSession';
 
 /** True when a dev build talks to the local Firebase emulators instead of the live project. */
 export const usingEmulators =
   import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 
+/** The local API's URL when a dev build runs with `npm run dev:local`: in-memory sample data, no Firebase. */
+const localApiUrl = import.meta.env.DEV ? import.meta.env.VITE_LOCAL_API_URL?.trim() || '' : '';
+
+/** True when a dev build talks to the local API instead of Firebase, signing in without Firebase Auth. */
+export const usingLocalApi = Boolean(localApiUrl);
+
 const emulators = firebaseTooling.emulators;
 
-const appConfig = readFirebaseConfig(import.meta.env, usingEmulators);
+const appConfig = readFirebaseConfig(import.meta.env, usingEmulators || usingLocalApi);
 
 const connectAuth = (instance: Auth): Auth => {
   if (usingEmulators && !instance.emulatorConfig) {
@@ -43,10 +51,12 @@ const functionsRegion: string = import.meta.env.VITE_FUNCTIONS_REGION || 'us-cen
 /** Functions organisation in the region the CRM Functions deploy to (`FUNCTIONS_REGION` on the server). */
 export const functions = getFunctions(app, functionsRegion);
 
-/** Base URL of the `api` Function: the local emulator in development, the deployed Function otherwise. */
-export const apiBaseUrl = usingEmulators
-  ? `http://${emulators.functions.host}:${emulators.functions.port}/${EMULATOR_PROJECT_ID}/${functionsRegion}/api`
-  : `https://${functionsRegion}-${appConfig.projectId}.cloudfunctions.net/api`;
+/** Base URL of the `api` Function: the local API or emulator in development, the deployed Function otherwise. */
+export const apiBaseUrl = usingLocalApi
+  ? localApiUrl
+  : usingEmulators
+    ? `http://${emulators.functions.host}:${emulators.functions.port}/${EMULATOR_PROJECT_ID}/${functionsRegion}/api`
+    : `https://${functionsRegion}-${appConfig.projectId}.cloudfunctions.net/api`;
 export const googleProvider = new GoogleAuthProvider();
 
 if (usingEmulators && !runtimeFlags.__agencyosEmulatorsConnected) {
@@ -79,8 +89,26 @@ export const loginWithEmail = (email: string, password: string): Promise<UserCre
   signInWithEmailAndPassword(auth, email, password);
 
 /**
- * Signs out the active Firebase user session.
+ * Signs out the active session: Firebase's, or the local one under `npm run dev:local`.
  */
-export const logOut = (): Promise<void> => auth.signOut();
+export const logOut = (): Promise<void> =>
+  usingLocalApi ? localSession.signOut() : auth.signOut();
+
+/**
+ * Returns who is signed in, from Firebase Auth or, under `npm run dev:local`, the local session.
+ */
+export const currentSignIn = (): SignedInUser | null =>
+  usingLocalApi ? localSession.currentUser : auth.currentUser;
+
+/**
+ * Calls the listener now and whenever the sign-in changes, from whichever source this build uses.
+ */
+export const onSignInChanged = (listener: (user: SignedInUser | null) => void): (() => void) =>
+  usingLocalApi ? localSession.onChange(listener) : onAuthStateChanged(auth, listener);
+
+/**
+ * Signs in as a sample staff member under `npm run dev:local`; no password, as the data is fictional.
+ */
+export const signInLocally = (email: string): Promise<void> => localSession.signIn(email);
 
 export { createUserWithEmailAndPassword, sendPasswordResetEmail };

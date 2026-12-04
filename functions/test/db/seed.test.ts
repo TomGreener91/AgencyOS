@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as data from '@/data/initialData';
 import type { Db } from '../../src/db/client';
 import * as t from '../../src/db/schema';
-import { seedSample } from '../../src/db/seed';
+import { SeedRefusedError, seedSample } from '../../src/db/seed';
 import { freshDb } from './pglite';
 
 let db: Db;
@@ -134,5 +134,36 @@ describe('seedSample', () => {
     expect(reseeded).toEqual(seeded);
     expect(await countOf()).toEqual(baseline);
     expect(await db.select().from(t.staff).where(eq(t.staff.id, 'extra-staff'))).toEqual([]);
+  });
+});
+
+describe('seedSample on a database that is not sample data', () => {
+  it('refuses to empty it, and leaves it as it was', async () => {
+    await seedSample(db);
+    await db.delete(t.sampleData);
+    const [before] = await db.select({ n: sql<number>`count(*)::int` }).from(t.staff);
+
+    await expect(seedSample(db)).rejects.toBeInstanceOf(SeedRefusedError);
+
+    const [after] = await db.select({ n: sql<number>`count(*)::int` }).from(t.staff);
+    expect(after?.n).toBe(before?.n);
+  });
+
+  it('empties it when told to replace real data, and marks it as sample data', async () => {
+    await db.delete(t.sampleData);
+
+    await seedSample(db, { replaceRealData: true });
+
+    expect(await db.select().from(t.sampleData)).toHaveLength(1);
+  });
+
+  it('seeds an empty database', async () => {
+    const fresh = await freshDb();
+    try {
+      await seedSample(fresh.db);
+      expect(await fresh.db.select().from(t.sampleData)).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
   });
 });

@@ -1,7 +1,6 @@
-import { onAuthStateChanged } from 'firebase/auth';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import { auth, logOut } from '@/lib/firebase';
+import { logOut, onSignInChanged } from '@/lib/firebase';
 import { ApiRequestError, NO_REPLY } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
@@ -81,7 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
       resolveAuthReady = resolve;
     });
 
-    unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+    unsubscribeAuth = onSignInChanged((firebaseUser) => {
       void (async () => {
         isLoading.value = true;
 

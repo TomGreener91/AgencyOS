@@ -58,6 +58,11 @@ export async function callerCan(
   return canAccess(staff, assigned as Permission[], pageId, action);
 }
 
+/** Turns a bearer token into the sign-in it proves. The API checks Firebase tokens; the local API (npm run dev:local) passes its own. */
+export type TokenVerifier = (token: string) => Promise<{ uid: string; email?: string }>;
+
+const verifyFirebaseToken: TokenVerifier = (token) => getAuth().verifyIdToken(token);
+
 const bearerToken = (header: string | undefined): string => {
   const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
   if (!token) throw new ApiError(401, 'Sign in to use AgencyOS.');
@@ -69,11 +74,12 @@ export async function authorise(
   db: Db,
   authorization: string | undefined,
   access: Access,
+  verifyToken: TokenVerifier = verifyFirebaseToken,
 ): Promise<Caller> {
   let uid: string;
   let email: string | undefined;
   try {
-    ({ uid, email } = await getAuth().verifyIdToken(bearerToken(authorization)));
+    ({ uid, email } = await verifyToken(bearerToken(authorization)));
   } catch (error) {
     if (error instanceof ApiError) throw error;
     logger.warn('[api] sign-in token rejected', { error: String(error) });

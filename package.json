@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "node scripts/emulators.mjs exec vite",
-    "dev:live": "vite",
+    "dev:local": "node scripts/local-api.mjs",
     "emulators": "node scripts/emulators.mjs start",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",

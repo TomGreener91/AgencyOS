@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_ALLOW_DEBUG_LOGINS?: string;
   /** "true" to point a dev build at the local Firebase emulators (set by `npm run dev`). */
   readonly VITE_USE_FIREBASE_EMULATORS?: string;
+  /** The local API's URL, set by `npm run dev:local`: no Firebase, in-memory sample data. Ignored outside dev builds. */
+  readonly VITE_LOCAL_API_URL?: string;
   /** CRM Functions region; must match FUNCTIONS_REGION in functions/.env.<projectId>. Default us-central1. */
   readonly VITE_FUNCTIONS_REGION?: string;
   /** Firebase web app settings for a deployed build (Project settings > Your apps). Unused against the emulators. */
