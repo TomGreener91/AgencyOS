@@ -66,17 +66,17 @@ two releases: first code that no longer uses it, then the migration that drops i
    **Service account key**: Google Cloud console > IAM > Service accounts > create one with these
    roles, then create a JSON key:
 
-   | Role                             | Needed for                                         |
-   | -------------------------------- | -------------------------------------------------- |
-   | Firebase Hosting Admin           | the app                                            |
-   | Firebase Rules Admin             | the Storage rules                                  |
-   | Cloud Storage for Firebase Admin | finding the Storage bucket the rules apply to      |
-   | Cloud Functions Admin            | the API Function                                   |
-   | Cloud Run Admin                  | the API Function                                   |
-   | Artifact Registry Administrator  | the API Function                                   |
-   | Cloud Build Editor               | the API Function                                   |
-   | Service Account User             | the API Function                                   |
-   | Firebase Authentication Admin    | creating the debug sign-ins (`ALLOW_DEBUG_LOGINS`) |
+   | Role                             | Needed for                                               |
+   | -------------------------------- | -------------------------------------------------------- |
+   | Firebase Hosting Admin           | the app                                                  |
+   | Firebase Rules Admin             | the Storage rules                                        |
+   | Cloud Storage for Firebase Admin | finding the Storage bucket the rules apply to            |
+   | Cloud Functions Admin            | the API Function                                         |
+   | Cloud Run Admin                  | the API Function                                         |
+   | Artifact Registry Administrator  | the API Function                                         |
+   | Cloud Build Editor               | the API Function                                         |
+   | Service Account User             | the API Function                                         |
+   | Firebase Authentication Admin    | enabling or disabling the debug sign-ins on every deploy |
 
    If a deploy reports a missing permission (`auth/insufficient-permission`, `403`), add the role it
    names and re-run the failed job.
@@ -108,16 +108,23 @@ two releases: first code that no longer uses it, then the migration that drops i
 
    With `ALLOW_DEBUG_LOGINS` set to `true`, the login page shows one-click sign-ins for the sample
    staff, and every deploy creates their Firebase Auth accounts with `DEBUG_ACCOUNT_PASSWORD`
-   (`npm run auth:debug-users` in `functions/`), resetting existing ones to it. The deploy stops if
-   the secret is missing. They are admin accounts on sample data, so turn it off before real data
-   goes in.
+   (`npm run auth:debug-users` in `functions/`), resetting existing ones to it and enabling them. The
+   deploy stops if the secret is missing. With it off, every deploy disables those sign-ins (they are
+   kept, so turning it back on restores them). It never changes the database: the staff rows stay.
+   They are admin accounts on sample data, so turn it off before real data goes in.
 
-A new database starts empty: the workflow migrates it, but sample data you load yourself, from
-`functions/`, with that database's URL set for the one command:
+A new database starts empty: the next deploy creates its tables, but sample data you load yourself.
+Run these in PowerShell from `functions/`, with that database's URL set for the one command.
+`db:migrate` creates the tables (only adding; safe to repeat), so you need not wait for a deploy;
+`db:seed` then **empties every table** and loads the sample data, all in one transaction:
 
 ```powershell
-$env:DATABASE_URL = '<that database URL>'; npm run db:seed -- --confirm-empty; Remove-Item Env:DATABASE_URL
+$env:DATABASE_URL = '<that database URL>'; npm run db:migrate; npm run db:seed -- --confirm-empty; Remove-Item Env:DATABASE_URL
 ```
+
+To reseed a database that already has data, run the same command: `--confirm-empty` is what lets
+it wipe a database not loaded with the sample data, so check the URL first. Staff come back without
+a linked sign-in, and each links again by email at its next sign-in.
 
 ## A private company copy
 

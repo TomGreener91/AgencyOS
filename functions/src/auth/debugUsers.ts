@@ -14,7 +14,28 @@ const isUserNotFound = (error: unknown): boolean =>
   'code' in error &&
   error.code === 'auth/user-not-found';
 
-/** Creates each missing sign-in and resets existing ones to `password`, so the accounts always match the password built into the page. */
+const findUser = (auth: DebugUserAuth, email: string): Promise<UserRecord | null> =>
+  auth.getUserByEmail(email).catch((error: unknown): UserRecord | null => {
+    if (isUserNotFound(error)) return null;
+    throw error;
+  });
+
+/** Disables each existing sign-in, so the public debug password stops working; it is not deleted, so turning debug logins back on restores it. */
+export async function disableDebugUsers(
+  auth: DebugUserAuth,
+  users: DebugUser[],
+): Promise<{ disabled: string[] }> {
+  const disabled: string[] = [];
+  for (const { email } of users) {
+    const existing = await findUser(auth, email);
+    if (!existing || existing.disabled) continue;
+    await auth.updateUser(existing.uid, { disabled: true });
+    disabled.push(email);
+  }
+  return { disabled };
+}
+
+/** Creates each missing sign-in and resets existing ones to `password` and enabled, so the accounts always match the password built into the page. */
 export async function provisionDebugUsers(
   auth: DebugUserAuth,
   users: DebugUser[],
@@ -23,12 +44,9 @@ export async function provisionDebugUsers(
   const created: string[] = [];
   const updated: string[] = [];
   for (const { email, fullName } of users) {
-    const existing = await auth.getUserByEmail(email).catch((error: unknown): UserRecord | null => {
-      if (isUserNotFound(error)) return null;
-      throw error;
-    });
+    const existing = await findUser(auth, email);
     if (existing) {
-      await auth.updateUser(existing.uid, { password, displayName: fullName });
+      await auth.updateUser(existing.uid, { password, displayName: fullName, disabled: false });
       updated.push(email);
     } else {
       await auth.createUser({ email, password, displayName: fullName });

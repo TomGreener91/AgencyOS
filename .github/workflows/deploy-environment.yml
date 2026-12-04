@@ -83,10 +83,11 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
-      # Before the deploy, so the debug accounts the new page shows can already sign in.
-      - name: Create debug sign-ins
-        if: vars.ALLOW_DEBUG_LOGINS == 'true'
+      # Every deploy, before the new page goes live: creates or enables the debug sign-ins when
+      # ALLOW_DEBUG_LOGINS is true, disables them otherwise. The database is not touched.
+      - name: Match debug sign-ins to ALLOW_DEBUG_LOGINS
         env:
+          ALLOW_DEBUG_LOGINS: ${{ vars.ALLOW_DEBUG_LOGINS }}
           DEBUG_ACCOUNT_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD }}
         run: npm --prefix functions run auth:debug-users
 

@@ -1,6 +1,10 @@
 import type { CreateRequest, UpdateRequest, UserRecord } from 'firebase-admin/auth';
 import { describe, expect, it } from 'vitest';
-import { type DebugUserAuth, provisionDebugUsers } from '../../src/auth/debugUsers';
+import {
+  type DebugUserAuth,
+  disableDebugUsers,
+  provisionDebugUsers,
+} from '../../src/auth/debugUsers';
 
 const USERS = [
   { email: 'ron@agency.com', fullName: 'Ron Swanson' },
@@ -45,14 +49,14 @@ describe('provisionDebugUsers', () => {
     expect(updated).toEqual([]);
   });
 
-  it('resets an existing sign-in to the current password instead of creating another', async () => {
+  it('resets an existing sign-in to the current password and enables it, instead of creating another', async () => {
     const { auth, created, updated } = fakeAuth({ 'ron@agency.com': 'uid_ron' });
 
     const result = await provisionDebugUsers(auth, USERS, 'rotated-pass');
 
     expect(result).toEqual({ created: ['ben@agency.com'], updated: ['ron@agency.com'] });
     expect(updated).toEqual([
-      ['uid_ron', { password: 'rotated-pass', displayName: 'Ron Swanson' }],
+      ['uid_ron', { password: 'rotated-pass', displayName: 'Ron Swanson', disabled: false }],
     ]);
     expect(created.map((c) => c.email)).toEqual(['ben@agency.com']);
   });
@@ -62,6 +66,18 @@ describe('provisionDebugUsers', () => {
     const { auth, created } = fakeAuth({}, denied);
 
     await expect(provisionDebugUsers(auth, USERS, 'debug-pass')).rejects.toBe(denied);
+    expect(created).toEqual([]);
+  });
+});
+
+describe('disableDebugUsers', () => {
+  it('disables each existing sign-in and skips emails with none, creating nothing', async () => {
+    const { auth, created, updated } = fakeAuth({ 'ben@agency.com': 'uid_ben' });
+
+    const result = await disableDebugUsers(auth, USERS);
+
+    expect(result).toEqual({ disabled: ['ben@agency.com'] });
+    expect(updated).toEqual([['uid_ben', { disabled: true }]]);
     expect(created).toEqual([]);
   });
 });

@@ -48,7 +48,7 @@ It does not run Firebase Auth or Storage, so email, Google and password sign-in 
 
 The login screen can show one-click debug accounts for the seeded staff. They appear in dev builds when `VITE_DEBUG_ACCOUNT_PASSWORD` is set in `.env` (see `.env.example`). The same password is used by the dev overlay's "provision auth users" action, and against the emulators a debug account is created on its first click.
 
-For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set on its GitHub environment (`ALLOW_DEBUG_LOGINS`, see [docs/deploying.md](docs/deploying.md)), and each deploy creates their sign-ins, as the deployed project does not allow sign-up from the page. The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
+For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set on its GitHub environment (`ALLOW_DEBUG_LOGINS`, see [docs/deploying.md](docs/deploying.md)), and each deploy creates their sign-ins, as the deployed project does not allow sign-up from the page. With it off, each deploy disables those sign-ins. The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
 
 ### Sample data
 
