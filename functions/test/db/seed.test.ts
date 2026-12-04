@@ -79,7 +79,7 @@ describe('seedSample', () => {
   it('leaves exactly the seed rows when reseeding over data created since the last seed', async () => {
     const seeded = await seedSample(db);
     const countOf = async (): Promise<Record<string, number>> => {
-      const tables = Object.values(t).filter(
+      const tables = Object.values(t as Record<string, unknown>).filter(
         (v): v is PgTable => typeof v === 'object' && v !== null && is(v, PgTable),
       );
       const counts: Record<string, number> = {};
@@ -109,14 +109,12 @@ describe('seedSample', () => {
     await db
       .insert(t.project)
       .values({ ...project, id: 'extra-project', leadStaffId: 'extra-staff' });
-    await db
-      .insert(t.allocation)
-      .values({
-        ...allocation,
-        id: 'extra-allocation',
-        projectId: 'extra-project',
-        staffId: 'extra-staff',
-      });
+    await db.insert(t.allocation).values({
+      ...allocation,
+      id: 'extra-allocation',
+      projectId: 'extra-project',
+      staffId: 'extra-staff',
+    });
     await db.insert(t.timesheet).values({
       id: 'extra-timesheet',
       projectId: 'extra-project',

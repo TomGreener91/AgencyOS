@@ -1,6 +1,6 @@
 # Deploying
 
-The branch decides where a push goes. `.github/workflows/deploy.yml` runs the tests, applies pending
+The branch decides where a push goes. `.github/workflows/deploy.yml` runs the checks, applies pending
 database migrations, then deploys Hosting and Functions to that environment's Firebase project:
 
 | Push to | Deploys the GitHub environment |
@@ -9,6 +9,36 @@ database migrations, then deploys Hosting and Functions to that environment's Fi
 | `uat`   | `uat`                          |
 
 A repo with no `uat` branch never deploys UAT. Pushes to any other branch deploy nothing.
+
+## Checks
+
+`.github/workflows/checks.yml` runs on every pull request and before every deploy. Nothing is migrated
+or deployed unless all of them pass:
+
+- the app tests (`npm test`), the Functions type check and the Functions database tests, which apply
+  every migration to an in-memory Postgres;
+- `drizzle-kit check`, which finds migration files that clash;
+- a schema check: it runs `db:generate` and fails if that writes a file, which means
+  `functions/src/db/schema.ts` changed without a migration being committed;
+- a destructive check: it fails on a migration that drops or renames a table, column or type,
+  changes a column's type, or deletes rows, unless the file has a line
+  `-- destructive-ok: <reason>`.
+
+## Changing the database
+
+Every database, from your development one to production, is built from the numbered files in
+`functions/db/migrations/`. A deploy applies only the ones that database has not had yet. It never
+resets tables or reloads data.
+
+1. Change `functions/src/db/schema.ts`.
+2. In `functions/`, run `npm run db:generate`, read the new `.sql` file, then run `npm run db:migrate`
+   to apply it to your development database.
+3. Commit the schema change and the new files in `db/migrations/` together.
+
+A deploy migrates the database before it deploys the new Functions, so for a moment the old code
+runs against the new tables. Adding tables or columns is safe. To remove or rename one, ship it over
+two releases: first code that no longer uses it, then the migration that drops it, marked
+`-- destructive-ok:`.
 
 ## Turn an environment on
 

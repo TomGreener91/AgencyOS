@@ -1,0 +1,72 @@
+# Tests the app, the Functions and the migrations. Runs on every pull request, and before each deploy.
+# Needs no secrets: the database tests use PGlite, an in-memory Postgres.
+name: Checks
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+
+      - name: Test the app
+        run: npm test
+
+      - name: Type check the Functions
+        run: npm --prefix functions run typecheck
+
+      - name: Test the Functions against the migrations
+        run: npm --prefix functions run test:db
+
+      - name: Check the migration history
+        working-directory: functions
+        run: npx drizzle-kit check
+
+      - name: Check every schema change has a migration
+        working-directory: functions
+        timeout-minutes: 5
+        run: |
+          npx drizzle-kit generate
+          changes=$(git status --porcelain -- db/migrations)
+          if [ -n "$changes" ]; then
+            echo "::error::functions/src/db/schema.ts has changes with no migration. Run 'npm run db:generate' in functions/ and commit the new files."
+            echo "$changes"
+            exit 1
+          fi
+
+      - name: Check destructive migrations are marked
+        run: |
+          pattern='DROP (TABLE|COLUMN|SCHEMA|TYPE)|TRUNCATE|DELETE FROM|RENAME (COLUMN|TO)|SET DATA TYPE'
+          unmarked=()
+          for file in functions/db/migrations/*.sql; do
+            if grep -qiE "$pattern" "$file" && ! grep -q -- '-- destructive-ok:' "$file"; then
+              unmarked+=("$file")
+            fi
+          done
+          if [ ${#unmarked[@]} -gt 0 ]; then
+            for file in "${unmarked[@]}"; do
+              echo "::error file=$file::Drops, renames or rewrites data. If that is intended, add a line '-- destructive-ok: <reason>' to the file."
+              grep -niE "$pattern" "$file"
+            done
+            exit 1
+          fi

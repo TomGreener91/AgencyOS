@@ -8,8 +8,12 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy:
+  checks:
     if: github.ref_name == 'main' || github.ref_name == 'uat'
+    uses: ./.github/workflows/checks.yml
+
+  deploy:
+    needs: checks
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: ${{ github.ref_name == 'main' && 'production' || 'uat' }}

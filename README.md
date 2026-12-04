@@ -75,7 +75,7 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 | UAT         | Firebase, deployed from `uat`   | UAT project      | The `uat` GitHub environment        |
 | Production  | Firebase, deployed from `main`  | Prod project     | The `production` GitHub environment |
 
-Pushing to `main` or `uat` tests, migrates and deploys that environment: see [docs/deploying.md](docs/deploying.md), which also covers running a private company copy. Deploy only that way, not with `firebase deploy` from your machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
+Pushing to `main` or `uat` runs the checks, migrates and deploys that environment; pull requests run the same checks: see [docs/deploying.md](docs/deploying.md), which also covers changing the database safely and running a private company copy. Deploy only that way, not with `firebase deploy` from your machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
 
 To run a `db:` script against another database on purpose, set `DATABASE_URL` in the shell for that one command; a shell value wins over `.env`, and `db:seed` then refuses unless you add `--confirm-empty`.
 

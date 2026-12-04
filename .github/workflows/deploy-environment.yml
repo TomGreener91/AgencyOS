@@ -1,4 +1,5 @@
-# Tests, migrates the database, then deploys Hosting and Functions for one GitHub environment.
+# Migrates the database, then deploys Hosting and Functions for one GitHub environment.
+# deploy.yml runs checks.yml first, so this only runs once the tests and migration checks pass.
 name: Deploy environment
 
 on:
@@ -59,9 +60,6 @@ jobs:
         run: |
           npm ci
           npm ci --prefix functions
-
-      - name: Test
-        run: npm test
 
       - name: Migrate database
         env:
