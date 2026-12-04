@@ -16,6 +16,7 @@
     "test:db": "vitest run --config vitest.db.config.ts",
     "db:seed": "node scripts/run-ts.mjs src/db/seedCli.ts",
     "db:check": "node scripts/run-ts.mjs src/db/checkCli.ts",
+    "auth:debug-users": "node scripts/run-ts.mjs src/auth/debugUsersCli.ts",
     "local-api": "node scripts/run-ts.mjs src/local/localApi.ts"
   },
   "dependencies": {

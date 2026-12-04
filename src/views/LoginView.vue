@@ -371,7 +371,13 @@
       await loginWithEmail(debugEmail, pass);
     } catch (err: unknown) {
       const code = extractFirebaseCode(err);
-      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential') {
+      const notCreated = code === 'auth/user-not-found' || code === 'auth/invalid-credential';
+      // Only the emulators allow sign-up from the page; a deployed project's deploy creates these accounts.
+      if (notCreated && !usingEmulators) {
+        logger.error('Debug account is not set up on this project:', err);
+        error.value =
+          'This debug account has not been created on this project. The deploy creates it when ALLOW_DEBUG_LOGINS is on.';
+      } else if (notCreated) {
         try {
           const userCred = await createUserWithEmailAndPassword(auth, debugEmail, pass);
           await updateProfile(userCred.user, { displayName: debugName });

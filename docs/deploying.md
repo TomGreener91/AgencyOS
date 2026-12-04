@@ -44,12 +44,16 @@ two releases: first code that no longer uses it, then the migration that drops i
 ## Turn an environment on
 
 1. **Firebase project** (one per environment), on the Blaze plan, with Authentication >
-   Email/Password enabled and a web app added (Project settings > Your apps). Set up Storage too
-   (Storage > Get started, in production mode, in the `FUNCTIONS_REGION` region): staff photos are
-   kept there, and the deploy fails if the project has no Storage bucket for its rules.
+   Email/Password enabled and a web app added (Project settings > Your apps). Under Authentication >
+   Settings > User actions, turn **Enable create (sign-up) off**. This is required: the API links a
+   new sign-in to the staff member with the same email, so only admins may create accounts, in the
+   Firebase console. Google sign-in is unaffected. Set up Storage too (Storage > Get started, in
+   production mode, in the `FUNCTIONS_REGION` region): staff photos are kept there, and the deploy
+   fails if the project has no Storage bucket for its rules.
 2. **Service account key**: Google Cloud console > IAM > Service accounts > create one with
    Firebase Hosting Admin, Firebase Rules Admin, Cloud Functions Admin, Cloud Run Admin, Artifact
-   Registry Administrator, Cloud Build Editor and Service Account User. Create a JSON key. If a first deploy reports a missing
+   Registry Administrator, Cloud Build Editor and Service Account User, plus Firebase Authentication
+   Admin where `ALLOW_DEBUG_LOGINS` is on. Create a JSON key. If a first deploy reports a missing
    permission, add the role it names.
 3. **GitHub environment**: repo Settings > Environments > New environment, named `uat` or
    `production`. Under Deployment branches, allow only the matching branch (`main` for
@@ -66,7 +70,7 @@ two releases: first code that no longer uses it, then the migration that drops i
    | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `1234567890`                           |
    | `VITE_FIREBASE_APP_ID`              | `1:1234567890:web:abc`                 |
    | `FUNCTIONS_REGION`                  | `europe-west2` (default `us-central1`) |
-   | `ALLOW_DEBUG_LOGINS`                | `true` on UAT only                     |
+   | `ALLOW_DEBUG_LOGINS`                | `true` on UAT only (see below)         |
 
 5. **Environment secrets**:
 
@@ -75,6 +79,12 @@ two releases: first code that no longer uses it, then the migration that drops i
    | `FIREBASE_SERVICE_ACCOUNT` | the whole JSON key file                                       |
    | `DATABASE_URL`             | the Supabase session pooler URL (port 5432)                   |
    | `DEBUG_ACCOUNT_PASSWORD`   | UAT only; it is built into the page, so never a real password |
+
+   With `ALLOW_DEBUG_LOGINS` set to `true`, the login page shows one-click sign-ins for the sample
+   staff, and every deploy creates their Firebase Auth accounts with `DEBUG_ACCOUNT_PASSWORD`
+   (`npm run auth:debug-users` in `functions/`), resetting existing ones to it. The deploy stops if
+   the secret is missing. They are admin accounts on sample data, so turn it off before real data
+   goes in.
 
 A new database starts empty: the workflow migrates it, but sample data you load yourself, from
 `functions/`, with that database's URL set for the one command:

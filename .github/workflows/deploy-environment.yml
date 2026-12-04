@@ -33,6 +33,8 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           HAS_DATABASE_URL: ${{ secrets.DATABASE_URL != '' }}
           HAS_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+          ALLOW_DEBUG_LOGINS: ${{ vars.ALLOW_DEBUG_LOGINS }}
+          HAS_DEBUG_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD != '' }}
         run: |
           missing=()
           for name in FIREBASE_PROJECT_ID VITE_FIREBASE_API_KEY VITE_FIREBASE_AUTH_DOMAIN \
@@ -41,6 +43,9 @@ jobs:
           done
           [ "$HAS_DATABASE_URL" = true ] || missing+=("secret DATABASE_URL")
           [ "$HAS_SERVICE_ACCOUNT" = true ] || missing+=("secret FIREBASE_SERVICE_ACCOUNT")
+          if [ "$ALLOW_DEBUG_LOGINS" = true ] && [ "$HAS_DEBUG_PASSWORD" != true ]; then
+            missing+=("secret DEBUG_ACCOUNT_PASSWORD (ALLOW_DEBUG_LOGINS is true)")
+          fi
           if [ ${#missing[@]} -gt 0 ]; then
             echo "::error::Environment '${{ inputs.environment }}' is missing: ${missing[*]}"
             exit 1
@@ -77,6 +82,13 @@ jobs:
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      # Before the deploy, so the debug accounts the new page shows can already sign in.
+      - name: Create debug sign-ins
+        if: vars.ALLOW_DEBUG_LOGINS == 'true'
+        env:
+          DEBUG_ACCOUNT_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD }}
+        run: npm --prefix functions run auth:debug-users
 
       - name: Deploy Hosting, Functions and Storage rules
         env:
