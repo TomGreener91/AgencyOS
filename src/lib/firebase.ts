@@ -12,23 +12,16 @@ import {
 } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
-import firebaseConfig from '../../firebase-applet-config.json';
 import firebaseTooling from '../../firebase.json';
+import { EMULATOR_PROJECT_ID, readFirebaseConfig } from '@/lib/firebaseConfig';
 
 /** True when a dev build talks to the local Firebase emulators instead of the live project. */
 export const usingEmulators =
   import.meta.env.DEV && import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 
-const EMULATOR_PROJECT_ID = 'demo-agencyos';
 const emulators = firebaseTooling.emulators;
 
-const appConfig = usingEmulators
-  ? {
-      ...firebaseConfig,
-      projectId: EMULATOR_PROJECT_ID,
-      storageBucket: `${EMULATOR_PROJECT_ID}.appspot.com`,
-    }
-  : firebaseConfig;
+const appConfig = readFirebaseConfig(import.meta.env, usingEmulators);
 
 const connectAuth = (instance: Auth): Auth => {
   if (usingEmulators && !instance.emulatorConfig) {
@@ -53,7 +46,7 @@ export const functions = getFunctions(app, functionsRegion);
 /** Base URL of the `api` Function: the local emulator in development, the deployed Function otherwise. */
 export const apiBaseUrl = usingEmulators
   ? `http://${emulators.functions.host}:${emulators.functions.port}/${EMULATOR_PROJECT_ID}/${functionsRegion}/api`
-  : `https://${functionsRegion}-${firebaseConfig.projectId}.cloudfunctions.net/api`;
+  : `https://${functionsRegion}-${appConfig.projectId}.cloudfunctions.net/api`;
 export const googleProvider = new GoogleAuthProvider();
 
 if (usingEmulators && !runtimeFlags.__agencyosEmulatorsConnected) {

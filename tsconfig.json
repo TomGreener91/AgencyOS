@@ -1,13 +1,6 @@
 {
   "extends": "@vue/tsconfig/tsconfig.json",
-  "include": [
-    "env.d.ts",
-    "src/**/*",
-    "src/**/*.vue",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "firebase-applet-config.json"
-  ],
+  "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "vite.config.ts", "vitest.config.ts"],
   "compilerOptions": {
     "resolveJsonModule": true,
     "paths": {

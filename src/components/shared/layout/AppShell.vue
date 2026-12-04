@@ -44,7 +44,6 @@
 
 <script setup lang="ts">
   import { Menu, PieChart } from 'lucide-vue-next';
-  import { storeToRefs } from 'pinia';
   import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import DevOverlay from '@/components/admin/DevOverlay.vue';
@@ -56,13 +55,10 @@
 
   const route = useRoute();
   const authStore = useAuthStore();
-  const { currentUser } = storeToRefs(authStore);
 
   const isDev = import.meta.env.DEV;
-  const DEV_ADMIN_EMAILS = ['thomas.greener1991@gmail.com', 'ron@agency.com'];
-  const isDevAdmin = computed(() =>
-    DEV_ADMIN_EMAILS.includes(currentUser.value?.email?.toLowerCase() ?? ''),
-  );
+  // In a dev build, any admin gets the dev tools (reseed, provision debug accounts).
+  const isDevAdmin = computed(() => authStore.isAdmin);
 
   const isSidebarOpen = ref(false);
   const isMobile = ref(false);
