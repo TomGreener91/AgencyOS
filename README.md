@@ -1,22 +1,26 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# AgencyOS
 
-# Run and deploy your AI Studio app
+AgencyOS is an operating system for a creative agency: a CRM for the organisations and people you work with, a pipeline of projects and quotes, and the staff, leave, rates and settings behind them. It is built to be configured, not forked: company-specific values live in **Admin**, so one codebase can run for any agency.
 
-This contains everything you need to run your app locally.
+**Stack:** Vue 3, Vite, Tailwind CSS 4 and Pinia in the browser; Firebase Auth, Hosting and Storage; one Firebase Function (`api`) in front of Postgres (Supabase), using Drizzle.
 
-View your app in AI Studio: https://ai.studio/apps/e030b735-5075-4b5e-8641-85d18e014451
+| Read this                                                  | For                                                    |
+| ---------------------------------------------------------- | ------------------------------------------------------ |
+| [docs/features.md](docs/features.md)                       | What is built, what is next                            |
+| [docs/deploying.md](docs/deploying.md)                     | Setting up an environment, auto-deploy, a company copy |
+| [docs/postgres-data-model.md](docs/postgres-data-model.md) | Every table and where new data belongs                 |
+| [docs/api-reference.md](docs/api-reference.md)             | Every API route and the access it needs                |
+| [docs/ui-components.md](docs/ui-components.md)             | The shared UI components                               |
 
-## Run Locally
+## Getting started
 
-**Prerequisites:** Node.js and Java 21+ (for the Firebase emulators)
+**Prerequisites:** Node.js 24, Java 21+ (for the Firebase emulators) and a Postgres database for development (a free Supabase project works).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+1. Install dependencies: `npm install` and `npm --prefix functions install`.
+2. Copy `functions/.env.example` to `functions/.env.local` and set `DATABASE_URL` to your development database.
+3. In `functions/`, create the tables and load the sample data: `npm run db:migrate`, then `npm run db:seed`.
+4. Copy `.env.example` to `.env`. Set `VITE_DEBUG_ACCOUNT_PASSWORD` to any value to get one-click sign-in as the sample staff.
+5. Run `npm run dev` and open the URL it prints.
 
 ### Local Firebase emulators
 
