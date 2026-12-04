@@ -43,8 +43,12 @@ A repo with no `uat` branch never deploys UAT. Pushes to any other branch deploy
    | `DATABASE_URL`             | the Supabase session pooler URL (port 5432)                   |
    | `DEBUG_ACCOUNT_PASSWORD`   | UAT only; it is built into the page, so never a real password |
 
-A new database starts empty: the workflow migrates it, but seed sample data yourself with
-`npm run db:seed:prod -- --confirm-empty` from `functions/` (UAT only).
+A new database starts empty: the workflow migrates it, but sample data you load yourself, from
+`functions/`, with that database's URL set for the one command:
+
+```powershell
+$env:DATABASE_URL = '<that database URL>'; npm run db:seed -- --confirm-empty; Remove-Item Env:DATABASE_URL
+```
 
 ## A private company copy
 

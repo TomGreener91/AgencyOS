@@ -25,6 +25,9 @@ dist-ssr
 
 # Local agent / assistant directories
 .antigravitycli/
+.claude/
+.superpowers/
+CLAUDE.md
 
 # Health Check Report
 health-report.md

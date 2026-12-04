@@ -204,7 +204,7 @@ Config item and custom field saves are in `functions/src/db/writes/settings.ts` 
 
 ## Migrations, seed and checks
 
-- `npm run db:generate` (in `functions/`) writes a migration into `functions/db/migrations/` from `schema.ts`; `npm run db:migrate` applies the pending ones to `DATABASE_URL` (from `functions/.env.local`).
+- `npm run db:generate` (in `functions/`) writes a migration into `functions/db/migrations/` from `schema.ts`; `npm run db:migrate` applies the pending ones to `DATABASE_URL` (from the root `.env`).
 - `npm run db:seed` and the Maintenance reseed (`POST /dev/seed`, emulator only) both run `seedSample` in `functions/src/db/seed.ts`: in one transaction it empties every table, then inserts `src/data/` in dependency order.
 - `npm run test:db` runs the tests in `functions/test/db/` on PGlite, an in-memory Postgres, with the migrations applied. `npm run db:check` times the hard queries on the real database.
 

@@ -1,28 +1,16 @@
 // `npm run db:seed`: replaces the data in DATABASE_URL's database with the sample data.
-import { readFileSync } from 'node:fs';
 import { connect } from './client';
+import { resolveDatabaseUrl } from './localEnv';
 import { seedSample } from './seed';
 
-/** The file DATABASE_URL is read from: .env.local (development) unless DB_ENV_FILE names another, such as the production one. */
-const envFile = process.env.DB_ENV_FILE ?? '.env.local';
+const { url, fromShell } = resolveDatabaseUrl();
+if (!url) throw new Error('Set DATABASE_URL in the root .env first.');
 
-const urlFromEnvFile = (): string | undefined => {
-  try {
-    const line = readFileSync(envFile, 'utf8')
-      .split(/\r?\n/)
-      .find((l) => l.startsWith('DATABASE_URL='));
-    return line?.slice('DATABASE_URL='.length).trim() || undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-const url = process.env.DATABASE_URL ?? urlFromEnvFile();
-if (!url) throw new Error(`Set DATABASE_URL in functions/${envFile} first.`);
-
-// Seeding empties every table, so any database but the development one needs an explicit flag.
-if (envFile !== '.env.local' && !process.argv.includes('--confirm-empty')) {
-  throw new Error(`Seeding empties ${envFile}'s database. Add --confirm-empty to go ahead.`);
+// Seeding empties every table, so any database but the development one in .env needs an explicit flag.
+if (fromShell && !process.argv.includes('--confirm-empty')) {
+  throw new Error(
+    "Seeding empties the database this shell's DATABASE_URL names. Add --confirm-empty to go ahead.",
+  );
 }
 
 const { db, close } = connect(url);

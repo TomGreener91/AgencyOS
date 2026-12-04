@@ -5,10 +5,28 @@
 //   node scripts/emulators.mjs exec <command> -> emulators, then <command> (e.g. vite) against them
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 
 const PROJECT_ID = 'demo-agencyos';
 const DATA_DIR = '.firebase-emulator-data';
 const FUNCTIONS_DIR = 'functions';
+
+// Every local setting lives in the root .env. The emulated API reads the ones it needs from the
+// emulator's own environment, so they are handed over here.
+const API_SETTINGS = ['DATABASE_URL'];
+const localSettings = (() => {
+  try {
+    return parseEnv(readFileSync('.env', 'utf8'));
+  } catch {
+    return {};
+  }
+})();
+const apiSettings = Object.fromEntries(
+  API_SETTINGS.filter((name) => localSettings[name]).map((name) => [name, localSettings[name]]),
+);
+if (!apiSettings.DATABASE_URL) {
+  console.warn('!  Set DATABASE_URL in .env (see .env.example), or the API cannot reach Postgres.');
+}
 
 const [mode = 'start', ...command] = process.argv.slice(2);
 if (mode !== 'start' && mode !== 'exec') {
@@ -53,7 +71,7 @@ if (mode === 'exec') args.push('--ui', `"${command.join(' ')}"`);
 const child = spawn('firebase', args, {
   stdio: 'inherit',
   shell: true,
-  env: { ...process.env, VITE_USE_FIREBASE_EMULATORS: 'true' },
+  env: { ...process.env, ...apiSettings, VITE_USE_FIREBASE_EMULATORS: 'true' },
 });
 child.on('exit', (code) => process.exit(code ?? 0));
 
@@ -61,16 +79,7 @@ child.on('exit', (code) => process.exit(code ?? 0));
 // worker can take over 30 seconds. The app sends several requests at once on load, so this starts
 // WARM_WORKERS of them in parallel, each until the API itself answers (401: no sign-in token).
 const WARM_WORKERS = 4;
-const functionsRegion = () => {
-  try {
-    const line = readFileSync(`${FUNCTIONS_DIR}/.env.local`, 'utf8')
-      .split(/\r?\n/)
-      .find((l) => l.startsWith('FUNCTIONS_REGION='));
-    return line?.slice('FUNCTIONS_REGION='.length).trim() || 'us-central1';
-  } catch {
-    return 'us-central1';
-  }
-};
+const functionsRegion = () => 'us-central1';
 const warmWorker = async (url, started) => {
   while (Date.now() - started < 180_000) {
     try {

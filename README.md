@@ -17,9 +17,9 @@ AgencyOS is an operating system for a creative agency: a CRM for the organisatio
 **Prerequisites:** Node.js 24, Java 21+ (for the Firebase emulators) and a Postgres database for development (a free Supabase project works).
 
 1. Install dependencies: `npm install` and `npm --prefix functions install`.
-2. Copy `functions/.env.example` to `functions/.env.local` and set `DATABASE_URL` to your development database.
+2. Copy `.env.example` to `.env`, the only local settings file, and set `DATABASE_URL` to your development database.
 3. In `functions/`, create the tables and load the sample data: `npm run db:migrate`, then `npm run db:seed`.
-4. Copy `.env.example` to `.env`. Set `VITE_DEBUG_ACCOUNT_PASSWORD` to any value to get one-click sign-in as the sample staff.
+4. Optionally set `VITE_DEBUG_ACCOUNT_PASSWORD` in `.env` to any value, for one-click sign-in as the sample staff.
 5. Run `npm run dev` and open the URL it prints.
 
 ### Local Firebase emulators
@@ -38,7 +38,7 @@ The emulator ports live in `firebase.json`. The Storage emulator enforces `stora
 
 The login screen can show one-click debug accounts for the seeded staff. They appear in dev builds when `VITE_DEBUG_ACCOUNT_PASSWORD` is set in `.env` (see `.env.example`). The same password is used by the dev overlay's "provision auth users" action.
 
-For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set at build time (in `.env.production`). The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
+For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set on its GitHub environment (`ALLOW_DEBUG_LOGINS`, see [docs/deploying.md](docs/deploying.md)). The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
 
 ### Sample data
 
@@ -53,7 +53,7 @@ Sample data lives in Postgres only. On a fresh machine run `npm run db:migrate` 
 The CRM runs on Postgres behind one Function, `api`, in `functions/`. The browser never talks to the database: it calls the API with its Firebase sign-in token, and the API checks the caller's staff record and permissions in Postgres before each query. Derived values (activity dates, `influenced`, `approvedRevenue`, open actions) are computed when the API reads, never stored. Deploying it needs the Firebase **Blaze** plan. The design is in `docs/superpowers/specs/2026-12-01-postgres-migration-design.md`, the tables in `docs/postgres-data-model.md`, the CRM routes in `docs/crm-data-reference.md` and every other route in `docs/api-reference.md`.
 
 1. Install the dependencies once: `npm --prefix functions install`.
-2. Create `functions/.env.local` (git-ignored) with `DATABASE_URL=<a Postgres connection string>`. Any Postgres works; development uses a hosted Supabase project. The Functions emulator loads this file, and so do the `db:` commands below. Never commit it.
+2. Set `DATABASE_URL` in the root `.env` (git-ignored) to a Postgres connection string. Any Postgres works; development uses a hosted Supabase project. `npm run dev` hands it to the emulated API, and the `db:` commands below read it. Never commit it.
 3. In `functions/`, create the tables with `npm run db:migrate`.
 4. In `functions/`, fill them with the sample data with `npm run db:seed` (it empties every table first).
 
@@ -69,26 +69,17 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 
 ### Environments and deploying
 
-Pushes to `main` deploy automatically once a repo sets up its environments: see [docs/deploying.md](docs/deploying.md), which also covers running a private company copy.
+| Environment | Web app and Functions           | Database         | Settings live in                    |
+| ----------- | ------------------------------- | ---------------- | ----------------------------------- |
+| Development | Local emulators (`npm run dev`) | Your dev project | `.env` (the only local file)        |
+| UAT         | Firebase, deployed from `uat`   | UAT project      | The `uat` GitHub environment        |
+| Production  | Firebase, deployed from `main`  | Prod project     | The `production` GitHub environment |
 
-| Environment | Web app and Functions                        | Database              | `DATABASE_URL` lives in |
-| ----------- | -------------------------------------------- | --------------------- | ----------------------- |
-| Development | Local emulators (`npm run dev`)              | Supabase dev project  | `functions/.env.local`  |
-| Production  | Firebase Hosting and Functions, live project | Supabase prod project | `functions/.env.prod`   |
+Pushing to `main` or `uat` tests, migrates and deploys that environment: see [docs/deploying.md](docs/deploying.md), which also covers running a private company copy. Deploy only that way, not with `firebase deploy` from your machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
 
-Both files are git-ignored; `functions/.env.example` lists what goes in them (`DATABASE_URL`, and `FUNCTIONS_REGION` for production). The emulator runs as `demo-agencyos`, so it never loads the production file. Change the production database only through migrations; browse it in the Supabase Table Editor.
+To run a `db:` script against another database on purpose, set `DATABASE_URL` in the shell for that one command; a shell value wins over `.env`, and `db:seed` then refuses unless you add `--confirm-empty`.
 
-The `db:` scripts use the development database. Each has a `:prod` twin, run in `functions/`, that uses `functions/.env.prod` instead:
-
-| Command                                   | What it does                                                                       |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `npm run db:migrate:prod`                 | Applies pending migrations to production. Run it before each deploy that adds one. |
-| `npm run db:seed:prod -- --confirm-empty` | Empties production and loads the sample data. Refused without the flag.            |
-| `npm run db:check:prod`                   | Times the main queries against production.                                         |
-
-`.firebaserc` (git-ignored, since each deployment has its own) maps the alias `prod` to the live Firebase project, so `firebase deploy --project prod` loads `functions/.env.prod`. Put `VITE_FUNCTIONS_REGION`, set to the same region as `FUNCTIONS_REGION`, in `.env.production` for the web build.
-
-Deploy with `firebase deploy --project prod`. It builds the web app into `dist/` for Hosting and the Functions bundle, then deploys both; `--only hosting` or `--only functions` deploys one. Firebase Auth authorises the Hosting domains (`<projectId>.web.app`, `<projectId>.firebaseapp.com`) by default; add any custom domain under Authentication → Settings.
+Firebase Auth authorises the Hosting domains (`<projectId>.web.app`, `<projectId>.firebaseapp.com`) by default; add any custom domain under Authentication → Settings.
 
 Delete the retired Firestore triggers and callables (`onTouchpointWritten`, `onActionWritten`, `onPersonWritten`, `onUnitWritten`, `onProjectWritten`, `onQuoteVersionWritten`, `onTouchpointTypeWritten`, `onCustomFieldWritten`, `onBackgroundJobWritten`, `queryTouchpoints`, `queryActions`, `crmInsights`, `backfillDerived`) if the deploy offers to. The app no longer uses Firestore, so the project's Firestore database, rules and indexes can be removed.
 

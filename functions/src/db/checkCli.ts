@@ -1,9 +1,9 @@
 // `npm run db:check`: runs the hard queries against DATABASE_URL and prints how many rows each
 // returned and how long it took, to confirm they work on the real database, not only PGlite.
-import { readFileSync } from 'node:fs';
 import { sql } from 'drizzle-orm';
 import { isAnswerKeyField } from '@/utils/crmDerived';
 import { connect } from './client';
+import { resolveDatabaseUrl } from './localEnv';
 import { countTimeline, overdueActions, timelinePage } from './queries/activity';
 import { fieldBreakdown, peopleByLastTouched, utilisation } from './queries/crm';
 import { insightsActivity } from './queries/insights';
@@ -11,22 +11,8 @@ import { actionsPage, touchpointsPage } from './queries/lists';
 import { loadProjects, loadOrganisations, loadPeople, rowsOf } from './records/crm';
 import { loadConfigList, loadCustomFields } from './records/settings';
 
-/** The file DATABASE_URL is read from: .env.local (development) unless DB_ENV_FILE names another, such as the production one. */
-const envFile = process.env.DB_ENV_FILE ?? '.env.local';
-
-const urlFromEnvFile = (): string | undefined => {
-  try {
-    const line = readFileSync(envFile, 'utf8')
-      .split(/\r?\n/)
-      .find((l) => l.startsWith('DATABASE_URL='));
-    return line?.slice('DATABASE_URL='.length).trim() || undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-const url = process.env.DATABASE_URL ?? urlFromEnvFile();
-if (!url) throw new Error(`Set DATABASE_URL in functions/${envFile} first.`);
+const { url } = resolveDatabaseUrl();
+if (!url) throw new Error('Set DATABASE_URL in the root .env first.');
 
 const { db, close } = connect(url);
 const timed = async (
