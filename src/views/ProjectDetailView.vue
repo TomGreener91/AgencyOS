@@ -694,6 +694,7 @@
     generateOptimizationSuggestions,
     applyOptimizationSuggestions,
     defaultTodayKey,
+    showAllSections,
   } = useProjectDetail(projectId);
 
   const activeTab = ref<ProjectDetailTab>('overview');
