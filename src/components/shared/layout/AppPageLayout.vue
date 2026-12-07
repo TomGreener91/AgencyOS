@@ -2,9 +2,11 @@
   <div class="motion-safe:animate-in motion-safe:fade-in min-h-full">
     <div
       v-if="$slots.header"
-      class="bg-bg-base/95 sticky top-0 z-20 border-b backdrop-blur-sm transition-[border-color,box-shadow] duration-200"
+      class="bg-bg-base/95 relative z-20 border-b backdrop-blur-sm transition-[border-color,box-shadow] duration-200 lg:sticky lg:top-0"
       :class="[
-        isScrolled ? 'border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]' : 'border-transparent',
+        isScrolled
+          ? 'border-slate-200 shadow-[0_1px_3px_rgba(15,23,42,0.06)]'
+          : 'border-transparent',
         headerClassName,
       ]"
     >

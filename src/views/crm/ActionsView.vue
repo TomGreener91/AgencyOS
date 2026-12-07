@@ -66,7 +66,7 @@
         <div
           v-if="panelOpen"
           :id="`${id}-panel`"
-          class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2"
+          class="mt-3 grid grid-cols-2 gap-x-2 gap-y-3 border-t border-slate-100 pt-3 md:gap-x-3"
         >
           <div class="space-y-1">
             <OrgUnitPicker

@@ -58,7 +58,9 @@ Colour is never the only signal; see the contrast table in [Accessibility](ACCES
 - Card grids: 1 column on mobile, 2 at `md`, 3–4 at `lg`/`xl`. Extra breakpoint `2xl` = 1440 px.
 - The sidebar is fixed from `lg` (1024 px); below that it is a drawer opened from the top bar, so tablets get the full width.
 - Components that sit in columns of different widths (stat rows, detail headers, tables, tree rows) size themselves with container queries (`@container`, `@md:`, `@3xl:`) rather than viewport breakpoints. Secondary header actions drop to icon-only (with `aria-label` and `title`) below `@3xl`.
-- Tab rows stay on one line and scroll sideways (`overflow-x-auto no-scrollbar`); button labels never wrap (`whitespace-nowrap`).
+- Tab rows stay on one line and scroll sideways (`overflow-x-auto no-scrollbar`); button labels never wrap (`whitespace-nowrap`). Below `md` the CRM sections become a menu button beside the CRM search.
+- `AppPageHeader` keeps its actions on the title row at every width; below `sm` their labels become screen-reader text, so pages with and without an add button line up.
+- The page header only sticks from `lg`; on smaller screens it scrolls away so tall filter panels stay reachable. Filter panels use two columns on phones.
 - Controls are at least 36–38 px tall (`min-h-[38px]` on inputs and buttons), above the 24 px minimum target size.
 
 ### Radius, borders and elevation

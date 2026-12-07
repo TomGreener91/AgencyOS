@@ -36,7 +36,7 @@
     </div>
 
     <div v-if="open" :id="`${id}-panel`" class="mt-3 space-y-4 border-t border-slate-100 pt-3">
-      <div class="grid gap-3 md:grid-cols-3">
+      <div class="grid grid-cols-2 gap-x-2 gap-y-3 md:grid-cols-3 md:gap-x-3">
         <div v-if="!hideScope" class="space-y-1">
           <OrgUnitPicker
             :model-value="filters.scope"

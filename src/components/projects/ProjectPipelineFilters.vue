@@ -1,5 +1,5 @@
 <template>
-  <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-2 gap-x-2 gap-y-3 md:gap-x-3 xl:grid-cols-4">
     <AppSearchableSelect
       label="Outcome"
       :options="OUTCOMES"
