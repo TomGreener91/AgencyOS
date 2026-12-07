@@ -61,22 +61,19 @@
         :selected="draft.touchpointId ? touchpoint : undefined"
         @update:model-value="linkTouchpoint"
       />
-      <p v-if="draft.touchpointId" class="muted">
-        Its organisation and people follow the touchpoint.
-      </p>
-      <template v-else>
-        <OrgUnitPicker
-          v-model="draft.organisationId"
-          label="Organisation (optional)"
-          placeholder="Organisation or department"
-        />
-        <AppSearchableSelect
-          v-model="draft.personIds"
-          label="People (optional)"
-          :options="peopleOptions"
-          placeholder="Who is this about?"
-        />
-      </template>
+      <p v-if="draft.touchpointId" class="muted">Its organisation follows the touchpoint.</p>
+      <OrgUnitPicker
+        v-else
+        v-model="draft.organisationId"
+        label="Organisation (optional)"
+        placeholder="Organisation or department"
+      />
+      <AppSearchableSelect
+        v-model="draft.personIds"
+        label="People (optional)"
+        :options="peopleOptions"
+        placeholder="Who is this about?"
+      />
 
       <label
         v-if="editing"
@@ -132,8 +129,13 @@
     useActionForm(toRef(props, 'isOpen'), toRef(props, 'actionId'), toRef(props, 'prefill'));
 
   const linkTouchpoint = (tp: Touchpoint | undefined): void => {
-    if (tp) draft.value.touchpointId = tp.id;
-    else delete draft.value.touchpointId;
+    if (!tp) {
+      delete draft.value.touchpointId;
+      return;
+    }
+    // A newly linked action starts with the touchpoint's people; edit them from there.
+    draft.value.touchpointId = tp.id;
+    draft.value.personIds = [...(tp.personIds ?? [])];
   };
 
   const handleSave = async (): Promise<void> => {

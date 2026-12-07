@@ -67,9 +67,15 @@ describe('actionFromDraft', () => {
       createdAt: now,
       createdBy: '',
     }));
-  it('keeps a touchpoint action’s links and history', () => {
-    const draft = { ...draftFromAction(fromTouchpoint), organisationId: 'other', personIds: [] };
+  it('keeps a touchpoint action’s organisation and history', () => {
+    const draft = { ...draftFromAction(fromTouchpoint), organisationId: 'other' };
     expect(actionFromDraft(draft, { prev: fromTouchpoint, id: 'x', now })).toEqual(fromTouchpoint);
+  });
+  it('lets a touchpoint action’s people differ from the touchpoint’s', () => {
+    const draft = { ...draftFromAction(fromTouchpoint), personIds: ['p9'] };
+    expect(actionFromDraft(draft, { prev: fromTouchpoint, id: 'x', now }).personIds).toEqual([
+      'p9',
+    ]);
   });
   it('stamps completion when ticked, keeps it while ticked and clears it when reopened', () => {
     const done = actionFromDraft(

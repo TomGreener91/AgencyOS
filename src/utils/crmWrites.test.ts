@@ -68,7 +68,7 @@ describe('planTouchpointSave', () => {
     expect(created.touchpoints[0]).toMatchObject({ createdAt: now, createdBy: 'st_2' });
   });
 
-  it('creates several actions linked to the touchpoint, its unit and its people', () => {
+  it('creates several actions linked to the touchpoint and its unit, starting with its people', () => {
     const set = planTouchpointSave({
       ...base,
       next: t('2026-11-26', ['p1', 'p2'], 'tp'),
@@ -108,29 +108,43 @@ describe('planTouchpointSave', () => {
           ownerId: 'st_1',
           completedAt: kept.completedAt,
         },
+        { text: 'Call Sam', dueDate: '2026-12-09', ownerId: 'st_1' },
       ],
     });
     expect(set.actions).toEqual([
       expect.objectContaining({
         id: 'a1',
         text: 'Send revised deck',
+        personIds: kept.personIds,
         createdAt: kept.createdAt,
         completedAt: kept.completedAt,
         updatedAt: now,
       }),
+      expect.objectContaining({ text: 'Call Sam', personIds: ['p1'] }),
     ]);
     expect(set.deleteActionIds).toEqual(['a2']);
   });
 
-  it('re-links existing actions when people change', () => {
+  it('moves existing actions with the organisation but keeps their own people', () => {
     const prev = t('2026-11-20', ['p1'], 'tp');
-    const linked = action('a1', '2026-12-01', { touchpointId: 'tp', organisationId: 'uk' });
+    const linked = action('a1', '2026-12-01', {
+      touchpointId: 'tp',
+      organisationId: 'uk',
+      personIds: ['p3'],
+    });
     const input = { ...base, prev, existingActions: [linked] };
-    expect(planTouchpointSave({ ...input, next: prev }).actions).toEqual([]);
-    const set = planTouchpointSave({ ...input, next: { ...prev, personIds: ['p1', 'p2'] } });
+    expect(
+      planTouchpointSave({ ...input, next: { ...prev, personIds: ['p1', 'p2'] } }).actions,
+    ).toEqual([]);
+    const set = planTouchpointSave({ ...input, next: { ...prev, organisationId: 'riv' } });
     expect(set.deleteActionIds).toEqual([]);
     expect(set.actions).toEqual([
-      expect.objectContaining({ id: 'a1', personIds: ['p1', 'p2'], updatedAt: now }),
+      expect.objectContaining({
+        id: 'a1',
+        organisationId: 'riv',
+        personIds: ['p3'],
+        updatedAt: now,
+      }),
     ]);
   });
 

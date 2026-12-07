@@ -9,7 +9,7 @@ export type ActionFormDraft = {
   organisationId?: string;
   personIds: string[];
   done: boolean;
-  /** The touchpoint it follows up, if any; its organisation and people then follow the touchpoint. */
+  /** The touchpoint it follows up, if any; its organisation then follows the touchpoint. */
   touchpointId?: string;
 };
 
@@ -40,27 +40,23 @@ export const validateActionDraft = (d: ActionFormDraft): string[] => [
 ];
 
 /**
- * Builds the action to save; a touchpoint's action takes the touchpoint's unit and people, which follow the touchpoint.
+ * Builds the action to save; a touchpoint's action takes the touchpoint's organisation and keeps its own people.
  */
 export const actionFromDraft = (
   d: ActionFormDraft,
   meta: { prev?: ActionItem; touchpoint?: Touchpoint; id: string; now: string },
 ): ActionItem => {
   const { prev, touchpoint } = meta;
-  const fromTouchpoint =
-    touchpoint?.id === d.touchpointId
-      ? {
-          organisationId: touchpoint?.organisationId,
-          personIds: [...(touchpoint?.personIds ?? [])],
-        }
-      : { organisationId: prev?.organisationId, personIds: prev?.personIds ?? [] };
-  const links = d.touchpointId
-    ? {
-        touchpointId: d.touchpointId,
-        ...(fromTouchpoint.organisationId ? { organisationId: fromTouchpoint.organisationId } : {}),
-        personIds: fromTouchpoint.personIds,
-      }
-    : { ...(d.organisationId ? { organisationId: d.organisationId } : {}), personIds: d.personIds };
+  const organisationId = d.touchpointId
+    ? touchpoint?.id === d.touchpointId
+      ? touchpoint.organisationId
+      : prev?.organisationId
+    : d.organisationId;
+  const links = {
+    ...(d.touchpointId ? { touchpointId: d.touchpointId } : {}),
+    ...(organisationId ? { organisationId } : {}),
+    personIds: [...d.personIds],
+  };
   const completedAt = d.done ? (prev?.completedAt ?? meta.now) : undefined;
   return {
     id: prev?.id ?? meta.id,
