@@ -222,6 +222,8 @@ export const customFieldOption = pgTable(
     color: text(),
     icon: text(),
     description: text(),
+    /** Up to 3 letters shown on card chips instead of the icon (e.g. "EU"). */
+    shortCode: text(),
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.fieldId)],

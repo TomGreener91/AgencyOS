@@ -181,16 +181,10 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
   import { useFloatingPanel } from '@/composables/useFloatingPanel';
   import { getIcon } from '@/constants/icons';
+  import type { AppSelectOption } from '@/components/shared/ui/selectTypes';
   import { limitOptions } from '@/utils/selectOptions';
 
-  export interface AppSelectOption {
-    value: string;
-    label: string;
-    subLabel?: string;
-    group?: string;
-    icon?: string;
-    disabled?: boolean;
-  }
+  export type { AppSelectOption };
 
   const props = withDefaults(
     defineProps<{

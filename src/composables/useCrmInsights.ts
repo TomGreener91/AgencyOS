@@ -42,6 +42,7 @@ import {
 } from '@/utils/insights';
 import type { InsightsActivityInput } from '@/utils/insightsActivity';
 import { countsByUnit } from '@/utils/orgRollups';
+import { byNewestProject } from '@/utils/project';
 
 type InsightsFilters = {
   period: string;
@@ -253,7 +254,9 @@ export const useCrmInsights = () => {
     ),
   );
 
-  const influencedProjects = computed(() => data.value.projects.filter((p) => p.influenced));
+  const influencedProjects = computed(() =>
+    data.value.projects.filter((p) => p.influenced).sort(byNewestProject),
+  );
 
   return {
     filters,

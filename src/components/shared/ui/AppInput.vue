@@ -1,34 +1,34 @@
 <template>
   <div>
-    <label v-if="label" :for="controlId" class="label-base">
-      {{ label }}
+    <label :for="controlId" class="block">
+      <span v-if="label" class="label-base">{{ label }}</span>
+      <span class="relative block">
+        <span
+          v-if="$slots.leading"
+          class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
+          aria-hidden="true"
+        >
+          <slot name="leading" />
+        </span>
+        <input
+          :id="controlId"
+          :type="type"
+          :value="modelValue ?? ''"
+          :placeholder="placeholder"
+          :disabled="disabled"
+          :required="required"
+          :aria-invalid="Boolean(error) || undefined"
+          :aria-describedby="error ? errorId : undefined"
+          class="input-base"
+          :class="[
+            $slots.leading ? 'ps-9' : '',
+            error ? 'border-red-300 focus:border-red-500 focus:ring-red-500/15' : '',
+            inputClass,
+          ]"
+          @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+        />
+      </span>
     </label>
-    <div class="relative">
-      <div
-        v-if="$slots.leading"
-        class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
-        aria-hidden="true"
-      >
-        <slot name="leading" />
-      </div>
-      <input
-        :id="controlId"
-        :type="type"
-        :value="modelValue ?? ''"
-        :placeholder="placeholder"
-        :disabled="disabled"
-        :required="required"
-        :aria-invalid="Boolean(error) || undefined"
-        :aria-describedby="error ? errorId : undefined"
-        class="input-base"
-        :class="[
-          $slots.leading ? 'ps-9' : '',
-          error ? 'border-red-300 focus:border-red-500 focus:ring-red-500/15' : '',
-          inputClass,
-        ]"
-        @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-      />
-    </div>
     <p v-if="error" :id="errorId" class="mt-1 text-xs font-medium text-red-600">
       {{ error }}
     </p>

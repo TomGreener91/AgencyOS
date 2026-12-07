@@ -135,14 +135,6 @@
   import type { LeaveFormPayload } from '@/composables/useLeave';
   import type { LeaveRequest, LeaveType } from '@/types';
 
-  const LEAVE_TYPE_OPTIONS: AppSelectOption[] = [
-    { value: 'Annual', label: 'Annual Leave (Deducts from Allowance)' },
-    { value: 'Sick', label: 'Sick Leave' },
-    { value: 'Compassionate', label: 'Compassionate' },
-    { value: 'Bank Holiday', label: 'Bank Holiday' },
-    { value: 'Unpaid', label: 'Unpaid Leave' },
-  ];
-
   const props = defineProps<{
     isOpen: boolean;
     editingLeave: LeaveRequest | null;
@@ -160,6 +152,14 @@
   const emit = defineEmits<{
     close: [];
   }>();
+
+  const LEAVE_TYPE_OPTIONS: AppSelectOption[] = [
+    { value: 'Annual', label: 'Annual Leave (Deducts from Allowance)' },
+    { value: 'Sick', label: 'Sick Leave' },
+    { value: 'Compassionate', label: 'Compassionate' },
+    { value: 'Bank Holiday', label: 'Bank Holiday' },
+    { value: 'Unpaid', label: 'Unpaid Leave' },
+  ];
 
   const formId = useId();
   const typeId = useId();

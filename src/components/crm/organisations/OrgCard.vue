@@ -2,53 +2,48 @@
   <AppCard
     interactive
     padding="sm"
-    :accent-color="
-      unit.archived
-        ? '#94a3b8'
-        : unit.status === 'Priority'
-          ? '#f59e0b'
-          : relationship === 'internal'
-            ? '#6366f1'
-            : '#3b82f6'
-    "
+    :accent-color="accentColor"
     class="group motion-lift"
+    :class="{ 'opacity-60': unit.archived }"
     @select="open"
   >
     <div class="flex items-start gap-3">
       <div
-        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset"
         :class="
-          relationship === 'internal' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'
+          relationship === 'internal'
+            ? 'bg-indigo-50 text-indigo-700 ring-indigo-100'
+            : 'bg-blue-50 text-blue-700 ring-blue-100'
         "
         aria-hidden="true"
       >
         <component
           :is="getIcon(unit.parentId ? 'building' : 'building-2')"
-          class="motion-icon-wiggle h-4 w-4"
+          class="motion-icon-wiggle h-5 w-5"
         />
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">
-          <h2 class="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-700">
-            {{ unit.name }}
-          </h2>
-          <div class="flex shrink-0 items-center gap-1">
-            <AppTagIcons :tag-ids="unit.tagIds ?? []" />
+          <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 class="truncate text-base font-semibold text-slate-900 group-hover:text-blue-700">
+              {{ unit.name }}
+            </h2>
             <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
-            <AppBadge
-              v-else
-              :variant="
-                unit.status === 'Active'
-                  ? 'success'
-                  : unit.status === 'Priority'
-                    ? 'warning'
-                    : 'neutral'
-              "
-              >{{ unit.status }}</AppBadge
-            >
+            <AppBadge v-else :variant="statusVariant">
+              <span class="me-1.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+              {{ unit.status }}
+            </AppBadge>
           </div>
+          <AppTagIcons
+            class="shrink-0"
+            :tag-ids="unit.tagIds ?? []"
+            size="md"
+            shape="square"
+            :max="4"
+            :extra="fieldChips(unit.fields, unit.id)"
+          />
         </div>
-        <p class="truncate text-xs text-slate-600">
+        <p class="truncate text-sm text-slate-600">
           {{ sectorName ?? (unit.parentId ? 'Department or team' : 'Organisation') }}
         </p>
         <p
@@ -61,53 +56,53 @@
       </div>
     </div>
 
-    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-      <LevelDots kind="relationship" :value="unit.relationshipLevel" />
-      <LevelDots kind="importance" :value="unit.importanceLevel" />
-    </div>
-    <CustomFieldChips class="mt-2" entity="organisation" :values="unit.fields" :unit-id="unit.id" />
+    <LevelSummary
+      class="mt-3"
+      :relationship="unit.relationshipLevel"
+      :importance="unit.importanceLevel"
+    />
 
-    <div class="mt-auto pt-3">
-      <div
-        class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500"
-      >
-        <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1" title="People, including sub-units">
-            <Users class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-            {{ counts.people }} {{ counts.people === 1 ? 'person' : 'people' }}
-          </span>
-          <span class="flex items-center gap-1">
-            <Building class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-            {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }}
-          </span>
-          <span class="flex items-center gap-1" title="Projects being pursued">
-            <Target class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-            {{ counts.openPipeline }} open
-          </span>
-        </div>
-        <span class="flex shrink-0 items-center gap-1" title="Last touched">
-          <Clock class="h-3 w-3 shrink-0" aria-hidden="true" />
-          {{ formatRelativeDays(counts.lastTouchedAt, now) }}
+    <p class="mt-3 flex items-center gap-1.5 text-xs text-slate-600">
+      <Users class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+      <span class="truncate">
+        <span title="People, including sub-units">
+          {{ counts.people }} {{ counts.people === 1 ? 'person' : 'people' }}
         </span>
-      </div>
-    </div>
+        · {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }} ·
+        <span title="Projects being pursued">{{ counts.openPipeline }} open</span>
+      </span>
+    </p>
+
+    <CardStatusFooter
+      :icon="checkInDue ? CircleAlert : Clock"
+      :tone="checkInDue && !unit.archived ? 'warning' : 'neutral'"
+      :label="topAlert?.tagName"
+      :label-tone="topAlert?.level === 'danger' ? 'danger' : 'warning'"
+    >
+      Last activity: {{ formatRelativeDays(counts.lastTouchedAt, now) }}
+      <template v-if="checkInDue && !unit.archived"> · Check-in due</template>
+    </CardStatusFooter>
   </AppCard>
 </template>
 
 <script setup lang="ts">
-  import { Building, Clock, Target, Users } from 'lucide-vue-next';
+  import { CircleAlert, Clock, Users } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed } from 'vue';
   import { useRouter } from 'vue-router';
-  import CustomFieldChips from '@/components/crm/fields/CustomFieldChips.vue';
-  import LevelDots from '@/components/crm/levels/LevelDots.vue';
+  import CardStatusFooter from '@/components/crm/cards/CardStatusFooter.vue';
+  import LevelSummary from '@/components/crm/levels/LevelSummary.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import { useCardFieldChips } from '@/composables/useCardFieldChips';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
+  import { useTagContext } from '@/composables/useTagContext';
   import { getIcon } from '@/constants/icons';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { Organisation } from '@/types';
+  import { CARD_ACCENT, isOrgCheckInDue } from '@/utils/cardStatus';
   import { formatRelativeDays } from '@/utils/format';
   import {
     ancestorsOf,
@@ -115,6 +110,7 @@
     resolveInherited,
     resolveRelationship,
   } from '@/utils/orgTree';
+  import { collectTagAlerts } from '@/utils/tags';
 
   const props = withDefaults(
     defineProps<{
@@ -128,6 +124,9 @@
   const router = useRouter();
   const { sectors } = storeToRefs(useConfigStore());
   const { orgIndex } = storeToRefs(useCrmStore());
+  const { crm } = useCrmSettings();
+  const tagContext = useTagContext();
+  const fieldChips = useCardFieldChips('organisation');
   const now = new Date();
 
   const relationship = computed(() => resolveRelationship(props.unit.id, orgIndex.value));
@@ -141,6 +140,26 @@
       .join(' › '),
   );
   const subUnitCount = computed(() => descendantIdsOf(props.unit.id, orgIndex.value).size - 1);
+
+  const statusVariant = computed(() =>
+    props.unit.status === 'Active'
+      ? 'success'
+      : props.unit.status === 'Priority'
+        ? 'warning'
+        : 'neutral',
+  );
+  const checkInDue = computed(() => isOrgCheckInDue(props.counts.lastTouchedAt, crm.value, now));
+  const topAlert = computed(() =>
+    collectTagAlerts(props.unit.tagIds ?? [], tagContext.value).find(
+      (alert) => alert.level === 'danger' || alert.level === 'warning',
+    ),
+  );
+  const accentColor = computed(() => {
+    if (props.unit.archived) return CARD_ACCENT.muted;
+    if (topAlert.value?.level === 'danger') return CARD_ACCENT.danger;
+    if (checkInDue.value || topAlert.value) return CARD_ACCENT.warning;
+    return CARD_ACCENT.success;
+  });
 
   const open = (): void => {
     void router.push({ name: 'organisation-detail', params: { organisationId: props.unit.id } });

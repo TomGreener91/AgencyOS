@@ -122,7 +122,24 @@
               <td class="px-4 py-3">
                 <div class="flex items-center gap-2 font-semibold text-slate-900">
                   <span
-                    v-if="row.color || row.icon"
+                    v-if="definition.fields.shortCode"
+                    class="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md px-1 ring-1 ring-black/5 ring-inset"
+                    :class="[
+                      UI_COLOR_MAP[row.color ?? 'gray'].bg,
+                      UI_COLOR_MAP[row.color ?? 'gray'].text,
+                    ]"
+                    :title="
+                      itemShortCode(row) ? 'Shown on cards as text' : 'Shown on cards as an icon'
+                    "
+                    aria-hidden="true"
+                  >
+                    <span v-if="itemShortCode(row)" class="text-[11px] leading-none font-bold">
+                      {{ itemShortCode(row) }}
+                    </span>
+                    <component :is="getIcon(row.icon)" v-else class="h-4 w-4" />
+                  </span>
+                  <span
+                    v-else-if="row.color || row.icon"
                     class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
                     :class="
                       row.color
@@ -272,6 +289,7 @@
   import { useConfigListsStore } from '@/stores/configLists.store';
   import type { ConfigItem, CustomFieldDefinition } from '@/types/config';
   import { customFieldListKey } from '@/utils/customFields';
+  import { itemShortCode } from '@/utils/tags';
 
   const props = defineProps<{ showArchived: boolean; canManage: boolean }>();
 

@@ -108,6 +108,28 @@ export const inheritedAlertSources = (
   return sources;
 };
 
+export const TAG_SHORT_CODE_MAX = 3;
+
+/**
+ * Returns a tag's or option's short code (e.g. "EU" for a region), capped and upper-cased, for chips that show text instead of an icon.
+ */
+export const itemShortCode = (item: ConfigItem): string | undefined => {
+  const code = item.attrs?.shortCode;
+  const trimmed = typeof code === 'string' ? code.trim() : '';
+  return trimmed ? trimmed.slice(0, TAG_SHORT_CODE_MAX).toUpperCase() : undefined;
+};
+
+/**
+ * Builds a fallback chip code from a name's initials ("North America" -> "NA") when an item has no icon or short code.
+ */
+export const initialsCode = (name: string): string =>
+  name
+    .split(/s+/)
+    .filter(Boolean)
+    .slice(0, TAG_SHORT_CODE_MAX)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('');
+
 /**
  * Builds a tag icon's hover text so icon-only tags still carry their alert message or description.
  */
@@ -120,4 +142,16 @@ export const tagHoverText = (tag: ConfigItem, inheritedFrom?: string): string =>
   const detail = alertMessage || tag.description?.trim();
   const label = inheritedFrom ? `${tag.name} (from ${inheritedFrom})` : tag.name;
   return detail && detail !== tag.name ? `${label}: ${detail}` : label;
+};
+
+/** One compact chip on a card: a tag, or a custom-field answer shown like one. */
+export type CardChip = {
+  id: string;
+  name: string;
+  /** Hover and screen-reader text. */
+  title: string;
+  color?: ConfigItem['color'];
+  icon?: ConfigItem['icon'];
+  /** Text shown instead of an icon. */
+  code?: string;
 };

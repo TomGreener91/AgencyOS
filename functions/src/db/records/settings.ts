@@ -38,6 +38,7 @@ const toOption = (row: typeof t.customFieldOption.$inferSelect): ConfigItem => (
   order: row.order,
   ...(row.archived ? { archived: true } : {}),
   ...appearance(row),
+  ...(row.shortCode ? { attrs: { shortCode: row.shortCode } } : {}),
 });
 
 /** Lists every item, archived included, of one system config list in admin order. */

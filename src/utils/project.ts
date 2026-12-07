@@ -1,4 +1,27 @@
-import type { Quote } from '@/types';
+import type { Project, Quote } from '@/types';
+
+/**
+ * Returns the calendar date a project is ordered and counted by: its start date, else the day it was created.
+ */
+export const projectDate = (project: Project): string | undefined =>
+  (project.startDate || project.createdAt)?.slice(0, 10) || undefined;
+
+/**
+ * Orders projects newest first by `projectDate`; undated projects go last, ties by name.
+ */
+export const byNewestProject = (a: Project, b: Project): number =>
+  (projectDate(b) ?? '').localeCompare(projectDate(a) ?? '') || a.name.localeCompare(b.name);
+
+/**
+ * Reports whether a project's date falls within an inclusive yyyy-mm-dd range, for period-based money figures.
+ */
+export const isProjectInPeriod = (
+  project: Project,
+  range: { from: string; to: string },
+): boolean => {
+  const date = projectDate(project);
+  return Boolean(date && date >= range.from && date <= range.to);
+};
 
 export interface CalculatedQuoteValues {
   baseLaborCost: number;

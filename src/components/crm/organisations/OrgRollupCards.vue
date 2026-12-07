@@ -1,6 +1,11 @@
 <template>
   <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-    <AppStatCard color="blue" title="Revenue (approved)" :value="formatCurrency(rollup.revenue)" />
+    <AppStatCard
+      color="blue"
+      :title="`Revenue (${periodLabel})`"
+      :value="formatCurrency(rollup.revenue)"
+      :subtitle="`Approved · all time ${formatCurrency(rollup.revenueAllTime)}`"
+    />
     <AppStatCard
       color="indigo"
       title="Open Pipeline"

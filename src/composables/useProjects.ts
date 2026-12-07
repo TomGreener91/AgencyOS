@@ -7,20 +7,11 @@ import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Organisation, Project, ProjectStatus, Quote } from '@/types';
-import { parseLocalDate } from '@/utils/date';
 import { logger } from '@/utils/logger';
 import { buildOrgIndex, pathOf } from '@/utils/orgTree';
 import { filterPipeline, type PipelineFilters } from '@/utils/pipelineFilters';
-import { calculateApprovedProjectBudget } from '@/utils/project';
+import { byNewestProject, calculateApprovedProjectBudget } from '@/utils/project';
 import { normaliseSearchText } from '@/utils/text';
-
-const STATUS_PRIORITY: Record<ProjectStatus, number> = {
-  Active: 1,
-  'With Client': 2,
-  Quoting: 3,
-  Lead: 4,
-  Closed: 5,
-};
 
 /**
  * Manages project portfolio listing, status and relationship (pipeline) filtering, sorting, and new project creation.
@@ -85,13 +76,7 @@ export const useProjects = () => {
       index: orgIndex.value,
       people: personLookup.value,
       fieldDefs: configLists.customFields,
-    }).sort((a, b) => {
-      const pDiff = (STATUS_PRIORITY[a.status] ?? 99) - (STATUS_PRIORITY[b.status] ?? 99);
-      if (pDiff !== 0) return pDiff;
-      const aTime = parseLocalDate(a.startDate).getTime() || 0;
-      const bTime = parseLocalDate(b.startDate).getTime() || 0;
-      return bTime - aTime;
-    });
+    }).sort(byNewestProject);
   });
 
   const loadData = async (): Promise<void> => {

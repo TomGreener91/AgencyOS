@@ -45,10 +45,10 @@ const item = (
 /** The sample custom fields' options, by field id. */
 const FIELD_OPTIONS: Record<string, ConfigItem[]> = {
   market: [
-    item('mkt_uk', 'United Kingdom', 1),
-    item('mkt_ie', 'Ireland', 2),
-    item('mkt_eu', 'Continental Europe', 3),
-    item('mkt_na', 'North America', 4),
+    item('mkt_uk', 'United Kingdom', 1, { attrs: { shortCode: 'UK' } }),
+    item('mkt_ie', 'Ireland', 2, { attrs: { shortCode: 'IE' } }),
+    item('mkt_eu', 'Continental Europe', 3, { attrs: { shortCode: 'EU' } }),
+    item('mkt_na', 'North America', 4, { attrs: { shortCode: 'NA' } }),
   ],
   archetype: [
     item('arc_sponsor', 'Strategic sponsor & connector', 1, {

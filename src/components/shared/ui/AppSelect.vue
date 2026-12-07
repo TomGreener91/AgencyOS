@@ -18,7 +18,8 @@
 
 <script setup lang="ts">
   import { computed } from 'vue';
-  import AppSelectBase, { type AppSelectOption } from '@/components/shared/ui/AppSelectBase.vue';
+  import AppSelectBase from '@/components/shared/ui/AppSelectBase.vue';
+  import type { AppSelectOption } from '@/components/shared/ui/selectTypes';
 
   export type { AppSelectOption };
 

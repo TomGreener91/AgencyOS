@@ -55,7 +55,32 @@
       </label>
 
       <AppColorPicker v-if="definition.fields.color" v-model="draft.color" />
-      <AppIconPicker v-if="definition.fields.icon" v-model="draft.icon" />
+      <div v-if="definition.fields.icon && definition.fields.shortCode">
+        <span class="label-base">Show on cards as</span>
+        <AppSegmented
+          label="Show on cards as"
+          :model-value="chipMode"
+          :options="CHIP_MODES"
+          @update:model-value="setChipMode"
+        />
+      </div>
+      <label v-if="chipMode === 'text'" :for="`${formId}-short-code`" class="block">
+        <span class="label-base">Short code</span>
+        <input
+          :id="`${formId}-short-code`"
+          type="text"
+          required
+          :maxlength="TAG_SHORT_CODE_MAX"
+          placeholder="e.g. EU"
+          class="input-base uppercase"
+          :value="draft.attrs?.shortCode ?? ''"
+          @input="setAttr('shortCode', ($event.target as HTMLInputElement).value.toUpperCase())"
+        />
+        <span class="muted mt-1 block"
+          >Up to {{ TAG_SHORT_CODE_MAX }} letters, shown on cards.</span
+        >
+      </label>
+      <AppIconPicker v-else-if="definition.fields.icon" v-model="draft.icon" />
 
       <template v-for="attr in definition.attrs" :key="attr.key">
         <label
@@ -133,9 +158,11 @@
   import AppIconPicker from '@/components/shared/ui/AppIconPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { ConfigAttrValue, ConfigItem, ConfigListDefinition } from '@/types/config';
   import { readAttr } from '@/utils/configItems';
+  import { TAG_SHORT_CODE_MAX } from '@/utils/tags';
 
   const props = defineProps<{
     isOpen: boolean;
@@ -147,6 +174,12 @@
   }>();
 
   const emit = defineEmits<{ save: [draft: ConfigItem]; close: [] }>();
+
+  type ChipMode = 'icon' | 'text';
+  const CHIP_MODES = [
+    { value: 'icon', label: 'Icon' },
+    { value: 'text', label: 'Text' },
+  ] as const satisfies readonly { value: ChipMode; label: string }[];
 
   const formId = useId();
   const draft = ref<ConfigItem>({ id: '', name: '', order: 0 });
@@ -168,13 +201,27 @@
     attrs: {},
   });
 
+  const chipMode = ref<ChipMode>('icon');
+
   watch(
     () => props.isOpen,
     (open) => {
-      if (open) draft.value = props.item ? structuredClone(toRaw(props.item)) : blankDraft();
+      if (!open) return;
+      draft.value = props.item ? structuredClone(toRaw(props.item)) : blankDraft();
+      chipMode.value =
+        props.definition.fields.shortCode && draft.value.attrs?.shortCode ? 'text' : 'icon';
     },
     { immediate: true },
   );
+
+  /** Switching to Icon drops the short code, so a chip only ever has one way to show. */
+  const setChipMode = (mode: ChipMode): void => {
+    chipMode.value = mode;
+    if (mode === 'icon') {
+      const { shortCode: _dropped, ...rest } = draft.value.attrs ?? {};
+      draft.value = { ...draft.value, attrs: rest };
+    }
+  };
 
   const attrValue = (key: string): ConfigAttrValue | undefined =>
     readAttr<ConfigAttrValue | undefined>(draft.value, props.definition, key);

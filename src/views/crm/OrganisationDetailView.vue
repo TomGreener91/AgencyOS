@@ -28,100 +28,80 @@
         />
       </div>
 
-      <div class="@container rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex flex-col justify-between gap-6 @4xl:flex-row @4xl:items-center">
-          <div class="flex min-w-0 items-start gap-4">
-            <div
-              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl"
-              :class="
-                relationship === 'internal'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-blue-50 text-blue-700'
-              "
-              aria-hidden="true"
-            >
-              <component :is="getIcon(unit.parentId ? 'building' : 'building-2')" class="h-8 w-8" />
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h1 class="min-w-0">{{ unit.name }}</h1>
-                <AppTagIcons
-                  class="shrink-0"
-                  :tag-ids="headerTagIds"
-                  :inherited-from="inheritedAlertTags"
-                  size="md"
-                />
-              </div>
-              <div class="mt-2 flex flex-wrap items-center gap-2.5">
-                <span class="text-sm font-medium text-slate-600">{{ contextLine }}</span>
-                <AppBadge
-                  :variant="
-                    unit.status === 'Active'
-                      ? 'success'
-                      : unit.status === 'Priority'
-                        ? 'warning'
-                        : 'neutral'
-                  "
-                  >{{ unit.status }}</AppBadge
-                >
-                <AppBadge :variant="relationship === 'internal' ? 'info' : 'neutral'">
-                  {{ relationship === 'internal' ? 'Internal' : 'External' }}
-                </AppBadge>
-                <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
-                <span
-                  v-if="rollup?.lastTouchedAt"
-                  class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
-                >
-                  <Clock class="h-3 w-3" aria-hidden="true" />
-                  <span>Last touched: {{ formatDate(rollup.lastTouchedAt) }}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 flex-wrap items-center gap-2 whitespace-nowrap">
-            <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
-              <Edit2 class="h-4 w-4" aria-hidden="true" />
-              <span>Edit Details</span>
-            </button>
-            <CrmArchiveButton
-              v-if="canEdit"
-              compact
-              :archived="Boolean(unit.archived)"
-              :name="unit.name"
-              noun="unit"
-              archive-note="It and its sub-units are hidden from pickers; people, projects and touchpoints keep their link."
-              @toggle="toggleArchived"
-            />
-            <button
-              v-if="canLog"
-              type="button"
-              class="btn-secondary group"
-              @click="touchpointLog.open({ organisationId: unit.id })"
-            >
-              <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-              <span>Log Touchpoint</span>
-            </button>
-            <button
-              v-if="canCreateProject"
-              type="button"
-              class="btn-primary"
-              @click="projectOpen = true"
-            >
-              <Plus class="h-4 w-4" aria-hidden="true" />
-              <span>Create Project</span>
-            </button>
-          </div>
-        </div>
-
-        <div
-          class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 pt-4"
-        >
-          <AppDateRangePicker
-            :id="periodId"
-            v-model="dateRange"
-            aria-label="Period for activity figures"
+      <CrmDetailHeader
+        :title="unit.name"
+        :subtitle="contextLine"
+        :avatar-class="
+          relationship === 'internal' ? 'bg-indigo-50 text-indigo-700' : 'bg-blue-50 text-blue-700'
+        "
+        :last-touched-at="rollup?.lastTouchedAt ?? ''"
+      >
+        <template #avatar>
+          <component :is="getIcon(unit.parentId ? 'building' : 'building-2')" class="h-7 w-7" />
+        </template>
+        <template #title-extra>
+          <AppTagIcons
+            class="shrink-0"
+            :tag-ids="headerTagIds"
+            :inherited-from="inheritedAlertTags"
+            size="md"
+            :max="5"
           />
+        </template>
+        <template #actions>
+          <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
+            <Edit2 class="h-4 w-4" aria-hidden="true" />
+            <span>Edit Details</span>
+          </button>
+          <CrmArchiveButton
+            v-if="canEdit"
+            compact
+            :archived="Boolean(unit.archived)"
+            :name="unit.name"
+            noun="unit"
+            archive-note="It and its sub-units are hidden from pickers; people, projects and touchpoints keep their link."
+            @toggle="toggleArchived"
+          />
+          <button
+            v-if="canLog"
+            type="button"
+            class="btn-secondary group"
+            @click="touchpointLog.open({ organisationId: unit.id })"
+          >
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Log Touchpoint</span>
+          </button>
+          <button
+            v-if="canCreateProject"
+            type="button"
+            class="btn-primary"
+            @click="projectOpen = true"
+          >
+            <Plus class="h-4 w-4" aria-hidden="true" />
+            <span>Create Project</span>
+          </button>
+        </template>
+        <template #meta>
+          <span class="flex items-center gap-1.5">
+            <AppBadge
+              :variant="
+                unit.status === 'Active'
+                  ? 'success'
+                  : unit.status === 'Priority'
+                    ? 'warning'
+                    : 'neutral'
+              "
+              >{{ unit.status }}</AppBadge
+            >
+            <AppBadge :variant="relationship === 'internal' ? 'info' : 'neutral'">
+              {{ relationship === 'internal' ? 'Internal' : 'External' }}
+            </AppBadge>
+            <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
+          </span>
+          <LevelDots kind="relationship" :value="unit.relationshipLevel" show-name />
+          <LevelDots kind="importance" :value="unit.importanceLevel" show-name />
+        </template>
+        <template #toolbar>
           <label
             v-if="children.length"
             :for="subUnitsId"
@@ -135,8 +115,13 @@
             />
             Include sub-units
           </label>
-        </div>
-      </div>
+          <AppDateRangePicker
+            :id="periodId"
+            v-model="dateRange"
+            aria-label="Period for activity figures"
+          />
+        </template>
+      </CrmDetailHeader>
     </template>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -285,11 +270,12 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Plus, UserPlus } from 'lucide-vue-next';
+  import { ArrowLeft, Edit2, MessageSquarePlus, Plus, UserPlus } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
+  import CrmDetailHeader from '@/components/crm/CrmDetailHeader.vue';
   import OrgAccountMap from '@/components/crm/organisations/OrgAccountMap.vue';
   import OrgDetailsCard from '@/components/crm/organisations/OrgDetailsCard.vue';
   import OrgProjectsCard from '@/components/crm/organisations/OrgProjectsCard.vue';
@@ -298,6 +284,7 @@
   import PersonFormModal from '@/components/crm/people/PersonFormModal.vue';
   import PersonTable from '@/components/crm/people/PersonTable.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
+  import LevelDots from '@/components/crm/levels/LevelDots.vue';
   import LevelsCard from '@/components/crm/levels/LevelsCard.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ProjectCreateModal from '@/components/projects/ProjectCreateModal.vue';
@@ -318,7 +305,6 @@
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Organisation } from '@/types';
-  import { formatDate } from '@/utils/format';
 
   const props = defineProps<{ organisationId: string }>();
 

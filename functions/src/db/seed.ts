@@ -277,6 +277,7 @@ export async function seedSample(
           color: o.color,
           icon: o.icon,
           description: o.description,
+          shortCode: typeof o.attrs?.shortCode === 'string' ? o.attrs.shortCode : undefined,
           archived: Boolean(o.archived),
         })),
       ),
