@@ -57,9 +57,12 @@
         />
       </div>
 
-      <p v-if="touchpoint" class="muted">
-        From the touchpoint “{{ touchpoint.subject }}”. Its organisation and people follow the
-        touchpoint.
+      <TouchpointPicker
+        :selected="draft.touchpointId ? touchpoint : undefined"
+        @update:model-value="linkTouchpoint"
+      />
+      <p v-if="draft.touchpointId" class="muted">
+        Its organisation and people follow the touchpoint.
       </p>
       <template v-else>
         <OrgUnitPicker
@@ -107,14 +110,17 @@
 <script setup lang="ts">
   import { computed, toRef, useId } from 'vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import TouchpointPicker from '@/components/crm/touchpoints/TouchpointPicker.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useActionForm } from '@/composables/useActionForm';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
+  import type { Touchpoint } from '@/types';
+  import type { ActionPrefill } from '@/utils/actionForm';
 
-  const props = defineProps<{ isOpen: boolean; actionId?: string }>();
+  const props = defineProps<{ isOpen: boolean; actionId?: string; prefill?: ActionPrefill }>();
   const emit = defineEmits<{ close: [] }>();
 
   const id = useId();
@@ -123,7 +129,12 @@
     options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),
   );
   const { draft, errors, saving, loading, editing, touchpoint, peopleOptions, save } =
-    useActionForm(toRef(props, 'isOpen'), toRef(props, 'actionId'));
+    useActionForm(toRef(props, 'isOpen'), toRef(props, 'actionId'), toRef(props, 'prefill'));
+
+  const linkTouchpoint = (tp: Touchpoint | undefined): void => {
+    if (tp) draft.value.touchpointId = tp.id;
+    else delete draft.value.touchpointId;
+  };
 
   const handleSave = async (): Promise<void> => {
     if (await save()) emit('close');

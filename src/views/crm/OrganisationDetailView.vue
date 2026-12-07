@@ -141,6 +141,11 @@
           :period-label="periodLabel"
           :counts-loaded="activityLoaded"
         />
+        <OpenActionsCard
+          :key="unit.id"
+          :filters="{ scope: unit.id, subUnits: includeDescendants }"
+          :prefill="{ organisationId: unit.id }"
+        />
         <OrgProjectsCard
           :projects="projects"
           :can-create="canCreateProject"
@@ -282,6 +287,7 @@
   import { ArrowLeft, Edit2, MessageSquarePlus, Plus, UserPlus } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
+  import OpenActionsCard from '@/components/crm/actions/OpenActionsCard.vue';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
   import CrmBreadcrumbs from '@/components/crm/CrmBreadcrumbs.vue';
   import CrmDetailHeader from '@/components/crm/CrmDetailHeader.vue';

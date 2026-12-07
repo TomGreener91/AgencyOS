@@ -10,6 +10,7 @@ import {
   draftFromAction,
   validateActionDraft,
   type ActionFormDraft,
+  type ActionPrefill,
 } from '@/utils/actionForm';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
@@ -20,7 +21,11 @@ const MISSING_ACTION = 'That action no longer exists.';
 /**
  * Drives the stand-alone action form: loads the action (or a blank one) on open, validates and saves.
  */
-export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undefined>) => {
+export const useActionForm = (
+  isOpen: Ref<boolean>,
+  actionId: Ref<string | undefined>,
+  prefill?: Ref<ActionPrefill | undefined>,
+) => {
   const crmStore = useCrmStore();
   const activity = useCrmActivityStore();
   const authStore = useAuthStore();
@@ -31,7 +36,8 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
     description: '',
     dueDate: '',
     ownerId: authStore.currentUser?.id ?? '',
-    personIds: [],
+    ...(prefill?.value?.organisationId ? { organisationId: prefill.value.organisationId } : {}),
+    personIds: [...(prefill?.value?.personIds ?? [])],
     done: false,
   });
 
@@ -40,7 +46,7 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
   const saving = ref(false);
   const loading = ref(false);
   const editing = shallowRef<ActionItem>();
-  const { record: touchpoint } = useActivityTouchpoint(computed(() => editing.value?.touchpointId));
+  const { record: touchpoint } = useActivityTouchpoint(computed(() => draft.value.touchpointId));
 
   let request = 0;
 
@@ -93,11 +99,16 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
       return false;
     }
     errors.value = validateActionDraft(draft.value);
+    const linkedElsewhere = draft.value.touchpointId !== editing.value?.touchpointId;
+    if (draft.value.touchpointId && linkedElsewhere && !touchpoint.value) {
+      errors.value.push('The touchpoint is still loading. Try again in a moment.');
+    }
     if (errors.value.length) return false;
     saving.value = true;
     const result = await crmStore.saveAction(
       actionFromDraft(draft.value, {
         prev: editing.value,
+        touchpoint: touchpoint.value,
         id: createEntityId('act'),
         now: new Date().toISOString(),
       }),

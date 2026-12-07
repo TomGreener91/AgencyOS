@@ -592,6 +592,25 @@ export const actionPerson = pgTable(
   (t) => [primaryKey({ columns: [t.actionId, t.personId] }), index().on(t.personId)],
 );
 
+// An action's history: notes people add, and the completed / reopened events saves record.
+export const actionUpdate = pgTable(
+  'action_update',
+  {
+    id: text().primaryKey(),
+    actionId: text()
+      .notNull()
+      .references(() => action.id, { onDelete: 'cascade' }),
+    /** `note`, `completed` or `reopened`. */
+    kind: text().notNull().default('note'),
+    body: text(),
+    createdBy: text().references(() => staff.id),
+    createdAt: stamp()
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [index().on(t.actionId, t.createdAt)],
+);
+
 // One row per answer, so Insights can group by the option.
 const answerTable = <Name extends string>(name: Name, record: AnyPgColumn) =>
   pgTable(

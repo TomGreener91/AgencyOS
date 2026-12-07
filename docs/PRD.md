@@ -60,9 +60,9 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 - **Log a touchpoint (built).** Log from the sidebar, or from any person, organisation or project. Record the date, type, people, our team, related projects, notes, links, and any number of actions.
 - **Actions (built).** Each action has its own record: what, a due date, an owner and a done date. Actions logged on a touchpoint are linked to it and follow its organisation and people. Actions can also be added on their own against an organisation or people. A person's next due date comes from their earliest open action.
-- **Actions page (built).** A CRM tab with **My actions** (the default) and **All actions**, filtered by status (open, overdue, done, all), owner, organisation and search, and shown as one list in due order, each row flagged Overdue, Due soon (next 7 days) or Done. An action has a title and an optional description; clicking a row opens a read view with Edit, Delete and Mark done. Touchpoint rows show "x/y actions done" and the touchpoint's view lists them in full. Actions can be completed, reopened, edited and deleted there or wherever they appear.
+- **Actions page (built).** A CRM tab with **My actions** (the default) and **All actions**, filtered by status (open, overdue, done, all), owner, organisation and search, and shown as one list in due order, each row flagged Overdue, Due soon (next 7 days) or Done. An action has a title and an optional description; clicking a row opens a read view with Edit, Delete and Mark done. Touchpoint rows show "x/y actions done" and the touchpoint's view lists them in full. Each action keeps a history: notes anyone with touchpoint access adds, plus who completed or reopened it and when. The action form can link an action to a touchpoint by searching for it (the server returns 8 matches at a time); a linked action takes the touchpoint's organisation and people. Person and organisation pages show an **Open actions** card (5 a page, with New Action prefilled for that record). Actions can be completed, reopened, edited and deleted there or wherever they appear.
 - **Relationship changes are not part of a touchpoint.** Levels are changed on the person or organisation itself.
-- **Read view (built).** Click a touchpoint to read it in full. You can add a dated, attributed update without editing the record.
+- **Read view (built).** Click a touchpoint to read it in full, with its actions listed. A touchpoint records one moment, so it has no updates: what happens next is a new touchpoint or an action.
 - **Touchpoints list (built).** Search and filter by organisation, type, people, team member, date and tags.
 
 ### 4.4 Projects and pipeline
@@ -156,7 +156,7 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 
 **T2. Update a relationship from a touchpoint.** _Dropped._ Levels are changed on the person or organisation itself, which keeps the touchpoint form short.
 
-**T3. Read a touchpoint without editing it.** _Built._ As anyone, I want to open a touchpoint to read it in full, and add a dated update without opening the edit form.
+**T3. Read a touchpoint without editing it.** _Built._ As anyone, I want to open a touchpoint to read it in full, with its actions, without opening the edit form.
 
 **T4. Follow up.** _Built._ As an owner, I want to add several actions to a touchpoint, each with a due date and an owner, and to be reminded when mine are overdue.
 
@@ -249,7 +249,7 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 | Actions page: My actions / All actions, by status and urgency | Built   | Actions are their own records               |
 | Stand-alone actions on an organisation or people              | Built   |                                             |
 | Reminders of my overdue actions                               | Built   | Polled every five minutes                   |
-| Read-only touchpoint view with "Add an update"                | Built   |                                             |
+| Read-only touchpoint view with its actions                    | Built   |                                             |
 | Touchpoints list with filters and search                      | Built   | Paged in the database                       |
 | Tags and custom fields on touchpoints                         | Built   |                                             |
 | Relationship level changes from a touchpoint                  | Removed | Change levels on the person or organisation |

@@ -78,6 +78,8 @@
           </dd>
         </div>
       </dl>
+
+      <ActionUpdates :action="action" :can-add="canEdit" />
     </div>
 
     <template #footer>
@@ -125,6 +127,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
+  import ActionUpdates from '@/components/crm/actions/ActionUpdates.vue';
   import ActionUrgencyBadge from '@/components/crm/actions/ActionUrgencyBadge.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { usePersonLabels } from '@/composables/usePersonLabels';

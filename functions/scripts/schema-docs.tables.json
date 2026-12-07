@@ -54,7 +54,8 @@
         "touchpoint_tag": "A touchpoint's tags.",
         "touchpoint_field_answer": "One row per custom-field option chosen for a touchpoint.",
         "action": "A follow-up with an owner and due date; open while `completed_at` is null. `organisation_id` is null for a stand-alone action scoped only by its people.",
-        "action_person": "People an action involves."
+        "action_person": "People an action involves.",
+        "action_update": "An action's history, oldest first: notes people add (`kind` `note`, with `body`), and `completed` / `reopened` events a write set records when a save changes `completed_at`. `created_by` is always the signed-in caller."
       }
     },
     {

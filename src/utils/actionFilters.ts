@@ -13,6 +13,8 @@ export type ActionFilters = {
   ownerIds: string[];
   scope: string;
   subUnits: boolean;
+  /** Actions concerning any of these people (person pages). */
+  personIds: string[];
 };
 
 export const ACTION_FILTER_SCHEMA: FilterSchema<ActionFilters> = {
@@ -22,6 +24,7 @@ export const ACTION_FILTER_SCHEMA: FilterSchema<ActionFilters> = {
   ownerIds: 'string[]',
   scope: 'string',
   subUnits: 'boolean',
+  personIds: 'string[]',
 };
 
 export const ACTION_FILTER_DEFAULTS: Partial<ActionFilters> = {
@@ -56,6 +59,7 @@ export const matchesAction = (
   if (status === 'overdue' && (a.completedAt || a.dueDate >= ctx.today)) return false;
   if (f.mine && a.ownerId !== ctx.staffId) return false;
   if (f.ownerIds?.length && !f.ownerIds.includes(a.ownerId)) return false;
+  if (f.personIds?.length && !a.personIds.some((id) => f.personIds?.includes(id))) return false;
   const scope = f.scope;
   if (scope && !((f.subUnits === false ? a.unitIds : a.scopeIds)?.includes(scope) ?? false)) {
     return false;

@@ -1,8 +1,8 @@
 // CRM activity (touchpoints and actions) read through the API: paged timelines, counts, single
 // records and overdue lists. The API works each record's scope out from Postgres at read time, and
 // answers the `mine` reads for the signed-in caller.
-import { ApiRequestError, apiGet } from '@/services/api.service';
-import type { ActionItem, Touchpoint } from '@/types';
+import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
+import type { ActionItem, ActionUpdate, Touchpoint } from '@/types';
 import type { TimelineCursor, TimelineSubject } from '@/utils/crmActivity';
 import { formatDateKey } from '@/utils/date';
 
@@ -191,3 +191,21 @@ export const countOwnOverdueActions = async (_staffId: string, today: string): P
   });
   return overdue;
 };
+
+/** Reads an action's history, oldest first. */
+export const fetchActionUpdates = async (actionId: string): Promise<ActionUpdate[]> =>
+  (
+    await apiGet<{ updates: ActionUpdate[] }>(
+      `/crm/activity/actions/${encodeURIComponent(actionId)}/updates`,
+    )
+  ).updates;
+
+/** Adds the caller's note to an action's history and returns the whole history. */
+export const postActionUpdate = async (actionId: string, body: string): Promise<ActionUpdate[]> =>
+  (
+    await apiSend<{ updates: ActionUpdate[] }>(
+      'POST',
+      `/crm/activity/actions/${encodeURIComponent(actionId)}/updates`,
+      { body },
+    )
+  ).updates;

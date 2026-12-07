@@ -6,7 +6,7 @@
         description="Follow-ups agreed in touchpoints, and anything else someone has committed to."
       >
         <template #actions>
-          <AppButton v-if="canEdit" variant="primary" class="group" @click="openForm()">
+          <AppButton v-if="canEdit" variant="primary" class="group" @click="dialogs?.openForm()">
             <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
             <span>New Action</span>
           </AppButton>
@@ -135,47 +135,28 @@
             :key="action.id"
             :action="action"
             :can-edit="canEdit"
-            @open="viewing = $event"
+            @open="dialogs?.openView($event)"
           />
         </ul>
       </AppCard>
       <AppPagination :cursor="page" noun="actions" :anchor-id="listId" @prev="prev" @next="next" />
     </template>
 
-    <ActionViewModal
-      :action="viewing"
-      :can-edit="canEdit"
-      @close="viewing = null"
-      @edit="editFromView"
-      @delete="deleteFromView"
-      @changed="viewing = $event"
-    />
-    <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
-    <AppConfirmModal
-      :is-open="Boolean(deleteTarget)"
-      title="Delete action"
-      :message="`Delete “${deleteTarget?.text}”? This can't be undone.`"
-      confirm-label="Delete"
-      variant="danger"
-      @confirm="confirmDelete"
-      @cancel="deleteTarget = null"
-    />
+    <ActionDialogs ref="dialogs" :can-edit="canEdit" />
   </AppPageLayout>
 </template>
 
 <script setup lang="ts">
   import { PartyPopper, Plus, Search, SlidersHorizontal } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
-  import ActionFormModal from '@/components/crm/actions/ActionFormModal.vue';
+  import ActionDialogs from '@/components/crm/actions/ActionDialogs.vue';
   import ActionListItem from '@/components/crm/actions/ActionListItem.vue';
-  import ActionViewModal from '@/components/crm/actions/ActionViewModal.vue';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
@@ -185,8 +166,6 @@
   import { useActionList } from '@/composables/useActionList';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useAuthStore } from '@/stores/auth.store';
-  import { useCrmStore } from '@/stores/crm.store';
-  import type { ActionItem } from '@/types';
   import type { ActionStatus } from '@/utils/actionFilters';
 
   const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
@@ -197,7 +176,6 @@
   ];
 
   const id = useId();
-  const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
   const {
@@ -218,10 +196,7 @@
   } = useActionList();
   const panelOpen = ref(false);
   const listId = `${id}-list`;
-  const formOpen = ref(false);
-  const editingId = ref<string>();
-  const deleteTarget = ref<ActionItem | null>(null);
-  const viewing = ref<ActionItem | null>(null);
+  const dialogs = ref<InstanceType<typeof ActionDialogs> | null>(null);
 
   const canEdit = computed(
     () =>
@@ -230,25 +205,4 @@
   const emptyMessage = computed(() =>
     filters.value.status === 'done' ? 'Nothing completed yet.' : 'Nothing to do here — nice.',
   );
-
-  const openForm = (actionId?: string): void => {
-    editingId.value = actionId;
-    formOpen.value = true;
-  };
-
-  const editFromView = (actionId: string): void => {
-    viewing.value = null;
-    openForm(actionId);
-  };
-
-  const deleteFromView = (action: ActionItem): void => {
-    viewing.value = null;
-    deleteTarget.value = action;
-  };
-
-  const confirmDelete = async (): Promise<void> => {
-    if (!deleteTarget.value) return;
-    await crmStore.deleteAction(deleteTarget.value.id);
-    deleteTarget.value = null;
-  };
 </script>

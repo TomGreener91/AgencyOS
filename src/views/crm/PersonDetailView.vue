@@ -127,6 +127,11 @@
           :period-label="periodLabel"
           :touchpoints-in-period="touchpointsInPeriod"
         />
+        <OpenActionsCard
+          :key="person.id"
+          :filters="{ personIds: [person.id] }"
+          :prefill="{ organisationId: person.organisationId, personIds: [person.id] }"
+        />
         <AppCard
           :title="`Projects (${personProjects.length})`"
           description="Projects this person is involved in. Link people from a project's Relationships card."
@@ -209,6 +214,7 @@
   import CrmDetailHeader from '@/components/crm/CrmDetailHeader.vue';
   import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
+  import OpenActionsCard from '@/components/crm/actions/OpenActionsCard.vue';
   import PersonMetricCards from '@/components/crm/people/PersonMetricCards.vue';
   import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
   import PlaybookLauncher from '@/components/crm/people/PlaybookLauncher.vue';

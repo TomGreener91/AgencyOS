@@ -37,6 +37,18 @@ export type ActionItem = {
   touchpointSubject?: string;
 };
 
+export type ActionUpdateKind = 'note' | 'completed' | 'reopened';
+
+/** One line of an action's history: a note someone added, or the action being completed or reopened. */
+export type ActionUpdate = {
+  id: string;
+  actionId: string;
+  kind: ActionUpdateKind;
+  body?: string;
+  createdBy?: string;
+  createdAt: string;
+};
+
 export type PersonConnection = {
   personId: string;
   type: PersonConnectionType;

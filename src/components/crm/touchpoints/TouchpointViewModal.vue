@@ -96,25 +96,6 @@
           >
         </li>
       </ul>
-
-      <form v-if="canEdit" class="space-y-2" @submit.prevent="addUpdate">
-        <label :for="`${id}-update`" class="block">
-          <span class="label-base">Add an update</span>
-          <textarea
-            :id="`${id}-update`"
-            v-model="update"
-            rows="3"
-            class="input-base"
-            placeholder="What has happened since? It is added to the notes with today's date and your name."
-          />
-        </label>
-        <div class="flex justify-end">
-          <button type="submit" class="btn-secondary group" :disabled="saving || !update.trim()">
-            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-            <span>Add update</span>
-          </button>
-        </div>
-      </form>
     </div>
 
     <template #footer>
@@ -130,8 +111,8 @@
 </template>
 
 <script setup lang="ts">
-  import { Edit2, MessageSquarePlus } from 'lucide-vue-next';
-  import { computed, useId } from 'vue';
+  import { Edit2 } from 'lucide-vue-next';
+  import { computed } from 'vue';
   import { RouterLink } from 'vue-router';
   import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
   import ActionDetailList from '@/components/crm/actions/ActionDetailList.vue';
@@ -143,7 +124,6 @@
   import { getIcon } from '@/constants/icons';
   import { formatDate } from '@/utils/format';
 
-  const id = useId();
   const {
     touchpoint,
     type,
@@ -153,10 +133,7 @@
     projects,
     shownProjects,
     canEdit,
-    update,
-    saving,
     staffName,
-    addUpdate,
     edit,
     close,
   } = useTouchpointView();
