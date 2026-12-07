@@ -1,0 +1,83 @@
+{
+  "groups": [
+    {
+      "title": "Team, access and settings",
+      "tables": {
+        "staff": "A person on the team. `auth_uid` links their Firebase sign-in; it is set at first sign-in by email match, and an email match on a row already bound to another sign-in is refused.",
+        "staff_permission": "Which permission sets a staff member holds.",
+        "permission": "A named permission set. `access` holds `{ page: { enabled, actions } }` per module; `archived` hides it from pickers.",
+        "staff_rate": "Hourly rate, weekly capacity and target utilisation, in force from `effective_date`. A new row is added when a rate or capacity changes.",
+        "team": "Teams staff belong to.",
+        "office": "Offices, each in a region.",
+        "region": "Regions for offices, organisations and people.",
+        "sector": "Sectors for organisations and people.",
+        "role": "A job role and band. `rates` holds `hourlyRate` and `dailyRate`, in force from `effective_date`. Quote content refers to roles by id inside its `jsonb`, so there is no foreign key.",
+        "config_item": "Items of the system lists, by `list`: `touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`. `parent_id` links a tag to its group. `attrs` holds per-list extras (e.g. `countsAsMeeting`, `shortCode`, alerts).",
+        "sample_data": "One row when the database holds the fictional sample data. Seeding refuses a database that has staff but no row here."
+      }
+    },
+    {
+      "title": "People operations",
+      "tables": {
+        "leave_request": "One leave request. `leave_type`: `Annual`, `Sick`, `Compassionate`, `Bank Holiday`, `Unpaid`. `status`: `Pending`, `Approved`, `Rejected`.",
+        "leave_allowance": "A staff member's leave hours for one year: base, brought forward, sold, carry over.",
+        "hardware": "A device. `type`: `Laptop`, `Phone`, `Tablet`, `Monitor`, `Accessory`, `Other`. `condition`: `New`, `Good`, `Fair`, `Poor`, `Broken`."
+      }
+    },
+    {
+      "title": "CRM: organisations",
+      "tables": {
+        "organisation": "A company or a unit inside one; `parent_id` forms the tree (any depth). `relationship` (internal/external) is set at the top level and inherited.",
+        "organisation_owner": "Staff who own an organisation.",
+        "organisation_tag": "An organisation's tags.",
+        "organisation_field_answer": "One row per custom-field option chosen for an organisation."
+      }
+    },
+    {
+      "title": "CRM: people",
+      "tables": {
+        "person": "A contact at one organisation unit, with a primary owner, contact frequency (`cadence`) and the two levels.",
+        "person_supporting_owner": "Secondary owners.",
+        "person_sector": "Sectors a person works in.",
+        "person_tag": "A person's tags.",
+        "person_connection": "A link from one person to another (reports to, influences, introduced by, works with).",
+        "person_field_answer": "One row per custom-field option chosen for a person."
+      }
+    },
+    {
+      "title": "CRM: touchpoints and actions",
+      "tables": {
+        "touchpoint": "A meeting, call or message, logged against an organisation unit.",
+        "touchpoint_person": "People who attended.",
+        "touchpoint_staff": "Our staff who attended.",
+        "touchpoint_project": "Projects discussed (`discussed`) or shown (`shown`).",
+        "touchpoint_tag": "A touchpoint's tags.",
+        "touchpoint_field_answer": "One row per custom-field option chosen for a touchpoint.",
+        "action": "A follow-up with an owner and due date; open while `completed_at` is null. `organisation_id` is null for a stand-alone action scoped only by its people.",
+        "action_person": "People an action involves."
+      }
+    },
+    {
+      "title": "Custom fields",
+      "tables": {
+        "custom_field": "An admin-defined field: `kind` single or multi, `applies_to` (person, organisation, project, touchpoint) and the flags required, filterable, show on cards, reportable, inherit in tree.",
+        "custom_field_option": "A field's options. `short_code` (up to 3 letters) is shown on card chips instead of the icon. Deleting a field cascades its options and every answer."
+      }
+    },
+    {
+      "title": "Projects, quotes and delivery",
+      "tables": {
+        "project": "A project from Lead to Closed. `status`: `Lead`, `Quoting`, `With Client`, `Active`, `Closed`. The CRM writes only `involved_at`, `strategic_value`, `lead_staff_id` and the person and tag sets.",
+        "project_person": "People a project came through.",
+        "project_tag": "A project's tags.",
+        "project_field_answer": "One row per custom-field option chosen for a project.",
+        "project_expense": "An actual expense. `category`: `Software`, `Travel`, `Equipment`, `External`, `Other`.",
+        "quote_group": "One quote for a project; its versions share the group.",
+        "quote_version": "A numbered version of a quote. `status`: `Draft`, `Sent`, `Approved`, `Rejected`. `content` is one snapshot of sections, items, percentage items, expenses and config.",
+        "quote_template": "A reusable quote layout with its default contingency. Written only by the seed.",
+        "allocation": "Hours booked for a staff member over a date range; `project_id` is null for internal time. `status`: `Provisional`, `Confirmed`; `billable_type`: `Productive`, `Investment`.",
+        "timesheet": "Hours logged by a staff member on a project on a day. Written only by the seed."
+      }
+    }
+  ]
+}

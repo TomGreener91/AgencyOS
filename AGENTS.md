@@ -5,6 +5,26 @@
 
 ---
 
+# Documentation (Single Source of Truth)
+
+The eight documents in `docs/` are the only reference docs. Read the ones that apply before a change, and update them **in the same commit** as the change they describe. `docs/AGENTS.md` maps each document to when it applies and to the change that must update it.
+
+| Document                | Covers                                                                                                  | Update when you change                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `docs/PRD.md`           | Scope, user stories, feature catalogue, non-functional requirements, roadmap, known issues              | A feature's scope or status                                              |
+| `docs/ARCHITECTURE.md`  | Stack, layout, data flow and caches, every API route and its access, environments, deploying, decisions | A route, its body or access, a store or cache, Function config, CI       |
+| `docs/DATABASE.md`      | Every table and column, access matrix, derived values, read and write paths, schema changes             | A table, column, index, stored or derived field, query path or seed      |
+| `docs/SECURITY.md`      | OWASP Top 10 (2025) mapping, ASVS L2 target, rules, known gaps                                          | Auth, access rules, headers, CSP, storage rules, secrets, personal data  |
+| `docs/ACCESSIBILITY.md` | WCAG 2.2 AA target, component contracts, contrast, testing                                              | A shared component's behaviour, a colour pairing, an interaction pattern |
+| `docs/DESIGN_SYSTEM.md` | Tokens, semantic classes, every shared component and its props, patterns                                | A token, `main.css` class, shared component or UI pattern                |
+| `docs/CODE_STYLE.md`    | Conventions, naming, errors, logging, commits, definition of done                                       | A convention or tooling                                                  |
+| `docs/TESTING.md`       | Strategy, suites, CI checks                                                                             | A test suite or CI check                                                 |
+
+- **Schema reference**: after a migration, run `npm --prefix functions run docs:schema` to regenerate the column reference in `docs/DATABASE.md`, and add a description for any new table to `functions/scripts/schema-docs.tables.json`.
+- **No specs or plans in the repo**: record decisions in the ARCHITECTURE decision log and results in the doc they change. Task working notes go in `.superpowers/` (git-ignored).
+
+---
+
 # Architecture & Conventions: Vue 3 + Vite + Tailwind 4 (TS Strict)
 
 ## Directory & Module Structure
@@ -14,8 +34,6 @@
 - `src/composables/`: Shared stateful logic. Extract logic here if a component script exceeds 50 lines.
 - `src/router/`: Routes must use dynamic imports (`() => import('@/views/Foo.vue')`).
 - `src/utils/logger.ts`: **No `console.log`**. Use imported `logger` (`logger.info()`, `logger.error()`).
-- `docs/postgres-data-model.md`: Diagram and map of every Postgres table and where new data belongs. Update it in the same commit as any change to a table, column or stored field.
-- `docs/crm-data-reference.md`: How CRM data is stored, read and written. Update it in the same commit as any change to a CRM collection, stored field, field owner, index, query path, Function or cache.
 
 ## Vue SFC & Component Standards
 
@@ -23,7 +41,7 @@
 - **Reactivity**: Prefer `ref()` over `reactive()` for all state.
 - **Props & Emits**: Pure type compiler macros (`defineProps<{ ... }>()`, `defineEmits<{ ... }>()`).
 - **Icons**: Lucide Icons. Base SVGs must use `currentColor` to allow color injection via Tailwind text classes.
-- **Core UI Primitives**: Do **not** install an off-the-shelf UI library or build one-off controls. Reuse and extend `src/components/shared/ui/` (`AppButton`, `AppInput`, `AppSelect`, `AppSearchableSelect`, `AppDateRangePicker`, `AppCard`, `AppBadge`, `AppSegmented`, `AppModal`, `AppConfirmModal`, `AppStatCard`) and `src/components/shared/layout/` (`AppPageLayout`, `AppPageHeader`) — never use raw `<select>` elements or hand-rolled view toggles. See `docs/ui-components.md` for the full catalogue.
+- **Core UI Primitives**: Do **not** install an off-the-shelf UI library or build one-off controls. Reuse and extend `src/components/shared/ui/` (`AppButton`, `AppInput`, `AppSelect`, `AppSearchableSelect`, `AppDateRangePicker`, `AppCard`, `AppBadge`, `AppSegmented`, `AppModal`, `AppConfirmModal`, `AppStatCard`) and `src/components/shared/layout/` (`AppPageLayout`, `AppPageHeader`) — never use raw `<select>` elements or hand-rolled view toggles. See `docs/DESIGN_SYSTEM.md` for the full catalogue.
 
 ## Styling (Tailwind CSS 4)
 
@@ -37,5 +55,5 @@
 
 - **JSDoc**: Include a 1-line JSDoc summary explaining intent/"why" for every exported function, action, and composable.
 - **Error UI**: Never fail silently; pair async error handling with visible UI feedback (toast/banner/skeleton).
-- **Docs & Commits**: Follow `RELEASE_PROCESS.md` conventional commit prefixes (`feat:`, `fix:`, `docs:`). Use `docs:` when editing docs to avoid triggering automated releases. Update relevant `README.md` files upon changes.
+- **Commits**: Conventional commit prefixes (`feat:`, `fix:`, `docs:`; see `docs/CODE_STYLE.md`). Use `docs:` for documentation-only changes to avoid triggering automated releases.
 - **Quality commands** (when asked to verify): `npm run lint` (ESLint + Stylelint + Prettier + vue-tsc), `npm run lint:fix`, `npm run build`, `npm run health-check` (CI gate: grade must be A–C).

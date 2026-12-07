@@ -4,13 +4,19 @@ AgencyOS is an operating system for a creative agency: a CRM for the organisatio
 
 **Stack:** Vue 3, Vite, Tailwind CSS 4 and Pinia in the browser; Firebase Auth, Hosting and Storage; one Firebase Function (`api`) in front of Postgres (Supabase), using Drizzle.
 
-| Read this                                                  | For                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------ |
-| [docs/features.md](docs/features.md)                       | What is built, what is next                            |
-| [docs/deploying.md](docs/deploying.md)                     | Setting up an environment, auto-deploy, a company copy |
-| [docs/postgres-data-model.md](docs/postgres-data-model.md) | Every table and where new data belongs                 |
-| [docs/api-reference.md](docs/api-reference.md)             | Every API route and the access it needs                |
-| [docs/ui-components.md](docs/ui-components.md)             | The shared UI components                               |
+The documents in `docs/` are the single source of truth for the project. Update them in the same commit as the change they describe.
+
+| Read this                                      | For                                                                                      |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| [docs/PRD.md](docs/PRD.md)                     | What AgencyOS does and for whom: user stories, feature catalogue, roadmap, known issues  |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)   | How it fits together, every API route and its access, data flow, environments, deploying |
+| [docs/DATABASE.md](docs/DATABASE.md)           | Every table and column, access matrix, read and write paths, schema changes              |
+| [docs/SECURITY.md](docs/SECURITY.md)           | OWASP Top 10 mapping, rules for every change, known gaps                                 |
+| [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | WCAG 2.2 AA target, component contracts, contrast, testing                               |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens, semantic classes, every shared component, patterns                               |
+| [docs/CODE_STYLE.md](docs/CODE_STYLE.md)       | Conventions, naming, errors, logging, commits, definition of done                        |
+| [docs/TESTING.md](docs/TESTING.md)             | Test strategy, suites, CI checks                                                         |
+| [docs/AGENTS.md](docs/AGENTS.md)               | How agents and contributors work through a change and keep these docs current            |
 
 ## Getting started
 
@@ -48,7 +54,7 @@ It does not run Firebase Auth or Storage, so email, Google and password sign-in 
 
 The login screen can show one-click debug accounts for the seeded staff. They appear in dev builds when `VITE_DEBUG_ACCOUNT_PASSWORD` is set in `.env` (see `.env.example`). The same password is used by the dev overlay's "provision auth users" action, and against the emulators a debug account is created on its first click.
 
-For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set on its GitHub environment (`ALLOW_DEBUG_LOGINS`, see [docs/deploying.md](docs/deploying.md)), and each deploy creates their sign-ins, as the deployed project does not allow sign-up from the page. With it off, each deploy disables those sign-ins. The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
+For UAT on sample data, a deployed build also shows them when `VITE_ALLOW_DEBUG_LOGINS=true` is set on its GitHub environment (`ALLOW_DEBUG_LOGINS`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#8-environments-and-deployment)), and each deploy creates their sign-ins, as the deployed project does not allow sign-up from the page. With it off, each deploy disables those sign-ins. The password is then in the public bundle, so anyone with the URL can sign in as an admin. Turn it off, and replace the sample data, before real data goes into the production database.
 
 ### Sample data
 
@@ -60,7 +66,7 @@ Sample data lives in Postgres only. On a fresh machine run `npm run db:migrate` 
 
 ### Cloud Functions and Postgres
 
-The CRM runs on Postgres behind one Function, `api`, in `functions/`. The browser never talks to the database: it calls the API with its Firebase sign-in token, and the API checks the caller's staff record and permissions in Postgres before each query. Derived values (activity dates, `influenced`, `approvedRevenue`, open actions) are computed when the API reads, never stored. Deploying it needs the Firebase **Blaze** plan. The design is in `docs/superpowers/specs/2026-12-01-postgres-migration-design.md`, the tables in `docs/postgres-data-model.md`, the CRM routes in `docs/crm-data-reference.md` and every other route in `docs/api-reference.md`.
+The CRM runs on Postgres behind one Function, `api`, in `functions/`. The browser never talks to the database: it calls the API with its Firebase sign-in token, and the API checks the caller's staff record and permissions in Postgres before each query. Derived values (activity dates, `influenced`, `approvedRevenue`, open actions) are computed when the API reads, never stored. Deploying it needs the Firebase **Blaze** plan. Every table is in `docs/DATABASE.md` and every route, with the access it needs, in `docs/ARCHITECTURE.md`.
 
 1. Install the dependencies once: `npm --prefix functions install`.
 2. Set `DATABASE_URL` in the root `.env` (git-ignored) to a Postgres connection string. Any Postgres works; development uses a hosted Supabase project. `npm run dev` hands it to the emulated API, and the `db:` commands below read it. Never commit it.
@@ -85,7 +91,7 @@ These scripts are in `functions/package.json`, so run them in `functions/` or wi
 | UAT         | Firebase, deployed from `uat`   | UAT project      | The `uat` GitHub environment        |
 | Production  | Firebase, deployed from `main`  | Prod project     | The `production` GitHub environment |
 
-Pushing to `main` or `uat` runs the checks, migrates and deploys that environment; pull requests run the same checks: see [docs/deploying.md](docs/deploying.md), which also covers changing the database safely and running a private company copy. Deploy only that way, not with `firebase deploy` from your machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
+Pushing to `main` or `uat` runs the checks, migrates and deploys that environment; pull requests run the same checks: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#8-environments-and-deployment), which also covers running a private company copy; changing the database safely is in [docs/DATABASE.md](docs/DATABASE.md#9-changing-the-schema). Deploy only that way, not with `firebase deploy` from your machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
 
 To run a `db:` script against another database on purpose, set `DATABASE_URL` in the shell for that one command; a shell value wins over `.env`, and `db:seed` then refuses unless you add `--confirm-empty`.
 
@@ -102,13 +108,13 @@ The CRM tracks relationships through two linked records:
 
 Around them: **touchpoints** (log from the sidebar or any person/organisation page, with any number of actions; click one to read it or add an update), **actions** (their own records, with an Actions tab for My actions and All actions), the **pipeline** (projects from Lead to won or lost with the people they came from and "influenced" and single-thread flags, filtered on the Projects page and edited from each project's "Where it came from" card), and **Insights** in four sub-pages: Overview, Relationships (level spread and movement, influence map of importance × relationship, relationship cover), Activity (by team member, type and any reportable custom field) and Pipeline.
 
-For a diagram of every Postgres table and what it holds, see [docs/postgres-data-model.md](docs/postgres-data-model.md). For every other route, its body and the access it needs, see [docs/api-reference.md](docs/api-reference.md). For how CRM data is stored, read and written, and the access each API route needs, see [docs/crm-data-reference.md](docs/crm-data-reference.md). Touchpoints and actions are never loaded whole: screens read paged queries and counts from the API, and `src/guards/noWholeActivityReads.test.ts` fails the tests if a whole read comes back.
+Every Postgres table and how CRM data is read and written are in [docs/DATABASE.md](docs/DATABASE.md); every route and the access it needs, and how the app loads and caches CRM data, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Touchpoints and actions are never loaded whole: screens read paged queries and counts from the API, and `src/guards/noWholeActivityReads.test.ts` fails the tests if a whole read comes back.
 
 ### Configuring it for your organisation
 
 Nothing company-specific is hard-coded. In **Admin**:
 
 - **Fields → System fields** — tags and tag groups (icon, colour and optional alert; names up to 20 characters), touchpoint types, relationship and importance level names (six fixed values each) and playbook sections. Their values are editable; the fields always exist.
-- **Fields → Custom fields** — add your own (pick one or pick any), apply them to people, organisations, projects or touchpoints, and choose whether each is required, a filter, shown on cards, reported in Insights, or inherited down the organisation tree. Market, Archetype, Leadership level and Procurement route ship as examples.
+- **Fields → Custom fields** — add your own (pick one or pick any), apply them to people, organisations, projects or touchpoints, and choose whether each is required, a filter, shown on cards, reported in Insights, or inherited down the organisation tree. Market, Archetype and Leadership level ship as examples.
 
 The Fields tab needs the `manage_config` admin permission. CRM behaviour settings (such as inactive after 60 days) are fixed defaults for now.
