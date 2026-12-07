@@ -10,12 +10,12 @@
         headerClassName,
       ]"
     >
-      <div class="mx-auto max-w-7xl px-4 pt-4 pb-3 md:px-8 md:pt-6 md:pb-4">
+      <div class="px-4 pt-4 pb-3 md:px-8 md:pt-6 md:pb-4">
         <slot name="header" />
       </div>
     </div>
     <div
-      class="mx-auto max-w-7xl space-y-6 px-4 pb-12 md:px-8"
+      class="space-y-6 px-4 pb-12 md:px-8"
       :class="[$slots.header ? 'pt-5' : 'pt-4 md:pt-8', className]"
     >
       <slot />

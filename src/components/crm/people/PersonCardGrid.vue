@@ -5,7 +5,7 @@
   >
     {{ emptyText }}
   </p>
-  <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+  <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
     <AppCard
       v-for="card in cards"
       :key="card.person.id"

@@ -83,7 +83,9 @@
               </template>
             </div>
           </div>
-          <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
+          <p
+            class="max-w-prose rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700"
+          >
             {{ eng.notes }}
           </p>
           <TouchpointActionsSummary :actions="actionsOf(eng.id)" />
