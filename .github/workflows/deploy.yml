@@ -1,5 +1,5 @@
 # The branch picks the environment: a push to main deploys "production", a push to uat deploys "uat".
-# Settings and secrets live on each GitHub environment; see docs/deploying.md.
+# Settings and secrets live on each GitHub environment; see "Environments and deployment" in docs/ARCHITECTURE.md.
 name: Deploy
 
 on:
