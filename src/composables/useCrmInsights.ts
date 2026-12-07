@@ -36,6 +36,7 @@ import {
   scopeInsightsData,
   staffActivityFrom,
   stepCompletionFrom,
+  topConverters,
   topOrganisations,
   topPeople,
   typeActivityFrom,
@@ -219,6 +220,8 @@ export const useCrmInsights = () => {
     topOrganisations(data.value, { depth, metric, limit: 8, now });
   const topPeopleBy = (metric: 'revenue' | 'pipeline') =>
     topPeople(data.value, { metric, limit: 8 });
+  const convertersBy = (measure: 'value' | 'count') =>
+    topConverters(data.value, { measure, limit: 8 });
 
   // The query already narrows to the unit; people filters narrow the rows here, as Insights always has.
   const overdueActions = computed(() =>
@@ -254,7 +257,10 @@ export const useCrmInsights = () => {
   );
 
   const coverPeople = computed(() => peopleCover(data.value.people, DEFAULT_CRM_SETTINGS, now));
-  const coverOrganisations = computed(() =>
+  const unownedPeople = computed(() =>
+    peopleCover(data.value.people, DEFAULT_CRM_SETTINGS, now, { unowned: true }),
+  );
+  const organisationsFor = (unowned: boolean) =>
     organisationCover(
       rollupData.value.index,
       countsByUnit(rollupData.value),
@@ -268,9 +274,10 @@ export const useCrmInsights = () => {
       },
       DEFAULT_CRM_SETTINGS,
       now,
-      { fieldDefs: configLists.customFields },
-    ),
-  );
+      { fieldDefs: configLists.customFields, unowned },
+    );
+  const coverOrganisations = computed(() => organisationsFor(false));
+  const unownedOrganisations = computed(() => organisationsFor(true));
 
   return {
     filters,
@@ -294,10 +301,13 @@ export const useCrmInsights = () => {
     fieldBreakdown,
     topOrgs,
     topPeopleBy,
+    convertersBy,
     overdue,
     overdueTotal,
     coverPeople,
     coverOrganisations,
+    unownedPeople,
+    unownedOrganisations,
   };
 };
 

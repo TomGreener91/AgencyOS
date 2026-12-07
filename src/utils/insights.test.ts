@@ -22,6 +22,7 @@ import {
   relationshipSpread,
   scopeActions,
   scopeInsightsData,
+  topConverters,
   topOrganisations,
   topPeople,
 } from '@/utils/insights';
@@ -236,6 +237,55 @@ describe('topPeople', () => {
   it('ranks people by the open pipeline of their projects', () =>
     expect(topPeople(data, { metric: 'pipeline', limit: 5 })).toEqual([
       { personId: 'p1', value: 50000 },
+    ]));
+});
+
+describe('topConverters', () => {
+  const converters = {
+    ...data,
+    projects: [
+      proj({
+        id: 'w1',
+        status: 'Closed',
+        closureType: 'Won',
+        personIds: ['p1', 'p2'],
+        approvedRevenue: 9000,
+      }),
+      proj({
+        id: 'w2',
+        status: 'Closed',
+        closureType: 'Won',
+        personIds: ['p2'],
+        estimatedBudgetValue: 4000,
+      }),
+      proj({
+        id: 'l1',
+        status: 'Closed',
+        closureType: 'Lost',
+        personIds: ['p3'],
+        estimatedBudgetValue: 99000,
+      }),
+      proj({
+        id: 'c1',
+        status: 'Closed',
+        closureType: 'Cancelled',
+        personIds: ['p3'],
+        approvedRevenue: 5000,
+      }),
+      proj({ id: 'o1', personIds: ['p3'], estimatedBudgetValue: 50000 }),
+    ],
+  };
+
+  it('ranks people by the value of work won through them', () =>
+    expect(topConverters(converters, { measure: 'value', limit: 5 })).toEqual([
+      { personId: 'p2', value: 13000 },
+      { personId: 'p1', value: 9000 },
+    ]));
+
+  it('ranks people by how many won projects came through them', () =>
+    expect(topConverters(converters, { measure: 'count', limit: 5 })).toEqual([
+      { personId: 'p2', value: 2 },
+      { personId: 'p1', value: 1 },
     ]));
 });
 

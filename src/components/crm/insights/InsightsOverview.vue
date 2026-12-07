@@ -29,26 +29,34 @@
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <MyRelationshipsPanel />
-      <AppCard
-        title="Most Engaged Organisations"
-        :description="`Touchpoints ${insights.periodLabel.value}.`"
-      >
+      <AppCard title="Most Engaged" :description="`Touchpoints ${insights.periodLabel.value}.`">
+        <template #action>
+          <AppSegmented v-model="engagedKind" :options="ENGAGED_OPTIONS" label="Most engaged" />
+        </template>
         <HorizontalBars
-          :items="organisationBars"
-          label="Most engaged organisations"
-          color="#6366f1"
+          :items="engagedKind === 'people' ? peopleBars : organisationBars"
+          :label="engagedKind === 'people' ? 'Most engaged people' : 'Most engaged organisations'"
+          :color="engagedKind === 'people' ? '#06b6d4' : '#6366f1'"
           empty-text="No touchpoints in this period."
         />
       </AppCard>
       <AppCard
-        title="Most Engaged People"
-        :description="`Touchpoints ${insights.periodLabel.value}.`"
+        title="Top Converters"
+        description="People we have won the most work through, all time."
       >
+        <template #action>
+          <AppSegmented
+            v-model="converterMeasure"
+            :options="CONVERTER_OPTIONS"
+            label="Rank converters by"
+          />
+        </template>
         <HorizontalBars
-          :items="peopleBars"
-          label="Most engaged people"
-          color="#06b6d4"
-          empty-text="No touchpoints in this period."
+          :items="converterBars"
+          label="Top converters"
+          color="#10b981"
+          :format="converterFormat"
+          empty-text="No won projects linked to people yet."
         />
       </AppCard>
     </div>
@@ -57,18 +65,31 @@
 
 <script setup lang="ts">
   import { storeToRefs } from 'pinia';
-  import { computed } from 'vue';
+  import { computed, ref } from 'vue';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
   import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
   import type { BarItem } from '@/components/crm/insights/types';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { useCrmStore } from '@/stores/crm.store';
+  import { formatCurrency } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
+  const ENGAGED_OPTIONS = [
+    { value: 'organisations', label: 'Organisations' },
+    { value: 'people', label: 'People' },
+  ] as const;
+  const CONVERTER_OPTIONS = [
+    { value: 'value', label: 'Revenue' },
+    { value: 'count', label: 'Projects' },
+  ] as const;
+
   const { personLookup, orgIndex } = storeToRefs(useCrmStore());
+  const engagedKind = ref<'organisations' | 'people'>('organisations');
+  const converterMeasure = ref<'value' | 'count'>('value');
 
   const organisationBars = computed<BarItem[]>(() =>
     props.insights.engaged.value.organisations.map((entry) => ({
@@ -86,4 +107,16 @@
       to: { name: 'crm-person', params: { personId: entry.id } },
     })),
   );
+  const converterBars = computed<BarItem[]>(() =>
+    props.insights.convertersBy(converterMeasure.value).map((entry) => ({
+      id: entry.personId,
+      label: personLookup.value.get(entry.personId)?.fullName ?? 'Unknown',
+      value: entry.value,
+      to: { name: 'crm-person', params: { personId: entry.personId } },
+    })),
+  );
+  const converterFormat = (value: number): string =>
+    converterMeasure.value === 'value'
+      ? formatCurrency(value, { compact: value >= 100000 })
+      : `${value} ${value === 1 ? 'project' : 'projects'}`;
 </script>

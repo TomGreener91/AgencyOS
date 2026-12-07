@@ -11,7 +11,7 @@
         color="indigo"
         title="Open Pipeline"
         :value="formatCurrency(rollup.pipelineValue)"
-        :subtitle="`${rollup.openPipelineCount} being pursued`"
+        :subtitle="`${rollup.openPipelineCount} open`"
       />
       <AppStatCard
         color="green"

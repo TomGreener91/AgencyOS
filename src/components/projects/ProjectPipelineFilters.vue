@@ -70,7 +70,7 @@
   const props = defineProps<{ modelValue: Partial<PipelineFilters> }>();
   const emit = defineEmits<{ 'update:modelValue': [value: Partial<PipelineFilters>] }>();
   const OUTCOMES = [
-    { id: 'open', label: 'Being pursued' },
+    { id: 'open', label: 'Open' },
     { id: 'won', label: 'Won' },
     { id: 'lost', label: 'Lost' },
   ];

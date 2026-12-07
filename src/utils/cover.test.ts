@@ -65,6 +65,12 @@ describe('organisationCover', () => {
         (r) => r.unit.id,
       ),
     ).toEqual(['quiet', 'uk']));
+  it('can list the active units nobody owns instead', () =>
+    expect(
+      organisationCover(index, lastTouched, {}, settings, now, { unowned: true }).map(
+        (r) => r.unit.id,
+      ),
+    ).toEqual(['nobody']));
 });
 
 describe('peopleCover', () => {
@@ -87,5 +93,9 @@ describe('peopleCover', () => {
     expect(peopleCover(people, settings, now, { overdueOnly: true }).map((p) => p.id)).toEqual([
       'never',
       'lapsed',
+    ]));
+  it('can list the active people nobody owns instead', () =>
+    expect(peopleCover(people, settings, now, { unowned: true }).map((p) => p.id)).toEqual([
+      'unowned',
     ]));
 });

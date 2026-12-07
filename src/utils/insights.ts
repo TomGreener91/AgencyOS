@@ -194,6 +194,29 @@ export const topPeople = (
 };
 
 /**
+ * The active people we have won the most work through (all time): won value or won project count,
+ * each project crediting everyone it came through.
+ */
+export const topConverters = (
+  data: InsightsData,
+  opts: { measure: 'value' | 'count'; limit: number },
+): Array<{ personId: string; value: number }> => {
+  const totals = new Map<string, number>();
+  for (const p of data.projects) {
+    if (projectOutcome(p) !== 'won') continue;
+    const value = opts.measure === 'value' ? wonValue(p) : 1;
+    if (!value) continue;
+    for (const id of new Set(p.personIds ?? [])) totals.set(id, (totals.get(id) ?? 0) + value);
+  }
+  const kept = new Set(data.people.filter((s) => !s.archived).map((s) => s.id));
+  return [...totals]
+    .filter(([id]) => kept.has(id))
+    .map(([personId, value]) => ({ personId, value }))
+    .sort((a, b) => b.value - a.value || a.personId.localeCompare(b.personId))
+    .slice(0, opts.limit);
+};
+
+/**
  * How many active people sit at each relationship level (index = level), and how many aren't rated yet.
  */
 export const relationshipSpread = (data: InsightsData): { levels: number[]; unset: number } => {

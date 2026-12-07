@@ -77,38 +77,41 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 Insights is split into five sub-pages (**built**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
 
-| Sub-page          | Contents                                                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**      | Engagement for everyone: people, touchpoints, introductions, going cold; my relationships; most engaged organisations and people |
-| **Relationships** | Influence map (importance × relationship), people by relationship level, relationship cover                                      |
-| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                        |
-| **Actions**       | Open, overdue, due in 7 days, done on time; open actions by owner; overdue actions                                               |
-| **Pipeline**      | Being pursued, pipeline value, single-threaded, new opportunities, won, win rate; top organisations and top people               |
+| Sub-page          | Contents                                                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**      | Engagement for everyone: people, touchpoints, introductions, going cold; my relationships; most engaged (organisations or people); top converters |
+| **Relationships** | Influence map (importance × relationship), people by relationship level, relationship cover                                                       |
+| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                                         |
+| **Actions**       | Open, overdue, due in 7 days, done on time; open actions by owner; overdue actions                                                                |
+| **Pipeline**      | Open, pipeline value, won, win rate; new opportunities, single-threaded; top organisations and top people                                         |
 
 **What each metric means (built).** "In the period" means within the period picked at the top of Insights. Filters narrow every figure to the matching people and organisations.
 
-| Sub-page | Metric                              | Definition                                                                                                                                                 |
-| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Overview | People                              | People in scope who aren't archived. Subtitle: how many are inside their contact window.                                                                   |
-| Overview | Touchpoints                         | Touchpoints dated in the period.                                                                                                                           |
-| Overview | Introductions                       | Touchpoints in the period whose type counts as an introduction (set in Admin).                                                                             |
-| Overview | Going cold                          | People past their contact window (from the cadence settings), or never contacted.                                                                          |
-| Overview | Most engaged organisations / people | The eight with the most touchpoints in the period. An organisation counts touchpoints logged against it directly.                                          |
-| Actions  | Open actions                        | Actions not marked done, whatever their due date.                                                                                                          |
-| Actions  | Overdue                             | Open actions whose due date has passed.                                                                                                                    |
-| Actions  | Due in 7 days                       | Open actions due today or in the next seven days.                                                                                                          |
-| Actions  | Done on time                        | Of the actions due in the period, the share marked done by their due date.                                                                                 |
-| Actions  | Open by owner                       | Open actions per owner, with how many are overdue.                                                                                                         |
-| Pipeline | Being pursued                       | Projects at Lead, Quoting or With Client, now.                                                                                                             |
-| Pipeline | Pipeline value                      | The estimated budget of those projects.                                                                                                                    |
-| Pipeline | Single-threaded                     | Projects being pursued through one active person or none.                                                                                                  |
-| Pipeline | New opportunities                   | Projects created in the period, with their estimated budget.                                                                                               |
-| Pipeline | Won                                 | Projects that left the pipeline as won (Active, or Closed as Won) in the period, valued at their approved quotes, or their estimate when none is approved. |
-| Pipeline | Win rate                            | Won ÷ (won + lost) for projects decided in the period. Cancelled projects count for neither.                                                               |
-| Pipeline | Top organisations                   | Organisations at a chosen level ranked by approved revenue, open pipeline, people or importance.                                                           |
-| Pipeline | Top people                          | People ranked by the approved revenue, or the open pipeline, of the projects that came through them.                                                       |
+| Sub-page | Metric                              | Definition                                                                                                                                                                                    |
+| -------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview | People                              | People in scope who aren't archived. Subtitle: how many are inside their contact window.                                                                                                      |
+| Overview | Touchpoints                         | Touchpoints dated in the period.                                                                                                                                                              |
+| Overview | Introductions                       | Touchpoints in the period whose type counts as an introduction (set in Admin).                                                                                                                |
+| Overview | Going cold                          | People past their contact window (from the cadence settings), or never contacted.                                                                                                             |
+| Overview | Most engaged organisations / people | The eight with the most touchpoints in the period, one list at a time. An organisation counts touchpoints logged against it directly.                                                         |
+| Overview | Top converters                      | The eight active people we have won the most work through, all time: by won value (approved quotes, else the estimate) or by won projects. Each won project credits everyone it came through. |
+| Actions  | Open actions                        | Actions not marked done, whatever their due date.                                                                                                                                             |
+| Actions  | Overdue                             | Open actions whose due date has passed.                                                                                                                                                       |
+| Actions  | Due in 7 days                       | Open actions due today or in the next seven days.                                                                                                                                             |
+| Actions  | Done on time                        | Of the actions due in the period, the share marked done by their due date.                                                                                                                    |
+| Actions  | Open by owner                       | Open actions per owner, with how many are overdue.                                                                                                                                            |
+| Pipeline | Open                                | Projects at Lead, Quoting or With Client, now, whenever they were created.                                                                                                                    |
+| Pipeline | Pipeline value                      | The estimated budget of the open projects. A snapshot of now; the period doesn't change it.                                                                                                   |
+| Pipeline | Single-threaded                     | Open projects through one active person or none.                                                                                                                                              |
+| Pipeline | New opportunities                   | Projects created in the period, with their estimated budget, whatever their status now (open, won or lost).                                                                                   |
+| Pipeline | Won                                 | Projects that left the pipeline as won (Active, or Closed as Won) in the period, valued at their approved quotes, or their estimate when none is approved.                                    |
+| Pipeline | Win rate                            | Won ÷ (won + lost) for projects decided in the period. Cancelled projects count for neither.                                                                                                  |
+| Pipeline | Top organisations                   | Organisations at a chosen level ranked by approved revenue, open pipeline, people or importance.                                                                                              |
+| Pipeline | Top people                          | People ranked by the approved revenue, or the open pipeline, of the projects that came through them.                                                                                          |
 
-**Relationship cover (built)** lists every owned person or organisation, longest since contact first. It has an "overdue only" switch, so relationships don't lapse when an owner is away.
+**Relationship cover (built)** lists every owned person or organisation, longest since contact first. It switches between owned, overdue and no owner (each with its count), so relationships don't lapse when an owner is away and unowned records can be given an owner.
+
+**Main contacts (built)** are chosen on the organisation page only. The person page and form no longer show or set them; the value itself is unchanged.
 
 ### 4.6 Admin
 
@@ -299,7 +302,7 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 | Feature                                                                     | Status  | Notes                                    |
 | --------------------------------------------------------------------------- | ------- | ---------------------------------------- |
 | KPIs, activity by team member, overdue actions, top organisations           | Built   |                                          |
-| Relationship cover for people and organisations, with overdue-only switch   | Built   | Paginated                                |
+| Relationship cover for people and organisations: owned, overdue, no owner   | Built   | Paginated                                |
 | Sub-pages: Overview, Relationships, Activity, Actions, Pipeline             | Built   | Filters kept across sub-pages            |
 | Most engaged organisations and people                                       | Built   | Top eight by touchpoints in the period   |
 | Actions sub-page: open, overdue, due in 7 days, done on time, open by owner | Built   | Overdue actions moved here from Overview |

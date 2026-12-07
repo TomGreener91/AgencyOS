@@ -1,29 +1,17 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-3">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <AppStatCard
         color="indigo"
-        title="Being Pursued"
+        title="Open"
         :value="insights.pipeline.value.openCount"
-        subtitle="Lead, Quoting or With Client"
+        subtitle="Lead, Quoting or With Client now"
       />
       <AppStatCard
         color="blue"
         title="Pipeline Value"
         :value="formatCurrency(insights.pipeline.value.openValue, { compact: true })"
-        subtitle="Estimated value being pursued"
-      />
-      <AppStatCard
-        :color="insights.pipeline.value.singleThreaded ? 'red' : 'gray'"
-        title="Single-threaded"
-        :value="insights.pipeline.value.singleThreaded"
-        subtitle="Being pursued through one person or none"
-      />
-      <AppStatCard
-        color="cyan"
-        title="New Opportunities"
-        :value="insights.outcomes.value.newCount"
-        :subtitle="`${formatCurrency(insights.outcomes.value.newValue, { compact: true })} estimated · ${insights.periodLabel.value}`"
+        subtitle="Estimated budget of open projects"
       />
       <AppStatCard
         color="green"
@@ -40,6 +28,18 @@
             ? 'Nothing won or lost this period'
             : `${insights.outcomes.value.wonCount} won · ${insights.outcomes.value.lostCount} lost`
         "
+      />
+      <AppStatCard
+        color="cyan"
+        title="New Opportunities"
+        :value="insights.outcomes.value.newCount"
+        :subtitle="`${formatCurrency(insights.outcomes.value.newValue, { compact: true })} estimated · created ${insights.periodLabel.value}`"
+      />
+      <AppStatCard
+        :color="insights.pipeline.value.singleThreaded ? 'red' : 'gray'"
+        title="Single-threaded"
+        :value="insights.pipeline.value.singleThreaded"
+        subtitle="Open through one person or none"
       />
     </div>
 

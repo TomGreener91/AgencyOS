@@ -33,26 +33,6 @@
           <span class="text-lg font-bold">{{ initials }}</span>
         </template>
         <template #title-extra>
-          <button
-            v-if="canEdit"
-            type="button"
-            class="group focus-visible:ring-primary shrink-0 rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
-            :aria-pressed="person.isMainContact"
-            :aria-label="person.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'"
-            :title="person.isMainContact ? 'Main contact' : 'Mark as main contact'"
-            @click="toggleMainContact"
-          >
-            <Star
-              class="motion-icon-wiggle h-5 w-5"
-              :class="person.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'"
-              aria-hidden="true"
-            />
-          </button>
-          <Star
-            v-else-if="person.isMainContact"
-            class="h-5 w-5 shrink-0 fill-amber-400 text-amber-500"
-            aria-label="Main contact"
-          />
           <AppTagIcons
             class="shrink-0"
             :tag-ids="headerTagIds"
@@ -207,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Edit2, MessageSquarePlus, Star } from 'lucide-vue-next';
+  import { ArrowLeft, Edit2, MessageSquarePlus } from 'lucide-vue-next';
   import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
@@ -268,7 +248,6 @@
     inheritedAlertTags,
     savePlaybook,
     saveLinks,
-    toggleMainContact,
     toggleArchived,
     setLevel,
   } = usePersonDetail(toRef(props, 'personId'));
