@@ -34,7 +34,7 @@
 
     <main
       ref="mainRef"
-      class="min-h-0 flex-1 overflow-y-auto transition-all duration-300 md:ms-64"
+      class="relative min-h-0 flex-1 overflow-y-auto transition-all duration-300 md:ms-64"
       @scroll.passive="handleMainScroll"
     >
       <slot />
