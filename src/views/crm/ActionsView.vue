@@ -115,8 +115,8 @@
             · {{ mineOverdue }} of yours overdue
           </span>
         </p>
-        <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
+      <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <p v-if="truncated" role="status" class="text-sm text-amber-800">
         Showing the newest matches only. Narrow the dates or filters to see older ones.
       </p>
@@ -128,16 +128,10 @@
           {{ emptyMessage }}
         </p>
       </AppCard>
-      <AppCard
-        v-for="group in groups"
-        :key="group.key"
-        :title="`${ACTION_GROUP_LABELS[group.key]} (${group.items.length})`"
-        no-padding
-        class="overflow-hidden"
-      >
+      <AppCard v-else no-padding class="overflow-hidden">
         <ul class="divide-y divide-slate-100">
           <ActionListItem
-            v-for="action in group.items"
+            v-for="action in page.items"
             :key="action.id"
             :action="action"
             :can-edit="canEdit"
@@ -185,7 +179,7 @@
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
   import type { ActionItem } from '@/types';
-  import { ACTION_GROUP_LABELS, type ActionStatus } from '@/utils/actionFilters';
+  import type { ActionStatus } from '@/utils/actionFilters';
 
   const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
     { value: 'open', label: 'Open' },
@@ -208,7 +202,6 @@
     error,
     next,
     prev,
-    groups,
     chips,
     removeChip,
     mineOpen,

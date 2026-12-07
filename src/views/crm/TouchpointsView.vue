@@ -147,136 +147,29 @@
         <p v-if="page.total !== undefined" class="text-sm font-medium text-slate-600">
           {{ page.total }} touchpoint{{ page.total === 1 ? '' : 's' }}
         </p>
-        <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
+      <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <p v-if="truncated" role="status" class="text-sm text-amber-800">
         Showing the newest matches only. Narrow the dates or filters to see older ones.
       </p>
       <AppCard no-padding class="overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-start text-sm">
-            <thead
-              class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase"
-            >
-              <tr>
-                <th scope="col" class="w-32 px-6 py-4 text-start">Date</th>
-                <th scope="col" class="w-48 px-6 py-4 text-start">Organisation</th>
-                <th scope="col" class="w-32 px-6 py-4 text-start">Type</th>
-                <th scope="col" class="px-6 py-4 text-start">Subject / Notes</th>
-                <th scope="col" class="w-48 px-6 py-4 text-start">With</th>
-                <th scope="col" class="w-40 px-6 py-4 text-start">Internal Team</th>
-                <th scope="col" class="w-28 px-6 py-4 text-end">
-                  <span class="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-if="page.items.length === 0">
-                <td
-                  colspan="7"
-                  class="p-8 text-center text-sm"
-                  :class="error && !loading ? 'font-medium text-red-700' : 'text-slate-600'"
-                  :role="error && !loading ? 'alert' : undefined"
-                >
-                  {{ loading ? 'Loading touchpoints...' : (error ?? 'No touchpoints found.') }}
-                </td>
-              </tr>
-              <tr
-                v-for="eng in page.items"
-                :key="eng.id"
-                class="group cursor-pointer hover:bg-slate-50"
-                @click="touchpointLog.openView(eng.id)"
-              >
-                <td class="px-6 py-4 align-top whitespace-nowrap text-slate-700">
-                  <div class="flex items-center gap-1.5">
-                    <Calendar class="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                    <span>{{ formatDate(eng.date) }}</span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 align-top font-bold text-slate-900">
-                  <RouterLink
-                    v-if="eng.organisationId"
-                    :to="{
-                      name: 'organisation-detail',
-                      params: { organisationId: eng.organisationId },
-                    }"
-                    class="crumb-link"
-                    :title="pathOf(eng.organisationId, orgIndex)"
-                    @click.stop
-                  >
-                    {{ orgIndex.byId.get(eng.organisationId)?.name ?? 'Unknown' }}
-                  </RouterLink>
-                </td>
-                <td class="px-6 py-4 align-top">
-                  <AppBadge variant="neutral">{{ typeName(eng.typeId) }}</AppBadge>
-                </td>
-                <td class="px-6 py-4 align-top">
-                  <button
-                    type="button"
-                    class="crumb-link text-start font-bold text-slate-900"
-                    @click.stop="touchpointLog.openView(eng.id)"
-                  >
-                    {{ eng.subject }}
-                  </button>
-                  <p class="mt-1 line-clamp-2 text-xs text-slate-600">{{ eng.notes }}</p>
-                  <div class="mt-2" @click.stop>
-                    <TouchpointActions :actions="actionsOf(eng.id)" :can-complete="canLog" />
-                  </div>
-                </td>
-                <td class="px-6 py-4 align-top text-xs text-slate-700">
-                  <template v-for="(person, i) in eng.personIds ?? []" :key="person">
-                    <RouterLink
-                      :to="{ name: 'crm-person', params: { personId: person } }"
-                      class="crumb-link font-medium"
-                      @click.stop
-                      >{{ personLookup.get(person)?.fullName ?? 'Unknown' }}</RouterLink><span
-                      v-if="
-                        i < (eng.personIds?.length ?? 0) - 1 || eng.externalAttendeeNames.length
-                      "
-                      >,
-                    </span>
-                  </template>
-                  <span>{{ eng.externalAttendeeNames.join(', ') }}</span>
-                </td>
-                <td class="px-6 py-4 align-top">
-                  <div class="flex -space-x-2 overflow-hidden">
-                    <span
-                      v-for="member in eng.internalAttendeeIds"
-                      :key="member"
-                      :title="staffName(member)"
-                      class="inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-xs font-bold text-slate-700"
-                    >
-                      {{ (staffName(member) ?? '?').slice(0, 1).toUpperCase() }}
-                    </span>
-                  </div>
-                </td>
-                <td class="px-6 py-4 text-end align-top">
-                  <div class="flex items-center justify-end gap-1">
-                    <AppButton
-                      variant="ghost"
-                      size="sm"
-                      :aria-label="`Open ${eng.subject}`"
-                      @click.stop="touchpointLog.openView(eng.id)"
-                    >
-                      <Eye class="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Open</span>
-                    </AppButton>
-                    <button
-                      v-if="canLog"
-                      type="button"
-                      class="btn-ghost min-h-[32px] p-1.5"
-                      :aria-label="`Edit ${eng.subject}`"
-                      title="Edit touchpoint"
-                      @click.stop="touchpointLog.openEdit(eng.id)"
-                    >
-                      <Edit2 class="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p
+          v-if="page.items.length === 0"
+          class="p-8 text-center text-sm"
+          :class="error && !loading ? 'font-medium text-red-700' : 'text-slate-600'"
+          :role="error && !loading ? 'alert' : undefined"
+        >
+          {{ loading ? 'Loading touchpoints...' : (error ?? 'No touchpoints found.') }}
+        </p>
+        <ul v-else class="divide-y divide-slate-100">
+          <TouchpointListItem
+            v-for="eng in page.items"
+            :key="eng.id"
+            :touchpoint="eng"
+            :actions="actionsOf(eng.id)"
+            :can-edit="canLog"
+          />
+        </ul>
       </AppCard>
       <AppPagination
         :cursor="page"
@@ -290,23 +183,14 @@
 </template>
 
 <script setup lang="ts">
-  import {
-    Calendar,
-    Edit2,
-    Eye,
-    MessageSquarePlus,
-    Search,
-    SlidersHorizontal,
-  } from 'lucide-vue-next';
+  import { MessageSquarePlus, Search, SlidersHorizontal } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref, useId } from 'vue';
-  import { RouterLink } from 'vue-router';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
-  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
+  import TouchpointListItem from '@/components/crm/touchpoints/TouchpointListItem.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
-  import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
@@ -315,24 +199,19 @@
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
-  import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { useTouchpointList } from '@/composables/useTouchpointList';
   import { useAuthStore } from '@/stores/auth.store';
-  import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { formatDate } from '@/utils/format';
   import { pathOf } from '@/utils/orgTree';
 
   const id = useId();
   const crmStore = useCrmStore();
-  const { orgIndex, personLookup, people, projects } = storeToRefs(crmStore);
-  const configLists = useConfigListsStore();
+  const { orgIndex, people, projects } = storeToRefs(crmStore);
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
-  const { staffName } = usePersonLabels();
   const {
     filters,
     setFilter,
@@ -354,8 +233,6 @@
     () =>
       authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
   );
-  const typeName = (typeId?: string): string =>
-    (typeId && configLists.lookup('touchpointTypes').get(typeId)?.name) || 'Touchpoint';
   const projectOptions = computed(() =>
     projects.value
       .map((p) => ({ id: p.id, label: p.name, subLabel: pathOf(p.organisationId, orgIndex.value) }))

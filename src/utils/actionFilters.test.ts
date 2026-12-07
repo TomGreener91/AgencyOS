@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionItem } from '@/types';
-import {
-  filterActions,
-  groupActionsByDue,
-  matchesAction,
-  searchWords,
-} from '@/utils/actionFilters';
+import { actionUrgency, filterActions, matchesAction, searchWords } from '@/utils/actionFilters';
 
 const now = new Date(2026, 10, 27, 10);
 
@@ -73,18 +68,16 @@ describe('filterActions', () => {
     expect(ids(filterActions(list, { q: 'bid outline' }, ctx))).toEqual(['later']));
 });
 
-describe('groupActionsByDue', () => {
-  it('buckets actions into overdue, this week, later and done, skipping empty groups', () =>
+describe('actionUrgency', () => {
+  it('flags overdue, due within 7 days, later and done', () =>
     expect(
-      groupActionsByDue(filterActions(list, { status: 'all' }, ctx), now).map((g) => [
-        g.key,
-        g.items.map((a) => a.id),
-      ]),
+      filterActions(list, { status: 'all' }, ctx).map((a) => [a.id, actionUrgency(a, now)]),
     ).toEqual([
-      ['overdue', ['late']],
-      ['week', ['today', 'soon']],
-      ['later', ['later']],
-      ['done', ['done']],
+      ['late', 'overdue'],
+      ['today', 'soon'],
+      ['soon', 'soon'],
+      ['later', 'later'],
+      ['done', 'done'],
     ]));
 });
 

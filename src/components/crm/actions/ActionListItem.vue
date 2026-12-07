@@ -17,22 +17,27 @@
       />
     </button>
     <div class="min-w-0 flex-1">
-      <button
-        v-if="canOpen"
-        type="button"
-        class="crumb-link text-start font-semibold"
-        :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
-        @click.stop="openAction"
-      >
-        {{ action.text }}
-      </button>
-      <p
-        v-else
-        class="font-semibold"
-        :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
-      >
-        {{ action.text }}
-      </p>
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          v-if="canOpen"
+          type="button"
+          class="crumb-link text-start font-semibold"
+          :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
+          @click.stop="openAction"
+        >
+          {{ action.text }}
+        </button>
+        <p
+          v-else
+          class="font-semibold"
+          :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
+        >
+          {{ action.text }}
+        </p>
+        <AppBadge v-if="urgencyBadge" :variant="urgencyBadge">
+          {{ ACTION_URGENCY_LABELS[urgency] }}
+        </AppBadge>
+      </div>
       <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-600">
         <span :class="dueClass">
           {{
@@ -99,6 +104,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
+  import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
@@ -106,7 +112,7 @@
   import { useToastStore } from '@/stores/toast.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ActionItem, Person } from '@/types';
-  import { isOverdue } from '@/utils/cadence';
+  import { ACTION_URGENCY_LABELS, actionUrgency } from '@/utils/actionFilters';
   import { formatDate } from '@/utils/format';
   import { logger } from '@/utils/logger';
 
@@ -132,10 +138,13 @@
       .map((id) => personLookup.value.get(id))
       .filter((s): s is Person => Boolean(s)),
   );
+  const urgency = computed(() => actionUrgency(props.action, new Date()));
+  const URGENCY_BADGES = { overdue: 'danger', soon: 'warning', done: 'success' } as const;
+  const urgencyBadge = computed(() =>
+    urgency.value === 'later' ? undefined : URGENCY_BADGES[urgency.value],
+  );
   const dueClass = computed(() =>
-    !props.action.completedAt && isOverdue(props.action.dueDate, new Date())
-      ? 'font-semibold text-red-700'
-      : '',
+    urgency.value === 'overdue' ? 'font-semibold text-red-700' : '',
   );
 
   // Reads the touchpoint through the activity cache first, so a deleted one says so here.

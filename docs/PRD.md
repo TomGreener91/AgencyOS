@@ -60,7 +60,7 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 
 - **Log a touchpoint (built).** Log from the sidebar, or from any person, organisation or project. Record the date, type, people, our team, related projects, notes, links, and any number of actions.
 - **Actions (built).** Each action has its own record: what, a due date, an owner and a done date. Actions logged on a touchpoint are linked to it and follow its organisation and people. Actions can also be added on their own against an organisation or people. A person's next due date comes from their earliest open action.
-- **Actions page (built).** A CRM tab with **My actions** (the default) and **All actions**, filtered by status (open, overdue, done, all), owner, organisation and search, and grouped by urgency (overdue, next 7 days, later, done). Actions can be completed, reopened, edited and deleted there or wherever they appear.
+- **Actions page (built).** A CRM tab with **My actions** (the default) and **All actions**, filtered by status (open, overdue, done, all), owner, organisation and search, and shown as one list in due order, each row flagged Overdue, Due soon (next 7 days) or Done. Actions can be completed, reopened, edited and deleted there or wherever they appear.
 - **Relationship changes are not part of a touchpoint.** Levels are changed on the person or organisation itself.
 - **Read view (built).** Click a touchpoint to read it in full. You can add a dated, attributed update without editing the record.
 - **Touchpoints list (built).** Search and filter by organisation, type, people, team member, date and tags.
