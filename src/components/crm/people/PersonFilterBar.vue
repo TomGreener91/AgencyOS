@@ -179,10 +179,9 @@
   ];
 
   const FLAGS: Array<{
-    key: 'mainOnly' | 'overdue' | 'inactive' | 'archived';
+    key: 'overdue' | 'inactive' | 'archived';
     label: string;
   }> = [
-    { key: 'mainOnly', label: 'Main contacts' },
     { key: 'overdue', label: 'Overdue action' },
     { key: 'inactive', label: 'Not contacted recently' },
     { key: 'archived', label: 'Include archived' },

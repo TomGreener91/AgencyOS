@@ -111,7 +111,7 @@ Insights is split into five sub-pages (**built**). Each has its own address, and
 
 **Relationship cover (built)** lists every owned person or organisation, longest since contact first. It switches between owned, overdue and no owner (each with its count), so relationships don't lapse when an owner is away and unowned records can be given an owner.
 
-**Main contacts (built)** are chosen on the organisation page only. The person page and form no longer show or set them; the value itself is unchanged.
+**Main contacts (built)** are chosen and shown on the organisation page only (details card, starred in its people list). The person page, person form and People list no longer show, set or filter by them; the value itself is unchanged.
 
 ### 4.6 Admin
 

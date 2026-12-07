@@ -40,7 +40,7 @@
                   {{ person.fullName }}
                 </component>
                 <Star
-                  v-if="person.isMainContact"
+                  v-if="showMainContact && person.isMainContact"
                   class="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500"
                   aria-label="Main contact"
                 />
@@ -113,10 +113,20 @@
   import { isOverdue } from '@/utils/cadence';
   import { formatDate } from '@/utils/format';
 
-  withDefaults(defineProps<{ people: Person[]; showUnit?: boolean; emptyText?: string }>(), {
-    showUnit: true,
-    emptyText: 'No people match these filters.',
-  });
+  withDefaults(
+    defineProps<{
+      people: Person[];
+      showUnit?: boolean;
+      emptyText?: string;
+      /** Star main contacts: only the organisation page shows them. */
+      showMainContact?: boolean;
+    }>(),
+    {
+      showUnit: true,
+      showMainContact: false,
+      emptyText: 'No people match these filters.',
+    },
+  );
 
   const router = useRouter();
   const now = new Date();

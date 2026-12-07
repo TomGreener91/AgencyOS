@@ -18,12 +18,7 @@
     >
       <div class="flex items-start gap-3">
         <div
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ring-1 ring-inset"
-          :class="
-            card.person.isMainContact
-              ? 'bg-amber-50 text-amber-700 ring-amber-200'
-              : 'bg-blue-50 text-blue-700 ring-blue-100'
-          "
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-blue-100 ring-inset"
           aria-hidden="true"
         >
           {{ initials(card.person.fullName) }}
@@ -34,19 +29,11 @@
               {{ card.person.fullName }}
             </h2>
             <div class="flex shrink-0 items-center gap-1">
-              <span
-                v-if="card.person.isMainContact"
-                class="flex h-7 w-7 items-center justify-center rounded-md bg-amber-50 text-amber-500 ring-1 ring-black/5 ring-inset"
-                title="Main contact"
-              >
-                <Star class="motion-icon-pop h-4 w-4 fill-amber-400" aria-hidden="true" />
-                <span class="sr-only">Main contact</span>
-              </span>
               <AppTagIcons
                 :tag-ids="card.person.tagIds"
                 size="md"
                 shape="square"
-                :max="card.person.isMainContact ? 3 : 4"
+                :max="4"
                 :extra="fieldChips(card.person.fields)"
               />
               <AppBadge v-if="card.person.archived" variant="neutral">Archived</AppBadge>
@@ -84,14 +71,7 @@
 </template>
 
 <script setup lang="ts">
-  import {
-    CalendarClock,
-    CalendarDays,
-    CircleAlert,
-    Clock,
-    Star,
-    UserRound,
-  } from 'lucide-vue-next';
+  import { CalendarClock, CalendarDays, CircleAlert, Clock, UserRound } from 'lucide-vue-next';
   import type { Component } from 'vue';
   import { computed } from 'vue';
   import { useRouter } from 'vue-router';

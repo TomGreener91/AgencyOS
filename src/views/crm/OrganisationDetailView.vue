@@ -185,6 +185,7 @@
           <PersonTable
             :people="peoplePage.items"
             :show-unit="includeDescendants && children.length > 0"
+            show-main-contact
             empty-text="No people recorded here yet."
           />
           <AppPagination

@@ -79,7 +79,7 @@ describe('filterPeople', () => {
     expect(ids(filterPeople(list, { relationship: 'external' }, ctx))).toEqual(['p4']));
   it('ORs within a field and ANDs across fields', () =>
     expect(
-      ids(filterPeople(list, { relationshipLevels: ['3', '4'], mainOnly: true }, ctx)),
+      ids(filterPeople(list, { relationshipLevels: ['3', '4'], ownerIds: ['st_1'] }, ctx)),
     ).toEqual(['p1']));
   it('filters by importance, including people not yet rated', () => {
     expect(ids(filterPeople(list, { importanceLevels: ['5'] }, ctx))).toEqual(['p1']);

@@ -20,7 +20,6 @@ import {
 } from '@/utils/personFilters';
 
 const FLAG_LABELS: Partial<Record<keyof PersonFilters, string>> = {
-  mainOnly: 'Main contacts',
   overdue: 'Overdue action',
   inactive: 'Inactive',
   archived: 'Including archived',
