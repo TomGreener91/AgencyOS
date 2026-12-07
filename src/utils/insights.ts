@@ -167,21 +167,19 @@ export const pipelineOutcomes = (data: InsightsData, range: Range) => {
   };
 };
 
-/**
- * Ranks people by the approved revenue or the open pipeline of the projects that came through them.
- */
-export const topPeople = (
+/** Whether the project was won within the period (left the pipeline as won then). */
+const wonInPeriod = (p: Project, range: Range): boolean =>
+  projectOutcome(p) === 'won' && inRange(p.decidedAt, range);
+
+/** Totals a value per active person over the projects they came through, highest first. */
+const rankPeople = (
   data: InsightsData,
-  opts: { metric: 'revenue' | 'pipeline'; limit: number },
+  valueOf: (p: Project) => number,
+  limit: number,
 ): Array<{ personId: string; value: number }> => {
   const totals = new Map<string, number>();
   for (const p of data.projects) {
-    const value =
-      opts.metric === 'revenue'
-        ? (p.approvedRevenue ?? 0)
-        : projectOutcome(p) === 'open'
-          ? (p.estimatedBudgetValue ?? 0)
-          : 0;
+    const value = valueOf(p);
     if (!value) continue;
     for (const id of new Set(p.personIds ?? [])) totals.set(id, (totals.get(id) ?? 0) + value);
   }
@@ -190,31 +188,45 @@ export const topPeople = (
     .filter(([id]) => kept.has(id))
     .map(([personId, value]) => ({ personId, value }))
     .sort((a, b) => b.value - a.value || a.personId.localeCompare(b.personId))
-    .slice(0, opts.limit);
+    .slice(0, limit);
 };
 
 /**
- * The active people we have won the most work through (all time): won value or won project count,
+ * Ranks people by the value won through them in the period, or by the open pipeline (now) of the
+ * projects that came through them.
+ */
+export const topPeople = (
+  data: InsightsData,
+  range: Range,
+  opts: { metric: 'revenue' | 'pipeline'; limit: number },
+): Array<{ personId: string; value: number }> =>
+  rankPeople(
+    data,
+    (p) =>
+      opts.metric === 'revenue'
+        ? wonInPeriod(p, range)
+          ? wonValue(p)
+          : 0
+        : projectOutcome(p) === 'open'
+          ? (p.estimatedBudgetValue ?? 0)
+          : 0,
+    opts.limit,
+  );
+
+/**
+ * The active people we won the most work through in the period: won value or won project count,
  * each project crediting everyone it came through.
  */
 export const topConverters = (
   data: InsightsData,
+  range: Range,
   opts: { measure: 'value' | 'count'; limit: number },
-): Array<{ personId: string; value: number }> => {
-  const totals = new Map<string, number>();
-  for (const p of data.projects) {
-    if (projectOutcome(p) !== 'won') continue;
-    const value = opts.measure === 'value' ? wonValue(p) : 1;
-    if (!value) continue;
-    for (const id of new Set(p.personIds ?? [])) totals.set(id, (totals.get(id) ?? 0) + value);
-  }
-  const kept = new Set(data.people.filter((s) => !s.archived).map((s) => s.id));
-  return [...totals]
-    .filter(([id]) => kept.has(id))
-    .map(([personId, value]) => ({ personId, value }))
-    .sort((a, b) => b.value - a.value || a.personId.localeCompare(b.personId))
-    .slice(0, opts.limit);
-};
+): Array<{ personId: string; value: number }> =>
+  rankPeople(
+    data,
+    (p) => (wonInPeriod(p, range) ? (opts.measure === 'value' ? wonValue(p) : 1) : 0),
+    opts.limit,
+  );
 
 /**
  * How many active people sit at each relationship level (index = level), and how many aren't rated yet.
@@ -234,10 +246,11 @@ export const relationshipSpread = (data: InsightsData): { levels: number[]; unse
 /**
  * Median days between a person's first touchpoint and their first meeting; null without data.
  */
-export const medianDaysToFirstMeeting = (data: InsightsData): number | null => {
+export const medianDaysToFirstMeeting = (data: InsightsData, range: Range): number | null => {
   const days: number[] = [];
   for (const person of data.people) {
-    if (!person.firstTouchpointAt || !person.firstMeetingAt) continue;
+    if (!person.firstTouchpointAt || !inRange(person.firstMeetingAt, range)) continue;
+    if (!person.firstMeetingAt) continue;
     days.push(
       diffCalendarDays(
         parseLocalDate(person.firstTouchpointAt),
@@ -303,10 +316,12 @@ export const pipelineSummary = (data: InsightsData) => {
 };
 
 /**
- * Ranks organisation units at a given depth by revenue, pipeline, people or account importance.
+ * Ranks organisation units at a given depth by value won in the period, open pipeline (now), people
+ * or account importance.
  */
 export const topOrganisations = (
   data: InsightsData,
+  range: Range,
   opts: {
     depth: number;
     metric: 'revenue' | 'pipeline' | 'people' | 'importance';
@@ -320,13 +335,15 @@ export const topOrganisations = (
   return units
     .map((u) => {
       if (opts.metric === 'importance') return { organisationId: u.id, value: u.importanceLevel };
+      if (opts.metric === 'revenue') {
+        const unitIds = descendantIdsOf(u.id, data.index);
+        const value = data.projects
+          .filter((p) => unitIds.has(p.organisationId) && wonInPeriod(p, range))
+          .reduce((sum, p) => sum + wonValue(p), 0);
+        return { organisationId: u.id, value };
+      }
       const rollup = computeOrgRollup(u.id, data, { includeDescendants: true });
-      const value =
-        opts.metric === 'revenue'
-          ? rollup.revenue
-          : opts.metric === 'pipeline'
-            ? rollup.pipelineValue
-            : rollup.peopleCount;
+      const value = opts.metric === 'pipeline' ? rollup.pipelineValue : rollup.peopleCount;
       return { organisationId: u.id, value };
     })
     .filter(

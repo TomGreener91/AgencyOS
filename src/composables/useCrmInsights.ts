@@ -200,7 +200,7 @@ export const useCrmInsights = () => {
   const engaged = computed(() => activity.value?.engaged ?? { people: [], organisations: [] });
   const spread = computed(() => relationshipSpread(data.value));
   const points = computed(() => mapPoints(data.value, now));
-  const medianDays = computed(() => medianDaysToFirstMeeting(data.value));
+  const medianDays = computed(() => medianDaysToFirstMeeting(data.value, range.value));
   const byStaff = computed(() => (activity.value ? staffActivityFrom(activity.value) : []));
   const byType = computed(() => (activity.value ? typeActivityFrom(activity.value) : []));
   const pipeline = computed(() => pipelineSummary(data.value));
@@ -217,11 +217,11 @@ export const useCrmInsights = () => {
     return activity.value ? fieldActivityFrom(activity.value, field.id) : [];
   };
   const topOrgs = (metric: 'revenue' | 'pipeline' | 'people' | 'importance', depth: number) =>
-    topOrganisations(data.value, { depth, metric, limit: 8, now });
+    topOrganisations(data.value, range.value, { depth, metric, limit: 8, now });
   const topPeopleBy = (metric: 'revenue' | 'pipeline') =>
-    topPeople(data.value, { metric, limit: 8 });
+    topPeople(data.value, range.value, { metric, limit: 8 });
   const convertersBy = (measure: 'value' | 'count') =>
-    topConverters(data.value, { measure, limit: 8 });
+    topConverters(data.value, range.value, { measure, limit: 8 });
 
   // The query already narrows to the unit; people filters narrow the rows here, as Insights always has.
   const overdueActions = computed(() =>

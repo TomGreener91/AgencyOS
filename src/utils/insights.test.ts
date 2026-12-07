@@ -231,44 +231,42 @@ describe('pipelineOutcomes', () => {
 });
 
 describe('topPeople', () => {
-  it('ranks people by the approved revenue of their projects', () =>
-    expect(topPeople(data, { metric: 'revenue', limit: 5 })).toEqual([]));
+  it('ranks people by the value won through them in the period', () =>
+    expect(topPeople(data, nov, { metric: 'revenue', limit: 5 })).toEqual([]));
 
   it('ranks people by the open pipeline of their projects', () =>
-    expect(topPeople(data, { metric: 'pipeline', limit: 5 })).toEqual([
+    expect(topPeople(data, nov, { metric: 'pipeline', limit: 5 })).toEqual([
       { personId: 'p1', value: 50000 },
     ]));
 });
 
 describe('topConverters', () => {
+  const closed = (
+    id: string,
+    closureType: 'Won' | 'Lost' | 'Cancelled',
+    decidedAt: string,
+    extra: Partial<Project>,
+  ) => proj({ id, status: 'Closed', closureType, decidedAt, ...extra });
   const converters = {
     ...data,
     projects: [
-      proj({
-        id: 'w1',
-        status: 'Closed',
-        closureType: 'Won',
+      closed('w1', 'Won', '2026-11-05T09:00:00.000Z', {
         personIds: ['p1', 'p2'],
         approvedRevenue: 9000,
       }),
-      proj({
-        id: 'w2',
-        status: 'Closed',
-        closureType: 'Won',
+      closed('w2', 'Won', '2026-11-12T09:00:00.000Z', {
         personIds: ['p2'],
         estimatedBudgetValue: 4000,
       }),
-      proj({
-        id: 'l1',
-        status: 'Closed',
-        closureType: 'Lost',
+      closed('w0', 'Won', '2026-08-12T09:00:00.000Z', {
+        personIds: ['p3'],
+        approvedRevenue: 70000,
+      }),
+      closed('l1', 'Lost', '2026-11-12T09:00:00.000Z', {
         personIds: ['p3'],
         estimatedBudgetValue: 99000,
       }),
-      proj({
-        id: 'c1',
-        status: 'Closed',
-        closureType: 'Cancelled',
+      closed('c1', 'Cancelled', '2026-11-12T09:00:00.000Z', {
         personIds: ['p3'],
         approvedRevenue: 5000,
       }),
@@ -276,14 +274,14 @@ describe('topConverters', () => {
     ],
   };
 
-  it('ranks people by the value of work won through them', () =>
-    expect(topConverters(converters, { measure: 'value', limit: 5 })).toEqual([
+  it('ranks people by the value won through them in the period', () =>
+    expect(topConverters(converters, nov, { measure: 'value', limit: 5 })).toEqual([
       { personId: 'p2', value: 13000 },
       { personId: 'p1', value: 9000 },
     ]));
 
-  it('ranks people by how many won projects came through them', () =>
-    expect(topConverters(converters, { measure: 'count', limit: 5 })).toEqual([
+  it('ranks people by how many projects were won through them in the period', () =>
+    expect(topConverters(converters, nov, { measure: 'count', limit: 5 })).toEqual([
       { personId: 'p2', value: 2 },
       { personId: 'p1', value: 1 },
     ]));
@@ -307,13 +305,18 @@ describe('relationshipSpread', () => {
 
 describe('medianDaysToFirstMeeting', () => {
   it('takes the median days to first meeting', () =>
-    expect(medianDaysToFirstMeeting(data)).toBe(14));
+    expect(medianDaysToFirstMeeting(data, nov)).toBe(14));
+  it('counts only first meetings in the period', () =>
+    expect(medianDaysToFirstMeeting(data, periodRange('month', new Date(2026, 9, 15)))).toBeNull());
   it('returns null without meetings', () =>
     expect(
-      medianDaysToFirstMeeting({
-        ...data,
-        people: data.people.map((s) => ({ ...s, firstMeetingAt: undefined })),
-      }),
+      medianDaysToFirstMeeting(
+        {
+          ...data,
+          people: data.people.map((s) => ({ ...s, firstMeetingAt: undefined })),
+        },
+        nov,
+      ),
     ).toBeNull());
 });
 
@@ -340,13 +343,12 @@ describe('activity', () => {
 });
 
 describe('topOrganisations', () => {
-  it('ranks top-level organisations by revenue', () =>
-    expect(topOrganisations(data, { depth: 0, metric: 'revenue', limit: 2, now })).toEqual([
-      { organisationId: 'grp', value: 15000 },
-      { organisationId: 'riv', value: 4000 },
+  it('ranks top-level organisations by the value won in the period, sub-units included', () =>
+    expect(topOrganisations(data, nov, { depth: 0, metric: 'revenue', limit: 2, now })).toEqual([
+      { organisationId: 'grp', value: 8000 },
     ]));
   it('ranks by organisation importance, skipping unrated', () =>
-    expect(topOrganisations(data, { depth: 0, metric: 'importance', limit: 5, now })).toEqual([
+    expect(topOrganisations(data, nov, { depth: 0, metric: 'importance', limit: 5, now })).toEqual([
       { organisationId: 'riv', value: 4 },
     ]));
 });

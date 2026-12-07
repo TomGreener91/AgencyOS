@@ -42,7 +42,7 @@
       </AppCard>
       <AppCard
         title="Top Converters"
-        description="People we have won the most work through, all time."
+        :description="`People we won the most work through ${insights.periodLabel.value}.`"
       >
         <template #action>
           <AppSegmented
@@ -56,7 +56,7 @@
           label="Top converters"
           color="#10b981"
           :format="converterFormat"
-          empty-text="No won projects linked to people yet."
+          empty-text="No won projects linked to people in this period."
         />
       </AppCard>
     </div>

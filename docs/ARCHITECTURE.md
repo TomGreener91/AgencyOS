@@ -104,7 +104,7 @@ All calls go through `src/services/api.service.ts`: it adds `Authorization: Bear
 - A failed load logs `[crm] loading reference records failed`, shows the toast "Unable to load CRM data." and lets the next `ensureLoaded()` retry.
 - Detail pages fetch their own record (`useReferenceRecord`) so they show before the store loads; once loaded, only the store counts, so a deleted record doesn't stay on screen.
 - **Edits wait for the store:** `canEdit`, `canLog`, `canCreateProject` need `isLoaded` and the record held, or a save would take the create path and overwrite `createdAt`/`createdBy`.
-- Arrays are `shallowRef`s replaced on every write, never mutated. After a save the store upserts the record the server returned. Derived state: `orgIndex` (`buildOrgIndex`), `personLookup`, `projectLookup`.
+- Arrays are `shallowRef`s replaced on every write, never mutated. After a save the store upserts the record the server returned. Project saves made outside the CRM (create, edit, status, closure, budget, quote approval) pass the returned project to `cacheProject`, so Insights and the CRM pages reflect them without a reload. Derived state: `orgIndex` (`buildOrgIndex`), `personLookup`, `projectLookup`.
 - Config lists and custom fields are loaded whole by `configLists.store.ts` once per session until `refresh()`.
 
 ### CRM activity (touchpoints and actions)

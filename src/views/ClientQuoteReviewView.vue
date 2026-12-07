@@ -246,6 +246,7 @@
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import { dataService } from '@/services/data.service';
   import { useAuthStore } from '@/stores/auth.store';
+  import { useCrmStore } from '@/stores/crm.store';
   import { useToastStore } from '@/stores/toast.store';
   import type { Organisation, Project, Quote } from '@/types';
   import { logger } from '@/utils/logger';
@@ -384,7 +385,12 @@
     try {
       await dataService.approveQuoteAndActivateProject(quote.value, project.value);
       quote.value = { ...quote.value, status: 'Approved' };
-      if (['Lead', 'Quoting', 'With Client'].includes(project.value.status)) {
+      // Approval moves the project on and sets its approved revenue: reload it for the CRM figures.
+      const activated = await dataService.getProjectById(project.value.id);
+      if (activated) {
+        project.value = activated;
+        useCrmStore().cacheProject(activated);
+      } else if (['Lead', 'Quoting', 'With Client'].includes(project.value.status)) {
         project.value = { ...project.value, status: 'Active' };
       }
       toastStore.success('Quote approved and project activated.');

@@ -323,6 +323,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       const updated = await dataService.updateProjectStatus(project.value.id, newStatus);
       if (updated) {
         project.value = updated;
+        useCrmStore().cacheProject(updated);
       } else {
         project.value = { ...project.value, status: newStatus };
       }
@@ -363,8 +364,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     try {
       const sanitizedBudget = Number.isFinite(budget) ? Math.max(0, budget) : 0;
       const updated: Project = { ...project.value, estimatedBudgetValue: sanitizedBudget };
-      await dataService.updateProject(updated);
-      project.value = updated;
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Estimated budget updated.');
       return true;
     } catch (err: unknown) {
@@ -439,8 +441,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         closureType,
         closureReason,
       };
-      await dataService.updateProject(updated);
-      project.value = updated;
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Project closeout outcome updated.');
       return true;
     } catch (err: unknown) {

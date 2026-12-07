@@ -7,7 +7,8 @@
       <AppCard title="By Type" :description="`Touchpoints ${insights.periodLabel.value}.`">
         <HorizontalBars :items="typeBars" label="Touchpoints by type" color="#06b6d4" />
         <p class="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
-          Median days from first touch to first meeting:
+          Median days from first touch to first meeting, for first meetings
+          {{ insights.periodLabel.value }}:
           <strong class="text-slate-900">{{ insights.medianDays.value ?? '—' }}</strong>
         </p>
       </AppCard>

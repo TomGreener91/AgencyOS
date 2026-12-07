@@ -44,7 +44,7 @@
     </div>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <AppCard title="Top Organisations">
+      <AppCard title="Top Organisations" :description="metricDescription(orgMetric)">
         <template #action>
           <div class="flex gap-2">
             <AppSelect
@@ -70,10 +70,13 @@
           label="Top organisations"
           :format="orgFormat"
           color="#6366f1"
-          empty-text="No organisations with figures yet."
+          empty-text="No organisations with figures for this period."
         />
       </AppCard>
-      <AppCard title="Top People" description="The people our projects came through.">
+      <AppCard
+        title="Top People"
+        :description="`The people our projects came through. ${metricDescription(personMetric)}`"
+      >
         <template #action>
           <AppSelect
             :model-value="personMetric"
@@ -88,7 +91,7 @@
           label="Top people"
           :format="(value) => formatCurrency(value, { compact: value >= 100000 })"
           color="#10b981"
-          empty-text="No projects linked to people yet."
+          empty-text="No projects linked to people for this period."
         />
       </AppCard>
     </div>
@@ -112,13 +115,13 @@
   const props = defineProps<{ insights: CrmInsights }>();
 
   const ORG_METRIC_OPTIONS: AppSelectOption[] = [
-    { value: 'revenue', label: 'By revenue' },
+    { value: 'revenue', label: 'By won value' },
     { value: 'pipeline', label: 'By open pipeline' },
     { value: 'people', label: 'By people' },
     { value: 'importance', label: 'By importance' },
   ];
   const PERSON_METRIC_OPTIONS: AppSelectOption[] = [
-    { value: 'revenue', label: 'By revenue' },
+    { value: 'revenue', label: 'By won value' },
     { value: 'pipeline', label: 'By open pipeline' },
   ];
   const ORG_DEPTH_OPTIONS: AppSelectOption[] = [
@@ -132,6 +135,14 @@
   const orgMetric = ref<'revenue' | 'pipeline' | 'people' | 'importance'>('revenue');
   const orgDepth = ref(0);
   const personMetric = ref<'revenue' | 'pipeline'>('revenue');
+
+  /** Says whether a ranking covers the selected period or is a snapshot of now. */
+  const metricDescription = (metric: 'revenue' | 'pipeline' | 'people' | 'importance'): string =>
+    metric === 'revenue'
+      ? `Value won ${props.insights.periodLabel.value}.`
+      : metric === 'pipeline'
+        ? 'Open pipeline now.'
+        : 'As they stand now.';
 
   const winRate = computed(() => {
     const rate = props.insights.outcomes.value.winRate;
