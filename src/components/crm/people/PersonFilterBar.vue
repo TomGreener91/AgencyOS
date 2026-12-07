@@ -35,7 +35,13 @@
       </AppButton>
     </div>
 
-    <div v-if="open" :id="`${id}-panel`" class="mt-3 space-y-4 border-t border-slate-100 pt-3">
+    <AppFilterPanel
+      v-if="open"
+      :id="`${id}-panel`"
+      class="mt-3 space-y-4 border-t border-slate-100 pt-3"
+      :can-clear="activeCount > 0"
+      @clear="emit('clear')"
+    >
       <div class="grid grid-cols-2 gap-x-2 gap-y-3 md:grid-cols-3 md:gap-x-3">
         <div v-if="!hideScope" class="space-y-1">
           <OrgUnitPicker
@@ -135,7 +141,7 @@
           {{ flag.label }}
         </label>
       </fieldset>
-    </div>
+    </AppFilterPanel>
   </div>
 </template>
 
@@ -145,6 +151,7 @@
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
+  import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
@@ -163,6 +170,7 @@
 
   const emit = defineEmits<{
     update: [key: keyof PersonFilters, value: PersonFilters[keyof PersonFilters] | undefined];
+    clear: [];
   }>();
 
   const RELATIONSHIP_OPTIONS: AppSelectOption[] = [

@@ -13,6 +13,7 @@
     :max-height="maxHeight"
     :trigger-class="selectClass"
     @toggle="(value) => emit('update:modelValue', value)"
+    @clear="emit('update:modelValue', '')"
   />
 </template>
 

@@ -63,10 +63,12 @@
             >
           </AppButton>
         </div>
-        <div
+        <AppFilterPanel
           v-if="panelOpen"
           :id="`${id}-panel`"
           class="mt-3 grid grid-cols-2 gap-x-2 gap-y-3 border-t border-slate-100 pt-3 md:gap-x-3"
+          :can-clear="chips.length > 0"
+          @clear="clearAll"
         >
           <div class="space-y-1">
             <OrgUnitPicker
@@ -98,7 +100,7 @@
             placeholder="Anyone"
             @update:model-value="(v) => setFilter('ownerIds', v)"
           />
-        </div>
+        </AppFilterPanel>
       </div>
     </template>
 
@@ -172,6 +174,7 @@
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
+  import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';

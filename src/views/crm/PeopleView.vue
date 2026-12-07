@@ -13,7 +13,7 @@
         </template>
       </AppPageHeader>
       <CrmTabs />
-      <PersonFilterBar class="mt-4" :filters="filters" @update="setFilter" />
+      <PersonFilterBar class="mt-4" :filters="filters" @update="setFilter" @clear="clearAll" />
     </template>
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading people..." />

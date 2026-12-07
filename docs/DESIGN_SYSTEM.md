@@ -136,12 +136,15 @@ AgencyOS uses an in-house component library under `src/components/shared/`. **Do
 | `AppInput`            | Labelled text/number/date input with error state            | `modelValue`, `label`, `type`, `placeholder`, `error`, `disabled`, `required`, `id`, `inputClass`, `#leading`                                        |
 | `AppSelect`           | Single-select dropdown                                      | `modelValue`, `options: AppSelectOption[]`, `label`, `ariaLabel`, `placeholder`, `searchable`, `required`, `disabled`, `selectClass`                 |
 | `AppSearchableSelect` | Searchable single or multi-select with chips                | `modelValue: string[]`, `options: SelectOption[]`, `multi` (default `true`), `label`, `placeholder`, `disabled`                                      |
+| `AppFilterPanel`      | Wrapper for a page's filter fields                          | `canClear`, `@clear`, default slot; selects inside show one line ("Manager +1") and an × to clear                                                    |
 | `AppDateRangePicker`  | Preset and custom From/To range popover                     | `modelValue: DateRangeValue`, `label`, `ariaLabel`, `triggerClass` (helpers in `src/utils/date.ts`)                                                  |
 | `AppSegmented`        | Radio-group segmented toggle with optional icons and counts | `modelValue: T`, `options: { value; label; count?; icon? }[]`, `label`                                                                               |
 | `AppTabs`             | Underline tab bar for sections                              | `modelValue: T`, `options: AppTabOption<T>[]` (`value`, `label`, `icon`, `badge`, `badgeVariant`; from `appTabs.ts`), `label`                        |
 | `AppPagination`       | "Showing x–y of z" with Previous/Next and page numbers      | `page: Page<T>` (from `usePagination`, page in the URL) with `@change`, or `cursor: CursorPage<T>` with `@prev`/`@next`; `noun`, `label`, `anchorId` |
 | `AppColorPicker`      | `UiColor` palette picker                                    | `modelValue`                                                                                                                                         |
 | `AppIconPicker`       | Lucide icon key picker (`src/constants/icons.ts`)           | `modelValue`                                                                                                                                         |
+
+Filter fields sit inside `AppFilterPanel`, which provides `SELECT_DISPLAY_KEY` (`selectDisplay.ts`): selects in it summarise multi-selections on one line, with the full list on hover, instead of chips, and show an × to clear once set. It ends with a "Clear all filters" button when `canClear` is true. Selects in forms and modals keep chips and have no ×, unless given `clearable`.
 
 Searchable selects render at most `PICKER_RENDER_LIMIT` (50) filtered options (`src/utils/selectOptions.ts`) and show "Showing 50 of N. Type to narrow the list." when more match; keyboard navigation covers the shown options.
 
