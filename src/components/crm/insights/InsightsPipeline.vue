@@ -66,8 +66,16 @@
       class="overflow-hidden"
     >
       <PipelineTable
-        :projects="insights.influencedProjects.value"
+        :projects="influencedPage.items"
         empty-text="No influenced projects within these filters."
+      />
+      <AppPagination
+        v-if="influencedPage.totalPages > 1"
+        class="border-t border-slate-100 px-6 py-3"
+        :page="influencedPage"
+        label="Influenced project pages"
+        noun="projects"
+        @change="setInfluencedPage"
       />
     </AppCard>
   </div>
@@ -80,9 +88,11 @@
   import type { BarItem } from '@/components/crm/insights/types';
   import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { formatCurrency } from '@/utils/format';
@@ -106,6 +116,11 @@
   const { orgIndex } = storeToRefs(useCrmStore());
   const orgMetric = ref<'revenue' | 'pipeline' | 'people' | 'importance'>('revenue');
   const orgDepth = ref(0);
+
+  const { page: influencedPage, setPage: setInfluencedPage } = usePagination(
+    props.insights.influencedProjects,
+    { pageSize: DETAIL_PAGE_SIZE.projects },
+  );
 
   const topOrgBars = computed<BarItem[]>(() =>
     props.insights.topOrgs(orgMetric.value, orgDepth.value).map((entry) => ({

@@ -48,7 +48,7 @@
 
     <PersonTable
       v-if="kind === 'people'"
-      :people="visiblePeople"
+      :people="peoplePage.items"
       empty-text="No owned relationships within these filters."
     />
     <div v-else class="overflow-x-auto">
@@ -67,7 +67,7 @@
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr v-for="row in visibleOrganisations" :key="row.unit.id" class="hover:bg-slate-50">
+          <tr v-for="row in organisationPage.items" :key="row.unit.id" class="hover:bg-slate-50">
             <td class="px-6 py-3">
               <RouterLink
                 :to="{ name: 'organisation-detail', params: { organisationId: row.unit.id } }"
@@ -97,6 +97,22 @@
         </tbody>
       </table>
     </div>
+    <AppPagination
+      v-if="kind === 'people' && peoplePage.totalPages > 1"
+      class="border-t border-slate-100 px-6 py-3"
+      :page="peoplePage"
+      label="Relationship cover pages"
+      noun="people"
+      @change="setPeoplePage"
+    />
+    <AppPagination
+      v-if="kind === 'organisations' && organisationPage.totalPages > 1"
+      class="border-t border-slate-100 px-6 py-3"
+      :page="organisationPage"
+      label="Relationship cover pages"
+      noun="organisations"
+      @change="setOrganisationPage"
+    />
   </AppCard>
 </template>
 
@@ -108,6 +124,8 @@
   import PersonTable from '@/components/crm/people/PersonTable.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppPagination from '@/components/shared/ui/AppPagination.vue';
+  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
@@ -137,5 +155,14 @@
   );
   const visibleOrganisations = computed(() =>
     overdueOnly.value ? props.organisations.filter((row) => row.overdue) : props.organisations,
+  );
+
+  const { page: peoplePage, setPage: setPeoplePage } = usePagination(visiblePeople, {
+    pageSize: DETAIL_PAGE_SIZE.people,
+    resetOn: overdueOnly,
+  });
+  const { page: organisationPage, setPage: setOrganisationPage } = usePagination(
+    visibleOrganisations,
+    { pageSize: DETAIL_PAGE_SIZE.people, resetOn: overdueOnly },
   );
 </script>
