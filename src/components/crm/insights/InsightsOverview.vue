@@ -9,9 +9,9 @@
       />
       <AppStatCard
         color="indigo"
-        title="Projects Identified"
-        :value="insights.kpis.value.projectsIdentified"
-        :subtitle="`${insights.kpis.value.projectsInfluenced} influenced by us`"
+        title="Touchpoints"
+        :value="insights.kpis.value.touchpoints"
+        :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
         color="purple"
@@ -20,93 +20,70 @@
         :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
-        color="green"
-        title="Next Steps On Time"
-        :value="completion"
-        :subtitle="
-          insights.kpis.value.nextStepCompletion === null
-            ? 'None due this period'
-            : 'Done by their due date'
-        "
+        :color="insights.kpis.value.goingCold ? 'amber' : 'gray'"
+        title="Going Cold"
+        :value="insights.kpis.value.goingCold"
+        subtitle="Past their contact window"
       />
     </div>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <MyRelationshipsPanel />
       <AppCard
-        :title="`Overdue Actions (${insights.overdueTotal.value})`"
-        no-padding
-        class="overflow-hidden xl:col-span-2"
+        title="Most Engaged Organisations"
+        :description="`Touchpoints ${insights.periodLabel.value}.`"
       >
-        <template #action>
-          <RouterLink
-            :to="{ name: 'crm-actions', query: { mine: '0', status: 'overdue' } }"
-            class="crumb-link text-sm font-semibold"
-          >
-            Open in Actions
-          </RouterLink>
-        </template>
-        <div class="overflow-x-auto">
-          <table class="w-full text-start text-sm">
-            <thead
-              class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase"
-            >
-              <tr>
-                <th scope="col" class="px-6 py-3.5 text-start">Action</th>
-                <th scope="col" class="px-6 py-3.5 text-start">From</th>
-                <th scope="col" class="px-6 py-3.5 text-start">Owner</th>
-                <th scope="col" class="px-6 py-3.5 text-end">Due</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-if="insights.overdue.value.length === 0">
-                <td colspan="4" class="p-8 text-center text-sm text-slate-600">
-                  Nothing overdue — nice.
-                </td>
-              </tr>
-              <tr v-for="item in insights.overdue.value" :key="item.id" class="hover:bg-slate-50">
-                <td class="px-6 py-3 font-semibold text-slate-900">{{ item.text }}</td>
-                <td class="px-6 py-3">
-                  <button
-                    v-if="item.touchpointId"
-                    type="button"
-                    class="crumb-link text-start text-slate-700"
-                    @click="touchpointLog.openView(item.touchpointId)"
-                  >
-                    {{ item.sourceLabel }}
-                  </button>
-                  <span v-else class="text-slate-700">{{ item.sourceLabel }}</span>
-                </td>
-                <td class="px-6 py-3 text-slate-700">{{ staffName(item.ownerId) ?? '—' }}</td>
-                <td class="px-6 py-3 text-end font-semibold text-red-700">
-                  {{ formatDate(item.dueDate) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <HorizontalBars
+          :items="organisationBars"
+          label="Most engaged organisations"
+          color="#6366f1"
+          empty-text="No touchpoints in this period."
+        />
+      </AppCard>
+      <AppCard
+        title="Most Engaged People"
+        :description="`Touchpoints ${insights.periodLabel.value}.`"
+      >
+        <HorizontalBars
+          :items="peopleBars"
+          label="Most engaged people"
+          color="#06b6d4"
+          empty-text="No touchpoints in this period."
+        />
       </AppCard>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { storeToRefs } from 'pinia';
   import { computed } from 'vue';
-  import { RouterLink } from 'vue-router';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
+  import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
+  import type { BarItem } from '@/components/crm/insights/types';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
-  import { usePersonLabels } from '@/composables/usePersonLabels';
-  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { formatDate } from '@/utils/format';
+  import { useCrmStore } from '@/stores/crm.store';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
-  const touchpointLog = useTouchpointLogStore();
-  const { staffName } = usePersonLabels();
-  const completion = computed(() => {
-    const value = props.insights.kpis.value.nextStepCompletion;
-    return value === null ? '—' : `${Math.round(value * 100)}%`;
-  });
+  const { personLookup, orgIndex } = storeToRefs(useCrmStore());
+
+  const organisationBars = computed<BarItem[]>(() =>
+    props.insights.engaged.value.organisations.map((entry) => ({
+      id: entry.id,
+      label: orgIndex.value.byId.get(entry.id)?.name ?? 'Unknown',
+      value: entry.touchpoints,
+      to: { name: 'organisation-detail', params: { organisationId: entry.id } },
+    })),
+  );
+  const peopleBars = computed<BarItem[]>(() =>
+    props.insights.engaged.value.people.map((entry) => ({
+      id: entry.id,
+      label: personLookup.value.get(entry.id)?.fullName ?? 'Unknown',
+      value: entry.touchpoints,
+      to: { name: 'crm-person', params: { personId: entry.id } },
+    })),
+  );
 </script>

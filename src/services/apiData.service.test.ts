@@ -54,17 +54,6 @@ describe('ApiDataProvider writes', () => {
       fields: ['jobTitle'],
     });
   });
-
-  it('sends only the relationship fields of a project', async () => {
-    apiSend.mockResolvedValue({ project: { id: 'prj_1' } });
-    const project = { id: 'prj_1', status: 'Active', personIds: ['pp_1'] } as Project;
-
-    await provider.updateProjectRelationship(project);
-
-    const [, , body] = apiSend.mock.calls[0] as [string, string, { project: object }];
-    expect(Object.keys(body.project)).not.toContain('status');
-    expect(body.project).toMatchObject({ id: 'prj_1', personIds: ['pp_1'] });
-  });
 });
 
 describe('ApiDataProvider settings', () => {

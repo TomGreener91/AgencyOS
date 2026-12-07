@@ -1,10 +1,9 @@
 // Request bodies for the CRM write routes. Unknown keys are stripped, so a derived field a client
-// still sends (last touched, influenced, approved revenue) never reaches the database.
+// still sends (last touched, approved revenue) never reaches the database.
 import { z } from 'zod';
 
 const ids = z.array(z.string().min(1));
 const timestamp = z.iso.datetime({ offset: true });
-const day = z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const level = z.number().int().min(0).max(5);
 const answers = z.record(z.string(), ids);
 const links = z.array(z.object({ id: z.string(), label: z.string(), url: z.string() }));
@@ -75,20 +74,6 @@ export const personBody = z.object({
   fields: z.array(z.string()).optional(),
 });
 export type PersonBody = z.infer<typeof personBody>;
-
-/** Only a project's relationship fields; its budget, status and dates are not accepted here. */
-export const projectRelationshipBody = z.object({
-  project: z.object({
-    id: z.string().min(1),
-    personIds: ids.optional(),
-    involvedAt: day.optional(),
-    strategicValue: z.enum(['low', 'medium', 'high']).optional(),
-    leadStaffId: z.string().optional(),
-    tagIds: ids.optional(),
-    fields: answers.optional(),
-  }),
-});
-export type ProjectRelationshipBody = z.infer<typeof projectRelationshipBody>;
 
 const MAX_WRITE_SET_RECORDS = 200;
 

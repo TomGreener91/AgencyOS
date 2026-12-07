@@ -9,35 +9,17 @@
 </template>
 
 <script setup lang="ts">
-  import { storeToRefs } from 'pinia';
-  import { computed } from 'vue';
-  import { useConfigListsStore } from '@/stores/configLists.store';
-  import { useCrmStore } from '@/stores/crm.store';
+  import { useCustomFieldRows } from '@/composables/useCustomFieldRows';
   import type { CustomFieldValues, TaggableEntity } from '@/types';
-  import { customFieldListKey, resolveFieldValues } from '@/utils/customFields';
 
   const props = withDefaults(
     defineProps<{ entity: TaggableEntity; values?: CustomFieldValues; unitId?: string }>(),
     { values: undefined, unitId: undefined },
   );
 
-  const configLists = useConfigListsStore();
-  const { orgIndex } = storeToRefs(useCrmStore());
-
-  const rows = computed(() =>
-    configLists.fieldsForEntity(props.entity).map((field) => {
-      const own = props.values?.[field.id] ?? [];
-      const resolved =
-        !own.length && props.unitId
-          ? resolveFieldValues(props.unitId, field, orgIndex.value)
-          : { values: own };
-      const names = configLists.lookup(customFieldListKey(field.id));
-      return {
-        id: field.id,
-        name: field.name,
-        value: resolved.values.map((v) => names.get(v)?.name ?? v).join(', '),
-        inherited: Boolean(resolved.inheritedFromId),
-      };
-    }),
+  const rows = useCustomFieldRows(
+    props.entity,
+    () => props.values,
+    () => props.unitId,
   );
 </script>

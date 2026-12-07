@@ -49,7 +49,7 @@ const routes: RouteRecordRaw[] = [
     redirect: { name: 'crm-people' },
   },
   {
-    path: '/crm/insights/:section(overview|relationships|activity|pipeline)?',
+    path: '/crm/insights/:section(overview|relationships|activity|actions|pipeline)?',
     name: 'crm-insights',
     component: () => import('@/views/crm/CrmInsightsView.vue'),
     props: true,

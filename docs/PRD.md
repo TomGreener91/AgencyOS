@@ -68,20 +68,45 @@ AgencyOS is being prepared for **open-source release**. Anything one company wou
 ### 4.4 Projects and pipeline
 
 - **Projects (built).** A project runs Lead → Quoting → With Client → Active → Closed (Won / Lost / Cancelled). The same project carries the work from first conversation to delivery.
-- **Where a project came from (built).** One compact card on the project: the people it came through, the date we got involved, strategic value, our lead, tags and custom fields. A project is referred to by its own ID; there is no separate CRM reference and no lead type: a project is a Lead until it is won. A project is a project, so it has no touchpoint history or next step of its own; those live on the people and in Actions. A project is **influenced** when we had a touchpoint with one of its people on or before getting involved. It is **single-threaded** when it is still being pursued and relies on one relationship or none.
-- **Pipeline in the Projects page (built).** The separate CRM Pipeline tab is removed. The Projects page gains relationship filters (being pursued / won / lost, influenced, single-threaded, our lead, tags, custom fields) and shows those flags on each project. Pipeline summaries live in Insights → Pipeline, and later on the central dashboard.
+- **Where a project came from (built).** Part of the project's own details: the people it came through, our lead, strategic value, tags and custom fields are edited in the project's create and edit forms and shown under its title. Every project has an organisation and at least one person: new projects can't be saved without one, and the edit form asks for one on older projects. A project is referred to by its own ID; there is no separate CRM reference and no lead type: a project is a Lead until it is won. A project is a project, so it has no touchpoint history or next step of its own; those live on the people and in Actions. It is **single-threaded** when it is still being pursued and relies on one relationship or none. The "influenced" flag and the "date we got involved" were removed (2026-12-07): with every project linked to the people it came through, nearly every project passed the rule, so it measured data completeness rather than influence.
+- **Decided date (built).** The API stamps when a project leaves the pipeline (moves from Lead, Quoting or With Client to Active or Closed), keeps it while it stays decided and clears it if it goes back. Insights uses it for projects won and lost in a period.
+- **Pipeline in the Projects page (built).** The separate CRM Pipeline tab is removed. The Projects page gains relationship filters (being pursued / won / lost, single-threaded, our lead, tags, custom fields) and shows those flags on each project. Pipeline summaries live in Insights → Pipeline, and later on the central dashboard.
 - **Quotes, budgets, expenses, resourcing (built).** Unchanged by the CRM work.
 
 ### 4.5 Insights
 
-Insights is split into four sub-pages (**built**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
+Insights is split into five sub-pages (**built**). Each has its own address, and filters carry across them: organisation scope (with sub-units), internal/external, owner and custom fields.
 
-| Sub-page          | Contents                                                                                                                                             |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Overview**      | KPIs (people, active relationships, projects identified and influenced, introductions, on-time action completion), my relationships, overdue actions |
-| **Relationships** | Influence map (importance × relationship), people by relationship level, relationship cover                                                          |
-| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                                            |
-| **Pipeline**      | Pipeline value, influenced projects, single-threaded projects, top organisations by revenue, pipeline, people or importance                          |
+| Sub-page          | Contents                                                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Overview**      | Engagement for everyone: people, touchpoints, introductions, going cold; my relationships; most engaged organisations and people |
+| **Relationships** | Influence map (importance × relationship), people by relationship level, relationship cover                                      |
+| **Activity**      | Touchpoints by team member and by type, a breakdown by any reportable custom field, time to first meeting                        |
+| **Actions**       | Open, overdue, due in 7 days, done on time; open actions by owner; overdue actions                                               |
+| **Pipeline**      | Being pursued, pipeline value, single-threaded, new opportunities, won, win rate; top organisations and top people               |
+
+**What each metric means (built).** "In the period" means within the period picked at the top of Insights. Filters narrow every figure to the matching people and organisations.
+
+| Sub-page | Metric                              | Definition                                                                                                                                                 |
+| -------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview | People                              | People in scope who aren't archived. Subtitle: how many are inside their contact window.                                                                   |
+| Overview | Touchpoints                         | Touchpoints dated in the period.                                                                                                                           |
+| Overview | Introductions                       | Touchpoints in the period whose type counts as an introduction (set in Admin).                                                                             |
+| Overview | Going cold                          | People past their contact window (from the cadence settings), or never contacted.                                                                          |
+| Overview | Most engaged organisations / people | The eight with the most touchpoints in the period. An organisation counts touchpoints logged against it directly.                                          |
+| Actions  | Open actions                        | Actions not marked done, whatever their due date.                                                                                                          |
+| Actions  | Overdue                             | Open actions whose due date has passed.                                                                                                                    |
+| Actions  | Due in 7 days                       | Open actions due today or in the next seven days.                                                                                                          |
+| Actions  | Done on time                        | Of the actions due in the period, the share marked done by their due date.                                                                                 |
+| Actions  | Open by owner                       | Open actions per owner, with how many are overdue.                                                                                                         |
+| Pipeline | Being pursued                       | Projects at Lead, Quoting or With Client, now.                                                                                                             |
+| Pipeline | Pipeline value                      | The estimated budget of those projects.                                                                                                                    |
+| Pipeline | Single-threaded                     | Projects being pursued through one active person or none.                                                                                                  |
+| Pipeline | New opportunities                   | Projects created in the period, with their estimated budget.                                                                                               |
+| Pipeline | Won                                 | Projects that left the pipeline as won (Active, or Closed as Won) in the period, valued at their approved quotes, or their estimate when none is approved. |
+| Pipeline | Win rate                            | Won ÷ (won + lost) for projects decided in the period. Cancelled projects count for neither.                                                               |
+| Pipeline | Top organisations                   | Organisations at a chosen level ranked by approved revenue, open pipeline, people or importance.                                                           |
+| Pipeline | Top people                          | People ranked by the approved revenue, or the open pipeline, of the projects that came through them.                                                       |
 
 **Relationship cover (built)** lists every owned person or organisation, longest since contact first. It has an "overdue only" switch, so relationships don't lapse when an owner is away.
 
@@ -172,16 +197,16 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 
 **J2. Mark a Lead as Lead or Pursuit.** _Dropped._ A project is treated as a Lead until it is won.
 
-**J3. Record where a project came from.** _Built._ As an account lead, I want to record which people a project came through, when we got involved, its strategic value and our lead, so that we can tell whether relationships influenced the win.
+**J3. Record where a project came from.** _Built._ As an account lead, I want to record which people a project came through, its strategic value and our lead, so that we can see which relationships bring in work.
 
-- One compact card on the project; no touchpoint history there, since that lives on the people.
-- Influenced and single-threaded flags appear on the project.
+- Edited with the project's own details and shown under its title; no touchpoint history there, since that lives on the people.
+- At least one person is required; the single-threaded flag appears on the project.
 
-**J4. Find at-risk pursuits in the Projects list.** _Built._ As an account lead, I want to filter projects by being pursued / won / lost, influenced, single-threaded, our lead, tags and custom fields.
+**J4. Find at-risk pursuits in the Projects list.** _Built._ As an account lead, I want to filter projects by being pursued / won / lost, single-threaded, our lead, tags and custom fields.
 
 ### Insights
 
-**I1. Navigate Insights by topic.** _Built._ As leadership, I want Insights split into Overview, Relationships, Activity and Pipeline, with my filters kept when I switch.
+**I1. Navigate Insights by topic.** _Built._ As leadership, I want Insights split into Overview, Relationships, Activity, Actions and Pipeline, with my filters kept when I switch.
 
 **I2. See where to invest.** _Built._ As leadership, I want an influence map of importance against relationship, so that I can spot people who matter but whom we don't know well.
 
@@ -256,32 +281,38 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 
 ### Projects and pipeline
 
-| Feature                                                                                                           | Status  | Notes                                                      |
-| ----------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------- |
-| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                  | Built   |                                                            |
-| "Where it came from" card on each project: the people it came through, involved date, strategic value, lead, tags | Built   | Touchpoint history and next step removed from projects     |
-| Influenced and single-threaded flags                                                                              | Built   |                                                            |
-| Projects page relationship filters and flags                                                                      | Built   |                                                            |
-| Opportunities as a separate record                                                                                | Removed | Merged into projects                                       |
-| CRM Pipeline tab                                                                                                  | Removed | Replaced by Projects page filters                          |
-| Lead type (Lead / Pursuit) and external reference (CRM ID)                                                        | Removed | A project stays a Lead until it is won; use the project ID |
-| Project value score                                                                                               | Removed | Use a custom field if needed                               |
+| Feature                                                                                                                         | Status  | Notes                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------- |
+| Projects from Lead to Closed (Won / Lost / Cancelled) with quotes, budgets, expenses, resourcing                                | Built   |                                                                              |
+| Where it came from, in the project's details: the people it came through (required), strategic value, lead, tags, custom fields | Built   | Touchpoint history and next step removed from projects                       |
+| Single-threaded flag                                                                                                            | Built   |                                                                              |
+| Influenced flag and "date we got involved"                                                                                      | Removed | Nearly every linked project passed; replaced by won, win rate and top people |
+| Decided date, stamped when a project leaves the pipeline                                                                        | Built   | Drives won and win rate                                                      |
+| Projects page relationship filters and flags                                                                                    | Built   |                                                                              |
+| Opportunities as a separate record                                                                                              | Removed | Merged into projects                                                         |
+| CRM Pipeline tab                                                                                                                | Removed | Replaced by Projects page filters                                            |
+| Lead type (Lead / Pursuit) and external reference (CRM ID)                                                                      | Removed | A project stays a Lead until it is won; use the project ID                   |
+| Project value score                                                                                                             | Removed | Use a custom field if needed                                                 |
 
 ### Insights
 
-| Feature                                                                   | Status  | Notes                            |
-| ------------------------------------------------------------------------- | ------- | -------------------------------- |
-| KPIs, activity by team member, overdue actions, top organisations         | Built   |                                  |
-| Relationship cover for people and organisations, with overdue-only switch | Built   | Paginated                        |
-| Sub-pages: Overview, Relationships, Activity, Pipeline                    | Built   | Filters kept across sub-pages    |
-| Influence map: importance × relationship                                  | Built   | Replaces scoring-model axes      |
-| People by relationship level                                              | Built   | Replaces the journey funnel      |
-| Relationship movement in the period                                       | Removed | Needs level history              |
-| Breakdown by any reportable custom field                                  | Built   | Replaces "touchpoints by market" |
-| Time to first meeting                                                     | Built   | Median days                      |
-| Influenced projects (paginated)                                           | Built   |                                  |
-| Lead vs Pursuit split                                                     | Removed | Lead type removed                |
-| Saved views                                                               | Future  |                                  |
+| Feature                                                                     | Status  | Notes                                    |
+| --------------------------------------------------------------------------- | ------- | ---------------------------------------- |
+| KPIs, activity by team member, overdue actions, top organisations           | Built   |                                          |
+| Relationship cover for people and organisations, with overdue-only switch   | Built   | Paginated                                |
+| Sub-pages: Overview, Relationships, Activity, Actions, Pipeline             | Built   | Filters kept across sub-pages            |
+| Most engaged organisations and people                                       | Built   | Top eight by touchpoints in the period   |
+| Actions sub-page: open, overdue, due in 7 days, done on time, open by owner | Built   | Overdue actions moved here from Overview |
+| New opportunities, won and win rate                                         | Built   | Use the decided date                     |
+| Top people by revenue or open pipeline                                      | Built   |                                          |
+| Influence map: importance × relationship                                    | Built   | Replaces scoring-model axes              |
+| People by relationship level                                                | Built   | Replaces the journey funnel              |
+| Relationship movement in the period                                         | Removed | Needs level history                      |
+| Breakdown by any reportable custom field                                    | Built   | Replaces "touchpoints by market"         |
+| Time to first meeting                                                       | Built   | Median days                              |
+| Influenced projects (paginated)                                             | Removed | Influenced flag removed                  |
+| Lead vs Pursuit split                                                       | Removed | Lead type removed                        |
+| Saved views                                                                 | Future  |                                          |
 
 ### Admin
 

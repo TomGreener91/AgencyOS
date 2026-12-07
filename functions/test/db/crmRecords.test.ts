@@ -4,7 +4,6 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as data from '@/data/initialData';
 import { derivePersonActivity, meetingTypeIds } from '@/utils/crmDerived';
-import { isInfluenced } from '@/utils/pipeline';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 import type { Db } from '../../src/db/client';
 import {
@@ -36,7 +35,7 @@ const DERIVED = [
   'nextStepDueAt',
   'firstTouchpointAt',
   'firstMeetingAt',
-  'influenced',
+  'decidedAt',
   'approvedRevenue',
 ];
 const ID_SETS = ['ownerIds', 'tagIds', 'sectorIds', 'supportingOwnerIds', 'personIds'];
@@ -186,14 +185,6 @@ describe('loadProjects', () => {
         comparable({ ...record, ...(source.createdAt ? { createdAt } : {}) }, defaults),
       ).toEqual(comparable(source, defaults));
     }
-  });
-
-  it('marks a project influenced exactly when isInfluenced does', async () => {
-    const loaded = await loadProjects(db);
-    const expected = new Map(data.PROJECTS.map((p) => [p.id, isInfluenced(p, data.TOUCHPOINTS)]));
-
-    expect(new Set(expected.values())).toEqual(new Set([true, false]));
-    expect(new Map(loaded.map((p) => [p.id, p.influenced]))).toEqual(expected);
   });
 
   it('totals approved revenue as calculateApprovedProjectBudget does', async () => {

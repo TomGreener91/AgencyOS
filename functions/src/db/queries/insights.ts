@@ -1,9 +1,10 @@
 // The Insights activity figures, counted with GROUP BY in one query over the stored facts. The
-// touchpoints and next steps counted are those of the matching people when a people filter is set
+// touchpoints and actions counted are those of the matching people when a people filter is set
 // (their ids already narrowed to the scope by the browser), else those in the unit scope, else all.
 import { sql, type SQL } from 'drizzle-orm';
 import { NO_VALUE } from '@/utils/customFields';
 import {
+  ENGAGED_LIMIT,
   countedTypeIds,
   withTypeTotals,
   type InsightsActivity,
@@ -46,7 +47,7 @@ const actionFilter = (input: InsightsActivityInput): SQL => {
 };
 
 type FigureRow = {
-  kind: 'type' | 'staff' | 'field' | 'steps';
+  kind: 'type' | 'staff' | 'field' | 'steps' | 'owner' | 'soon' | 'person' | 'organisation';
   key: string | null;
   option_id: string | null;
   n: number;
@@ -60,8 +61,12 @@ type FigureRow = {
  * - `field`: touchpoints per field and option, with a null option for no answer. A touchpoint's
  *   answer is its people's; failing that its organisation's own, or, when the field inherits, its
  *   nearest ancestor's that has one. Only fields people or organisations answer are counted.
- * - `steps`: next steps due (`n`) and done on time (`m`), the completion day read in UTC as
- *   `isCompletedOnTime` reads it.
+ * - `steps`: actions due in the range (`n`) and done on time (`m`), the completion day read in UTC
+ *   as `isCompletedOnTime` reads it.
+ * - `owner`: open actions per owner today (`n`), and those overdue (`m`); `soon`: open actions due
+ *   today or in the next 7 days.
+ * - `person` / `organisation`: the most touchpoints per person (of the matching people under a
+ *   people filter) and per organisation, busiest first, ties by id.
  */
 const figuresQuery = (input: InsightsActivityInput): SQL => {
   const fieldIds = input.fields.map((f) => f.id);
@@ -137,7 +142,35 @@ const figuresQuery = (input: InsightsActivityInput): SQL => {
   select 'steps', null, null, count(*)::int,
     (count(*) filter (where (a.completed_at at time zone 'UTC')::date <= a.due_date))::int
   from action a
-  where ${inRange(sql`a.due_date`, input.range)} and ${actionFilter(input)}`;
+  where ${inRange(sql`a.due_date`, input.range)} and ${actionFilter(input)}
+  union all
+  select 'owner', a.owner_id, null, count(*)::int,
+    (count(*) filter (where a.due_date < ${input.today}::date))::int
+  from action a
+  where a.completed_at is null and ${actionFilter(input)}
+  group by a.owner_id
+  union all
+  select 'soon', null, null, count(*)::int, 0
+  from action a
+  where a.completed_at is null and ${actionFilter(input)}
+    and a.due_date between ${input.today}::date and ${input.today}::date + 7
+  union all
+  select * from (
+    select 'person', tp.person_id, null::text, count(*)::int, 0
+    from counted t join touchpoint_person tp on tp.touchpoint_id = t.id
+    where ${input.personIds ? idFilter(sql`tp.person_id`, input.personIds) : sql`true`}
+    group by tp.person_id
+    order by count(*) desc, tp.person_id collate "C"
+    limit ${ENGAGED_LIMIT}
+  ) top_people
+  union all
+  select * from (
+    select 'organisation', t.organisation_id, null::text, count(*)::int, 0
+    from counted t where t.organisation_id is not null
+    group by t.organisation_id
+    order by count(*) desc, t.organisation_id collate "C"
+    limit ${ENGAGED_LIMIT}
+  ) top_organisations`;
 };
 
 const optionKey = (fieldId: string, optionId: string | null): string =>
@@ -157,12 +190,24 @@ export async function insightsActivity(
   const byStaff: InsightsActivity['byStaff'] = {};
   const perOption = new Map<string, number>();
   let steps: InsightsActivity['steps'] = { due: 0, onTime: 0 };
+  const actionsByOwner: InsightsActivity['openActions']['byOwner'] = {};
+  let dueSoon = 0;
+  const engaged: InsightsActivity['engaged'] = { people: [], organisations: [] };
   for (const r of rows) {
     if (r.kind === 'type') perType.set(r.key, r.n);
     else if (r.kind === 'staff' && r.key) byStaff[r.key] = { touchpoints: r.n, introductions: r.m };
     else if (r.kind === 'field' && r.key) perOption.set(optionKey(r.key, r.option_id), r.n);
     else if (r.kind === 'steps') steps = { due: r.n, onTime: r.m };
+    else if (r.kind === 'owner' && r.key) actionsByOwner[r.key] = { open: r.n, overdue: r.m };
+    else if (r.kind === 'soon') dueSoon = r.n;
+    else if (r.kind === 'person' && r.key) engaged.people.push({ id: r.key, touchpoints: r.n });
+    else if (r.kind === 'organisation' && r.key)
+      engaged.organisations.push({ id: r.key, touchpoints: r.n });
   }
+  const byBusiest = (a: { id: string; touchpoints: number }, b: typeof a): number =>
+    b.touchpoints - a.touchpoints || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  engaged.people.sort(byBusiest);
+  engaged.organisations.sort(byBusiest);
 
   const byType: Record<string, number> = {};
   for (const id of countedTypeIds(input)) {
@@ -188,5 +233,7 @@ export async function insightsActivity(
     byStaff,
     byField,
     steps,
+    openActions: { byOwner: actionsByOwner, dueSoon },
+    engaged,
   };
 }

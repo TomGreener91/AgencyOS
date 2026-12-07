@@ -50,8 +50,6 @@ const pipeline: Project[] = [
     organisationId: 'water',
     estimatedBudgetValue: 50000,
     personIds: ['p2'],
-    involvedAt: '2026-11-10',
-    influenced: true,
   }),
   proj({
     id: 'o2',
@@ -117,9 +115,9 @@ describe('computeOrgRollup', () => {
       '2': 1,
       unset: 1,
     }));
-  it('counts projects still being pursued, their value and influenced projects', () => {
+  it('counts projects still being pursued and their value', () => {
     const r = computeOrgRollup('grp', data, all);
-    expect([r.openPipelineCount, r.pipelineValue, r.influencedCount]).toEqual([2, 80000, 1]);
+    expect([r.openPipelineCount, r.pipelineValue]).toEqual([2, 80000]);
   });
   it('lists active main contacts across the subtree', () =>
     expect(computeOrgRollup('grp', data, all).mainContactIds).toEqual(['p1', 'p3']));

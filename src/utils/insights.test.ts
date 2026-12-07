@@ -17,11 +17,13 @@ import {
   medianDaysToFirstMeeting,
   peopleByField,
   pipelineByField,
+  pipelineOutcomes,
   pipelineSummary,
   relationshipSpread,
   scopeActions,
   scopeInsightsData,
   topOrganisations,
+  topPeople,
 } from '@/utils/insights';
 import { buildOrgIndex } from '@/utils/orgTree';
 
@@ -158,9 +160,7 @@ const data: InsightsRecords = {
       id: 'o1',
       organisationId: 'uk',
       createdAt: '2026-11-04T10:00:00.000Z',
-      involvedAt: '2026-11-10',
       personIds: ['p1'],
-      influenced: true,
       estimatedBudgetValue: 50000,
     }),
     proj({
@@ -175,6 +175,8 @@ const data: InsightsRecords = {
       status: 'Closed',
       closureType: 'Won',
       createdAt: '2026-11-20T10:00:00.000Z',
+      decidedAt: '2026-11-21T10:00:00.000Z',
+      estimatedBudgetValue: 8000,
       personIds: [],
     }),
     proj({ id: 'o4', organisationId: 'uk', createdAt: '2026-09-01T10:00:00.000Z' }),
@@ -188,13 +190,53 @@ const data: InsightsRecords = {
 };
 
 describe('computeKpis', () => {
-  const kpis = computeKpis(data, nov, now);
-  it('counts people and active relationships', () =>
-    expect([kpis.activePeople, kpis.activeRelationships]).toEqual([4, 3]));
-  it('counts identified vs influenced', () =>
-    expect([kpis.projectsIdentified, kpis.projectsInfluenced]).toEqual([3, 1]));
-  it('sums the estimated value of influenced projects', () =>
-    expect(kpis.valueInfluenced).toBe(50000));
+  const kpis = computeKpis(data, now);
+  it('counts people, those contacted recently and those going cold', () =>
+    expect([kpis.activePeople, kpis.activeRelationships, kpis.goingCold]).toEqual([4, 3, 1]));
+});
+
+describe('pipelineOutcomes', () => {
+  it('counts projects added in the period and their estimated value', () => {
+    const outcomes = pipelineOutcomes(data, nov);
+    expect([outcomes.newCount, outcomes.newValue]).toEqual([3, 58000]);
+  });
+
+  it('counts projects won in the period, valued by approved quotes or else the estimate', () => {
+    const outcomes = pipelineOutcomes(data, nov);
+    expect([outcomes.wonCount, outcomes.wonValue]).toEqual([1, 8000]);
+  });
+
+  it('works out the win rate over won and lost, leaving cancelled out', () => {
+    const decided = (id: string, closureType: 'Won' | 'Lost' | 'Cancelled') =>
+      proj({
+        id,
+        status: 'Closed',
+        closureType,
+        decidedAt: '2026-11-10T09:00:00.000Z',
+        createdAt: '2026-06-01T09:00:00.000Z',
+      });
+    const outcomes = pipelineOutcomes(
+      {
+        ...data,
+        projects: [decided('w', 'Won'), decided('l', 'Lost'), decided('c', 'Cancelled')],
+      },
+      nov,
+    );
+    expect([outcomes.wonCount, outcomes.lostCount, outcomes.winRate]).toEqual([1, 1, 0.5]);
+  });
+
+  it('has no win rate when nothing was decided in the period', () =>
+    expect(pipelineOutcomes({ ...data, projects: [] }, nov).winRate).toBeNull());
+});
+
+describe('topPeople', () => {
+  it('ranks people by the approved revenue of their projects', () =>
+    expect(topPeople(data, { metric: 'revenue', limit: 5 })).toEqual([]));
+
+  it('ranks people by the open pipeline of their projects', () =>
+    expect(topPeople(data, { metric: 'pipeline', limit: 5 })).toEqual([
+      { personId: 'p1', value: 50000 },
+    ]));
 });
 
 describe('activityKpis (parity reference)', () => {

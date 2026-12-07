@@ -79,8 +79,7 @@
     { id: 'medium', label: 'Medium' },
     { id: 'low', label: 'Low' },
   ];
-  const FLAGS: Array<{ key: 'influenced' | 'singleThreaded'; label: string }> = [
-    { key: 'influenced', label: 'Influenced by our relationships' },
+  const FLAGS: Array<{ key: 'singleThreaded'; label: string }> = [
     { key: 'singleThreaded', label: 'Single-threaded (one contact or none)' },
   ];
 

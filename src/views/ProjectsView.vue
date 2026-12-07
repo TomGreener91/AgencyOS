@@ -116,12 +116,6 @@
         </p>
         <div v-if="canSeeRelationships" class="mt-2.5 flex flex-wrap items-center gap-1">
           <span
-            v-if="project.influenced"
-            class="tag-chip bg-emerald-50 text-emerald-700"
-            title="We had a touchpoint with its people before getting involved"
-            >Influenced</span
-          >
-          <span
             v-if="isSingleThreaded(project, personLookup)"
             class="tag-chip bg-amber-50 text-amber-800"
             title="Still being pursued, and relies on one relationship or none"

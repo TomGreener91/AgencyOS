@@ -5,7 +5,7 @@ const NOT_FOUND = 404;
 
 const address = (id: string): string => `/projects/${encodeURIComponent(id)}`;
 
-/** Lists every project, with `influenced` and `approvedRevenue` computed in Postgres. */
+/** Lists every project, with `approvedRevenue` computed in Postgres. */
 export const getProjects = async (): Promise<Project[]> =>
   (await apiGet<{ projects: Project[] }>('/projects')).projects;
 

@@ -214,10 +214,10 @@ export async function savePerson(
   if (writes('fields')) await replaceAnswers(tx, t.personFieldAnswer, record.id, record.fields);
 }
 
-/** The relationship fields of a project, the only ones a CRM save may change. */
+/** A project's relationship fields: who it came from, how it is pursued, its tags and answers. */
 export type ProjectRelationship = Pick<
   Project,
-  'id' | 'personIds' | 'involvedAt' | 'strategicValue' | 'leadStaffId' | 'tagIds' | 'fields'
+  'id' | 'personIds' | 'strategicValue' | 'leadStaffId' | 'tagIds' | 'fields'
 >;
 
 /** Updates a project's people, pursuit details, tags and answers, leaving budget, status and dates alone; false when the project does not exist. */
@@ -228,7 +228,6 @@ export async function saveProjectRelationship(
   const updated = await tx
     .update(t.project)
     .set({
-      involvedAt: none(record.involvedAt),
       strategicValue: none(record.strategicValue),
       leadStaffId: none(record.leadStaffId),
     })

@@ -1,7 +1,8 @@
-// Writes a project's delivery columns and its actual expenses. The CRM's relationship fields have
-// their own writer (saveProjectRelationship); a project save never touches them after creation.
-import { and, eq } from 'drizzle-orm';
+// Writes a project, with its relationship fields (people, lead, strategic value, tags, answers), and
+// its actual expenses. `decided_at` follows the status: set when a project leaves the pipeline.
+import { and, eq, sql } from 'drizzle-orm';
 import type { Project, ProjectExpense, ProjectStatus } from '@/types';
+import { PIPELINE_STATUSES } from '@/utils/pipeline';
 import * as t from '../schema';
 import { none } from '../values';
 import { saveProjectRelationship, type Tx } from './crm';
@@ -24,35 +25,39 @@ const deliveryColumns = (project: Project) => ({
   closureReason: none(project.closureReason),
 });
 
-/** Whether a project carries any of the CRM's relationship fields. */
-const hasRelationship = (project: Project): boolean =>
-  [
-    project.personIds,
-    project.involvedAt,
-    project.strategicValue,
-    project.leadStaffId,
-    project.tagIds,
-    project.fields,
-  ].some((value) => value !== undefined);
+const isOpen = (status: ProjectStatus): boolean => PIPELINE_STATUSES.includes(status);
 
-/** Creates a project, with its relationship fields when the body carries any, in one transaction. */
+/**
+ * The decision time a status change leaves: cleared while being pursued, stamped now on leaving the
+ * pipeline, kept when moving between decided statuses.
+ */
+const decidedAtFor = (status: ProjectStatus) =>
+  isOpen(status)
+    ? null
+    : sql`case when ${t.project.status} in ${[...PIPELINE_STATUSES]} then now() else ${t.project.decidedAt} end`;
+
+/** Creates a project with its relationship fields in one transaction. */
 export async function createProject(tx: Tx, project: Project): Promise<void> {
+  const createdAt = project.createdAt ?? new Date().toISOString();
   await tx.insert(t.project).values({
     id: project.id,
     ...deliveryColumns(project),
-    createdAt: project.createdAt ?? new Date().toISOString(),
+    decidedAt: isOpen(project.status) ? null : createdAt,
+    createdAt,
   });
-  if (hasRelationship(project)) await saveProjectRelationship(tx, project);
+  await saveProjectRelationship(tx, project);
 }
 
-/** Saves a project's delivery fields only; false when the project does not exist. */
+/** Saves a project's delivery and relationship fields; false when the project does not exist. */
 export async function updateProject(tx: Tx, project: Project): Promise<boolean> {
   const updated = await tx
     .update(t.project)
-    .set(deliveryColumns(project))
+    .set({ ...deliveryColumns(project), decidedAt: decidedAtFor(project.status) })
     .where(eq(t.project.id, project.id))
     .returning({ id: t.project.id });
-  return updated.length > 0;
+  if (updated.length === 0) return false;
+  await saveProjectRelationship(tx, project);
+  return true;
 }
 
 /** Moves a project to a new status; false when the project does not exist. */
@@ -63,7 +68,7 @@ export async function saveProjectStatus(
 ): Promise<boolean> {
   const updated = await tx
     .update(t.project)
-    .set({ status })
+    .set({ status, decidedAt: decidedAtFor(status) })
     .where(eq(t.project.id, id))
     .returning({ id: t.project.id });
   return updated.length > 0;

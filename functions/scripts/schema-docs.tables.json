@@ -68,7 +68,7 @@
     {
       "title": "Projects, quotes and delivery",
       "tables": {
-        "project": "A project from Lead to Closed. `status`: `Lead`, `Quoting`, `With Client`, `Active`, `Closed`. The CRM writes only `involved_at`, `strategic_value`, `lead_staff_id` and the person and tag sets.",
+        "project": "A project from Lead to Closed. `status`: `Lead`, `Quoting`, `With Client`, `Active`, `Closed`. A save writes the delivery and relationship fields (`strategic_value`, `lead_staff_id`, the person and tag sets, answers) together. `decided_at` is set by the API when the project leaves the pipeline (to `Active` or `Closed`) and cleared if it returns.",
         "project_person": "People a project came through.",
         "project_tag": "A project's tags.",
         "project_field_answer": "One row per custom-field option chosen for a project.",

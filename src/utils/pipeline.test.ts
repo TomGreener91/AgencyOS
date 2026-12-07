@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { approvedQuote, proj } from '@/test/crmFixtures';
-import type { Touchpoint, Person } from '@/types';
-import { isInfluenced, isSingleThreaded, projectOutcome, projectRevenue } from '@/utils/pipeline';
-
-const tp = (date: string, personIds: string[]): Touchpoint => ({
-  id: `t-${date}`,
-  organisationId: 'c',
-  date,
-  subject: '',
-  notes: '',
-  internalAttendeeIds: [],
-  externalAttendeeNames: [],
-  personIds,
-});
+import type { Person } from '@/types';
+import { isSingleThreaded, projectOutcome, projectRevenue } from '@/utils/pipeline';
 
 const people = new Map<string, Person>(
   [
@@ -36,23 +25,6 @@ describe('projectOutcome', () => {
     expect(projectOutcome(proj({ status: 'Closed', closureType: 'Lost' }))).toBe('lost');
     expect(projectOutcome(proj({ status: 'Closed', closureType: 'Cancelled' }))).toBe('lost');
   });
-});
-
-describe('isInfluenced', () => {
-  it('counts a touchpoint on the involvement date', () =>
-    expect(isInfluenced(proj({ involvedAt: '2026-06-01' }), [tp('2026-06-01', ['p1'])])).toBe(
-      true,
-    ));
-  it('ignores touchpoints after involvement', () =>
-    expect(isInfluenced(proj({ involvedAt: '2026-06-01' }), [tp('2026-06-02', ['p1'])])).toBe(
-      false,
-    ));
-  it('ignores touchpoints with other people', () =>
-    expect(isInfluenced(proj({ involvedAt: '2026-06-01' }), [tp('2026-05-01', ['p2'])])).toBe(
-      false,
-    ));
-  it('needs an involvement date', () =>
-    expect(isInfluenced(proj(), [tp('2026-01-01', ['p1'])])).toBe(false));
 });
 
 describe('isSingleThreaded', () => {

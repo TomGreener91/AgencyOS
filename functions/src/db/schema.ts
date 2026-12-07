@@ -383,7 +383,8 @@ export const project = pgTable(
     color: text(),
     briefingNotes: text(),
     closeoutNotes: text(),
-    involvedAt: date({ mode: 'string' }),
+    /** When the project left the pipeline (won or lost); null while it is still being pursued. */
+    decidedAt: stamp(),
     strategicValue: text(),
     leadStaffId: text().references(() => staff.id),
     closureType: text({ enum: ['Won', 'Lost', 'Cancelled'] }),

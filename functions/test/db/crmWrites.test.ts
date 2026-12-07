@@ -3,10 +3,10 @@
 import type { Request } from 'firebase-functions/v2/https';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Organisation, Person, Project } from '@/types';
+import type { Organisation, Person } from '@/types';
 import { handleApiRequest } from '../../src/api';
 import type { Db } from '../../src/db/client';
-import { loadProjects, loadOrganisations, loadPeople } from '../../src/db/records/crm';
+import { loadOrganisations, loadPeople } from '../../src/db/records/crm';
 import * as t from '../../src/db/schema';
 import { seedSample } from '../../src/db/seed';
 import { freshDb } from './pglite';
@@ -122,11 +122,6 @@ const person = async (id: string): Promise<Person> => {
   if (!record) throw new Error(`no person ${id}`);
   return record;
 };
-const project = async (id: string): Promise<Project> => {
-  const [record] = await loadProjects(db, [id]);
-  if (!record) throw new Error(`no project ${id}`);
-  return record;
-};
 
 describe('crm writes', () => {
   it('saves an organisation with blank references as nulls', async () => {
@@ -235,14 +230,6 @@ describe('crm writes', () => {
     expect(reply.status).toBe(403);
   });
 
-  it('refuses a project relationship save from staff without edit rights', async () => {
-    const stored = await project('prj_1');
-
-    const reply = await put('/crm/projects/prj_1/relationship', { project: stored }, 'viewer');
-
-    expect(reply.status).toBe(403);
-  });
-
   it('refuses a person save from staff without contact rights', async () => {
     const stored = await person('pp_riv_1');
 
@@ -266,45 +253,5 @@ describe('crm writes', () => {
     const stored = await person('pp_riv_1');
 
     expect((await put('/crm/people/pp_other', { person: stored })).status).toBe(400);
-  });
-
-  it("saves a project's relationship without touching its budget or status", async () => {
-    const stored = await project('prj_1');
-
-    const reply = await put('/crm/projects/prj_1/relationship', {
-      project: {
-        id: 'prj_1',
-        personIds: ['pp_riv_1'],
-        involvedAt: '',
-        strategicValue: 'high',
-        leadStaffId: 'st_9',
-        tagIds: [],
-        fields: {},
-        status: 'Closed',
-        estimatedBudgetValue: 1,
-        influenced: true,
-      },
-    });
-
-    expect(reply.status).toBe(200);
-    const saved = await project('prj_1');
-    expect(saved).toMatchObject({
-      personIds: ['pp_riv_1'],
-      strategicValue: 'high',
-      leadStaffId: 'st_9',
-      status: stored.status,
-      estimatedBudgetValue: stored.estimatedBudgetValue,
-      influenced: false,
-    });
-    expect(saved.involvedAt).toBeUndefined();
-    expect((reply.body as { project: Project }).project).toEqual(saved);
-  });
-
-  it('answers 404 for the relationship of a project that does not exist', async () => {
-    const reply = await put('/crm/projects/prj_missing/relationship', {
-      project: { id: 'prj_missing' },
-    });
-
-    expect(reply.status).toBe(404);
   });
 });

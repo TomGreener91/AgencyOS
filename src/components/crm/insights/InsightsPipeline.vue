@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-4 lg:grid-cols-3">
       <AppStatCard
         color="indigo"
         title="Being Pursued"
@@ -14,20 +14,36 @@
         subtitle="Estimated value being pursued"
       />
       <AppStatCard
-        color="amber"
-        title="Value Influenced"
-        :value="formatCurrency(insights.kpis.value.valueInfluenced, { compact: true })"
-        :subtitle="`Projects influenced ${insights.periodLabel.value}`"
-      />
-      <AppStatCard
         :color="insights.pipeline.value.singleThreaded ? 'red' : 'gray'"
         title="Single-threaded"
         :value="insights.pipeline.value.singleThreaded"
-        subtitle="One relationship or none"
+        subtitle="Being pursued through one person or none"
+      />
+      <AppStatCard
+        color="cyan"
+        title="New Opportunities"
+        :value="insights.outcomes.value.newCount"
+        :subtitle="`${formatCurrency(insights.outcomes.value.newValue, { compact: true })} estimated · ${insights.periodLabel.value}`"
+      />
+      <AppStatCard
+        color="green"
+        title="Won"
+        :value="formatCurrency(insights.outcomes.value.wonValue, { compact: true })"
+        :subtitle="`${insights.outcomes.value.wonCount} ${insights.outcomes.value.wonCount === 1 ? 'project' : 'projects'} · ${insights.periodLabel.value}`"
+      />
+      <AppStatCard
+        color="emerald"
+        title="Win Rate"
+        :value="winRate"
+        :subtitle="
+          insights.outcomes.value.winRate === null
+            ? 'Nothing won or lost this period'
+            : `${insights.outcomes.value.wonCount} won · ${insights.outcomes.value.lostCount} lost`
+        "
       />
     </div>
 
-    <div class="grid grid-cols-1 gap-6">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
       <AppCard title="Top Organisations">
         <template #action>
           <div class="flex gap-2">
@@ -57,27 +73,25 @@
           empty-text="No organisations with figures yet."
         />
       </AppCard>
+      <AppCard title="Top People" description="The people our projects came through.">
+        <template #action>
+          <AppSelect
+            :model-value="personMetric"
+            aria-label="Rank people by"
+            select-class="min-h-[34px] text-xs"
+            :options="PERSON_METRIC_OPTIONS"
+            @update:model-value="(v) => (personMetric = v as 'revenue' | 'pipeline')"
+          />
+        </template>
+        <HorizontalBars
+          :items="topPeopleBars"
+          label="Top people"
+          :format="(value) => formatCurrency(value, { compact: value >= 100000 })"
+          color="#10b981"
+          empty-text="No projects linked to people yet."
+        />
+      </AppCard>
     </div>
-
-    <AppCard
-      title="Influenced Projects"
-      description="Where our relationships came before our involvement."
-      no-padding
-      class="overflow-hidden"
-    >
-      <PipelineTable
-        :projects="influencedPage.items"
-        empty-text="No influenced projects within these filters."
-      />
-      <AppPagination
-        v-if="influencedPage.totalPages > 1"
-        class="border-t border-slate-100 px-6 py-3"
-        :page="influencedPage"
-        label="Influenced project pages"
-        noun="projects"
-        @change="setInfluencedPage"
-      />
-    </AppCard>
   </div>
 </template>
 
@@ -86,13 +100,10 @@
   import { computed, ref } from 'vue';
   import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
   import type { BarItem } from '@/components/crm/insights/types';
-  import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
-  import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { formatCurrency } from '@/utils/format';
@@ -106,6 +117,10 @@
     { value: 'people', label: 'By people' },
     { value: 'importance', label: 'By importance' },
   ];
+  const PERSON_METRIC_OPTIONS: AppSelectOption[] = [
+    { value: 'revenue', label: 'By revenue' },
+    { value: 'pipeline', label: 'By open pipeline' },
+  ];
   const ORG_DEPTH_OPTIONS: AppSelectOption[] = [
     { value: '0', label: 'Top level' },
     { value: '1', label: 'Second level' },
@@ -113,13 +128,22 @@
   ];
 
   const configLists = useConfigListsStore();
-  const { orgIndex } = storeToRefs(useCrmStore());
+  const { orgIndex, personLookup } = storeToRefs(useCrmStore());
   const orgMetric = ref<'revenue' | 'pipeline' | 'people' | 'importance'>('revenue');
   const orgDepth = ref(0);
+  const personMetric = ref<'revenue' | 'pipeline'>('revenue');
 
-  const { page: influencedPage, setPage: setInfluencedPage } = usePagination(
-    props.insights.influencedProjects,
-    { pageSize: DETAIL_PAGE_SIZE.projects },
+  const winRate = computed(() => {
+    const rate = props.insights.outcomes.value.winRate;
+    return rate === null ? '—' : `${Math.round(rate * 100)}%`;
+  });
+  const topPeopleBars = computed<BarItem[]>(() =>
+    props.insights.topPeopleBy(personMetric.value).map((entry) => ({
+      id: entry.personId,
+      label: personLookup.value.get(entry.personId)?.fullName ?? 'Unknown',
+      value: entry.value,
+      to: { name: 'crm-person', params: { personId: entry.personId } },
+    })),
   );
 
   const topOrgBars = computed<BarItem[]>(() =>

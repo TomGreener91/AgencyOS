@@ -119,6 +119,7 @@ const newProject = (overrides: Partial<Project> = {}): Project => ({
   isExternal: false,
   color: '#3b82f6',
   createdAt: '2026-03-01T09:00:00.000Z',
+  personIds: ['pp_riv_1'],
   ...overrides,
 });
 
@@ -142,13 +143,9 @@ const expenseOf = (projectId: string, overrides: Partial<ProjectExpense> = {}): 
 });
 
 describe('projects', () => {
-  it('creates a project and reads it back with computed influenced and approvedRevenue', async () => {
-    const project = newProject({
-      organisationId: 'cl_riverside_flood',
-      personIds: ['pp_riv_1'],
-      involvedAt: '2099-01-01',
-    });
-    const created = await create({ ...project, influenced: false, approvedRevenue: 99_999 });
+  it('creates a project and reads it back with computed approvedRevenue', async () => {
+    const project = newProject({ organisationId: 'cl_riverside_flood' });
+    const created = await create({ ...project, approvedRevenue: 99_999 });
     expect(created.status).toBe(200);
 
     const [source] = data.QUOTES;
@@ -177,21 +174,25 @@ describe('projects', () => {
     expect(expectedRevenue).toBeGreaterThan(0);
     expect(await read(project.id)).toMatchObject({
       ...project,
-      influenced: true,
       approvedRevenue: expectedRevenue,
     });
-    expect((created.body as { project: Project }).project).toMatchObject({
-      influenced: true,
-      approvedRevenue: 0,
-    });
+    expect((created.body as { project: Project }).project).toMatchObject({ approvedRevenue: 0 });
   });
 
-  it('does not store influenced or approvedRevenue from a write', async () => {
+  it('does not store approvedRevenue or decidedAt from a write', async () => {
     const project = newProject();
 
-    await create({ ...project, influenced: true, approvedRevenue: 99_999 });
+    await create({ ...project, approvedRevenue: 99_999, decidedAt: '2026-01-01T00:00:00.000Z' });
 
-    expect(await read(project.id)).toMatchObject({ influenced: false, approvedRevenue: 0 });
+    const stored = await read(project.id);
+    expect(stored).toMatchObject({ approvedRevenue: 0 });
+    expect(stored.decidedAt).toBeUndefined();
+  });
+
+  it('refuses a new project that names no person', async () => {
+    const reply = await create(newProject({ personIds: [] }));
+
+    expect(reply.status).toBe(400);
   });
 
   it('a project created with personIds and tags stores them', async () => {
@@ -201,7 +202,6 @@ describe('projects', () => {
       tagIds: ['tag_key'],
       strategicValue: 'high',
       leadStaffId: 'st_9',
-      involvedAt: '2026-02-01',
     });
 
     expect((await create(project)).status).toBe(200);
@@ -211,18 +211,15 @@ describe('projects', () => {
       tagIds: ['tag_key'],
       strategicValue: 'high',
       leadStaffId: 'st_9',
-      involvedAt: '2026-02-01',
     });
   });
 
-  it('PUT /projects/:id leaves the relationship fields alone', async () => {
+  it('PUT /projects/:id saves the relationship fields with the delivery ones', async () => {
     const project = newProject({
       organisationId: 'cl_riverside_flood',
-      personIds: ['pp_riv_1'],
       tagIds: ['tag_key'],
       strategicValue: 'medium',
       leadStaffId: 'st_9',
-      involvedAt: '2026-02-01',
     });
     await create(project);
 
@@ -230,25 +227,22 @@ describe('projects', () => {
       project: {
         ...project,
         name: 'Renamed',
-        status: 'Active',
-        personIds: [],
+        personIds: ['pp_riv_2'],
         tagIds: [],
         strategicValue: 'low',
         leadStaffId: '',
-        involvedAt: '',
       },
     });
 
     expect(saved.status).toBe(200);
-    expect(await read(project.id)).toMatchObject({
+    const stored = await read(project.id);
+    expect(stored).toMatchObject({
       name: 'Renamed',
-      status: 'Active',
-      personIds: ['pp_riv_1'],
-      tagIds: ['tag_key'],
-      strategicValue: 'medium',
-      leadStaffId: 'st_9',
-      involvedAt: '2026-02-01',
+      personIds: ['pp_riv_2'],
+      tagIds: [],
+      strategicValue: 'low',
     });
+    expect(stored.leadStaffId).toBeUndefined();
   });
 
   it('PUT clears optional delivery fields the body leaves out and answers 404 for a missing project', async () => {
@@ -295,19 +289,22 @@ describe('projects', () => {
     await expectIndexScan(db, projectsQuery(undefined, 'cl_retail'), 'project');
   });
 
-  it('a CRM relationship save on a project created here succeeds', async () => {
-    const project = newProject({ organisationId: 'cl_riverside_flood' });
+  it('stamps decidedAt when a project leaves the pipeline, keeps it, and clears it on return', async () => {
+    const project = newProject();
     await create(project);
+    expect((await read(project.id)).decidedAt).toBeUndefined();
 
-    const reply = await call('PUT', `/crm/projects/${project.id}/relationship`, {
-      project: { id: project.id, personIds: ['pp_riv_1'], strategicValue: 'high', tagIds: [] },
-    });
+    await call('PUT', `/projects/${project.id}/status`, { status: 'Active' });
+    const decided = (await read(project.id)).decidedAt;
+    expect(decided).toEqual(expect.any(String));
 
-    expect(reply.status).toBe(200);
-    expect(await read(project.id)).toMatchObject({
-      personIds: ['pp_riv_1'],
-      strategicValue: 'high',
+    await call('PUT', `/projects/${project.id}`, {
+      project: { ...project, status: 'Closed', closureType: 'Won' },
     });
+    expect((await read(project.id)).decidedAt).toBe(decided);
+
+    await call('PUT', `/projects/${project.id}/status`, { status: 'Quoting' });
+    expect((await read(project.id)).decidedAt).toBeUndefined();
   });
 
   it('moves a project to a new status and answers 404 for a missing project', async () => {

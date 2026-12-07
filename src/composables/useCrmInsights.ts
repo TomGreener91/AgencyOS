@@ -29,6 +29,7 @@ import {
   medianDaysToFirstMeeting,
   peopleByField,
   pipelineByField,
+  pipelineOutcomes,
   pipelineSummary,
   relationshipSpread,
   scopeActions,
@@ -36,13 +37,13 @@ import {
   staffActivityFrom,
   stepCompletionFrom,
   topOrganisations,
+  topPeople,
   typeActivityFrom,
   type InsightsData,
   type InsightsScope,
 } from '@/utils/insights';
 import type { InsightsActivityInput } from '@/utils/insightsActivity';
 import { countsByUnit } from '@/utils/orgRollups';
-import { byNewestProject } from '@/utils/project';
 
 type InsightsFilters = {
   period: string;
@@ -174,20 +175,35 @@ export const useCrmInsights = () => {
   );
   const { activity, overdue: overdueRead } = useInsightsActivity(activityInput, overdueRequest);
 
-  const kpis = computed(() => {
-    const reference = computeKpis(data.value, range.value, now);
+  const kpis = computed(() => ({
+    ...computeKpis(data.value, now),
+    touchpoints: activity.value?.touchpoints ?? 0,
+    introductions: activity.value?.introductions ?? 0,
+  }));
+
+  /** Open actions now (per owner, overdue, due within 7 days) and the period's on-time rate. */
+  const actions = computed(() => {
+    const open = activity.value?.openActions;
+    const owners = Object.entries(open?.byOwner ?? {})
+      .map(([ownerId, counts]) => ({ ownerId, ...counts }))
+      .sort((a, b) => b.open - a.open || a.ownerId.localeCompare(b.ownerId));
     return {
-      ...reference,
-      introductions: activity.value?.introductions ?? 0,
-      nextStepCompletion: activity.value ? stepCompletionFrom(activity.value) : null,
+      open: owners.reduce((sum, o) => sum + o.open, 0),
+      overdue: owners.reduce((sum, o) => sum + o.overdue, 0),
+      dueSoon: open?.dueSoon ?? 0,
+      byOwner: owners,
+      onTimeRate: activity.value ? stepCompletionFrom(activity.value) : null,
+      dueInPeriod: activity.value?.steps.due ?? 0,
     };
   });
+  const engaged = computed(() => activity.value?.engaged ?? { people: [], organisations: [] });
   const spread = computed(() => relationshipSpread(data.value));
   const points = computed(() => mapPoints(data.value, now));
   const medianDays = computed(() => medianDaysToFirstMeeting(data.value));
   const byStaff = computed(() => (activity.value ? staffActivityFrom(activity.value) : []));
   const byType = computed(() => (activity.value ? typeActivityFrom(activity.value) : []));
   const pipeline = computed(() => pipelineSummary(data.value));
+  const outcomes = computed(() => pipelineOutcomes(data.value, range.value));
 
   /**
    * Totals touchpoints (in the period), people or pipeline value per value of a reportable custom field.
@@ -201,6 +217,8 @@ export const useCrmInsights = () => {
   };
   const topOrgs = (metric: 'revenue' | 'pipeline' | 'people' | 'importance', depth: number) =>
     topOrganisations(data.value, { depth, metric, limit: 8, now });
+  const topPeopleBy = (metric: 'revenue' | 'pipeline') =>
+    topPeople(data.value, { metric, limit: 8 });
 
   // The query already narrows to the unit; people filters narrow the rows here, as Insights always has.
   const overdueActions = computed(() =>
@@ -254,10 +272,6 @@ export const useCrmInsights = () => {
     ),
   );
 
-  const influencedProjects = computed(() =>
-    data.value.projects.filter((p) => p.influenced).sort(byNewestProject),
-  );
-
   return {
     filters,
     setFilter,
@@ -267,6 +281,9 @@ export const useCrmInsights = () => {
     setDateRange,
     periodLabel,
     kpis,
+    actions,
+    engaged,
+    outcomes,
     spread,
     points,
     medianDays,
@@ -276,11 +293,11 @@ export const useCrmInsights = () => {
     reportableFields,
     fieldBreakdown,
     topOrgs,
+    topPeopleBy,
     overdue,
     overdueTotal,
     coverPeople,
     coverOrganisations,
-    influencedProjects,
   };
 };
 

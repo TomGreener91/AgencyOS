@@ -4,8 +4,14 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Project } from '@/types';
+import { useConfigListsStore } from '@/stores/configLists.store';
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
+import {
+  relationshipDraftError,
+  relationshipFieldsOf,
+  type ProjectRelationshipDraft,
+} from '@/utils/projectRelationship';
 
 export interface NewProjectPayload {
   name: string;
@@ -17,6 +23,7 @@ export interface NewProjectPayload {
   defaultUpliftMultiplier: number;
   color: string;
   isExternal: boolean;
+  relationship: ProjectRelationshipDraft;
 }
 
 /**
@@ -46,6 +53,11 @@ export const useProjectCreate = () => {
     if (!payload.name.trim()) return { ok: false, error: 'Project name is required.' };
     if (!payload.organisationId) return { ok: false, error: 'Please select an organisation.' };
     if (!payload.startDate) return { ok: false, error: 'Start date is required.' };
+    const relationshipError = relationshipDraftError(
+      payload.relationship,
+      useConfigListsStore().customFields,
+    );
+    if (relationshipError) return { ok: false, error: relationshipError };
 
     processing.value = true;
     try {
@@ -69,14 +81,12 @@ export const useProjectCreate = () => {
         color: payload.color || '#3b82f6',
         isExternal: payload.isExternal,
         createdAt: new Date().toISOString(),
+        ...relationshipFieldsOf(payload.relationship),
       };
-      await dataService.addProject(created);
-      const crmStore = useCrmStore();
-      if (crmStore.isLoaded && !crmStore.projectLookup.has(created.id)) {
-        crmStore.projects = [created, ...crmStore.projects];
-      }
-      useToastStore().success(`Launched project "${created.name}".`);
-      return { ok: true, project: created };
+      const saved = await dataService.addProject(created);
+      useCrmStore().cacheProject(saved);
+      useToastStore().success(`Launched project "${saved.name}".`);
+      return { ok: true, project: saved };
     } catch (err: unknown) {
       logger.error('Failed to create project:', err);
       return { ok: false, error: 'Unable to create project. Please try again.' };

@@ -51,6 +51,13 @@
             <span v-if="project.description"> • {{ project.description }}</span>
           </p>
 
+          <ProjectRelationshipSummary
+            v-if="canViewCrm"
+            class="pt-1"
+            :project="project"
+            :link-people="canViewCrm"
+          />
+
           <div
             v-if="project.isExternal"
             class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800"
@@ -181,12 +188,6 @@
         {{ showAllSections ? 'Hide Irrelevant Sections' : 'Show All Sections' }}
       </button>
     </div>
-
-    <ProjectRelationshipsSection
-      v-if="canViewCrm"
-      :project="project"
-      @updated="(next) => (project = next)"
-    />
 
     <!-- 1. Briefing Section -->
     <AppCard v-if="showAllSections || project.status === 'Lead'" title="Project Briefing">
@@ -630,9 +631,9 @@
   } from 'lucide-vue-next';
   import { computed, ref, useId, watch } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
-  import ProjectRelationshipsSection from '@/components/crm/pipeline/ProjectRelationshipsSection.vue';
   import ProjectClosedSection from '@/components/projects/ProjectClosedSection.vue';
   import ProjectModals from '@/components/projects/ProjectModals.vue';
+  import ProjectRelationshipSummary from '@/components/projects/ProjectRelationshipSummary.vue';
   import QuoteBuilderModal from '@/components/quotes/QuoteBuilderModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';

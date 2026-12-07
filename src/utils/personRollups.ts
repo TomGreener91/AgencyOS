@@ -10,7 +10,6 @@ export type PersonRollup = {
   revenueAllTime: number;
   openPipelineCount: number;
   pipelineValue: number;
-  influencedCount: number;
   /** Days until the contact window closes; negative once it has passed, undefined if never contacted. */
   checkInInDays?: number;
   contactWindowDays: number;
@@ -45,7 +44,6 @@ export const computePersonRollup = (
     revenueAllTime: revenueOf(linked),
     openPipelineCount: open.length,
     pipelineValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
-    influencedCount: linked.filter((p) => p.influenced).length,
     checkInInDays: sinceTouch === undefined ? undefined : windowDays + sinceTouch,
     contactWindowDays: windowDays,
     nextStepInDays: daysUntil(person.nextStepDueAt, now),

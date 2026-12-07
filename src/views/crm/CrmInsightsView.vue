@@ -126,11 +126,19 @@
 </template>
 
 <script setup lang="ts">
-  import { Activity, LayoutDashboard, SlidersHorizontal, Target, Users } from 'lucide-vue-next';
+  import {
+    Activity,
+    LayoutDashboard,
+    ListChecks,
+    SlidersHorizontal,
+    Target,
+    Users,
+  } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
+  import InsightsActions from '@/components/crm/insights/InsightsActions.vue';
   import InsightsActivity from '@/components/crm/insights/InsightsActivity.vue';
   import InsightsOverview from '@/components/crm/insights/InsightsOverview.vue';
   import InsightsPipeline from '@/components/crm/insights/InsightsPipeline.vue';
@@ -164,6 +172,7 @@
       component: InsightsRelationships,
     },
     { value: 'activity', label: 'Activity', icon: Activity, component: InsightsActivity },
+    { value: 'actions', label: 'Actions', icon: ListChecks, component: InsightsActions },
     { value: 'pipeline', label: 'Pipeline', icon: Target, component: InsightsPipeline },
   ] as const;
 

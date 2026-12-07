@@ -20,7 +20,6 @@ export type OrgRollup = {
   revenueAllTime: number;
   openPipelineCount: number;
   pipelineValue: number;
-  influencedCount: number;
   peopleCount: number;
   mainContactIds: string[];
   peopleByRelationship: Record<string, number>;
@@ -95,7 +94,6 @@ export const computeOrgRollup = (
     revenueAllTime,
     openPipelineCount: open.length,
     pipelineValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
-    influencedCount: projects.filter((p) => p.influenced).length,
     peopleCount: people.length,
     mainContactIds: people
       .filter((p) => p.isMainContact)

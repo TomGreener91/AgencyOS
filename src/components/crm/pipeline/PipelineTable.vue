@@ -28,12 +28,6 @@
               </RouterLink>
               <AppTagIcons :tag-ids="p.tagIds ?? []" />
               <span
-                v-if="p.influenced"
-                class="tag-chip bg-emerald-50 text-emerald-700"
-                title="We logged a touchpoint with its people before getting involved"
-                >Influenced</span
-              >
-              <span
                 v-if="isSingleThreaded(p, personLookup)"
                 class="tag-chip bg-amber-50 text-amber-800"
                 title="Still being pursued, and relies on one relationship or none"

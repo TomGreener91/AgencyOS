@@ -3,6 +3,8 @@ import { computed, ref, watch, type Ref } from 'vue';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigStore } from '@/stores/config.store';
+import { useConfigListsStore } from '@/stores/configLists.store';
+import { useCrmStore } from '@/stores/crm.store';
 import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import type {
@@ -26,6 +28,11 @@ import {
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { calculateApprovedProjectBudget, calculateQuoteValues } from '@/utils/project';
+import {
+  relationshipDraftError,
+  relationshipFieldsOf,
+  type ProjectRelationshipDraft,
+} from '@/utils/projectRelationship';
 
 export interface EditProjectPayload {
   name: string;
@@ -36,6 +43,7 @@ export interface EditProjectPayload {
   defaultUpliftMultiplier: number;
   color: string;
   isExternal: boolean;
+  relationship: ProjectRelationshipDraft;
 }
 
 export interface NewExpensePayload {
@@ -379,11 +387,17 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       return { ok: false, error: 'Project name and start date are required.' };
     }
     if (!payload.organisationId) return { ok: false, error: 'Please select an organisation.' };
+    const relationshipError = relationshipDraftError(
+      payload.relationship,
+      useConfigListsStore().customFields,
+    );
+    if (relationshipError) return { ok: false, error: relationshipError };
 
     processing.value = true;
     try {
       const updated: Project = {
         ...project.value,
+        ...relationshipFieldsOf(payload.relationship),
         organisationId: payload.organisationId,
         name: payload.name.trim(),
         description: payload.description.trim(),
@@ -396,12 +410,13 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         color: payload.color || '#3b82f6',
         isExternal: payload.isExternal,
       };
-      await dataService.updateProject(updated);
+      const saved = await dataService.updateProject(updated);
       if (updated.organisationId !== project.value.organisationId) {
         organisation.value =
           (await dataService.getOrganisationById(updated.organisationId)) ?? null;
       }
-      project.value = updated;
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Project details updated.');
       return { ok: true };
     } catch (err: unknown) {

@@ -19,18 +19,12 @@ import { actionsPage, touchpointsPage } from '../../db/queries/lists';
 import { loadActions, loadActionUpdates, loadTouchpoints } from '../../db/records/activity';
 import { loadProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
 import { addActionUpdate, commitWriteSet } from '../../db/writes/activity';
-import {
-  PERSON_FIELDS,
-  saveOrganisation,
-  savePerson,
-  saveProjectRelationship,
-} from '../../db/writes/crm';
+import { PERSON_FIELDS, saveOrganisation, savePerson } from '../../db/writes/crm';
 import { ApiError, PROJECT_READ, type Access } from '../access';
 import type { Route } from '../router';
 import {
   organisationBody,
   personBody,
-  projectRelationshipBody,
   writeSetBody,
   type OrganisationBody,
   type PersonBody,
@@ -123,18 +117,6 @@ const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>, Route<Project
         );
         await db.transaction((tx) => savePerson(tx, body.person as Person, fields));
         return { person: await single(loadPeople(db, [id]), 'person') };
-      },
-    },
-    {
-      method: 'PUT',
-      pattern: /^\/crm\/projects\/([\w-]+)\/relationship$/,
-      access: EDIT_ORGANISATION,
-      body: projectRelationshipBody,
-      run: async ({ db, params: [pathId], body }) => {
-        const id = matchingId(pathId, body.project.id);
-        const found = await db.transaction((tx) => saveProjectRelationship(tx, body.project));
-        if (!found) throw new ApiError(404, 'That project no longer exists.');
-        return { project: await single(loadProjects(db, [id]), 'project') };
       },
     },
   ];

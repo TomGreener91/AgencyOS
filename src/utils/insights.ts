@@ -8,6 +8,7 @@ import type {
   CustomFieldValues,
   OrganisationRelationship,
   Person,
+  Project,
 } from '@/types';
 import { isInactive, recencyRatio } from '@/utils/cadence';
 import { readAttr } from '@/utils/configItems';
@@ -131,19 +132,65 @@ export const scopeActions = (
 };
 
 /**
- * Headline relationship KPIs for a period from the reference data; activity figures come from crmInsights.
+ * Headline relationship KPIs from the reference data: people kept, and how many are in or past their
+ * contact window. Activity figures come from the API.
  */
-export const computeKpis = (data: InsightsData, range: Range, now: Date) => {
+export const computeKpis = (data: InsightsData, now: Date) => {
   const people = data.people.filter((s) => !s.archived);
-  const projects = data.projects;
-  const influenced = projects.filter((p) => inRange(p.involvedAt, range) && p.influenced);
+  const contacted = people.filter((s) => !isInactive(s, data.settings, now)).length;
   return {
     activePeople: people.length,
-    activeRelationships: people.filter((s) => !isInactive(s, data.settings, now)).length,
-    projectsIdentified: projects.filter((p) => inRange(p.createdAt ?? p.startDate, range)).length,
-    projectsInfluenced: influenced.length,
-    valueInfluenced: influenced.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
+    activeRelationships: contacted,
+    goingCold: people.length - contacted,
   };
+};
+
+/** What a won project is worth: its approved quotes, or its estimate while none is approved. */
+export const wonValue = (p: Project): number => p.approvedRevenue || p.estimatedBudgetValue || 0;
+
+/**
+ * The period's pipeline results: projects added, and projects decided (won or lost) with the win
+ * rate over won and lost; cancelled ones count for neither.
+ */
+export const pipelineOutcomes = (data: InsightsData, range: Range) => {
+  const added = data.projects.filter((p) => inRange(p.createdAt ?? p.startDate, range));
+  const decided = data.projects.filter((p) => inRange(p.decidedAt, range));
+  const won = decided.filter((p) => projectOutcome(p) === 'won');
+  const lost = decided.filter((p) => p.closureType === 'Lost');
+  return {
+    newCount: added.length,
+    newValue: added.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
+    wonCount: won.length,
+    wonValue: won.reduce((sum, p) => sum + wonValue(p), 0),
+    lostCount: lost.length,
+    winRate: won.length + lost.length ? won.length / (won.length + lost.length) : null,
+  };
+};
+
+/**
+ * Ranks people by the approved revenue or the open pipeline of the projects that came through them.
+ */
+export const topPeople = (
+  data: InsightsData,
+  opts: { metric: 'revenue' | 'pipeline'; limit: number },
+): Array<{ personId: string; value: number }> => {
+  const totals = new Map<string, number>();
+  for (const p of data.projects) {
+    const value =
+      opts.metric === 'revenue'
+        ? (p.approvedRevenue ?? 0)
+        : projectOutcome(p) === 'open'
+          ? (p.estimatedBudgetValue ?? 0)
+          : 0;
+    if (!value) continue;
+    for (const id of new Set(p.personIds ?? [])) totals.set(id, (totals.get(id) ?? 0) + value);
+  }
+  const kept = new Set(data.people.filter((s) => !s.archived).map((s) => s.id));
+  return [...totals]
+    .filter(([id]) => kept.has(id))
+    .map(([personId, value]) => ({ personId, value }))
+    .sort((a, b) => b.value - a.value || a.personId.localeCompare(b.personId))
+    .slice(0, opts.limit);
 };
 
 /**
@@ -325,7 +372,7 @@ export const typeActivityFrom = (activity: InsightsActivity) =>
 export const fieldActivityFrom = (activity: InsightsActivity, fieldId: string) =>
   asBreakdown(activity.byField[fieldId] ?? {});
 
-/** The share of next steps due in the period that were done on time; null when none were due. */
+/** The share of actions due in the period that were done on time; null when none were due. */
 export const stepCompletionFrom = (activity: InsightsActivity): number | null =>
   activity.steps.due ? activity.steps.onTime / activity.steps.due : null;
 

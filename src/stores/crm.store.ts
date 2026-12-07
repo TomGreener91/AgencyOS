@@ -222,17 +222,9 @@ export const useCrmStore = defineStore('crm', () => {
     }
   };
 
-  /**
-   * Saves a project's relationship fields (people, pursuit details, tags) without touching delivery data.
-   */
-  const saveProjectRelationship = async (next: Project): Promise<CrmActionResult> => {
-    try {
-      const saved = await dataService.updateProjectRelationship(next);
-      projects.value = upsert(projects.value, [saved]);
-      return { ok: true, id: saved.id };
-    } catch (err: unknown) {
-      return fail(`Unable to save "${next.name}".`, err);
-    }
+  /** Puts a project saved outside the CRM into the cache, so CRM pages show it at once. */
+  const cacheProject = (saved: Project): void => {
+    if (isLoaded.value) projects.value = upsert(projects.value, [saved]);
   };
 
   /**
@@ -296,6 +288,6 @@ export const useCrmStore = defineStore('crm', () => {
     saveAction,
     setActionDone,
     deleteAction,
-    saveProjectRelationship,
+    cacheProject,
   };
 });

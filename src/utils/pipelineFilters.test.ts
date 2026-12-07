@@ -42,8 +42,6 @@ const list: Project[] = [
     organisationId: 'uk',
     estimatedBudgetValue: 80000,
     personIds: ['p1', 'p2'],
-    involvedAt: '2026-10-05',
-    influenced: true,
     strategicValue: 'high',
     leadStaffId: 'st_1',
   }),
@@ -73,8 +71,7 @@ describe('filterPipeline', () => {
     expect(ids(filterPipeline(list, { outcomes: ['lost'] }, ctx))).toEqual(['o4']);
     expect(ids(filterPipeline(list, { statuses: ['Quoting'] }, ctx))).toEqual(['o2']);
   });
-  it('filters influenced and single-threaded', () => {
-    expect(ids(filterPipeline(list, { influenced: true }, ctx))).toEqual(['o1']);
+  it('filters single-threaded', () => {
     expect(ids(filterPipeline(list, { singleThreaded: true }, ctx))).toEqual(['o2']);
   });
   it('applies the estimated value range and ignores bad numbers', () => {
