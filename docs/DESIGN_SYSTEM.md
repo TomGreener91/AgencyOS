@@ -56,6 +56,9 @@ Colour is never the only signal; see the contrast table in [Accessibility](ACCES
 - Tailwind's 4 px scale only. No arbitrary values (`p-[13px]`) unless matching an external constraint, with a comment.
 - Pages: `AppPageLayout` gives a sticky header and a `max-w-7xl` padded content area.
 - Card grids: 1 column on mobile, 2 at `md`, 3–4 at `lg`/`xl`. Extra breakpoint `2xl` = 1440 px.
+- The sidebar is fixed from `lg` (1024 px); below that it is a drawer opened from the top bar, so tablets get the full width.
+- Components that sit in columns of different widths (stat rows, detail headers, tables, tree rows) size themselves with container queries (`@container`, `@md:`, `@3xl:`) rather than viewport breakpoints. Secondary header actions drop to icon-only (with `aria-label` and `title`) below `@3xl`.
+- Tab rows stay on one line and scroll sideways (`overflow-x-auto no-scrollbar`); button labels never wrap (`whitespace-nowrap`).
 - Controls are at least 36–38 px tall (`min-h-[38px]` on inputs and buttons), above the 24 px minimum target size.
 
 ### Radius, borders and elevation

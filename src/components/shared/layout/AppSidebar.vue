@@ -2,7 +2,7 @@
   <aside
     :inert="isMobile && !isOpen ? true : undefined"
     aria-label="Primary sidebar"
-    class="fixed inset-y-0 start-0 z-40 flex w-64 flex-col bg-slate-900 text-white shadow-xl transition-transform duration-300 ease-in-out md:translate-x-0 md:rtl:translate-x-0"
+    class="fixed inset-y-0 start-0 z-40 flex w-64 flex-col bg-slate-900 text-white shadow-xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:rtl:translate-x-0"
     :class="isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'"
   >
     <div class="flex shrink-0 items-center justify-between border-b border-slate-800 p-6">
@@ -23,7 +23,7 @@
       <button
         type="button"
         aria-label="Close navigation menu"
-        class="focus-visible:ring-primary rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:outline-none md:hidden"
+        class="focus-visible:ring-primary rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:ring-2 focus-visible:outline-none lg:hidden"
         @click="emit('close')"
       >
         <X class="h-5 w-5" aria-hidden="true" />

@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+  <div class="@container rounded-xl border border-slate-200 bg-white shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 p-6">
       <div class="flex min-w-80 flex-1 items-center gap-4">
         <div

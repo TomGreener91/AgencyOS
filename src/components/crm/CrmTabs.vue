@@ -1,13 +1,13 @@
 <template>
   <div
-    class="mt-4 flex flex-col-reverse gap-3 border-b border-slate-200 md:flex-row md:items-end md:justify-between"
+    class="mt-4 flex flex-col-reverse gap-3 border-b border-slate-200 xl:flex-row xl:items-end xl:justify-between"
   >
-    <nav aria-label="CRM sections" class="flex flex-wrap gap-2">
+    <nav aria-label="CRM sections" class="no-scrollbar -mb-px flex overflow-x-auto">
       <RouterLink
         v-for="item in visibleItems"
         :key="item.routeName"
         :to="{ name: item.routeName }"
-        class="group focus-visible:ring-primary flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        class="group focus-visible:ring-primary flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-4"
         :class="
           isActive(item.routeName)
             ? 'border-primary text-primary'
@@ -19,7 +19,7 @@
         <span>{{ item.label }}</span>
       </RouterLink>
     </nav>
-    <div class="pb-2 md:pb-1.5">
+    <div class="xl:w-80 xl:pb-1.5">
       <CrmGlobalSearch />
     </div>
   </div>

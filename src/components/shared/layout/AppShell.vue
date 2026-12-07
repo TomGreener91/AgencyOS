@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-bg-base flex h-dvh flex-col overflow-hidden md:flex-row">
+  <div class="bg-bg-base flex h-dvh flex-col overflow-hidden lg:flex-row">
     <header
-      class="z-30 flex shrink-0 items-center justify-between bg-slate-900 p-4 text-white shadow-md md:hidden"
+      class="z-30 flex shrink-0 items-center justify-between bg-slate-900 p-4 text-white shadow-md lg:hidden"
     >
       <div class="flex items-center gap-2 text-lg font-bold">
         <PieChart class="text-primary h-6 w-6" aria-hidden="true" />
@@ -21,7 +21,7 @@
     <div
       v-if="isSidebarOpen && isMobile"
       role="presentation"
-      class="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm md:hidden"
+      class="fixed inset-0 z-30 bg-slate-950/50 backdrop-blur-sm lg:hidden"
       @click="isSidebarOpen = false"
     />
 
@@ -34,7 +34,7 @@
 
     <main
       ref="mainRef"
-      class="relative min-h-0 flex-1 overflow-y-auto transition-all duration-300 md:ms-64"
+      class="relative min-h-0 flex-1 overflow-y-auto transition-all duration-300 lg:ms-64"
       @scroll.passive="handleMainScroll"
     >
       <slot />
@@ -92,7 +92,7 @@
   );
 
   onMounted(() => {
-    mediaQueryList = window.matchMedia('(min-width: 768px)');
+    mediaQueryList = window.matchMedia('(min-width: 1024px)');
     updateViewport();
     mediaQueryList.addEventListener('change', updateViewport);
   });

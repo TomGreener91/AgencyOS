@@ -49,9 +49,16 @@
           />
         </template>
         <template #actions>
-          <button v-if="canEdit" type="button" class="btn-secondary" @click="openUnitForm(unit)">
+          <button
+            v-if="canEdit"
+            type="button"
+            class="btn-secondary"
+            aria-label="Edit details"
+            title="Edit details"
+            @click="openUnitForm(unit)"
+          >
             <Edit2 class="h-4 w-4" aria-hidden="true" />
-            <span>Edit Details</span>
+            <span class="hidden @3xl:inline" aria-hidden="true">Edit Details</span>
           </button>
           <CrmArchiveButton
             v-if="canEdit"
@@ -66,10 +73,12 @@
             v-if="canLog"
             type="button"
             class="btn-secondary group"
+            aria-label="Log touchpoint"
+            title="Log touchpoint"
             @click="touchpointLog.open({ organisationId: unit.id })"
           >
             <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-            <span>Log Touchpoint</span>
+            <span class="hidden @3xl:inline" aria-hidden="true">Log Touchpoint</span>
           </button>
           <button
             v-if="canCreateProject"

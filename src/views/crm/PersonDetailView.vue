@@ -68,9 +68,16 @@
             :editable="canEdit"
             @save="savePlaybook"
           />
-          <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
+          <button
+            v-if="canEdit"
+            type="button"
+            class="btn-secondary"
+            aria-label="Edit details"
+            title="Edit details"
+            @click="editOpen = true"
+          >
             <Edit2 class="h-4 w-4" aria-hidden="true" />
-            <span>Edit Details</span>
+            <span class="hidden @3xl:inline" aria-hidden="true">Edit Details</span>
           </button>
           <CrmArchiveButton
             v-if="canEdit"

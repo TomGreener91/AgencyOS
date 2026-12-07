@@ -15,9 +15,9 @@
       <CrmTabs />
 
       <div
-        class="mt-4 flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs md:flex-row md:items-center"
+        class="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs"
       >
-        <label :for="searchId" class="relative block flex-1">
+        <label :for="searchId" class="relative block min-w-56 flex-1">
           <span class="sr-only">Search organisations and departments</span>
           <Search
             class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
