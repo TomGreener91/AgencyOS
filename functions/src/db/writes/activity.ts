@@ -85,6 +85,7 @@ async function saveTouchpoint(tx: Tx, record: Touchpoint): Promise<void> {
 async function saveAction(tx: Tx, record: ActionItem): Promise<void> {
   const editable = {
     text: record.text,
+    description: record.description ?? null,
     dueDate: record.dueDate,
     ownerId: record.ownerId,
     completedAt: record.completedAt ?? null,

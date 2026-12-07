@@ -167,7 +167,6 @@
             :key="eng.id"
             :touchpoint="eng"
             :actions="actionsOf(eng.id)"
-            :can-edit="canLog"
           />
         </ul>
       </AppCard>

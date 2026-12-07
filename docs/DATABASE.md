@@ -1,6 +1,6 @@
 # Database
 
-Last reviewed: 2026-12-07 · Schema as of migration `0010_custom_field_option_short_code`
+Last reviewed: 2026-12-07 · Schema as of migration `0011_action_description`
 
 The single reference for AgencyOS's data: every table and column, how they link, who may read and write each, how the API reads and writes them, and the rules for changing them. How requests reach the database is in [Architecture](ARCHITECTURE.md); security rules are in [Security](SECURITY.md).
 
@@ -562,12 +562,13 @@ One row per custom-field option chosen for a touchpoint.
 
 #### `action`
 
-A follow-up with an owner and due date; open while `completed_at` is null. `organisation_id` is null for a stand-alone action scoped only by its people.
+A follow-up with an owner and due date; open while `completed_at` is null. `text` is its title and `description` optional detail shown when it is opened. `organisation_id` is null for a stand-alone action scoped only by its people.
 
 | Column            | Type        | Null | Default | Notes                                |
 | ----------------- | ----------- | ---- | ------- | ------------------------------------ |
 | `id`              | text        | no   |         | PK                                   |
 | `text`            | text        | no   |         |                                      |
+| `description`     | text        | yes  |         |                                      |
 | `due_date`        | date        | no   |         |                                      |
 | `owner_id`        | text        | no   |         | → `staff.id`                         |
 | `completed_at`    | timestamptz | yes  |         |                                      |

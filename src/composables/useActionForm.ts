@@ -28,6 +28,7 @@ export const useActionForm = (isOpen: Ref<boolean>, actionId: Ref<string | undef
 
   const blank = (): ActionFormDraft => ({
     text: '',
+    description: '',
     dueDate: '',
     ownerId: authStore.currentUser?.id ?? '',
     personIds: [],

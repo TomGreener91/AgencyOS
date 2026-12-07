@@ -89,6 +89,13 @@
   h3 {
     @apply text-text-main text-lg leading-snug font-semibold md:text-xl;
   }
+
+  /* Tailwind 4 leaves buttons on the default cursor; everything clickable shows the hand. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary {
+    cursor: pointer;
+  }
 }
 
 @layer components {
@@ -126,6 +133,16 @@
 
   .score-dot {
     @apply focus-visible:ring-primary relative z-10 flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold transition-[transform,background-color,border-color] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none motion-safe:hover:scale-110;
+  }
+
+  /* Stretches a row's main button over the whole row (the row needs relative), so the whole row opens on click. */
+  .row-link {
+    @apply after:absolute after:inset-0 after:content-[''];
+  }
+
+  /* Keeps a link or control inside a .row-link row clickable on its own. */
+  .row-raise {
+    @apply relative z-10;
   }
 
   .crumb-link {

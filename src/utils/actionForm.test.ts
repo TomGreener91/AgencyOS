@@ -17,14 +17,22 @@ const fromTouchpoint: ActionItem = {
 };
 
 describe('validateActionDraft', () => {
-  it('needs text, a due date and an owner', () =>
+  it('needs a title, a due date and an owner', () =>
     expect(
-      validateActionDraft({ text: ' ', dueDate: '', ownerId: '', personIds: [], done: false }),
-    ).toEqual(['Describe the action.', 'Choose a due date.', 'Choose an owner.']));
+      validateActionDraft({
+        text: ' ',
+        description: '',
+        dueDate: '',
+        ownerId: '',
+        personIds: [],
+        done: false,
+      }),
+    ).toEqual(['Give the action a title.', 'Choose a due date.', 'Choose an owner.']));
   it('accepts a complete draft', () =>
     expect(
       validateActionDraft({
         text: 'Call',
+        description: '',
         dueDate: '2026-12-01',
         ownerId: 'st_1',
         personIds: [],
@@ -39,6 +47,7 @@ describe('actionFromDraft', () => {
       actionFromDraft(
         {
           text: ' Call Robin ',
+          description: ' Bring the bid outline ',
           dueDate: '2026-12-02',
           ownerId: 'st_1',
           organisationId: 'riv',
@@ -50,6 +59,7 @@ describe('actionFromDraft', () => {
     ).toEqual({
       id: 'new',
       text: 'Call Robin',
+      description: 'Bring the bid outline',
       dueDate: '2026-12-02',
       ownerId: 'st_1',
       organisationId: 'riv',

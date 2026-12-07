@@ -135,14 +135,21 @@
             :key="action.id"
             :action="action"
             :can-edit="canEdit"
-            @edit="openForm"
-            @delete="deleteTarget = $event"
+            @open="viewing = $event"
           />
         </ul>
       </AppCard>
       <AppPagination :cursor="page" noun="actions" :anchor-id="listId" @prev="prev" @next="next" />
     </template>
 
+    <ActionViewModal
+      :action="viewing"
+      :can-edit="canEdit"
+      @close="viewing = null"
+      @edit="editFromView"
+      @delete="deleteFromView"
+      @changed="viewing = $event"
+    />
     <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
     <AppConfirmModal
       :is-open="Boolean(deleteTarget)"
@@ -161,6 +168,7 @@
   import { computed, ref, useId } from 'vue';
   import ActionFormModal from '@/components/crm/actions/ActionFormModal.vue';
   import ActionListItem from '@/components/crm/actions/ActionListItem.vue';
+  import ActionViewModal from '@/components/crm/actions/ActionViewModal.vue';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
@@ -213,6 +221,7 @@
   const formOpen = ref(false);
   const editingId = ref<string>();
   const deleteTarget = ref<ActionItem | null>(null);
+  const viewing = ref<ActionItem | null>(null);
 
   const canEdit = computed(
     () =>
@@ -225,6 +234,16 @@
   const openForm = (actionId?: string): void => {
     editingId.value = actionId;
     formOpen.value = true;
+  };
+
+  const editFromView = (actionId: string): void => {
+    viewing.value = null;
+    openForm(actionId);
+  };
+
+  const deleteFromView = (action: ActionItem): void => {
+    viewing.value = null;
+    deleteTarget.value = action;
   };
 
   const confirmDelete = async (): Promise<void> => {

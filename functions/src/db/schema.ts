@@ -557,6 +557,7 @@ export const action = pgTable(
   {
     id: text().primaryKey(),
     text: text().notNull(),
+    description: text(),
     dueDate: date({ mode: 'string' }).notNull(),
     ownerId: text()
       .notNull()

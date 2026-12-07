@@ -116,6 +116,7 @@ const touchpointRecord = z.object({
 const actionRecord = z.object({
   id: z.string().min(1),
   text: z.string(),
+  description: z.string().optional(),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   ownerId: z.string().min(1),
   organisationId: z.string().optional(),

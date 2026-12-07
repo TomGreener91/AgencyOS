@@ -12,6 +12,8 @@ export type CrmWriteSet = {
 export type ActionDraft = {
   id?: string;
   text: string;
+  /** Kept as it was; the action form edits it. */
+  description?: string;
   dueDate: string;
   ownerId: string;
   completedAt?: string;
@@ -82,6 +84,7 @@ export const planTouchpointSave = (input: {
           return {
             id: before?.id ?? newId(),
             text: d.text.trim(),
+            ...(d.description ? { description: d.description } : {}),
             dueDate: d.dueDate,
             ownerId: d.ownerId,
             ...(d.completedAt ? { completedAt: d.completedAt } : {}),

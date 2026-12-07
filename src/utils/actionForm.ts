@@ -3,6 +3,7 @@ import type { ActionItem } from '@/types';
 /** An action as edited in the stand-alone action form. */
 export type ActionFormDraft = {
   text: string;
+  description: string;
   dueDate: string;
   ownerId: string;
   organisationId?: string;
@@ -15,6 +16,7 @@ export type ActionFormDraft = {
  */
 export const draftFromAction = (a: ActionItem): ActionFormDraft => ({
   text: a.text,
+  description: a.description ?? '',
   dueDate: a.dueDate,
   ownerId: a.ownerId,
   ...(a.organisationId ? { organisationId: a.organisationId } : {}),
@@ -26,7 +28,7 @@ export const draftFromAction = (a: ActionItem): ActionFormDraft => ({
  * Lists what stops an action from being saved, in form order.
  */
 export const validateActionDraft = (d: ActionFormDraft): string[] => [
-  ...(d.text.trim() ? [] : ['Describe the action.']),
+  ...(d.text.trim() ? [] : ['Give the action a title.']),
   ...(d.dueDate ? [] : ['Choose a due date.']),
   ...(d.ownerId ? [] : ['Choose an owner.']),
 ];
@@ -50,6 +52,7 @@ export const actionFromDraft = (
   return {
     id: prev?.id ?? meta.id,
     text: d.text.trim(),
+    ...(d.description.trim() ? { description: d.description.trim() } : {}),
     dueDate: d.dueDate,
     ownerId: d.ownerId,
     ...(completedAt ? { completedAt } : {}),

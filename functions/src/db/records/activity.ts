@@ -79,6 +79,7 @@ export async function loadTouchpoints(db: Db, ids?: readonly string[]): Promise<
 type ActionRow = {
   id: string;
   text: string;
+  description: string | null;
   due_date: string;
   owner_id: string;
   completed_at: string | null;
@@ -98,7 +99,7 @@ type ActionRow = {
  * On time means completed on or before the due date, the date read in UTC as `isCompletedOnTime` does.
  */
 export const actionsQuery = (filter: SQL, tail: SQL = sql`order by a.id`): SQL => sql`
-  select a.id, a.text, a.due_date::text as due_date, a.owner_id,
+  select a.id, a.text, a.description, a.due_date::text as due_date, a.owner_id,
     a.completed_at::text as completed_at, a.touchpoint_id, a.organisation_id, a.created_by,
     a.created_at::text as created_at, a.updated_at::text as updated_at,
     ${idSet('action_person', 'person_id', 'action_id', sql`a.id`)} as person_ids,
@@ -116,6 +117,7 @@ export async function loadActionsWhere(db: Db, filter: SQL, tail?: SQL): Promise
   return rows.map((r) => ({
     id: r.id,
     text: r.text,
+    ...(r.description ? { description: r.description } : {}),
     dueDate: r.due_date,
     ownerId: r.owner_id,
     personIds: r.person_ids,

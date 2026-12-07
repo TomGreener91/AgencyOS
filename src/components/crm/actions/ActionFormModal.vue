@@ -16,7 +16,7 @@
       </div>
 
       <label :for="`${id}-text`" class="block">
-        <span class="label-base">What *</span>
+        <span class="label-base">Title *</span>
         <input
           :id="`${id}-text`"
           v-model="draft.text"
@@ -24,6 +24,16 @@
           required
           class="input-base"
           placeholder="e.g. Send the case study"
+        />
+      </label>
+      <label :for="`${id}-description`" class="block">
+        <span class="label-base">Description</span>
+        <textarea
+          :id="`${id}-description`"
+          v-model="draft.description"
+          rows="3"
+          class="input-base"
+          placeholder="Any detail that helps whoever picks this up"
         />
       </label>
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -81,7 +81,10 @@
         </div>
       </dl>
 
-      <TouchpointActions :actions="actionsOf(touchpoint.id)" :can-complete="canEdit" />
+      <section v-if="actionsOf(touchpoint.id).length">
+        <h3 class="label-base">Actions</h3>
+        <ActionDetailList :actions="actionsOf(touchpoint.id)" :can-complete="canEdit" />
+      </section>
       <ul v-if="touchpoint.links?.length" class="flex flex-wrap gap-3">
         <li v-for="link in touchpoint.links" :key="link.id">
           <a
@@ -131,7 +134,7 @@
   import { computed, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CustomFieldList from '@/components/crm/fields/CustomFieldList.vue';
-  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
+  import ActionDetailList from '@/components/crm/actions/ActionDetailList.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';

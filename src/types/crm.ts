@@ -12,7 +12,10 @@ export type ResourceLink = { id: string; label: string; url: string };
 /** A follow-up with its own identity: an owner, a due date, and links to the touchpoint, unit and people it concerns. */
 export type ActionItem = {
   id: string;
+  /** The action's title. */
   text: string;
+  /** Optional detail, shown when the action is opened. */
+  description?: string;
   dueDate: string;
   ownerId: string;
   completedAt?: string;
