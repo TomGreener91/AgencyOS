@@ -3,6 +3,7 @@
 // Usage (from functions/): npm run docs:schema            rewrites docs/DATABASE.md
 //                          npm run docs:schema -- --check fails if docs/DATABASE.md is out of date
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -37,7 +38,9 @@ function renderTable(table, description) {
     });
   }
   const uniques = Object.values(table.uniqueConstraints ?? {});
-  const uniqueColumns = new Set(uniques.filter((u) => u.columns.length === 1).map((u) => u.columns[0]));
+  const uniqueColumns = new Set(
+    uniques.filter((u) => u.columns.length === 1).map((u) => u.columns[0]),
+  );
 
   const lines = [`#### ${code(table.name)}`, ''];
   if (description) lines.push(description, '');
@@ -63,7 +66,9 @@ function renderTable(table, description) {
       .map((c) => code(`${c.expression}${c.asc === false ? ' desc' : ''}`))
       .join(', ');
     const where = index.where ? ` where ${code(escapeCell(index.where))}` : '';
-    extras.push(`${index.isUnique ? 'Unique index' : 'Index'} ${code(index.name)} (${columns})${where}`);
+    extras.push(
+      `${index.isUnique ? 'Unique index' : 'Index'} ${code(index.name)} (${columns})${where}`,
+    );
   }
   for (const check of Object.values(table.checkConstraints ?? {}))
     extras.push(`Check ${code(check.name)}: ${code(escapeCell(check.value))}`);
@@ -82,7 +87,8 @@ function renderSchema(snapshot) {
     out.push(`### ${group.title}`, '');
     for (const [name, description] of Object.entries(group.tables)) {
       const table = tables.get(name);
-      if (!table) throw new Error(`schema-docs.tables.json lists "${name}", which is not in the schema.`);
+      if (!table)
+        throw new Error(`schema-docs.tables.json lists "${name}", which is not in the schema.`);
       placed.add(name);
       out.push(renderTable(table, description));
     }
@@ -105,16 +111,27 @@ const { tag, snapshot } = latestSnapshot();
 const doc = readFileSync(docPath, 'utf8');
 const start = doc.indexOf(START);
 const end = doc.indexOf(END);
-if (start < 0 || end < start) throw new Error(`docs/DATABASE.md needs the ${START} and ${END} markers.`);
+if (start < 0 || end < start)
+  throw new Error(`docs/DATABASE.md needs the ${START} and ${END} markers.`);
 
-const next = (doc.slice(0, start + START.length) + '\n\n' + renderSchema(snapshot) + '\n' + doc.slice(end)).replace(
-  /Schema as of migration `[^`]*`/,
-  `Schema as of migration ${code(tag)}`,
-);
+const raw = (
+  doc.slice(0, start + START.length) +
+  '\n\n' +
+  renderSchema(snapshot) +
+  '\n' +
+  doc.slice(end)
+).replace(/Schema as of migration `[^`]*`/, `Schema as of migration ${code(tag)}`);
+
+// Format with the repo's Prettier, as the pre-commit hook does, so a regenerated doc matches the committed one.
+const prettier = createRequire(resolve(root, '..', 'package.json'))('prettier');
+const prettierConfig = (await prettier.resolveConfig(docPath)) ?? {};
+const next = await prettier.format(raw, { ...prettierConfig, filepath: docPath });
 
 if (process.argv.includes('--check')) {
   if (next !== doc) {
-    console.error('docs/DATABASE.md is out of date with the migrations. Run: npm --prefix functions run docs:schema');
+    console.error(
+      'docs/DATABASE.md is out of date with the migrations. Run: npm --prefix functions run docs:schema',
+    );
     process.exit(1);
   }
   console.log(`docs/DATABASE.md matches ${tag}.`);
