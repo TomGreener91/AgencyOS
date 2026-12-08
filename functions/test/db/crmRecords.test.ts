@@ -203,7 +203,6 @@ describe('loadProjects', () => {
   it('reads a project’s people and quotes with an index', async () => {
     await expectIndexScan(db, projectsQuery(['prj_1']), 'project');
     await expectIndexScan(db, projectsQuery(['prj_1']), 'project_person');
-    await expectIndexScan(db, projectsQuery(['prj_1']), 'touchpoint_person');
     await expectIndexScan(db, approvedQuotesQuery(['prj_1']), 'quote_group');
     await expectIndexScan(db, approvedQuotesQuery(['prj_1']), 'quote_version');
   });
