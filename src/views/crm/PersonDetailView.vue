@@ -23,97 +23,95 @@
         </RouterLink>
       </div>
 
-      <div class="@container rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="flex flex-col justify-between gap-6 @3xl:flex-row @3xl:items-center">
-          <div class="flex min-w-0 items-start gap-4">
-            <div
-              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-xl font-bold text-purple-700"
-              aria-hidden="true"
-            >
-              {{ initials }}
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <h1 class="min-w-0">{{ person.fullName }}</h1>
-                <button
-                  v-if="canEdit"
-                  type="button"
-                  class="group focus-visible:ring-primary rounded-full p-1 focus-visible:ring-2 focus-visible:outline-none"
-                  :aria-pressed="person.isMainContact"
-                  :aria-label="
-                    person.isMainContact ? 'Unmark as main contact' : 'Mark as main contact'
-                  "
-                  :title="person.isMainContact ? 'Main contact' : 'Mark as main contact'"
-                  @click="toggleMainContact"
-                >
-                  <Star
-                    class="motion-icon-wiggle h-5 w-5"
-                    :class="
-                      person.isMainContact ? 'fill-amber-400 text-amber-500' : 'text-slate-300'
-                    "
-                    aria-hidden="true"
-                  />
-                </button>
-                <AppTagIcons
-                  class="shrink-0"
-                  :tag-ids="headerTagIds"
-                  :inherited-from="inheritedAlertTags"
-                  size="md"
-                />
-              </div>
-              <div class="mt-2 flex flex-wrap items-center gap-2.5">
-                <span class="text-sm font-medium text-slate-600">{{
-                  [person.jobTitle, unitPath].filter(Boolean).join(' • ')
-                }}</span>
-                <LevelDots kind="relationship" :value="person.relationshipLevel" show-name />
-                <LevelDots kind="importance" :value="person.importanceLevel" show-name />
-                <AppBadge v-if="person.archived" variant="neutral">Archived</AppBadge>
-                <span
-                  v-if="person.lastTouchpointAt"
-                  class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
-                >
-                  <Clock class="h-3 w-3" aria-hidden="true" />
-                  <span>Last touched: {{ formatDate(person.lastTouchpointAt) }}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 flex-wrap items-center gap-3">
-            <button v-if="canEdit" type="button" class="btn-secondary" @click="editOpen = true">
-              <Edit2 class="h-4 w-4" aria-hidden="true" />
-              <span>Edit Details</span>
-            </button>
-            <CrmArchiveButton
-              v-if="canEdit"
-              compact
-              :archived="Boolean(person.archived)"
-              :name="person.fullName"
-              noun="person"
-              archive-note="They are hidden from lists, pickers and reminders; their touchpoints are kept."
-              @toggle="toggleArchived"
-            />
-            <button
-              v-if="canLog"
-              type="button"
-              class="btn-primary group"
-              @click="
-                touchpointLog.open({
-                  personIds: [person.id],
-                  organisationId: person.organisationId,
-                })
-              "
-            >
-              <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
-              <span>Log Touchpoint</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      <CrmDetailHeader
+        :title="person.fullName"
+        :subtitle="[person.jobTitle, unitPath].filter(Boolean).join(' • ')"
+        avatar-class="bg-purple-50 text-purple-700"
+        :last-touched-at="person.lastTouchpointAt ?? ''"
+      >
+        <template #avatar>
+          <span class="text-lg font-bold">{{ initials }}</span>
+        </template>
+        <template #title-extra>
+          <AppTagIcons
+            class="shrink-0"
+            :tag-ids="headerTagIds"
+            :inherited-from="inheritedAlertTags"
+            size="md"
+            :max="5"
+          />
+        </template>
+        <template #actions>
+          <PlaybookLauncher
+            :model-value="person.playbook"
+            :person-name="person.fullName"
+            :editable="canEdit"
+            @save="savePlaybook"
+          />
+          <button
+            v-if="canEdit"
+            type="button"
+            class="btn-secondary"
+            aria-label="Edit details"
+            title="Edit details"
+            @click="editOpen = true"
+          >
+            <Edit2 class="h-4 w-4" aria-hidden="true" />
+            <span class="hidden @3xl:inline" aria-hidden="true">Edit Details</span>
+          </button>
+          <CrmArchiveButton
+            v-if="canEdit"
+            compact
+            :archived="Boolean(person.archived)"
+            :name="person.fullName"
+            noun="person"
+            archive-note="They are hidden from lists, pickers and reminders; their touchpoints are kept."
+            @toggle="toggleArchived"
+          />
+          <button
+            v-if="canLog"
+            type="button"
+            class="btn-primary group"
+            @click="
+              touchpointLog.open({
+                personIds: [person.id],
+                organisationId: person.organisationId,
+              })
+            "
+          >
+            <MessageSquarePlus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
+            <span>Log Touchpoint</span>
+          </button>
+        </template>
+        <template #meta>
+          <AppBadge v-if="person.archived" variant="neutral">Archived</AppBadge>
+          <LevelDots kind="relationship" :value="person.relationshipLevel" show-name />
+          <LevelDots kind="importance" :value="person.importanceLevel" show-name />
+        </template>
+        <template #toolbar>
+          <AppDateRangePicker
+            :id="periodId"
+            v-model="dateRange"
+            aria-label="Period for activity figures"
+          />
+        </template>
+      </CrmDetailHeader>
     </template>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <div class="space-y-6 xl:col-span-2">
+        <PersonMetricCards
+          v-if="rollup"
+          :person="person"
+          :rollup="rollup"
+          :period-label="periodLabel"
+          :touchpoints-in-period="touchpointsInPeriod"
+        />
+        <OpenActionsCard
+          :key="person.id"
+          :filters="{ personIds: [person.id] }"
+          :prefill="{ organisationId: person.organisationId, personIds: [person.id] }"
+        />
         <AppCard
           :title="`Projects (${personProjects.length})`"
           description="Projects this person is involved in. Link people from a project's Relationships card."
@@ -156,16 +154,6 @@
             :editable="canLog"
           />
         </AppCard>
-        <AppCard
-          title="Playbook"
-          description="How to approach this person and what we want from the relationship."
-        >
-          <PlaybookEditor
-            :model-value="person.playbook"
-            :editable="canEdit"
-            @update:model-value="savePlaybook"
-          />
-        </AppCard>
       </div>
 
       <div class="space-y-6">
@@ -199,14 +187,17 @@
 </template>
 
 <script setup lang="ts">
-  import { ArrowLeft, Clock, Edit2, MessageSquarePlus, Star } from 'lucide-vue-next';
-  import { computed, onMounted, ref, toRef } from 'vue';
+  import { ArrowLeft, Edit2, MessageSquarePlus } from 'lucide-vue-next';
+  import { computed, onMounted, ref, toRef, useId } from 'vue';
   import { RouterLink } from 'vue-router';
   import CrmArchiveButton from '@/components/crm/CrmArchiveButton.vue';
+  import CrmDetailHeader from '@/components/crm/CrmDetailHeader.vue';
   import PipelineTable from '@/components/crm/pipeline/PipelineTable.vue';
   import ConnectionsEditor from '@/components/crm/people/ConnectionsEditor.vue';
+  import OpenActionsCard from '@/components/crm/actions/OpenActionsCard.vue';
+  import PersonMetricCards from '@/components/crm/people/PersonMetricCards.vue';
   import PersonDetailsCard from '@/components/crm/people/PersonDetailsCard.vue';
-  import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
+  import PlaybookLauncher from '@/components/crm/people/PlaybookLauncher.vue';
   import PersonFormModal from '@/components/crm/people/PersonFormModal.vue';
   import TouchpointTimeline from '@/components/crm/touchpoints/TouchpointTimeline.vue';
   import ResourceLinksEditor from '@/components/crm/ResourceLinksEditor.vue';
@@ -216,21 +207,31 @@
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
+  import { usePersonActivityCount } from '@/composables/usePersonActivityCount';
   import { usePersonDetail } from '@/composables/usePersonDetail';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { formatDate } from '@/utils/format';
+  import {
+    formatDateKey,
+    formatDateRangeLabel,
+    resolveDateRange,
+    type DateRangeValue,
+  } from '@/utils/date';
+  import { computePersonRollup } from '@/utils/personRollups';
+  import { byNewestProject } from '@/utils/project';
 
   const props = defineProps<{ personId: string }>();
 
   const crmStore = useCrmStore();
   const editOpen = ref(false);
   const personProjects = computed(() =>
-    crmStore.projects.filter((p) => p.personIds?.includes(props.personId)),
+    crmStore.projects.filter((p) => p.personIds?.includes(props.personId)).sort(byNewestProject),
   );
   const { page: projectPage, setPage: setProjectPage } = usePagination(personProjects, {
     pageSize: DETAIL_PAGE_SIZE.projects,
@@ -247,7 +248,6 @@
     inheritedAlertTags,
     savePlaybook,
     saveLinks,
-    toggleMainContact,
     toggleArchived,
     setLevel,
   } = usePersonDetail(toRef(props, 'personId'));
@@ -257,6 +257,21 @@
       isHeld.value &&
       (authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit')),
   );
+
+  const { crm } = useCrmSettings();
+  const periodId = useId();
+  const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
+  const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
+  const { touchpointsInPeriod } = usePersonActivityCount(toRef(props, 'personId'), dateRange);
+  const rollup = computed(() => {
+    if (!person.value) return undefined;
+    const now = new Date();
+    const { start, end } = resolveDateRange(dateRange.value, now);
+    return computePersonRollup(person.value, crmStore.projects, crm.value, now, {
+      from: formatDateKey(start),
+      to: formatDateKey(end),
+    });
+  });
 
   const initials = computed(() =>
     (person.value?.fullName ?? '')

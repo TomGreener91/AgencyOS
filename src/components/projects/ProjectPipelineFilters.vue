@@ -1,5 +1,9 @@
 <template>
-  <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+  <AppFilterPanel
+    class="grid grid-cols-2 gap-x-2 gap-y-3 md:gap-x-3 xl:grid-cols-4"
+    :can-clear="Object.keys(modelValue).length > 0"
+    @clear="emit('update:modelValue', {})"
+  >
     <AppSearchableSelect
       label="Outcome"
       :options="OUTCOMES"
@@ -51,12 +55,13 @@
         {{ flag.label }}
       </label>
     </fieldset>
-  </div>
+  </AppFilterPanel>
 </template>
 
 <script setup lang="ts">
   import { useId } from 'vue';
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
+  import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
@@ -65,7 +70,7 @@
   const props = defineProps<{ modelValue: Partial<PipelineFilters> }>();
   const emit = defineEmits<{ 'update:modelValue': [value: Partial<PipelineFilters>] }>();
   const OUTCOMES = [
-    { id: 'open', label: 'Being pursued' },
+    { id: 'open', label: 'Open' },
     { id: 'won', label: 'Won' },
     { id: 'lost', label: 'Lost' },
   ];
@@ -74,8 +79,7 @@
     { id: 'medium', label: 'Medium' },
     { id: 'low', label: 'Low' },
   ];
-  const FLAGS: Array<{ key: 'influenced' | 'singleThreaded'; label: string }> = [
-    { key: 'influenced', label: 'Influenced by our relationships' },
+  const FLAGS: Array<{ key: 'singleThreaded'; label: string }> = [
     { key: 'singleThreaded', label: 'Single-threaded (one contact or none)' },
   ];
 

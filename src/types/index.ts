@@ -198,13 +198,12 @@ export type Project = {
   createdAt?: string;
   // Relationship fields: who we know on it and how it is being pursued
   personIds?: string[];
-  involvedAt?: string;
   strategicValue?: StrategicValue;
   leadStaffId?: string;
   tagIds?: string[];
   fields?: CustomFieldValues;
-  /** Derived in Postgres: whether a touchpoint shows or discusses this project. */
-  influenced?: boolean;
+  /** Set by the API when the project leaves the pipeline (won or lost); absent while being pursued. */
+  decidedAt?: string;
   /** Derived in Postgres: approved revenue rolled up for this project. */
   approvedRevenue?: number;
 };

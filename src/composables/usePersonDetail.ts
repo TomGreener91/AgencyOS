@@ -73,9 +73,6 @@ export const usePersonDetail = (id: Ref<string>) => {
     patch({ connections });
   /** Saves the person's links. */
   const saveLinks = (links: ResourceLink[]): Promise<void> => patch({ links });
-  /** Flips the main-contact flag. */
-  const toggleMainContact = (): Promise<void> =>
-    patch({ isMainContact: !person.value?.isMainContact });
   /** Archives or restores the person; their touchpoints are kept. */
   const toggleArchived = (): Promise<void> => patch({ archived: !person.value?.archived });
   /** Sets the person's relationship or importance level, recording the change in their history. */
@@ -94,7 +91,6 @@ export const usePersonDetail = (id: Ref<string>) => {
     savePlaybook,
     saveConnections,
     saveLinks,
-    toggleMainContact,
     toggleArchived,
     setLevel,
   };

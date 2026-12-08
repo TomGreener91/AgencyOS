@@ -1,13 +1,13 @@
 <template>
-  <li class="group flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6">
+  <li class="group relative flex items-start gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6">
     <button
       v-if="canEdit"
       type="button"
-      class="focus-visible:ring-primary mt-0.5 rounded-full text-slate-500 hover:text-emerald-700 focus-visible:ring-2 focus-visible:outline-none"
+      class="row-raise focus-visible:ring-primary mt-0.5 rounded-full text-slate-500 hover:text-emerald-700 focus-visible:ring-2 focus-visible:outline-none"
       :aria-label="action.completedAt ? `Reopen: ${action.text}` : `Mark done: ${action.text}`"
       :title="action.completedAt ? 'Reopen' : 'Mark done'"
       :disabled="busy"
-      @click.stop="toggle"
+      @click="toggle"
     >
       <component
         :is="action.completedAt ? CheckCircle2 : Circle"
@@ -17,21 +17,19 @@
       />
     </button>
     <div class="min-w-0 flex-1">
-      <button
-        v-if="canOpen"
-        type="button"
-        class="crumb-link text-start font-semibold"
-        :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
-        @click.stop="openAction"
-      >
-        {{ action.text }}
-      </button>
-      <p
-        v-else
-        class="font-semibold"
-        :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
-      >
-        {{ action.text }}
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <button
+          type="button"
+          class="row-link crumb-link text-start font-semibold"
+          :class="action.completedAt ? 'text-slate-500 line-through' : 'text-slate-900'"
+          @click="emit('open', action)"
+        >
+          {{ action.text }}
+        </button>
+        <ActionUrgencyBadge :action="action" />
+      </div>
+      <p v-if="action.description" class="mt-0.5 line-clamp-1 text-sm text-slate-600">
+        {{ action.description }}
       </p>
       <p class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-600">
         <span :class="dueClass">
@@ -43,18 +41,15 @@
         </span>
         <span aria-hidden="true">·</span>
         <span>{{ staffName(action.ownerId) ?? 'Unassigned' }}</span>
-        <template v-if="action.touchpointId">
+        <template v-if="action.touchpointSubject">
           <span aria-hidden="true">·</span>
-          <button type="button" class="crumb-link text-start" @click.stop="openTouchpoint">
-            {{ action.touchpointSubject || 'Touchpoint' }}
-          </button>
+          <span>{{ action.touchpointSubject }}</span>
         </template>
         <template v-if="action.organisationId && unitName">
           <span aria-hidden="true">·</span>
           <RouterLink
             :to="{ name: 'organisation-detail', params: { organisationId: action.organisationId } }"
-            class="crumb-link"
-            @click.stop
+            class="row-raise crumb-link"
             >{{ unitName }}</RouterLink
           >
         </template>
@@ -62,66 +57,35 @@
           <span aria-hidden="true">·</span>
           <RouterLink
             :to="{ name: 'crm-person', params: { personId: person.id } }"
-            class="crumb-link"
-            @click.stop
+            class="row-raise crumb-link"
             >{{ person.fullName }}</RouterLink
           >
         </template>
       </p>
     </div>
-    <div v-if="canOpen || canEdit" class="flex shrink-0 items-center gap-1">
-      <AppButton
-        v-if="canOpen"
-        variant="ghost"
-        size="sm"
-        :aria-label="canEdit ? `Open ${action.text}` : `View touchpoint for ${action.text}`"
-        @click.stop="openAction"
-      >
-        <Eye v-if="!canEdit" class="h-3.5 w-3.5" aria-hidden="true" />
-        <Edit2 v-else class="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{{ canEdit ? 'Open' : 'View' }}</span>
-      </AppButton>
-      <button
-        v-if="canEdit"
-        type="button"
-        class="btn-ghost min-h-[32px] p-1.5 hover:text-red-700"
-        :aria-label="`Delete ${action.text}`"
-        @click.stop="emit('delete', action)"
-      >
-        <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </div>
   </li>
 </template>
 
 <script setup lang="ts">
-  import { CheckCircle2, Circle, Edit2, Eye, Trash2 } from 'lucide-vue-next';
+  import { CheckCircle2, Circle } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
-  import AppButton from '@/components/shared/ui/AppButton.vue';
+  import ActionUrgencyBadge from '@/components/crm/actions/ActionUrgencyBadge.vue';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
-  import { useCrmActivityStore } from '@/stores/crmActivity.store';
-  import { useToastStore } from '@/stores/toast.store';
-  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { ActionItem, Person } from '@/types';
-  import { isOverdue } from '@/utils/cadence';
+  import { actionUrgency } from '@/utils/actionFilters';
   import { formatDate } from '@/utils/format';
-  import { logger } from '@/utils/logger';
 
   const props = defineProps<{ action: ActionItem; canEdit: boolean }>();
-  const emit = defineEmits<{ edit: [id: string]; delete: [action: ActionItem] }>();
+  const emit = defineEmits<{ open: [action: ActionItem] }>();
 
   const crmStore = useCrmStore();
   const { personLookup, orgIndex } = storeToRefs(crmStore);
-  const activity = useCrmActivityStore();
-  const touchpointLog = useTouchpointLogStore();
-  const toast = useToastStore();
   const { staffName } = usePersonLabels();
   const busy = ref(false);
 
-  const canOpen = computed(() => props.canEdit || Boolean(props.action.touchpointId));
   const unitName = computed(() =>
     props.action.organisationId
       ? orgIndex.value.byId.get(props.action.organisationId)?.name
@@ -132,30 +96,10 @@
       .map((id) => personLookup.value.get(id))
       .filter((s): s is Person => Boolean(s)),
   );
+  const urgency = computed(() => actionUrgency(props.action, new Date()));
   const dueClass = computed(() =>
-    !props.action.completedAt && isOverdue(props.action.dueDate, new Date())
-      ? 'font-semibold text-red-700'
-      : '',
+    urgency.value === 'overdue' ? 'font-semibold text-red-700' : '',
   );
-
-  // Reads the touchpoint through the activity cache first, so a deleted one says so here.
-  const openTouchpoint = async (): Promise<void> => {
-    const id = props.action.touchpointId;
-    if (!id) return;
-    try {
-      const found = await activity.touchpoint(id);
-      if (found) touchpointLog.openView(found.id);
-      else toast.error('That touchpoint no longer exists.');
-    } catch (err: unknown) {
-      logger.error('[crm] touchpoint load failed', err);
-      toast.error('Unable to open the touchpoint.');
-    }
-  };
-
-  const openAction = (): void => {
-    if (props.canEdit) emit('edit', props.action.id);
-    else void openTouchpoint();
-  };
 
   const toggle = async (): Promise<void> => {
     busy.value = true;

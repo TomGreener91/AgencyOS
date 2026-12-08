@@ -3,6 +3,8 @@ import { computed, ref, watch, type Ref } from 'vue';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigStore } from '@/stores/config.store';
+import { useConfigListsStore } from '@/stores/configLists.store';
+import { useCrmStore } from '@/stores/crm.store';
 import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import type {
@@ -26,6 +28,11 @@ import {
 import { createEntityId } from '@/utils/id';
 import { logger } from '@/utils/logger';
 import { calculateApprovedProjectBudget, calculateQuoteValues } from '@/utils/project';
+import {
+  relationshipDraftError,
+  relationshipFieldsOf,
+  type ProjectRelationshipDraft,
+} from '@/utils/projectRelationship';
 
 export interface EditProjectPayload {
   name: string;
@@ -36,6 +43,7 @@ export interface EditProjectPayload {
   defaultUpliftMultiplier: number;
   color: string;
   isExternal: boolean;
+  relationship: ProjectRelationshipDraft;
 }
 
 export interface NewExpensePayload {
@@ -315,6 +323,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       const updated = await dataService.updateProjectStatus(project.value.id, newStatus);
       if (updated) {
         project.value = updated;
+        useCrmStore().cacheProject(updated);
       } else {
         project.value = { ...project.value, status: newStatus };
       }
@@ -322,6 +331,33 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     } catch (err: unknown) {
       logger.error('Failed to update project stage:', err);
       toastStore.error('Unable to update project stage.');
+    } finally {
+      processing.value = false;
+    }
+  };
+
+  const closeProject = async (
+    closureType: ProjectClosureType,
+    closureReason: string,
+  ): Promise<boolean> => {
+    if (!canManageProject.value || !project.value || processing.value) return false;
+    processing.value = true;
+    try {
+      const updated: Project = {
+        ...project.value,
+        status: 'Closed',
+        closureType,
+        closureReason,
+      };
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
+      toastStore.success(`Project closed as ${closureType}.`);
+      return true;
+    } catch (err: unknown) {
+      logger.error('Failed to close project:', err);
+      toastStore.error('Unable to close project.');
+      return false;
     } finally {
       processing.value = false;
     }
@@ -355,8 +391,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     try {
       const sanitizedBudget = Number.isFinite(budget) ? Math.max(0, budget) : 0;
       const updated: Project = { ...project.value, estimatedBudgetValue: sanitizedBudget };
-      await dataService.updateProject(updated);
-      project.value = updated;
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Estimated budget updated.');
       return true;
     } catch (err: unknown) {
@@ -379,11 +416,17 @@ export const useProjectDetail = (projectId: Ref<string>) => {
       return { ok: false, error: 'Project name and start date are required.' };
     }
     if (!payload.organisationId) return { ok: false, error: 'Please select an organisation.' };
+    const relationshipError = relationshipDraftError(
+      payload.relationship,
+      useConfigListsStore().customFields,
+    );
+    if (relationshipError) return { ok: false, error: relationshipError };
 
     processing.value = true;
     try {
       const updated: Project = {
         ...project.value,
+        ...relationshipFieldsOf(payload.relationship),
         organisationId: payload.organisationId,
         name: payload.name.trim(),
         description: payload.description.trim(),
@@ -396,12 +439,13 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         color: payload.color || '#3b82f6',
         isExternal: payload.isExternal,
       };
-      await dataService.updateProject(updated);
+      const saved = await dataService.updateProject(updated);
       if (updated.organisationId !== project.value.organisationId) {
         organisation.value =
           (await dataService.getOrganisationById(updated.organisationId)) ?? null;
       }
-      project.value = updated;
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Project details updated.');
       return { ok: true };
     } catch (err: unknown) {
@@ -424,8 +468,9 @@ export const useProjectDetail = (projectId: Ref<string>) => {
         closureType,
         closureReason,
       };
-      await dataService.updateProject(updated);
-      project.value = updated;
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
       toastStore.success('Project closeout outcome updated.');
       return true;
     } catch (err: unknown) {
@@ -670,6 +715,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     canEditNotesAndExpenses,
     canViewCrm,
     updateStage,
+    closeProject,
     saveNotes,
     saveEstimatedBudget,
     saveProjectDetails,

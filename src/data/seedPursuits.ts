@@ -10,7 +10,8 @@ export type SeedPursuit = {
   strategicValue: StrategicValue;
   estimatedValue?: number;
   personIds: string[];
-  involvedAt?: string;
+  /** The project's start date; defaults to the day it was created. */
+  startDate?: string;
   leadStaffId?: string;
   tagIds: string[];
   actions?: SeedAction[];
@@ -32,7 +33,6 @@ export const pursuitRelationship = (p: SeedPursuit): Partial<Project> => ({
   strategicValue: p.strategicValue,
   personIds: p.personIds,
   tagIds: p.tagIds,
-  ...(p.involvedAt ? { involvedAt: p.involvedAt } : {}),
   ...(p.leadStaffId ? { leadStaffId: p.leadStaffId } : {}),
 });
 
@@ -46,7 +46,7 @@ export const pursuitProject = (p: SeedPursuit): Project => ({
   ...(p.stageId === 'os_lost'
     ? { closureType: 'Lost' as const, closureReason: 'Client chose another supplier.' }
     : {}),
-  startDate: (p.involvedAt ?? p.createdAt).slice(0, 10),
+  startDate: (p.startDate ?? p.createdAt).slice(0, 10),
   dueDate: '',
   defaultUpliftMultiplier: 1.6,
   createdAt: p.createdAt,

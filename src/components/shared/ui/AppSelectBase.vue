@@ -6,14 +6,14 @@
 
     <div
       ref="fieldRef"
-      class="flex min-h-[38px] w-full flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 shadow-2xs transition-colors hover:border-slate-300"
+      class="relative flex min-h-[38px] w-full flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 shadow-2xs transition-colors hover:border-slate-300"
       :class="[
         isOpen ? 'border-primary ring-primary/15 ring-2' : '',
         disabled ? 'cursor-not-allowed bg-slate-50 opacity-60 hover:border-slate-200' : '',
         triggerClass,
       ]"
     >
-      <template v-if="multi">
+      <template v-if="multi && showChips">
         <span
           v-for="option in selectedOptions"
           :key="option.value"
@@ -52,11 +52,12 @@
         :aria-required="required || undefined"
         :disabled="disabled"
         class="focus-visible:ring-primary flex flex-1 items-center justify-between gap-2 rounded-md px-0.5 py-0.5 text-start text-sm font-normal outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
-        :class="multi ? 'min-w-[120px]' : 'min-w-0'"
+        :class="multi && showChips ? 'min-w-[120px]' : 'min-w-0'"
+        :title="summaryTitle"
         @click="toggleOpen"
         @keydown="handleTriggerKeydown"
       >
-        <span class="truncate" :class="displayLabelClass">
+        <span class="truncate" :class="[displayLabelClass, canClear ? 'me-6' : '']">
           {{ displayLabel }}
         </span>
         <ChevronDown
@@ -64,6 +65,16 @@
           :class="isOpen ? 'rotate-180' : ''"
           aria-hidden="true"
         />
+      </button>
+      <button
+        v-if="canClear"
+        type="button"
+        class="focus-visible:ring-primary absolute end-8 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:outline-none"
+        :aria-label="`Clear ${label ?? ariaLabel ?? 'selection'}`"
+        :title="`Clear ${label ?? ariaLabel ?? 'selection'}`"
+        @click="emit('clear')"
+      >
+        <X class="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
 
@@ -178,19 +189,14 @@
 
 <script setup lang="ts">
   import { Check, ChevronDown, Search, X } from 'lucide-vue-next';
-  import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+  import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
   import { useFloatingPanel } from '@/composables/useFloatingPanel';
   import { getIcon } from '@/constants/icons';
+  import { SELECT_DISPLAY_KEY } from '@/components/shared/ui/selectDisplay';
+  import type { AppSelectOption } from '@/components/shared/ui/selectTypes';
   import { limitOptions } from '@/utils/selectOptions';
 
-  export interface AppSelectOption {
-    value: string;
-    label: string;
-    subLabel?: string;
-    group?: string;
-    icon?: string;
-    disabled?: boolean;
-  }
+  export type { AppSelectOption };
 
   const props = withDefaults(
     defineProps<{
@@ -206,6 +212,8 @@
       maxHeight?: string;
       id?: string;
       triggerClass?: string;
+      /** Shows an × that empties the field; defaults to the surrounding filter panel's setting. */
+      clearable?: boolean;
     }>(),
     {
       multi: false,
@@ -218,13 +226,18 @@
       maxHeight: 'max-h-60',
       id: undefined,
       triggerClass: undefined,
+      clearable: undefined,
     },
   );
 
   const emit = defineEmits<{
     toggle: [value: string];
     remove: [value: string];
+    clear: [];
   }>();
+
+  const display = inject(SELECT_DISPLAY_KEY, null);
+  const showChips = computed(() => !display?.compact);
 
   const generatedId = useId();
   const labelId = useId();
@@ -246,17 +259,34 @@
     props.options.filter((option) => props.selectedValues.includes(option.value)),
   );
 
+  const hasValue = computed(() => selectedOptions.value.some((option) => option.value !== ''));
+  const canClear = computed(
+    () => (props.clearable ?? display?.clearable ?? false) && hasValue.value && !props.disabled,
+  );
+
   const displayLabel = computed(() => {
     if (!props.multi && selectedOptions.value.length > 0) {
       return selectedOptions.value[0]?.label ?? props.placeholder;
     }
     if (props.multi && selectedOptions.value.length > 0) {
-      return 'Add another...';
+      if (showChips.value) return 'Add another...';
+      const [first, ...rest] = selectedOptions.value;
+      return rest.length ? `${first?.label} +${rest.length}` : (first?.label ?? props.placeholder);
     }
     return props.placeholder;
   });
 
+  // Compact multi-selects show one line, so the full list goes in the hover text.
+  const summaryTitle = computed(() =>
+    props.multi && !showChips.value && selectedOptions.value.length > 1
+      ? selectedOptions.value.map((option) => option.label).join(', ')
+      : undefined,
+  );
+
   const displayLabelClass = computed(() => {
+    if (props.multi && !showChips.value && selectedOptions.value.length > 0) {
+      return 'font-medium text-slate-900';
+    }
     if (!props.multi && selectedOptions.value.length > 0) {
       return selectedOptions.value[0]?.value === ''
         ? 'text-slate-500'

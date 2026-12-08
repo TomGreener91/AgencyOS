@@ -12,7 +12,12 @@ import {
 
 export type OrganisationCoverRow = { unit: Organisation; lastTouchedAt?: string; overdue: boolean };
 
-type CoverOptions = { overdueOnly?: boolean; fieldDefs?: CustomFieldDefinition[] };
+type CoverOptions = {
+  overdueOnly?: boolean;
+  fieldDefs?: CustomFieldDefinition[];
+  /** List the records nobody owns instead of the owned ones. */
+  unowned?: boolean;
+};
 
 const byOldestTouch = (a?: string, b?: string): number => (a ?? '').localeCompare(b ?? '');
 
@@ -20,7 +25,8 @@ const anyOf = (wanted: string[] | undefined, value: string | undefined): boolean
   !wanted?.length || (value !== undefined && wanted.includes(value));
 
 /**
- * Lists every owned, active person for relationship cover, never-touched and longest since contact first.
+ * Lists every owned (or, with `unowned`, every unowned) active person for relationship cover,
+ * never-touched and longest since contact first.
  */
 export const peopleCover = (
   people: Person[],
@@ -29,12 +35,13 @@ export const peopleCover = (
   options: CoverOptions = {},
 ): Person[] =>
   people
-    .filter((s) => !s.archived && s.ownerId)
+    .filter((s) => !s.archived && Boolean(s.ownerId) !== Boolean(options.unowned))
     .filter((s) => !options.overdueOnly || isInactive(s, settings, now))
     .sort((a, b) => byOldestTouch(a.lastTouchpointAt, b.lastTouchpointAt));
 
 /**
- * Lists every owned, active organisation unit for relationship cover, with sub-unit activity rolled up.
+ * Lists every owned (or, with `unowned`, every unowned) active organisation unit for relationship
+ * cover, with sub-unit activity rolled up.
  */
 export const organisationCover = (
   index: OrgIndex,
@@ -50,7 +57,7 @@ export const organisationCover = (
       : descendantIdsOf(scope.scope, index)
     : null;
   return [...index.byId.values()]
-    .filter((u) => !u.archived && u.ownerIds.length > 0)
+    .filter((u) => !u.archived && u.ownerIds.length > 0 !== Boolean(options.unowned))
     .filter((u) => !inScope || inScope.has(u.id))
     .filter((u) => !scope.relationship || resolveRelationship(u.id, index) === scope.relationship)
     .filter((u) => !scope.ownerIds?.length || u.ownerIds.some((o) => scope.ownerIds?.includes(o)))

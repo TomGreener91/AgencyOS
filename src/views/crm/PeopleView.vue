@@ -13,20 +13,18 @@
         </template>
       </AppPageHeader>
       <CrmTabs />
-      <PersonFilterBar class="mt-4" :filters="filters" @update="setFilter" />
+      <PersonFilterBar class="mt-4" :filters="filters" @update="setFilter" @clear="clearAll" />
     </template>
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading people..." />
     <template v-else>
-      <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
+      <div :id="listId" class="flex scroll-mt-4 items-center justify-between gap-3">
         <p class="text-sm font-medium text-slate-600">
           {{ results.length }} {{ results.length === 1 ? 'person' : 'people' }}
         </p>
-        <div class="flex flex-wrap items-center gap-3">
-          <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
-          <AppSegmented v-model="view" :options="VIEWS" label="Layout" />
-        </div>
+        <AppSegmented v-model="view" :options="VIEWS" label="Layout" />
       </div>
+      <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <PersonCardGrid v-if="view === 'cards'" :people="page.items" />
       <AppCard v-else no-padding class="overflow-hidden">
         <PersonTable :people="page.items" />

@@ -53,19 +53,6 @@
         />
       </label>
 
-      <label
-        :for="`${id}-main`"
-        class="flex items-center gap-3 text-sm font-medium text-slate-700 md:col-span-2"
-      >
-        <input
-          :id="`${id}-main`"
-          v-model="draft.isMainContact"
-          type="checkbox"
-          class="h-4 w-4 rounded border-slate-300"
-        />
-        Main contact for their organisation
-      </label>
-
       <AppSelect
         :id="`${id}-owner`"
         label="Primary owner"

@@ -2,6 +2,7 @@ import type { Project, Person } from '@/types';
 import { ancestorsOf, descendantIdsOf, type OrgIndex } from '@/utils/orgTree';
 import { projectOutcome } from '@/utils/pipeline';
 import { levelKey } from '@/utils/levels';
+import { isProjectInPeriod } from '@/utils/project';
 
 export type RollupData = {
   index: OrgIndex;
@@ -14,10 +15,11 @@ export type RollupActivity = { touchpointsInPeriod: number; overdueNextSteps: nu
 
 export type OrgRollup = {
   unitIds: Set<string>;
+  /** Approved revenue of projects dated within the period. */
   revenue: number;
+  revenueAllTime: number;
   openPipelineCount: number;
   pipelineValue: number;
-  influencedCount: number;
   peopleCount: number;
   mainContactIds: string[];
   peopleByRelationship: Record<string, number>;
@@ -42,13 +44,24 @@ const latest = (a: string | undefined, b: string | undefined): string | undefine
 export const computeOrgRollup = (
   unitId: string,
   data: RollupData,
-  opts: { includeDescendants: boolean; activity?: RollupActivity },
+  opts: {
+    includeDescendants: boolean;
+    activity?: RollupActivity;
+    /** Inclusive yyyy-mm-dd period for revenue; without it revenue is all-time. */
+    period?: { from: string; to: string };
+  },
 ): OrgRollup => {
   const unitIds = opts.includeDescendants ? descendantIdsOf(unitId, data.index) : new Set([unitId]);
   const people = data.people.filter((s) => !s.archived && unitIds.has(s.organisationId));
 
   const projects = data.projects.filter((p) => unitIds.has(p.organisationId));
-  const revenue = projects.reduce((sum, p) => sum + (p.approvedRevenue ?? 0), 0);
+  const revenueOf = (list: Project[]): number =>
+    list.reduce((sum, p) => sum + (p.approvedRevenue ?? 0), 0);
+  const revenueAllTime = revenueOf(projects);
+  const period = opts.period;
+  const revenue = period
+    ? revenueOf(projects.filter((p) => isProjectInPeriod(p, period)))
+    : revenueAllTime;
   const open = projects.filter((p) => projectOutcome(p) === 'open');
 
   const peopleByRelationship: Record<string, number> = {};
@@ -78,9 +91,9 @@ export const computeOrgRollup = (
   return {
     unitIds,
     revenue,
+    revenueAllTime,
     openPipelineCount: open.length,
     pipelineValue: open.reduce((sum, p) => sum + (p.estimatedBudgetValue ?? 0), 0),
-    influencedCount: projects.filter((p) => p.influenced).length,
     peopleCount: people.length,
     mainContactIds: people
       .filter((p) => p.isMainContact)

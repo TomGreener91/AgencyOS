@@ -5,101 +5,145 @@
   >
     {{ emptyText }}
   </p>
-  <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+  <div v-else class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
     <AppCard
-      v-for="person in people"
-      :key="person.id"
+      v-for="card in cards"
+      :key="card.person.id"
       interactive
       padding="sm"
-      :accent-color="person.archived ? '#94a3b8' : person.isMainContact ? '#f59e0b' : '#3b82f6'"
+      :accent-color="STATE_VIEW[card.state].accent"
       class="group motion-lift"
-      :class="{ 'opacity-60': person.archived }"
-      @select="open(person)"
+      :class="{ 'opacity-60': card.person.archived }"
+      @select="open(card.person)"
     >
       <div class="flex items-start gap-3">
         <div
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-semibold text-blue-700 ring-1 ring-blue-100 ring-inset"
           aria-hidden="true"
         >
-          {{ initials(person.fullName) }}
+          {{ initials(card.person.fullName) }}
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-start justify-between gap-2">
-            <h2 class="truncate text-sm font-semibold text-slate-900 group-hover:text-blue-700">
-              {{ person.fullName }}
+            <h2 class="truncate text-base font-semibold text-slate-900 group-hover:text-blue-700">
+              {{ card.person.fullName }}
             </h2>
             <div class="flex shrink-0 items-center gap-1">
-              <Star
-                v-if="person.isMainContact"
-                class="motion-icon-pop h-3.5 w-3.5 fill-amber-400 text-amber-500"
-                aria-label="Main contact"
+              <AppTagIcons
+                :tag-ids="card.person.tagIds"
+                size="md"
+                shape="square"
+                :max="4"
+                :extra="fieldChips(card.person.fields)"
               />
-              <AppTagIcons :tag-ids="person.tagIds" />
-              <AppBadge v-if="person.archived" variant="neutral">Archived</AppBadge>
+              <AppBadge v-if="card.person.archived" variant="neutral">Archived</AppBadge>
             </div>
           </div>
-          <p class="truncate text-xs font-medium text-slate-600">
-            {{ person.jobTitle || 'No job title' }}
-          </p>
-          <p class="truncate text-xs text-slate-500" :title="unitPath(person)">
-            {{ unitPath(person) }}
+          <p class="truncate text-sm text-slate-600" :title="subtitle(card.person)">
+            {{ subtitle(card.person) }}
           </p>
         </div>
       </div>
 
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <LevelDots kind="relationship" :value="person.relationshipLevel" />
-        <LevelDots kind="importance" :value="person.importanceLevel" />
-      </div>
-      <CustomFieldChips class="mt-2" entity="person" :values="person.fields" />
+      <LevelSummary
+        class="mt-3"
+        :relationship="card.person.relationshipLevel"
+        :importance="card.person.importanceLevel"
+      />
 
-      <div class="mt-auto pt-3">
-        <div
-          class="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600"
-        >
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="flex min-w-0 items-center gap-1" title="Primary owner">
-              <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-              <span class="truncate">{{ staffName(person.ownerId) ?? 'Unassigned' }}</span>
-            </span>
-            <RecencyIndicator :person="person" class="shrink-0" />
-          </div>
-          <span
-            v-if="person.nextStepDueAt"
-            class="shrink-0"
-            :class="
-              isOverdue(person.nextStepDueAt, now) ? 'font-semibold text-red-700' : 'text-slate-500'
-            "
-          >
-            Next: {{ formatDate(person.nextStepDueAt, { withYear: false }) }}
-          </span>
-        </div>
-      </div>
+      <p
+        class="mt-3 flex min-w-0 items-center gap-1.5 text-xs text-slate-600"
+        title="Primary owner"
+      >
+        <UserRound class="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+        <span class="truncate">Owner: {{ staffName(card.person.ownerId) ?? 'Unassigned' }}</span>
+      </p>
+
+      <CardStatusFooter
+        :icon="STATE_VIEW[card.state].icon"
+        :tone="STATE_VIEW[card.state].tone"
+        :label="STATE_VIEW[card.state].label"
+      >
+        {{ footerText(card.person, card.state) }}
+      </CardStatusFooter>
     </AppCard>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { Star, UserRound } from 'lucide-vue-next';
+  import { CalendarClock, CalendarDays, CircleAlert, Clock, UserRound } from 'lucide-vue-next';
+  import type { Component } from 'vue';
+  import { computed } from 'vue';
   import { useRouter } from 'vue-router';
-  import CustomFieldChips from '@/components/crm/fields/CustomFieldChips.vue';
-  import LevelDots from '@/components/crm/levels/LevelDots.vue';
-  import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
+  import CardStatusFooter from '@/components/crm/cards/CardStatusFooter.vue';
+  import LevelSummary from '@/components/crm/levels/LevelSummary.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import { useCardFieldChips } from '@/composables/useCardFieldChips';
+  import { useCrmSettings } from '@/composables/useCrmSettings';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import type { Person } from '@/types';
-  import { isOverdue } from '@/utils/cadence';
-  import { formatDate } from '@/utils/format';
+  import {
+    CARD_ACCENT,
+    type CardTone,
+    type PersonCardState,
+    personCardState,
+  } from '@/utils/cardStatus';
+  import { formatDate, formatRelativeDays } from '@/utils/format';
 
-  withDefaults(defineProps<{ people: Person[]; emptyText?: string }>(), {
+  const props = withDefaults(defineProps<{ people: Person[]; emptyText?: string }>(), {
     emptyText: 'No people match these filters.',
   });
 
+  const STATE_VIEW: Record<
+    PersonCardState,
+    { accent: string; tone: CardTone; icon: Component; label?: string }
+  > = {
+    archived: { accent: CARD_ACCENT.muted, tone: 'neutral', icon: Clock },
+    overdue: {
+      accent: CARD_ACCENT.danger,
+      tone: 'danger',
+      icon: CircleAlert,
+      label: 'Action needed',
+    },
+    upcoming: {
+      accent: CARD_ACCENT.warning,
+      tone: 'warning',
+      icon: CalendarClock,
+      label: 'Upcoming',
+    },
+    checkInDue: {
+      accent: CARD_ACCENT.warning,
+      tone: 'warning',
+      icon: CircleAlert,
+      label: 'Check-in due',
+    },
+    scheduled: { accent: CARD_ACCENT.success, tone: 'neutral', icon: CalendarDays },
+    onTrack: { accent: CARD_ACCENT.success, tone: 'neutral', icon: Clock },
+  };
+
   const router = useRouter();
   const now = new Date();
+  const { crm } = useCrmSettings();
+  const fieldChips = useCardFieldChips('person');
   const { unitPath, staffName } = usePersonLabels();
+
+  const cards = computed(() =>
+    props.people.map((person) => ({ person, state: personCardState(person, crm.value, now) })),
+  );
+
+  const subtitle = (person: Person): string =>
+    [person.jobTitle || 'No job title', unitPath(person)].filter(Boolean).join(' · ');
+
+  const footerText = (person: Person, state: PersonCardState): string => {
+    const last = `Last: ${formatRelativeDays(person.lastTouchpointAt, now)}`;
+    const due = person.nextStepDueAt ? formatDate(person.nextStepDueAt, { withYear: false }) : '';
+    if (state === 'overdue') return `Overdue: ${due} · ${last}`;
+    if (state === 'upcoming') return `Due: ${due} · ${last}`;
+    if (due) return `Next: ${due} · ${last}`;
+    return `Last contact: ${formatRelativeDays(person.lastTouchpointAt, now)}`;
+  };
 
   const initials = (name: string): string =>
     name

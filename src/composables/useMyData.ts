@@ -13,6 +13,7 @@ import {
   parseLocalDate,
 } from '@/utils/date';
 import { logger } from '@/utils/logger';
+import { byNewestProject } from '@/utils/project';
 
 const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -178,7 +179,7 @@ export const useMyData = () => {
         )
         .map((a) => a.projectId),
     );
-    return projects.value.filter((project) => activeIds.has(project.id));
+    return projects.value.filter((project) => activeIds.has(project.id)).sort(byNewestProject);
   };
 
   const thisWeekProjects = computed(() =>

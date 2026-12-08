@@ -83,10 +83,12 @@
               </template>
             </div>
           </div>
-          <p class="rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700">
+          <p
+            class="max-w-prose rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line text-slate-700"
+          >
             {{ eng.notes }}
           </p>
-          <TouchpointActions :actions="actionsOf(eng.id)" :can-complete="editable" />
+          <TouchpointActionsSummary :actions="actionsOf(eng.id)" />
           <p v-if="peopleFor(eng).length" class="text-xs font-medium text-slate-600">
             With:
             <template v-for="(person, i) in peopleFor(eng)" :key="person.id">
@@ -143,7 +145,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, ref, toRef } from 'vue';
   import { RouterLink } from 'vue-router';
-  import TouchpointActions from '@/components/crm/actions/TouchpointActions.vue';
+  import TouchpointActionsSummary from '@/components/crm/actions/TouchpointActionsSummary.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';

@@ -16,21 +16,15 @@ import {
 } from '../../db/queries/activity';
 import { insightsActivity } from '../../db/queries/insights';
 import { actionsPage, touchpointsPage } from '../../db/queries/lists';
-import { loadActions, loadTouchpoints } from '../../db/records/activity';
+import { loadActions, loadActionUpdates, loadTouchpoints } from '../../db/records/activity';
 import { loadProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
-import { commitWriteSet } from '../../db/writes/activity';
-import {
-  PERSON_FIELDS,
-  saveOrganisation,
-  savePerson,
-  saveProjectRelationship,
-} from '../../db/writes/crm';
+import { addActionUpdate, commitWriteSet } from '../../db/writes/activity';
+import { PERSON_FIELDS, saveOrganisation, savePerson } from '../../db/writes/crm';
 import { ApiError, PROJECT_READ, type Access } from '../access';
 import type { Route } from '../router';
 import {
   organisationBody,
   personBody,
-  projectRelationshipBody,
   writeSetBody,
   type OrganisationBody,
   type PersonBody,
@@ -125,18 +119,6 @@ const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>, Route<Project
         return { person: await single(loadPeople(db, [id]), 'person') };
       },
     },
-    {
-      method: 'PUT',
-      pattern: /^\/crm\/projects\/([\w-]+)\/relationship$/,
-      access: EDIT_ORGANISATION,
-      body: projectRelationshipBody,
-      run: async ({ db, params: [pathId], body }) => {
-        const id = matchingId(pathId, body.project.id);
-        const found = await db.transaction((tx) => saveProjectRelationship(tx, body.project));
-        if (!found) throw new ApiError(404, 'That project no longer exists.');
-        return { project: await single(loadProjects(db, [id]), 'project') };
-      },
-    },
   ];
 
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -222,6 +204,12 @@ const activityRoutes: Route<any>[] = [
   },
   {
     method: 'GET',
+    pattern: /^\/crm\/activity\/actions\/([\w-]+)\/updates$/,
+    access: CRM_VIEW,
+    run: async ({ db, params: [id = ''] }) => ({ updates: await loadActionUpdates(db, id) }),
+  },
+  {
+    method: 'GET',
     pattern: /^\/crm\/activity\/actions$/,
     access: CRM_VIEW,
     run: async ({ db, query }) => ({
@@ -288,8 +276,28 @@ const writeSetRoute: Route<WriteSetBody> = {
     ['touchpoints', 'edit'],
   ],
   body: writeSetBody,
-  run: async ({ db, body }) => {
-    await db.transaction((tx) => commitWriteSet(tx, body));
+  run: async ({ db, caller, body }) => {
+    await db.transaction((tx) => commitWriteSet(tx, body, caller.staffId));
+  },
+};
+
+const actionUpdateBody = z.object({ body: z.string().trim().min(1).max(4000) });
+
+/** Adds a note to an action's history, written by the caller, and answers with the whole history. */
+const actionUpdateRoute: Route<z.infer<typeof actionUpdateBody>> = {
+  method: 'POST',
+  pattern: /^\/crm\/activity\/actions\/([\w-]+)\/updates$/,
+  access: [
+    ['touchpoints', 'create'],
+    ['touchpoints', 'edit'],
+  ],
+  body: actionUpdateBody,
+  run: async ({ db, caller, params: [actionId = ''], body }) => {
+    await single(loadActions(db, [actionId]), 'action');
+    await db.transaction((tx) =>
+      addActionUpdate(tx, { actionId, kind: 'note', body: body.body, createdBy: caller.staffId }),
+    );
+    return { updates: await loadActionUpdates(db, actionId) };
   },
 };
 
@@ -327,6 +335,7 @@ const insightsRoute: Route<InsightsActivityBody> = {
 export const crmRoutes: Route<any>[] = [
   ...crmWriteRoutes,
   writeSetRoute,
+  actionUpdateRoute,
   ...listRoutes,
   insightsRoute,
   {

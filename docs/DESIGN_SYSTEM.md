@@ -54,8 +54,14 @@ Colour is never the only signal; see the contrast table in [Accessibility](ACCES
 ### Spacing and layout
 
 - Tailwind's 4 px scale only. No arbitrary values (`p-[13px]`) unless matching an external constraint, with a comment.
-- Pages: `AppPageLayout` gives a sticky header and a `max-w-7xl` padded content area.
-- Card grids: 1 column on mobile, 2 at `md`, 3–4 at `lg`/`xl`. Extra breakpoint `2xl` = 1440 px.
+- Pages: `AppPageLayout` gives a sticky header and a padded content area that fills the width beside the sidebar (no max width), so tables and grids use wide screens.
+- Long free text on a page (notes, descriptions) carries its own `max-w-prose` to keep lines readable; modals are already width-capped.
+- Card grids: 1 column on mobile, 2 at `md`, 3 at `lg`, 4 at `xl` or `2xl`. Extra breakpoint `2xl` = 1440 px.
+- The sidebar is fixed from `lg` (1024 px); below that it is a drawer opened from the top bar, so tablets get the full width.
+- Components that sit in columns of different widths (stat rows, detail headers, tables, tree rows) size themselves with container queries (`@container`, `@md:`, `@3xl:`) rather than viewport breakpoints. Secondary header actions drop to icon-only (with `aria-label` and `title`) below `@3xl`.
+- Tab rows stay on one line and scroll sideways (`overflow-x-auto no-scrollbar`); button labels never wrap (`whitespace-nowrap`). Below `md` the CRM sections become a menu button beside the CRM search.
+- `AppPageHeader` keeps its actions on the title row at every width; below `sm` their labels become screen-reader text, so pages with and without an add button line up.
+- The page header only sticks from `lg`; on smaller screens it scrolls away so tall filter panels stay reachable. Filter panels use two columns on phones.
 - Controls are at least 36–38 px tall (`min-h-[38px]` on inputs and buttons), above the 24 px minimum target size.
 
 ### Radius, borders and elevation
@@ -103,6 +109,8 @@ Defined in `@layer components` in `src/assets/main.css`. Use them instead of rep
 | `.lead`, `.muted`                                                            | Intro text; secondary small text                                                    |
 | `.label-base`                                                                | Field labels (11 px, semibold, uppercase, slate-600)                                |
 | `.crumb-link`                                                                | Breadcrumb links with focus ring                                                    |
+| `.row-link`                                                                  | Stretches a row's main button over its `relative` row                               |
+| `.row-raise`                                                                 | Keeps a link or control in a `.row-link` row clickable                              |
 | `.input-base`                                                                | Text inputs: 38 px min height, slate-200 border, primary focus ring, disabled state |
 | `.card-surface`                                                              | A plain surface: `bg-surface`, `rounded-xl`, border, `shadow-sm`                    |
 | `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`                | Button styles behind `AppButton` (focus ring, disabled, `motion-safe` press)        |
@@ -131,12 +139,15 @@ AgencyOS uses an in-house component library under `src/components/shared/`. **Do
 | `AppInput`            | Labelled text/number/date input with error state            | `modelValue`, `label`, `type`, `placeholder`, `error`, `disabled`, `required`, `id`, `inputClass`, `#leading`                                        |
 | `AppSelect`           | Single-select dropdown                                      | `modelValue`, `options: AppSelectOption[]`, `label`, `ariaLabel`, `placeholder`, `searchable`, `required`, `disabled`, `selectClass`                 |
 | `AppSearchableSelect` | Searchable single or multi-select with chips                | `modelValue: string[]`, `options: SelectOption[]`, `multi` (default `true`), `label`, `placeholder`, `disabled`                                      |
+| `AppFilterPanel`      | Wrapper for a page's filter fields                          | `canClear`, `@clear`, default slot; selects inside show one line ("Manager +1") and an × to clear                                                    |
 | `AppDateRangePicker`  | Preset and custom From/To range popover                     | `modelValue: DateRangeValue`, `label`, `ariaLabel`, `triggerClass` (helpers in `src/utils/date.ts`)                                                  |
 | `AppSegmented`        | Radio-group segmented toggle with optional icons and counts | `modelValue: T`, `options: { value; label; count?; icon? }[]`, `label`                                                                               |
 | `AppTabs`             | Underline tab bar for sections                              | `modelValue: T`, `options: AppTabOption<T>[]` (`value`, `label`, `icon`, `badge`, `badgeVariant`; from `appTabs.ts`), `label`                        |
 | `AppPagination`       | "Showing x–y of z" with Previous/Next and page numbers      | `page: Page<T>` (from `usePagination`, page in the URL) with `@change`, or `cursor: CursorPage<T>` with `@prev`/`@next`; `noun`, `label`, `anchorId` |
 | `AppColorPicker`      | `UiColor` palette picker                                    | `modelValue`                                                                                                                                         |
 | `AppIconPicker`       | Lucide icon key picker (`src/constants/icons.ts`)           | `modelValue`                                                                                                                                         |
+
+Filter fields sit inside `AppFilterPanel`, which provides `SELECT_DISPLAY_KEY` (`selectDisplay.ts`): selects in it summarise multi-selections on one line, with the full list on hover, instead of chips, and show an × to clear once set. It ends with a "Clear all filters" button when `canClear` is true. Selects in forms and modals keep chips and have no ×, unless given `clearable`.
 
 Searchable selects render at most `PICKER_RENDER_LIMIT` (50) filtered options (`src/utils/selectOptions.ts`) and show "Showing 50 of N. Type to narrow the list." when more match; keyboard navigation covers the shown options.
 
@@ -162,7 +173,7 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 ### Layout and tags (`shared/layout/`, `shared/tags/`)
 
 - **`AppShell`**: persistent sidebar, mobile top bar and scrollable `<main>` (provides `IS_SCROLLED_KEY` for sticky headers).
-- **`AppPageLayout`**: page container with a full-bleed sticky `#header` slot (`backdrop-blur-sm` and a border once scrolled) and a `max-w-7xl` padded content area.
+- **`AppPageLayout`**: page container with a full-bleed sticky `#header` slot (`backdrop-blur-sm` and a border once scrolled) and a full-width padded content area.
 - **`AppSidebar`**: primary navigation and quick actions.
 - **`AppTagPicker`, `AppTagChip`, `AppTagIcons`, `AppTagAlerts`**: tag selection, chips, compact icon badges and danger/warning/info alert banners. `AppTagIcons` also sits beside the name on person and organisation pages: its hover text carries the tag's alert message (or description), and `inheritedFrom` (tag id → unit name) labels alert tags inherited from a parent organisation. On CRM cards it uses `size="md"`, `shape="square"` and `max` (the rest collapse into a "+N" button that opens an "Assigned" list), plus `extra` chips from `useCardFieldChips` for custom-field answers marked "Show on cards". A chip shows the item's short code (`attrs.shortCode`, e.g. "EU") when set, else its icon; admins choose Icon or Text per tag or option with "Show on cards as" in `AdminConfigItemModal`; answers with neither show their initials.
 
@@ -172,6 +183,18 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 - **`cards/CardStatusFooter`**: tinted footer band with a status label; rules in `src/utils/cardStatus.ts`.
 - **`organisations/OrgRollupCards`, `people/PersonMetricCards`**: rows of `AppStatCard`s driven by the page's period picker. Revenue counts projects whose start date (else created date) falls in the period (`isProjectInPeriod` in `src/utils/project.ts`); project lists sort newest first (`byNewestProject`). Person figures come from `src/utils/personRollups.ts` (linked projects, check-in window, next step) plus a server touchpoint count (`usePersonActivityCount`).
 - **`CrmDetailHeader`**: the person and organisation page header. Top row: avatar, title, title extras (star, tags) and subtitle, with the actions beside them; the actions wrap below when the title needs the room. Bottom row: a fact line (`#meta` badges and levels, plus "Last touched") with `#toolbar` page controls (period picker, sub-units) on its right.
+- **Clickable rows**: touchpoint and action rows open their read view anywhere on the row. The title is a button with `.row-link`; links and the done toggle inside take `.row-raise`. Rows carry no Open or Edit buttons: Edit, Delete and Mark done live in the read view.
+- **`touchpoints/TouchpointListItem`**: a Touchpoints page row. Subject first, then a line with date, type, organisation and who it was with, two lines of notes and `TouchpointActionsSummary` ("1/2 actions done · 1 overdue"); the type shows as a coloured icon. Team avatars hide on phones. `TouchpointTimeline` uses the same summary.
+- **`touchpoints/TouchpointViewModal`**: lists the touchpoint's actions in full with `actions/ActionDetailList` (done toggle, title, status badge, due, owner, description).
+- **`actions/ActionListItem`**: an action row with an `ActionUrgencyBadge` (Overdue, Due soon within 7 days, or Done, from `actionUrgency` in `src/utils/actionFilters.ts`) and the first line of its description. The Actions page is one list in due order, not urgency groups, so paging covers every row.
+- **`actions/ActionUpdates`**: an action's history in its read view: a dotted timeline of notes and done/reopened events, with an "Add update" box for editors (`useActionUpdates`).
+- **`actions/ActionDialogs`**: the action read view, form and delete confirmation as one block; pages call `openView(action)` and `openForm(id?)` on its ref. Used by the Actions page and `OpenActionsCard`.
+- **`actions/OpenActionsCard`**: a person's or organisation's open actions, five a page, with New Action prefilled for that record.
+- **`touchpoints/TouchpointPicker`**: a search-as-you-type combobox for linking a touchpoint (`useTouchpointSearch`: debounced, 8 server matches, never the whole list). A chosen touchpoint shows as a field with an × to unlink.
+- **`actions/ActionViewModal`**: an action's read view: status, description, owner, due, organisation, people, source touchpoint and who added it, with Delete, Mark done / Reopen and Edit (`ActionFormModal`, which edits title and description).
+- **List results row**: the count and any layout toggle sit on one line; `CrmFilterChips` go on their own line below, so adding filters never moves the toggle.
+- **`insights/InsightsOverview`, `InsightsActions`, `InsightsPipeline`**: Insights sub-pages built from a row of `AppStatCard`s and `HorizontalBars` cards (most engaged with an Organisations/People `AppSegmented`, top converters by revenue or projects, open by owner, top organisations, top people). `RelationshipCoverCard` switches Owned / Overdue / No owner with an `AppSegmented` showing counts. Each figure's meaning is listed in the PRD (§4.5).
+- **Project relationship fields (`src/components/projects/`)**: `ProjectRelationshipFields` is the people (required), our lead, strategic value, tags and custom fields block inside the project create and edit forms; `ProjectRelationshipSummary` shows the same under the project title as one wrapping line of label–value pairs (empty ones hidden), with tag chips and a Single-threaded chip. Custom field rows come from `useCustomFieldRows`, shared with `CustomFieldList`.
 - **`people/PlaybookLauncher`**: the "Playbook n/m" button in the person header (sections filled). It opens `PlaybookEditor` in a wide `AppModal` with two columns and a pinned Save bar, closing on save. Closing with unsaved edits (✕, Escape or backdrop) asks "Discard changes?"; `PlaybookEditor` reports this through `v-model:dirty`.
 
 ## Patterns

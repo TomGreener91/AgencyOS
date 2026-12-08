@@ -7,9 +7,15 @@ import { useUnitActivityCounts } from '@/composables/useUnitActivityCounts';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
 import type { Project, ResourceLink, LevelKind } from '@/types';
-import { formatDateRangeLabel, type DateRangeValue } from '@/utils/date';
+import {
+  formatDateKey,
+  formatDateRangeLabel,
+  resolveDateRange,
+  type DateRangeValue,
+} from '@/utils/date';
 import { mainContactChanges } from '@/utils/mainContacts';
 import { computeOrgRollup } from '@/utils/orgRollups';
+import { byNewestProject } from '@/utils/project';
 import {
   ancestorsOf,
   descendantIdsOf,
@@ -31,6 +37,10 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
   const includeDescendants = ref(true);
   const dateRange = ref<DateRangeValue>({ preset: 'quarter' });
   const periodLabel = computed(() => formatDateRangeLabel(dateRange.value, 'prose'));
+  const period = computed(() => {
+    const { start, end } = resolveDateRange(dateRange.value, new Date());
+    return { from: formatDateKey(start), to: formatDateKey(end) };
+  });
   const { activity } = useUnitActivityCounts(organisationId, includeDescendants, dateRange);
 
   const { record: unit } = useReferenceRecord(
@@ -65,6 +75,7 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
       ? computeOrgRollup(organisationId.value, rollupData.value, {
           includeDescendants: includeDescendants.value,
           activity: activity.value,
+          period: period.value,
         })
       : null,
   );
@@ -88,7 +99,8 @@ export const useOrganisationDetail = (organisationId: Ref<string>) => {
         ...p,
         revenue: p.approvedRevenue ?? 0,
         unitName: orgIndex.value.byId.get(p.organisationId)?.name ?? '',
-      })),
+      }))
+      .sort(byNewestProject),
   );
 
   /**

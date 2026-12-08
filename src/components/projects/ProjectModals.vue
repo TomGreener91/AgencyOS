@@ -93,7 +93,7 @@
   <AppModal
     :is-open="isEditProjectOpen"
     title="Edit Project Details"
-    max-width="max-w-lg"
+    max-width="max-w-2xl"
     :close-on-backdrop="!processing"
     @close="emit('closeEditProject')"
   >
@@ -122,6 +122,8 @@
         <span class="label-base">Description</span>
         <textarea :id="editDescId" v-model="editForm.description" rows="3" class="input-base" />
       </label>
+
+      <ProjectRelationshipFields v-model="editForm.relationship" />
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <label :for="editStartId" class="block">
@@ -382,6 +384,7 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import ProjectRelationshipFields from '@/components/projects/ProjectRelationshipFields.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import type {
     EditProjectPayload,
@@ -389,6 +392,7 @@
     OptimizationSuggestion,
   } from '@/composables/useProjectDetail';
   import type { Project, ProjectExpense, QuoteTemplate, SelectOption } from '@/types';
+  import { relationshipDraftFrom } from '@/utils/projectRelationship';
 
   const props = defineProps<{
     project: Project;
@@ -453,6 +457,7 @@
     defaultUpliftMultiplier: 1.6,
     color: '#3b82f6',
     isExternal: false,
+    relationship: relationshipDraftFrom(),
   });
 
   const expenseForm = ref<NewExpensePayload>({
@@ -487,6 +492,7 @@
         defaultUpliftMultiplier: props.project.defaultUpliftMultiplier ?? 1.6,
         color: props.project.color ?? '#3b82f6',
         isExternal: Boolean(props.project.isExternal),
+        relationship: relationshipDraftFrom(props.project),
       };
     },
   );

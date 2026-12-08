@@ -23,6 +23,8 @@
     <RelationshipCoverCard
       :people="insights.coverPeople.value"
       :organisations="insights.coverOrganisations.value"
+      :unowned-people="insights.unownedPeople.value"
+      :unowned-organisations="insights.unownedOrganisations.value"
     />
   </div>
 </template>

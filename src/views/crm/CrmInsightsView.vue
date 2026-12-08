@@ -58,10 +58,12 @@
           </div>
         </div>
 
-        <div
+        <AppFilterPanel
           v-if="panelOpen"
           :id="`${id}-panel`"
-          class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2 xl:grid-cols-4"
+          class="mt-3 grid grid-cols-2 gap-x-2 gap-y-3 border-t border-slate-100 pt-3 md:gap-x-3 xl:grid-cols-4"
+          :can-clear="activeCount > 0"
+          @clear="insights.clearAll"
         >
           <div class="space-y-1">
             <OrgUnitPicker
@@ -114,7 +116,7 @@
             :model-value="parseFieldFilters(filters.fields)"
             @update:model-value="(v) => insights.setFilter('fields', serializeFieldFilters(v))"
           />
-        </div>
+        </AppFilterPanel>
       </div>
     </template>
 
@@ -124,11 +126,19 @@
 </template>
 
 <script setup lang="ts">
-  import { Activity, LayoutDashboard, SlidersHorizontal, Target, Users } from 'lucide-vue-next';
+  import {
+    Activity,
+    LayoutDashboard,
+    ListChecks,
+    SlidersHorizontal,
+    Target,
+    Users,
+  } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
+  import InsightsActions from '@/components/crm/insights/InsightsActions.vue';
   import InsightsActivity from '@/components/crm/insights/InsightsActivity.vue';
   import InsightsOverview from '@/components/crm/insights/InsightsOverview.vue';
   import InsightsPipeline from '@/components/crm/insights/InsightsPipeline.vue';
@@ -136,6 +146,7 @@
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppDateRangePicker from '@/components/shared/ui/AppDateRangePicker.vue';
+  import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
@@ -161,6 +172,7 @@
       component: InsightsRelationships,
     },
     { value: 'activity', label: 'Activity', icon: Activity, component: InsightsActivity },
+    { value: 'actions', label: 'Actions', icon: ListChecks, component: InsightsActions },
     { value: 'pipeline', label: 'Pipeline', icon: Target, component: InsightsPipeline },
   ] as const;
 

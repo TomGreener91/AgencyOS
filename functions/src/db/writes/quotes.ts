@@ -1,5 +1,5 @@
 // Writes quote versions and their approval. A quote's lines are one snapshot in `content`.
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Quote } from '@/types';
 import * as t from '../schema';
 import type { Tx } from './crm';
@@ -84,7 +84,7 @@ export async function updateQuote(tx: Tx, quote: Quote): Promise<boolean> {
   return true;
 }
 
-/** Marks a version Approved and moves a Lead, Quoting or With Client project to Active; false when the quote does not exist. */
+/** Marks a version Approved and moves a Lead, Quoting or With Client project to Active, stamping `decided_at`; false when the quote does not exist. */
 export async function approveQuote(tx: Tx, id: string): Promise<boolean> {
   const approved = await tx
     .update(t.quoteVersion)
@@ -100,7 +100,7 @@ export async function approveQuote(tx: Tx, id: string): Promise<boolean> {
   if (group) {
     await tx
       .update(t.project)
-      .set({ status: 'Active' })
+      .set({ status: 'Active', decidedAt: sql`now()` })
       .where(and(eq(t.project.id, group.projectId), inArray(t.project.status, [...PRE_ACTIVE])));
   }
   return true;

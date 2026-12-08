@@ -14,10 +14,7 @@
         :aria-expanded="isOpen"
         aria-haspopup="dialog"
         class="focus-visible:border-primary focus-visible:ring-primary/15 flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-900 shadow-2xs transition-colors outline-none hover:border-slate-300 focus-visible:ring-2"
-        :class="[
-          isOpen ? 'border-primary ring-primary/15 ring-2' : '',
-          triggerClass,
-        ]"
+        :class="[isOpen ? 'border-primary ring-primary/15 ring-2' : '', triggerClass]"
         @click="toggleOpen"
         @keydown.esc.stop.prevent="closePanel(true)"
       >
@@ -49,7 +46,6 @@
           :aria-label="label ?? ariaLabel"
           class="z-[70] w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg sm:w-80"
           :style="panelStyle"
-          @keydown.esc.stop.prevent="closePanel(true)"
         >
           <p class="label-base mb-1.5">Quick ranges</p>
           <div class="grid grid-cols-2 gap-1">
@@ -150,11 +146,11 @@
   const { style: panelStyle } = useFloatingPanel(fieldRef, isOpen, 360, 320);
 
   const triggerLabel = computed(() => formatDateRangeLabel(props.modelValue, 'title'));
-  const rangeInvalid = computed(
-    () => Boolean(customFrom.value && customTo.value && customFrom.value > customTo.value),
+  const rangeInvalid = computed(() =>
+    Boolean(customFrom.value && customTo.value && customFrom.value > customTo.value),
   );
-  const canApply = computed(
-    () => Boolean(customFrom.value && customTo.value && !rangeInvalid.value),
+  const canApply = computed(() =>
+    Boolean(customFrom.value && customTo.value && !rangeInvalid.value),
   );
 
   const syncCustomInputs = (): void => {
@@ -197,6 +193,14 @@
     }
   };
 
+  // On the document so it runs before a surrounding AppModal's window listener, which it stops.
+  const handleEscape = (event: KeyboardEvent): void => {
+    if (!isOpen.value || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    closePanel(true);
+  };
+
   watch(
     () => props.modelValue,
     () => {
@@ -206,9 +210,11 @@
 
   onMounted(() => {
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
   });
 
   onBeforeUnmount(() => {
     document.removeEventListener('mousedown', handleClickOutside);
+    document.removeEventListener('keydown', handleEscape);
   });
 </script>

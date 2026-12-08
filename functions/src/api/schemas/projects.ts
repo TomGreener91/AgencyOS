@@ -1,32 +1,49 @@
 // Request bodies for the project routes. Unknown keys are stripped, so a derived field a client still
-// sends (influenced, approved revenue) never reaches the database.
+// sends (approved revenue, decided at) never reaches the database.
 import { z } from 'zod';
-import { projectRelationshipBody } from './crm';
 
 const day = z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]);
 const status = z.enum(['Lead', 'Quoting', 'With Client', 'Active', 'Closed']);
+const ids = z.array(z.string().min(1));
 
-/** A project's delivery fields, and optionally its CRM relationship fields (stored on create only). */
-export const projectBody = z.object({
-  project: projectRelationshipBody.shape.project.extend({
-    organisationId: z.string().min(1),
-    name: z.string().min(1),
-    description: z.string(),
-    status,
-    startDate: day,
-    dueDate: day,
-    estimatedBudgetValue: z.number().optional(),
-    defaultUpliftMultiplier: z.number(),
-    isExternal: z.boolean().optional(),
-    color: z.string().optional(),
-    briefingNotes: z.string().optional(),
-    closeoutNotes: z.string().optional(),
-    closureType: z.enum(['Won', 'Lost', 'Cancelled']).optional(),
-    closureReason: z.string().optional(),
-    createdAt: z.iso.datetime({ offset: true }).optional(),
+/** A project's delivery and relationship fields; its people are replaced as a set. */
+const projectRecord = z.object({
+  id: z.string().min(1),
+  personIds: ids,
+  strategicValue: z.enum(['low', 'medium', 'high']).optional(),
+  leadStaffId: z.string().optional(),
+  tagIds: ids.optional(),
+  fields: z.record(z.string(), ids).optional(),
+  organisationId: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string(),
+  status,
+  startDate: day,
+  dueDate: day,
+  estimatedBudgetValue: z.number().optional(),
+  defaultUpliftMultiplier: z.number(),
+  isExternal: z.boolean().optional(),
+  color: z.string().optional(),
+  briefingNotes: z.string().optional(),
+  closeoutNotes: z.string().optional(),
+  closureType: z.enum(['Won', 'Lost', 'Cancelled']).optional(),
+  closureReason: z.string().optional(),
+  createdAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+/**
+ * A project save. Older projects may still have no people, so a save (budget, closure) is not
+ * refused for that; the edit form asks for one.
+ */
+export const projectBody = z.object({ project: projectRecord });
+export type ProjectBody = z.infer<typeof projectBody>;
+
+/** A new project: it must name at least one person it came through. */
+export const newProjectBody = z.object({
+  project: projectRecord.extend({
+    personIds: ids.min(1, 'Add at least one person the project came through.'),
   }),
 });
-export type ProjectBody = z.infer<typeof projectBody>;
 
 /** A new workflow status for a project. */
 export const statusBody = z.object({ status });

@@ -2,7 +2,14 @@
 // (sorted ascending) and every value the Firestore triggers used to store (hasOpenActions, open,
 // completedOnTime, touchpointSubject) is computed here from the stored facts.
 import { sql, type SQL } from 'drizzle-orm';
-import type { ActionItem, CustomFieldValues, ResourceLink, Touchpoint } from '@/types';
+import type {
+  ActionItem,
+  ActionUpdate,
+  ActionUpdateKind,
+  CustomFieldValues,
+  ResourceLink,
+  Touchpoint,
+} from '@/types';
 import type { Db } from '../client';
 import { readTimestamp } from '../values';
 import { answers, idFilter, idSet, optional, rowsOf } from './crm';
@@ -79,6 +86,7 @@ export async function loadTouchpoints(db: Db, ids?: readonly string[]): Promise<
 type ActionRow = {
   id: string;
   text: string;
+  description: string | null;
   due_date: string;
   owner_id: string;
   completed_at: string | null;
@@ -98,7 +106,7 @@ type ActionRow = {
  * On time means completed on or before the due date, the date read in UTC as `isCompletedOnTime` does.
  */
 export const actionsQuery = (filter: SQL, tail: SQL = sql`order by a.id`): SQL => sql`
-  select a.id, a.text, a.due_date::text as due_date, a.owner_id,
+  select a.id, a.text, a.description, a.due_date::text as due_date, a.owner_id,
     a.completed_at::text as completed_at, a.touchpoint_id, a.organisation_id, a.created_by,
     a.created_at::text as created_at, a.updated_at::text as updated_at,
     ${idSet('action_person', 'person_id', 'action_id', sql`a.id`)} as person_ids,
@@ -116,6 +124,7 @@ export async function loadActionsWhere(db: Db, filter: SQL, tail?: SQL): Promise
   return rows.map((r) => ({
     id: r.id,
     text: r.text,
+    ...(r.description ? { description: r.description } : {}),
     dueDate: r.due_date,
     ownerId: r.owner_id,
     personIds: r.person_ids,
@@ -134,3 +143,29 @@ export async function loadActionsWhere(db: Db, filter: SQL, tail?: SQL): Promise
 /** Loads actions (all, or only `ids`, ordered by id) with their open, on-time and subject values. */
 export const loadActions = (db: Db, ids?: readonly string[]): Promise<ActionItem[]> =>
   loadActionsWhere(db, idFilter(sql`a.id`, ids));
+
+type ActionUpdateRow = {
+  id: string;
+  action_id: string;
+  kind: ActionUpdateKind;
+  body: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** An action's history, oldest first. */
+export async function loadActionUpdates(db: Db, actionId: string): Promise<ActionUpdate[]> {
+  const rows = await rowsOf<ActionUpdateRow>(
+    db,
+    sql`select id, action_id, kind, body, created_by, created_at::text as created_at
+      from action_update where action_id = ${actionId} order by created_at, id`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    actionId: r.action_id,
+    kind: r.kind,
+    ...(r.body ? { body: r.body } : {}),
+    ...(r.created_by ? { createdBy: r.created_by } : {}),
+    createdAt: readTimestamp(r.created_at),
+  }));
+}

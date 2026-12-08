@@ -51,6 +51,13 @@
             <span v-if="project.description"> • {{ project.description }}</span>
           </p>
 
+          <ProjectRelationshipSummary
+            v-if="canViewCrm"
+            class="pt-1"
+            :project="project"
+            :link-people="canViewCrm"
+          />
+
           <div
             v-if="project.isExternal"
             class="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800"
@@ -92,7 +99,7 @@
           :disabled="!canManageProject || processing"
           :aria-current="project.status === stage ? 'step' : undefined"
           class="focus-visible:ring-primary relative z-10 flex flex-col items-center gap-2 rounded-lg px-2 py-1 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
-          @click="updateStage(stage)"
+          @click="selectStage(stage)"
         >
           <span
             class="flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all"
@@ -181,12 +188,6 @@
         {{ showAllSections ? 'Hide Irrelevant Sections' : 'Show All Sections' }}
       </button>
     </div>
-
-    <ProjectRelationshipsSection
-      v-if="canViewCrm"
-      :project="project"
-      @updated="(next) => (project = next)"
-    />
 
     <!-- 1. Briefing Section -->
     <AppCard v-if="showAllSections || project.status === 'Lead'" title="Project Briefing">
@@ -590,6 +591,13 @@
       @close="isQuoteBuilderOpen = false"
     />
 
+    <ProjectCloseModal
+      :is-open="isCloseModalOpen"
+      :processing="processing"
+      @close="isCloseModalOpen = false"
+      @confirm="confirmClose"
+    />
+
     <AppConfirmModal
       :is-open="Boolean(deleteExpenseTarget)"
       title="Delete Expense"
@@ -630,9 +638,10 @@
   } from 'lucide-vue-next';
   import { computed, ref, useId, watch } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
-  import ProjectRelationshipsSection from '@/components/crm/pipeline/ProjectRelationshipsSection.vue';
+  import ProjectCloseModal from '@/components/projects/ProjectCloseModal.vue';
   import ProjectClosedSection from '@/components/projects/ProjectClosedSection.vue';
   import ProjectModals from '@/components/projects/ProjectModals.vue';
+  import ProjectRelationshipSummary from '@/components/projects/ProjectRelationshipSummary.vue';
   import QuoteBuilderModal from '@/components/quotes/QuoteBuilderModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
@@ -642,7 +651,13 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { AppTabOption } from '@/components/shared/ui/appTabs';
   import { useProjectDetail, type OptimizationSuggestion } from '@/composables/useProjectDetail';
-  import type { ProjectExpense, ProjectStatus, Quote, QuoteTemplate } from '@/types';
+  import type {
+    ProjectClosureType,
+    ProjectExpense,
+    ProjectStatus,
+    Quote,
+    QuoteTemplate,
+  } from '@/types';
   import { parseLocalDate } from '@/utils/date';
   import { calculateQuoteValues } from '@/utils/project';
 
@@ -683,6 +698,7 @@
     canEditNotesAndExpenses,
     canViewCrm,
     updateStage,
+    closeProject,
     saveNotes,
     saveEstimatedBudget,
     saveProjectDetails,
@@ -738,6 +754,19 @@
   const builderTemplate = ref<QuoteTemplate | null>(null);
   const optimizationSuggestions = ref<OptimizationSuggestion[]>([]);
   const deleteExpenseTarget = ref<ProjectExpense | null>(null);
+  const isCloseModalOpen = ref(false);
+
+  const selectStage = (stage: ProjectStatus): void => {
+    if (stage === 'Closed' && project.value?.status !== 'Closed') {
+      isCloseModalOpen.value = true;
+      return;
+    }
+    void updateStage(stage);
+  };
+
+  const confirmClose = async (type: ProjectClosureType, reason: string): Promise<void> => {
+    if (await closeProject(type, reason)) isCloseModalOpen.value = false;
+  };
 
   watch(
     () => project.value?.briefingNotes,

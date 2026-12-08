@@ -45,10 +45,10 @@ const item = (
 /** The sample custom fields' options, by field id. */
 const FIELD_OPTIONS: Record<string, ConfigItem[]> = {
   market: [
-    item('mkt_uk', 'United Kingdom', 1),
-    item('mkt_ie', 'Ireland', 2),
-    item('mkt_eu', 'Continental Europe', 3),
-    item('mkt_na', 'North America', 4),
+    item('mkt_uk', 'United Kingdom', 1, { attrs: { shortCode: 'UK' } }),
+    item('mkt_ie', 'Ireland', 2, { attrs: { shortCode: 'IE' } }),
+    item('mkt_eu', 'Continental Europe', 3, { attrs: { shortCode: 'EU' } }),
+    item('mkt_na', 'North America', 4, { attrs: { shortCode: 'NA' } }),
   ],
   archetype: [
     item('arc_sponsor', 'Strategic sponsor & connector', 1, {
@@ -584,7 +584,7 @@ const CORE_PURSUITS: SeedPursuit[] = [
     strategicValue: 'high',
     estimatedValue: 250000,
     personIds: ['pp_riv_1', 'pp_riv_2'],
-    involvedAt: '2026-11-12',
+    startDate: '2026-11-12',
     leadStaffId: 'st_9',
     tagIds: ['tag_key_opp'],
     createdAt: at('2026-11-12'),
@@ -603,7 +603,7 @@ const CORE_PURSUITS: SeedPursuit[] = [
     strategicValue: 'high',
     estimatedValue: 400000,
     personIds: ['pp_acme_1', 'pp_acme_2'],
-    involvedAt: '2026-11-18',
+    startDate: '2026-11-18',
     leadStaffId: 'st_10',
     createdAt: at('2026-11-18'),
   }),
@@ -612,7 +612,7 @@ const CORE_PURSUITS: SeedPursuit[] = [
     stageId: 'os_won',
     estimatedValue: 85000,
     personIds: ['pp_cc_1'],
-    involvedAt: '2026-04-20',
+    startDate: '2026-04-20',
     leadStaffId: 'st_9',
     createdAt: at('2026-04-01'),
   }),

@@ -222,6 +222,8 @@ export const customFieldOption = pgTable(
     color: text(),
     icon: text(),
     description: text(),
+    /** Up to 3 letters shown on card chips instead of the icon (e.g. "EU"). */
+    shortCode: text(),
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.fieldId)],
@@ -381,7 +383,8 @@ export const project = pgTable(
     color: text(),
     briefingNotes: text(),
     closeoutNotes: text(),
-    involvedAt: date({ mode: 'string' }),
+    /** When the project left the pipeline (won or lost); null while it is still being pursued. */
+    decidedAt: stamp(),
     strategicValue: text(),
     leadStaffId: text().references(() => staff.id),
     closureType: text({ enum: ['Won', 'Lost', 'Cancelled'] }),
@@ -555,6 +558,7 @@ export const action = pgTable(
   {
     id: text().primaryKey(),
     text: text().notNull(),
+    description: text(),
     dueDate: date({ mode: 'string' }).notNull(),
     ownerId: text()
       .notNull()
@@ -587,6 +591,25 @@ export const actionPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.actionId, t.personId] }), index().on(t.personId)],
+);
+
+// An action's history: notes people add, and the completed / reopened events saves record.
+export const actionUpdate = pgTable(
+  'action_update',
+  {
+    id: text().primaryKey(),
+    actionId: text()
+      .notNull()
+      .references(() => action.id, { onDelete: 'cascade' }),
+    /** `note`, `completed` or `reopened`. */
+    kind: text().notNull().default('note'),
+    body: text(),
+    createdBy: text().references(() => staff.id),
+    createdAt: stamp()
+      .notNull()
+      .default(sql`now()`),
+  },
+  (t) => [index().on(t.actionId, t.createdAt)],
 );
 
 // One row per answer, so Insights can group by the option.

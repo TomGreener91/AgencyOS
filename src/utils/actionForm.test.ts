@@ -17,14 +17,22 @@ const fromTouchpoint: ActionItem = {
 };
 
 describe('validateActionDraft', () => {
-  it('needs text, a due date and an owner', () =>
+  it('needs a title, a due date and an owner', () =>
     expect(
-      validateActionDraft({ text: ' ', dueDate: '', ownerId: '', personIds: [], done: false }),
-    ).toEqual(['Describe the action.', 'Choose a due date.', 'Choose an owner.']));
+      validateActionDraft({
+        text: ' ',
+        description: '',
+        dueDate: '',
+        ownerId: '',
+        personIds: [],
+        done: false,
+      }),
+    ).toEqual(['Give the action a title.', 'Choose a due date.', 'Choose an owner.']));
   it('accepts a complete draft', () =>
     expect(
       validateActionDraft({
         text: 'Call',
+        description: '',
         dueDate: '2026-12-01',
         ownerId: 'st_1',
         personIds: [],
@@ -39,6 +47,7 @@ describe('actionFromDraft', () => {
       actionFromDraft(
         {
           text: ' Call Robin ',
+          description: ' Bring the bid outline ',
           dueDate: '2026-12-02',
           ownerId: 'st_1',
           organisationId: 'riv',
@@ -50,6 +59,7 @@ describe('actionFromDraft', () => {
     ).toEqual({
       id: 'new',
       text: 'Call Robin',
+      description: 'Bring the bid outline',
       dueDate: '2026-12-02',
       ownerId: 'st_1',
       organisationId: 'riv',
@@ -57,9 +67,15 @@ describe('actionFromDraft', () => {
       createdAt: now,
       createdBy: '',
     }));
-  it('keeps a touchpoint action’s links and history', () => {
-    const draft = { ...draftFromAction(fromTouchpoint), organisationId: 'other', personIds: [] };
+  it('keeps a touchpoint action’s organisation and history', () => {
+    const draft = { ...draftFromAction(fromTouchpoint), organisationId: 'other' };
     expect(actionFromDraft(draft, { prev: fromTouchpoint, id: 'x', now })).toEqual(fromTouchpoint);
+  });
+  it('lets a touchpoint action’s people differ from the touchpoint’s', () => {
+    const draft = { ...draftFromAction(fromTouchpoint), personIds: ['p9'] };
+    expect(actionFromDraft(draft, { prev: fromTouchpoint, id: 'x', now }).personIds).toEqual([
+      'p9',
+    ]);
   });
   it('stamps completion when ticked, keeps it while ticked and clears it when reopened', () => {
     const done = actionFromDraft(

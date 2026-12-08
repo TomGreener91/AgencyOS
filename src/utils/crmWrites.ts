@@ -12,6 +12,8 @@ export type CrmWriteSet = {
 export type ActionDraft = {
   id?: string;
   text: string;
+  /** Kept as it was; the action form edits it. */
+  description?: string;
   dueDate: string;
   ownerId: string;
   completedAt?: string;
@@ -44,11 +46,9 @@ export const derivePersonDates = (
   };
 };
 
-const samePeople = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((id) => b.includes(id));
-
 /**
- * Plans every write for creating or editing a touchpoint: the touchpoint and its actions.
+ * Plans every write for creating or editing a touchpoint: the touchpoint and its actions. Its actions
+ * follow its organisation; a new action starts with its people, which are the action's own after that.
  */
 export const planTouchpointSave = (input: {
   prev?: Touchpoint;
@@ -69,11 +69,7 @@ export const planTouchpointSave = (input: {
   const existing = input.existingActions.filter((a) => a.touchpointId === next.id);
   const byId = new Map(existing.map((a) => [a.id, a]));
   const people = next.personIds ?? [];
-  const link = {
-    touchpointId: next.id,
-    organisationId: next.organisationId,
-    personIds: [...people],
-  };
+  const link = { touchpointId: next.id, organisationId: next.organisationId };
   const upserts = input.actionDrafts
     ? input.actionDrafts
         .filter((d) => d.text.trim())
@@ -82,17 +78,19 @@ export const planTouchpointSave = (input: {
           return {
             id: before?.id ?? newId(),
             text: d.text.trim(),
+            ...(d.description ? { description: d.description } : {}),
             dueDate: d.dueDate,
             ownerId: d.ownerId,
             ...(d.completedAt ? { completedAt: d.completedAt } : {}),
             ...link,
+            personIds: [...(before?.personIds ?? people)],
             createdAt: before?.createdAt ?? now,
             createdBy: before?.createdBy ?? changedBy,
             ...(before ? { updatedAt: now } : {}),
           };
         })
     : existing
-        .filter((a) => a.organisationId !== next.organisationId || !samePeople(a.personIds, people))
+        .filter((a) => a.organisationId !== next.organisationId)
         .map<ActionItem>((a) => ({ ...a, ...link, updatedAt: now }));
   const kept = new Set(upserts.map((a) => a.id));
   const deleteActionIds = input.actionDrafts

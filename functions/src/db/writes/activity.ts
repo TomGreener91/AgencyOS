@@ -1,7 +1,8 @@
 // Writes a planned CRM change (touchpoints, actions, deletions) inside the caller's transaction.
 // Saves are upserts that replace a record's join sets and answers; derived values are never stored.
-import { inArray } from 'drizzle-orm';
-import type { ActionItem, Touchpoint } from '@/types';
+import { randomUUID } from 'node:crypto';
+import { eq, inArray } from 'drizzle-orm';
+import type { ActionItem, ActionUpdateKind, Touchpoint } from '@/types';
 import * as t from '../schema';
 import { none } from '../values';
 import { replaceAnswers, replaceRows, unique, type Tx } from './crm';
@@ -81,10 +82,31 @@ async function saveTouchpoint(tx: Tx, record: Touchpoint): Promise<void> {
   await replaceAnswers(tx, t.touchpointFieldAnswer, id, record.fields);
 }
 
-/** Creates or replaces an action with the people it concerns. */
-async function saveAction(tx: Tx, record: ActionItem): Promise<void> {
+/** Adds a line to an action's history and returns its id. */
+export async function addActionUpdate(
+  tx: Tx,
+  update: { actionId: string; kind: ActionUpdateKind; body?: string; createdBy: string },
+): Promise<string> {
+  const id = `au_${randomUUID()}`;
+  await tx.insert(t.actionUpdate).values({
+    id,
+    actionId: update.actionId,
+    kind: update.kind,
+    body: update.body ?? null,
+    createdBy: update.createdBy,
+  });
+  return id;
+}
+
+/** Creates or replaces an action with the people it concerns; completing or reopening one is logged in its history. */
+async function saveAction(tx: Tx, record: ActionItem, changedBy: string): Promise<void> {
+  const [before] = await tx
+    .select({ completedAt: t.action.completedAt })
+    .from(t.action)
+    .where(eq(t.action.id, record.id));
   const editable = {
     text: record.text,
+    description: record.description ?? null,
     dueDate: record.dueDate,
     ownerId: record.ownerId,
     completedAt: record.completedAt ?? null,
@@ -109,18 +131,27 @@ async function saveAction(tx: Tx, record: ActionItem): Promise<void> {
     record.id,
     unique(record.personIds).map((personId) => ({ actionId: record.id, personId })),
   );
+  const wasDone = Boolean(before?.completedAt);
+  const isDone = Boolean(record.completedAt);
+  if (before && wasDone !== isDone) {
+    await addActionUpdate(tx, {
+      actionId: record.id,
+      kind: isDone ? 'completed' : 'reopened',
+      createdBy: changedBy,
+    });
+  }
 }
 
 /**
  * Applies a write set: deletes the listed actions, saves touchpoints then actions, then deletes the
  * listed touchpoints (their join rows and actions go with them through the foreign keys).
  */
-export async function commitWriteSet(tx: Tx, set: WriteSet): Promise<void> {
+export async function commitWriteSet(tx: Tx, set: WriteSet, changedBy: string): Promise<void> {
   if (set.deleteActionIds.length > 0) {
     await tx.delete(t.action).where(inArray(t.action.id, set.deleteActionIds));
   }
   for (const record of set.touchpoints) await saveTouchpoint(tx, record);
-  for (const record of set.actions) await saveAction(tx, record);
+  for (const record of set.actions) await saveAction(tx, record, changedBy);
   if (set.deleteTouchpointIds.length > 0) {
     await tx.delete(t.touchpoint).where(inArray(t.touchpoint.id, set.deleteTouchpointIds));
   }

@@ -1,25 +1,8 @@
 <template>
-  <AppCard
-    title="Relationship Cover"
-    :description="
-      kind === 'people'
-        ? 'Every owned relationship, longest since contact first — so nothing lapses when an owner is away.'
-        : 'Every owned organisation, with activity from its sub-units and people rolled up.'
-    "
-    no-padding
-    class="overflow-hidden"
-  >
+  <AppCard title="Relationship Cover" :description="description" no-padding class="overflow-hidden">
     <template #action>
       <div class="flex flex-wrap items-center gap-3">
-        <label :for="`${id}-overdue`" class="flex items-center gap-2 text-sm text-slate-700">
-          <input
-            :id="`${id}-overdue`"
-            v-model="overdueOnly"
-            type="checkbox"
-            class="h-4 w-4 rounded border-slate-300"
-          />
-          Overdue only
-        </label>
+        <AppSegmented v-model="show" :options="showOptions" label="Which records to show" />
         <div
           role="radiogroup"
           aria-label="Show cover for"
@@ -49,11 +32,19 @@
     <PersonTable
       v-if="kind === 'people'"
       :people="peoplePage.items"
-      empty-text="No owned relationships within these filters."
+      :empty-text="
+        show === 'unowned'
+          ? 'Everyone within these filters has an owner.'
+          : 'No owned relationships within these filters.'
+      "
     />
     <div v-else class="overflow-x-auto">
       <p v-if="visibleOrganisations.length === 0" class="p-6 text-center text-sm text-slate-600">
-        No owned organisations within these filters.
+        {{
+          show === 'unowned'
+            ? 'Every organisation within these filters has an owner.'
+            : 'No owned organisations within these filters.'
+        }}
       </p>
       <table v-else class="w-full text-start text-sm">
         <thead
@@ -83,7 +74,12 @@
               </p>
             </td>
             <td class="px-6 py-3 text-slate-700">
-              {{ row.unit.ownerIds.map((o) => staffName(o) ?? 'Unknown').join(', ') }}
+              <span v-if="row.unit.ownerIds.length === 0" class="font-medium text-amber-800">
+                No owner
+              </span>
+              <template v-else>
+                {{ row.unit.ownerIds.map((o) => staffName(o) ?? 'Unknown').join(', ') }}
+              </template>
             </td>
             <td class="px-6 py-3 text-slate-700">
               {{ formatRelativeDays(row.lastTouchedAt, now) }}
@@ -119,12 +115,13 @@
 <script setup lang="ts">
   import { Building2, Users } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
-  import { computed, ref, useId } from 'vue';
+  import { computed, ref } from 'vue';
   import { RouterLink } from 'vue-router';
   import PersonTable from '@/components/crm/people/PersonTable.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import { DETAIL_PAGE_SIZE, usePagination } from '@/composables/usePagination';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useCrmStore } from '@/stores/crm.store';
@@ -135,34 +132,66 @@
   import { formatRelativeDays } from '@/utils/format';
   import { pathOf } from '@/utils/orgTree';
 
-  const props = defineProps<{ people: Person[]; organisations: OrganisationCoverRow[] }>();
+  const props = defineProps<{
+    people: Person[];
+    organisations: OrganisationCoverRow[];
+    unownedPeople: Person[];
+    unownedOrganisations: OrganisationCoverRow[];
+  }>();
+
+  type CoverShow = 'owned' | 'overdue' | 'unowned';
 
   const KINDS = [
     { value: 'people', label: 'People', icon: Users },
     { value: 'organisations', label: 'Organisations', icon: Building2 },
   ] as const;
 
-  const id = useId();
   const now = new Date();
   const { orgIndex } = storeToRefs(useCrmStore());
   const { crm } = useCrmSettings();
   const { staffName } = usePersonLabels();
   const kind = ref<'people' | 'organisations'>('people');
-  const overdueOnly = ref(false);
+  const show = ref<CoverShow>('owned');
 
-  const visiblePeople = computed(() =>
-    overdueOnly.value ? props.people.filter((p) => isInactive(p, crm.value, now)) : props.people,
-  );
-  const visibleOrganisations = computed(() =>
-    overdueOnly.value ? props.organisations.filter((row) => row.overdue) : props.organisations,
-  );
+  const overduePeople = computed(() => props.people.filter((p) => isInactive(p, crm.value, now)));
+  const overdueOrganisations = computed(() => props.organisations.filter((row) => row.overdue));
+  const peopleBy = computed<Record<CoverShow, Person[]>>(() => ({
+    owned: props.people,
+    overdue: overduePeople.value,
+    unowned: props.unownedPeople,
+  }));
+  const organisationsBy = computed<Record<CoverShow, OrganisationCoverRow[]>>(() => ({
+    owned: props.organisations,
+    overdue: overdueOrganisations.value,
+    unowned: props.unownedOrganisations,
+  }));
+  const visiblePeople = computed(() => peopleBy.value[show.value]);
+  const visibleOrganisations = computed(() => organisationsBy.value[show.value]);
+
+  const showOptions = computed<{ value: CoverShow; label: string; count: number }[]>(() => {
+    const counts = kind.value === 'people' ? peopleBy.value : organisationsBy.value;
+    return [
+      { value: 'owned', label: 'Owned', count: counts.owned.length },
+      { value: 'overdue', label: 'Overdue', count: counts.overdue.length },
+      { value: 'unowned', label: 'No owner', count: counts.unowned.length },
+    ];
+  });
+
+  const description = computed(() => {
+    const noun = kind.value === 'people' ? 'person' : 'organisation';
+    if (show.value === 'unowned')
+      return `Every active ${noun} nobody owns yet — give each an owner so they are looked after.`;
+    return kind.value === 'people'
+      ? 'Every owned relationship, longest since contact first — so nothing lapses when an owner is away.'
+      : 'Every owned organisation, with activity from its sub-units and people rolled up.';
+  });
 
   const { page: peoplePage, setPage: setPeoplePage } = usePagination(visiblePeople, {
     pageSize: DETAIL_PAGE_SIZE.people,
-    resetOn: overdueOnly,
+    resetOn: show,
   });
   const { page: organisationPage, setPage: setOrganisationPage } = usePagination(
     visibleOrganisations,
-    { pageSize: DETAIL_PAGE_SIZE.people, resetOn: overdueOnly },
+    { pageSize: DETAIL_PAGE_SIZE.people, resetOn: show },
   );
 </script>

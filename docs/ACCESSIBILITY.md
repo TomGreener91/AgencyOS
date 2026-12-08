@@ -64,6 +64,8 @@ Rules:
 - Every interactive element shows a visible focus ring (`focus-visible:ring-2 focus-visible:ring-primary`), as in the `.btn-*` classes. Never remove an outline without replacing it.
 - **Focus not obscured (2.4.11):** the sticky page header in `AppPageLayout` must not cover the focused element; use `scroll-margin-top` / `scroll-padding-top` on scroll containers.
 - Clickable cards (`AppCard interactive`, `.motion-lift`) are a single link or button, not a `<div @click>`.
+- Clickable list rows use `.row-link` on the row's title button, so the row is one keyboard stop that names itself; links inside take `.row-raise` and stay separate stops.
+- Everything clickable shows the pointer cursor; `main.css` sets it for buttons, `role="button"` and `summary`, which Tailwind 4 leaves on the default cursor.
 - Drag-and-drop (2.5.7) always has a single-pointer or keyboard alternative.
 
 ## Structure and content

@@ -9,7 +9,6 @@ const {
   getPeople,
   getCrmProjects,
   getProjects,
-  updateProjectRelationship,
   saveOrganisationRecord,
   savePersonRecord,
   saveAction,
@@ -19,7 +18,6 @@ const {
   getPeople: vi.fn<(ids?: readonly string[]) => Promise<Person[]>>(),
   getCrmProjects: vi.fn<() => Promise<Project[]>>(),
   getProjects: vi.fn<() => Promise<Project[]>>(),
-  updateProjectRelationship: vi.fn<(project: Project) => Promise<Project>>(),
   saveOrganisationRecord: vi.fn<(next: Organisation) => Promise<Organisation>>(),
   savePersonRecord: vi.fn<(next: Person) => Promise<Person>>(),
   saveAction: vi.fn<() => Promise<unknown>>(),
@@ -32,7 +30,6 @@ vi.mock('@/services/data.service', () => ({
     getPeople,
     getCrmProjects,
     getProjects,
-    updateProjectRelationship,
   },
 }));
 vi.mock('@/services/crm.service', () => ({
@@ -103,12 +100,12 @@ describe('crm store', () => {
   it('re-reads projects through the CRM read, not the Projects module’s', async () => {
     const store = useCrmStore();
     await store.ensureLoaded();
-    const influenced = { ...project, influenced: true, approvedRevenue: 1200 };
-    getCrmProjects.mockResolvedValue([influenced]);
+    const withRevenue = { ...project, approvedRevenue: 1200 };
+    getCrmProjects.mockResolvedValue([withRevenue]);
 
     await store.reload('projects');
 
-    expect(store.projects).toEqual([influenced]);
+    expect(store.projects).toEqual([withRevenue]);
     expect(getCrmProjects).toHaveBeenCalledTimes(2);
     expect(getProjects).not.toHaveBeenCalled();
   });
@@ -132,13 +129,14 @@ describe('crm store', () => {
     expect(store.people).toEqual([{ ...person, lastTouchpointAt: '2026-01-01' }]);
   });
 
-  it('lists the project the server returned after a relationship save', async () => {
+  it('caches a project saved in the Projects module once the CRM is loaded', async () => {
     const store = useCrmStore();
-    updateProjectRelationship.mockResolvedValue({ ...project, influenced: true });
+    await store.ensureLoaded();
+    const saved = { ...project, decidedAt: '2026-11-01T09:00:00.000Z' };
 
-    await store.saveProjectRelationship(project);
+    store.cacheProject(saved);
 
-    expect(store.projects).toEqual([{ ...project, influenced: true }]);
+    expect(store.projects).toContainEqual(saved);
   });
 
   it('tells the person when a save fails and leaves the list alone', async () => {

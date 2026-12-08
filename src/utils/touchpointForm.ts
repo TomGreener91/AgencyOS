@@ -81,6 +81,7 @@ export const draftFromTouchpoint = (
     .map((a) => ({
       id: a.id,
       text: a.text,
+      ...(a.description ? { description: a.description } : {}),
       dueDate: a.dueDate,
       ownerId: a.ownerId,
       ...(a.completedAt ? { completedAt: a.completedAt } : {}),

@@ -251,7 +251,7 @@ type ProjectRow = {
   color: string | null;
   briefing_notes: string | null;
   closeout_notes: string | null;
-  involved_at: string | null;
+  decided_at: string | null;
   strategic_value: string | null;
   lead_staff_id: string | null;
   closure_type: ProjectClosureType | null;
@@ -260,12 +260,10 @@ type ProjectRow = {
   person_ids: string[];
   tag_ids: string[];
   fields: CustomFieldValues | null;
-  influenced: boolean;
 };
 
 /**
- * The projects query: each project with its people, tags and answers, and whether a touchpoint
- * with one of its people is dated on or before it became involved (the pipeline's influenced rule).
+ * The projects query: each project with its people, tags and answers.
  */
 export const projectsQuery = (ids?: readonly string[], organisationId?: string): SQL => sql`
   select pr.id, pr.organisation_id, pr.name, pr.description, pr.status,
@@ -273,18 +271,11 @@ export const projectsQuery = (ids?: readonly string[], organisationId?: string):
     pr.estimated_budget_value::float8 as estimated_budget_value,
     pr.default_uplift_multiplier::float8 as default_uplift_multiplier,
     pr.is_external, pr.color, pr.briefing_notes, pr.closeout_notes,
-    pr.involved_at::text as involved_at, pr.strategic_value, pr.lead_staff_id,
+    pr.decided_at::text as decided_at, pr.strategic_value, pr.lead_staff_id,
     pr.closure_type, pr.closure_reason, pr.created_at::text as created_at,
     ${idSet('project_person', 'person_id', 'project_id', sql`pr.id`)} as person_ids,
     ${idSet('project_tag', 'tag_id', 'project_id', sql`pr.id`)} as tag_ids,
-    ${answers('project_field_answer', sql`pr.id`)} as fields,
-    pr.involved_at is not null and exists (
-      select 1
-      from project_person pp
-      join touchpoint_person tp on tp.person_id = pp.person_id
-      join touchpoint t on t.id = tp.touchpoint_id
-      where pp.project_id = pr.id and t.date <= pr.involved_at
-    ) as influenced
+    ${answers('project_field_answer', sql`pr.id`)} as fields
   from project pr
   where ${idFilter(sql`pr.id`, ids)}
     and ${organisationId === undefined ? sql`true` : sql`pr.organisation_id = ${organisationId}`}
@@ -330,8 +321,7 @@ export const approvedQuotesQuery = (ids?: readonly string[]): SQL => sql`
   where ${idFilter(sql`g.project_id`, ids)} and v.status = 'Approved'`;
 
 /**
- * Loads projects (all, only `ids`, or only one organisation's) with their influenced flag and
- * approved revenue.
+ * Loads projects (all, only `ids`, or only one organisation's) with their approved revenue.
  */
 export async function loadProjects(
   db: Db,
@@ -367,11 +357,10 @@ export async function loadProjects(
     ...optional('closeoutNotes', r.closeout_notes),
     ...optional('closureType', r.closure_type),
     ...optional('closureReason', r.closure_reason),
-    ...optional('involvedAt', r.involved_at),
+    ...(r.decided_at ? { decidedAt: readTimestamp(r.decided_at) } : {}),
     ...optional('strategicValue', r.strategic_value as StrategicValue | null),
     ...optional('leadStaffId', r.lead_staff_id),
     ...withFields(r.fields),
-    influenced: r.influenced,
     approvedRevenue: calculateApprovedProjectBudget(quotesByProject.get(r.id) ?? []),
   }));
 }

@@ -13,6 +13,8 @@ export type ActionFilters = {
   ownerIds: string[];
   scope: string;
   subUnits: boolean;
+  /** Actions concerning any of these people (person pages). */
+  personIds: string[];
 };
 
 export const ACTION_FILTER_SCHEMA: FilterSchema<ActionFilters> = {
@@ -22,6 +24,7 @@ export const ACTION_FILTER_SCHEMA: FilterSchema<ActionFilters> = {
   ownerIds: 'string[]',
   scope: 'string',
   subUnits: 'boolean',
+  personIds: 'string[]',
 };
 
 export const ACTION_FILTER_DEFAULTS: Partial<ActionFilters> = {
@@ -56,6 +59,7 @@ export const matchesAction = (
   if (status === 'overdue' && (a.completedAt || a.dueDate >= ctx.today)) return false;
   if (f.mine && a.ownerId !== ctx.staffId) return false;
   if (f.ownerIds?.length && !f.ownerIds.includes(a.ownerId)) return false;
+  if (f.personIds?.length && !a.personIds.some((id) => f.personIds?.includes(id))) return false;
   const scope = f.scope;
   if (scope && !((f.subUnits === false ? a.unitIds : a.scopeIds)?.includes(scope) ?? false)) {
     return false;
@@ -86,36 +90,20 @@ export const filterActions = (
           a.dueDate.localeCompare(b.dueDate),
     );
 
-export type ActionGroupKey = 'overdue' | 'week' | 'later' | 'done';
+export type ActionUrgency = 'overdue' | 'soon' | 'later' | 'done';
 
-export const ACTION_GROUP_LABELS: Record<ActionGroupKey, string> = {
+export const ACTION_URGENCY_LABELS: Record<ActionUrgency, string> = {
   overdue: 'Overdue',
-  week: 'Due in the next 7 days',
+  soon: 'Due soon',
   later: 'Later',
   done: 'Done',
 };
 
 /**
- * Buckets actions by urgency for display, keeping their order and skipping empty groups.
+ * How pressing an action is, so a single list can flag overdue and due-in-7-days rows.
  */
-export const groupActionsByDue = (
-  list: ActionItem[],
-  now: Date,
-): { key: ActionGroupKey; items: ActionItem[] }[] => {
-  const weekEnd = formatDateKey(addDays(now, 7));
-  const groups: Record<ActionGroupKey, ActionItem[]> = {
-    overdue: [],
-    week: [],
-    later: [],
-    done: [],
-  };
-  for (const a of list) {
-    if (a.completedAt) groups.done.push(a);
-    else if (isOverdue(a.dueDate, now)) groups.overdue.push(a);
-    else if (a.dueDate <= weekEnd) groups.week.push(a);
-    else groups.later.push(a);
-  }
-  return (Object.keys(groups) as ActionGroupKey[])
-    .filter((key) => groups[key].length)
-    .map((key) => ({ key, items: groups[key] }));
+export const actionUrgency = (action: ActionItem, now: Date): ActionUrgency => {
+  if (action.completedAt) return 'done';
+  if (isOverdue(action.dueDate, now)) return 'overdue';
+  return action.dueDate <= formatDateKey(addDays(now, 7)) ? 'soon' : 'later';
 };

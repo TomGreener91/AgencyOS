@@ -1,4 +1,4 @@
-import type { Touchpoint, Project, ProjectStatus, Quote, Person } from '@/types';
+import type { Project, ProjectStatus, Quote, Person } from '@/types';
 import { calculateApprovedProjectBudget } from '@/utils/project';
 
 export type PipelineOutcome = 'open' | 'won' | 'lost';
@@ -14,19 +14,6 @@ export const projectOutcome = (
 ): PipelineOutcome => {
   if (PIPELINE_STATUSES.includes(project.status)) return 'open';
   return project.closureType === 'Lost' || project.closureType === 'Cancelled' ? 'lost' : 'won';
-};
-
-/**
- * A project is influenced when we logged a touchpoint with one of its people on or before getting involved.
- */
-export const isInfluenced = (project: Project, touchpoints: Touchpoint[]): boolean => {
-  const involvedAt = project.involvedAt;
-  if (!involvedAt) return false;
-  const people = new Set(project.personIds ?? []);
-  if (people.size === 0) return false;
-  return touchpoints.some(
-    (e) => e.date <= involvedAt && (e.personIds ?? []).some((id) => people.has(id)),
-  );
 };
 
 /**

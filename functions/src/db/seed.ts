@@ -3,6 +3,7 @@
 import * as data from '@/data/initialData';
 import type { CustomFieldValues } from '@/types';
 import { isCustomFieldKey } from '@/utils/customFields';
+import { PIPELINE_STATUSES } from '@/utils/pipeline';
 import { eq } from 'drizzle-orm';
 import type { Db } from './client';
 import * as t from './schema';
@@ -277,6 +278,7 @@ export async function seedSample(
           color: o.color,
           icon: o.icon,
           description: o.description,
+          shortCode: typeof o.attrs?.shortCode === 'string' ? o.attrs.shortCode : undefined,
           archived: Boolean(o.archived),
         })),
       ),
@@ -399,7 +401,7 @@ export async function seedSample(
         color: ref(p.color),
         briefingNotes: ref(p.briefingNotes),
         closeoutNotes: ref(p.closeoutNotes),
-        involvedAt: ref(p.involvedAt),
+        decidedAt: PIPELINE_STATUSES.includes(p.status) ? null : (p.createdAt ?? null),
         strategicValue: ref(p.strategicValue),
         leadStaffId: ref(p.leadStaffId),
         closureType: p.closureType ?? null,

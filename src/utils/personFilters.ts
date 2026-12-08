@@ -11,7 +11,6 @@ export type PersonFilters = {
   scope: string;
   subUnits: boolean;
   relationship: string;
-  mainOnly: boolean;
   ownerIds: string[];
   sectorIds: string[];
   regionIds: string[];
@@ -29,7 +28,6 @@ export const PERSON_FILTER_SCHEMA: FilterSchema<PersonFilters> = {
   scope: 'string',
   subUnits: 'boolean',
   relationship: 'string',
-  mainOnly: 'boolean',
   ownerIds: 'string[]',
   sectorIds: 'string[]',
   regionIds: 'string[]',
@@ -77,7 +75,6 @@ export const filterPeople = (
     if (scope && !scope.has(s.organisationId)) return false;
     if (f.relationship && resolveRelationship(s.organisationId, ctx.index) !== f.relationship)
       return false;
-    if (f.mainOnly && !s.isMainContact) return false;
     if (!anyOf(f.ownerIds, s.ownerId)) return false;
     if (!overlaps(f.sectorIds, s.sectorIds)) return false;
     if (!anyOf(f.regionIds, s.regionId)) return false;

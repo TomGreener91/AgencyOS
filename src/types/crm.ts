@@ -12,7 +12,10 @@ export type ResourceLink = { id: string; label: string; url: string };
 /** A follow-up with its own identity: an owner, a due date, and links to the touchpoint, unit and people it concerns. */
 export type ActionItem = {
   id: string;
+  /** The action's title. */
   text: string;
+  /** Optional detail, shown when the action is opened. */
+  description?: string;
   dueDate: string;
   ownerId: string;
   completedAt?: string;
@@ -32,6 +35,18 @@ export type ActionItem = {
   unitIds?: string[];
   /** Derived in Postgres: subject of the linked touchpoint. */
   touchpointSubject?: string;
+};
+
+export type ActionUpdateKind = 'note' | 'completed' | 'reopened';
+
+/** One line of an action's history: a note someone added, or the action being completed or reopened. */
+export type ActionUpdate = {
+  id: string;
+  actionId: string;
+  kind: ActionUpdateKind;
+  body?: string;
+  createdBy?: string;
+  createdAt: string;
 };
 
 export type PersonConnection = {

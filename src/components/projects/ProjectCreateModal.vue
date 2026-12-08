@@ -43,6 +43,8 @@
           />
         </label>
 
+        <ProjectRelationshipFields v-model="form.relationship" class="md:col-span-2" />
+
         <label :for="startId" class="block">
           <span class="label-base">Start Date</span>
           <input :id="startId" v-model="form.startDate" type="date" required class="input-base" />
@@ -128,11 +130,13 @@
 <script setup lang="ts">
   import { ref, useId, watch } from 'vue';
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
+  import ProjectRelationshipFields from '@/components/projects/ProjectRelationshipFields.vue';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { useProjectCreate, type NewProjectPayload } from '@/composables/useProjectCreate';
   import type { Project } from '@/types';
   import { formatDateKey } from '@/utils/date';
+  import { relationshipDraftFrom } from '@/utils/projectRelationship';
 
   const props = withDefaults(defineProps<{ isOpen: boolean; presetOrganisationId?: string }>(), {
     presetOrganisationId: undefined,
@@ -165,6 +169,7 @@
     defaultUpliftMultiplier: 1.6,
     color: '#3b82f6',
     isExternal: false,
+    relationship: relationshipDraftFrom(),
   });
 
   const form = ref<NewProjectPayload>(emptyForm());

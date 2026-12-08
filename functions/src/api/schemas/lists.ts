@@ -60,6 +60,7 @@ export const actionsPageBody = z.object({
     ownerIds: ids.optional(),
     scope: z.string().optional(),
     subUnits: z.boolean().optional(),
+    personIds: ids.optional(),
   }),
 });
 export type ActionsPageBody = z.infer<typeof actionsPageBody>;

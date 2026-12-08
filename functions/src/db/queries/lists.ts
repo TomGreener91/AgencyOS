@@ -117,6 +117,10 @@ const actionFilter = (f: Partial<ActionFilters>, ctx: ActionListContext): SQL =>
   }
   if (f.mine) parts.push(sql`a.owner_id = ${ctx.callerStaffId}`);
   if (f.ownerIds?.length) parts.push(idFilter(sql`a.owner_id`, f.ownerIds));
+  if (f.personIds?.length) {
+    parts.push(sql`exists (select 1 from action_person ap
+      where ap.action_id = a.id and ${idFilter(sql`ap.person_id`, f.personIds)})`);
+  }
   if (f.scope) {
     parts.push(actionInScope({ unitId: f.scope, includeSubUnits: f.subUnits !== false }));
   }

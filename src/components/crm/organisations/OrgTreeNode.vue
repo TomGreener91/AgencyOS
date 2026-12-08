@@ -1,7 +1,7 @@
 <template>
   <li>
     <div
-      class="group motion-lift flex items-center gap-2 rounded-xl border border-transparent px-2 py-2 hover:border-slate-200 hover:bg-white"
+      class="group motion-lift @container flex items-center gap-2 rounded-xl border border-transparent px-2 py-2 hover:border-slate-200 hover:bg-white"
       :class="unit.archived ? 'opacity-60' : ''"
       :style="{ paddingInlineStart: `${depth * 1.25 + 0.5}rem` }"
     >
@@ -28,10 +28,10 @@
       >
         {{ unit.name }}
       </RouterLink>
-      <AppTagIcons :tag-ids="unit.tagIds ?? []" />
+      <AppTagIcons class="shrink-0" :tag-ids="unit.tagIds ?? []" :max="3" />
       <AppBadge v-if="unit.archived" variant="neutral">Archived</AppBadge>
 
-      <span class="ms-auto hidden items-center gap-3 text-xs text-slate-600 md:flex">
+      <span class="ms-auto hidden shrink-0 items-center gap-3 text-xs text-slate-600 @xl:flex">
         <span :title="'People (including sub-units)'">
           <Users class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.people }}
           <span class="sr-only">people</span>
@@ -40,10 +40,12 @@
           <Target class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.openPipeline }}
           <span class="sr-only">projects being pursued</span>
         </span>
-        <span class="w-24 text-end">{{ formatRelativeDays(count.lastTouchedAt, now) }}</span>
+        <span class="hidden w-24 text-end @2xl:inline">{{
+          formatRelativeDays(count.lastTouchedAt, now)
+        }}</span>
       </span>
 
-      <span v-if="tree.canEdit.value" class="flex shrink-0 items-center gap-0.5 md:ms-2">
+      <span v-if="tree.canEdit.value" class="ms-auto flex shrink-0 items-center gap-0.5 @xl:ms-2">
         <button
           type="button"
           class="btn-ghost p-1.5"

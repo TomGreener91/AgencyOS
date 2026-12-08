@@ -1,6 +1,6 @@
 // Drives the Actions page: URL-synced filters, cursor pages from the Actions list route (which
 // searches action text, touchpoint subjects and people's names itself), the caller's open and
-// overdue counts, urgency groups and removable chips.
+// overdue counts and removable chips.
 import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useListPages } from '@/composables/useListPages';
@@ -14,7 +14,6 @@ import { useToastStore } from '@/stores/toast.store';
 import {
   ACTION_FILTER_DEFAULTS,
   ACTION_FILTER_SCHEMA,
-  groupActionsByDue,
   type ActionFilters,
 } from '@/utils/actionFilters';
 import { formatDateKey } from '@/utils/date';
@@ -23,7 +22,7 @@ import { logger } from '@/utils/logger';
 import { pathOf } from '@/utils/orgTree';
 
 /**
- * Drives the Actions page: mine/all and status views, URL-synced filters, server pages, urgency groups and chips.
+ * Drives the Actions page: mine/all and status views, URL-synced filters, server pages and chips.
  */
 export const useActionList = () => {
   const crmStore = useCrmStore();
@@ -51,7 +50,6 @@ export const useActionList = () => {
       activity.actionsPage({ filters: f, pageSize: PAGE_SIZE.actions, cursor, today }),
     { pageSize: PAGE_SIZE.actions, errorMessage: 'Unable to load actions.' },
   );
-  const groups = computed(() => groupActionsByDue(page.value.items, now));
 
   const mineOpen = ref<number>();
   const mineOverdue = ref<number>();
@@ -122,7 +120,6 @@ export const useActionList = () => {
     next,
     prev,
     page,
-    groups,
     chips,
     removeChip,
     mineOpen,

@@ -51,7 +51,8 @@ export type ConfigListDefinition = {
   /** A fixed set of values (e.g. levels 0–5): names can be edited, but values can't be added, removed or reordered. */
   fixed?: boolean;
   nameMaxLength?: number;
-  fields: { color?: boolean; icon?: boolean; description?: boolean };
+  /** shortCode: items can show a 1–3 letter code (stored in `attrs.shortCode`) on chips instead of their icon. */
+  fields: { color?: boolean; icon?: boolean; shortCode?: boolean; description?: boolean };
   parent?: { list: ConfigListKey; label: string; required: boolean };
   categories?: ConfigOption[];
   attrs: ConfigAttrDefinition[];

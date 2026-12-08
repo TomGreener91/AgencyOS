@@ -61,7 +61,6 @@ export interface IDataProvider {
   getPeople(ids?: readonly string[]): Promise<Person[]>;
   savePerson(person: Person): Promise<Person>;
   updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person>;
-  updateProjectRelationship(project: Project): Promise<Project>;
   getCustomFields(): Promise<CustomFieldDefinition[]>;
   saveCustomField(field: CustomFieldDefinition): Promise<void>;
   deleteCustomField(fieldId: string): Promise<void>;
@@ -69,7 +68,7 @@ export interface IDataProvider {
 
   // Projects
   getProjects(): Promise<Project[]>;
-  /** Projects as the CRM shows them, with `influenced` and `approvedRevenue`: every one, or only `ids`. */
+  /** Projects as the CRM shows them, with `approvedRevenue`: every one, or only `ids`. */
   getCrmProjects(ids?: readonly string[]): Promise<Project[]>;
   getProjectsByOrganisation(organisationId: string): Promise<Project[]>;
   getProjectById(id: string): Promise<Project | undefined>;

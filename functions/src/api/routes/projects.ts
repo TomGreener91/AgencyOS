@@ -1,6 +1,6 @@
 // Project routes: the Projects module's list, project, status and actual expenses. Every module that
-// lists projects may read; saving needs the Projects module's own actions. The CRM's relationship
-// fields are saved by /crm/projects/:id/relationship, so a save here leaves them alone after creation.
+// lists projects may read; saving needs the Projects module's own actions. A project save carries its
+// relationship fields (people, lead, strategic value, tags, answers); a new one needs a person.
 import type { Project } from '@/types';
 import type { Db } from '../../db/client';
 import { loadExpenses } from '../../db/records/projects';
@@ -17,6 +17,7 @@ import { ApiError, PROJECT_READ, type Access } from '../access';
 import type { Route } from '../router';
 import {
   expenseBody,
+  newProjectBody,
   notesBody,
   projectBody,
   projectsListQuery,
@@ -90,7 +91,7 @@ export const projectsRoutes: Route<any>[] = [
     method: 'POST',
     pattern: /^\/projects$/,
     access: WRITE,
-    body: projectBody,
+    body: newProjectBody,
     run: async ({ db, body }) => {
       const project = body.project as Project;
       await db.transaction((tx) => createProject(tx, project));

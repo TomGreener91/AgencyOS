@@ -1,0 +1,1 @@
+ALTER TABLE "custom_field_option" ADD COLUMN "short_code" text;

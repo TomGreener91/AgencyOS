@@ -11,6 +11,7 @@
     :max-height="maxHeight"
     @toggle="toggleOption"
     @remove="removeOption"
+    @clear="emit('update:modelValue', [])"
   />
 </template>
 

@@ -100,7 +100,7 @@ export const CONFIG_LISTS: Record<SystemListKey, ConfigListDefinition> = {
     nameMaxLength: 20,
     area: 'System',
     ordered: true,
-    fields: { color: true, icon: true, description: true },
+    fields: { color: true, icon: true, shortCode: true, description: true },
     parent: { list: 'tagGroups', label: 'Group', required: true },
     attrs: [
       {
@@ -136,7 +136,7 @@ export const customFieldListDefinition = (field: CustomFieldDefinition): ConfigL
     .join(', ')
     .toLowerCase()}`,
   ordered: true,
-  fields: { color: true, icon: true, description: true },
+  fields: { color: true, icon: true, shortCode: true, description: true },
   attrs: [],
 });
 

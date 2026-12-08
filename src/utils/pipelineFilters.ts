@@ -17,7 +17,6 @@ export type PipelineFilters = {
   regionIds: string[];
   tagIds: string[];
   fields: string;
-  influenced: boolean;
   singleThreaded: boolean;
   minEstimated: string;
   maxEstimated: string;
@@ -35,7 +34,6 @@ export const PIPELINE_FILTER_SCHEMA: FilterSchema<PipelineFilters> = {
   regionIds: 'string[]',
   tagIds: 'string[]',
   fields: 'string',
-  influenced: 'boolean',
   singleThreaded: 'boolean',
   minEstimated: 'string',
   maxEstimated: 'string',
@@ -96,7 +94,6 @@ export const filterPipeline = (
     if (fieldFilters && !matchesFieldFilters((id) => valuesOf(p, id), fieldFilters)) return false;
     if (!anyOf(f.regionIds, inherited(p, 'regionId'))) return false;
     if (f.tagIds?.length && !(p.tagIds ?? []).some((t) => f.tagIds?.includes(t))) return false;
-    if (f.influenced && !p.influenced) return false;
     if (f.singleThreaded && !isSingleThreaded(p, ctx.people)) return false;
     if (minEstimated !== undefined || maxEstimated !== undefined) {
       if (p.estimatedBudgetValue === undefined) return false;

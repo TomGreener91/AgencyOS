@@ -16,6 +16,11 @@ const appearance = (item: ConfigItem) => ({
   archived: item.archived ?? false,
 });
 
+const optionShortCode = (item: ConfigItem): string | null => {
+  const code = item.attrs?.shortCode;
+  return typeof code === 'string' && code.trim() ? code.trim() : null;
+};
+
 /** Creates or replaces one list item; false when the id already belongs to another list or the field is missing. */
 export async function saveConfigItem(
   tx: Tx,
@@ -26,12 +31,13 @@ export async function saveConfigItem(
     const fieldId = customFieldIdOf(key);
     const [field] = await tx.select().from(t.customField).where(eq(t.customField.id, fieldId));
     if (!field) return false;
+    const option = { ...appearance(item), shortCode: optionShortCode(item) };
     const saved = await tx
       .insert(t.customFieldOption)
-      .values({ id: item.id, fieldId, ...appearance(item) })
+      .values({ id: item.id, fieldId, ...option })
       .onConflictDoUpdate({
         target: t.customFieldOption.id,
-        set: appearance(item),
+        set: option,
         setWhere: eq(t.customFieldOption.fieldId, fieldId),
       })
       .returning({ id: t.customFieldOption.id });

@@ -6,7 +6,7 @@
         description="Follow-ups agreed in touchpoints, and anything else someone has committed to."
       >
         <template #actions>
-          <AppButton v-if="canEdit" variant="primary" class="group" @click="openForm()">
+          <AppButton v-if="canEdit" variant="primary" class="group" @click="dialogs?.openForm()">
             <Plus class="motion-icon-pop h-4 w-4" aria-hidden="true" />
             <span>New Action</span>
           </AppButton>
@@ -63,10 +63,12 @@
             >
           </AppButton>
         </div>
-        <div
+        <AppFilterPanel
           v-if="panelOpen"
           :id="`${id}-panel`"
-          class="mt-3 grid gap-3 border-t border-slate-100 pt-3 md:grid-cols-2"
+          class="mt-3 grid grid-cols-2 gap-x-2 gap-y-3 border-t border-slate-100 pt-3 md:gap-x-3"
+          :can-clear="chips.length > 0"
+          @clear="clearAll"
         >
           <div class="space-y-1">
             <OrgUnitPicker
@@ -98,7 +100,7 @@
             placeholder="Anyone"
             @update:model-value="(v) => setFilter('ownerIds', v)"
           />
-        </div>
+        </AppFilterPanel>
       </div>
     </template>
 
@@ -113,8 +115,8 @@
             · {{ mineOverdue }} of yours overdue
           </span>
         </p>
-        <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       </div>
+      <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <p v-if="truncated" role="status" class="text-sm text-amber-800">
         Showing the newest matches only. Narrow the dates or filters to see older ones.
       </p>
@@ -126,44 +128,28 @@
           {{ emptyMessage }}
         </p>
       </AppCard>
-      <AppCard
-        v-for="group in groups"
-        :key="group.key"
-        :title="`${ACTION_GROUP_LABELS[group.key]} (${group.items.length})`"
-        no-padding
-        class="overflow-hidden"
-      >
+      <AppCard v-else no-padding class="overflow-hidden">
         <ul class="divide-y divide-slate-100">
           <ActionListItem
-            v-for="action in group.items"
+            v-for="action in page.items"
             :key="action.id"
             :action="action"
             :can-edit="canEdit"
-            @edit="openForm"
-            @delete="deleteTarget = $event"
+            @open="dialogs?.openView($event)"
           />
         </ul>
       </AppCard>
       <AppPagination :cursor="page" noun="actions" :anchor-id="listId" @prev="prev" @next="next" />
     </template>
 
-    <ActionFormModal :is-open="formOpen" :action-id="editingId" @close="formOpen = false" />
-    <AppConfirmModal
-      :is-open="Boolean(deleteTarget)"
-      title="Delete action"
-      :message="`Delete “${deleteTarget?.text}”? This can't be undone.`"
-      confirm-label="Delete"
-      variant="danger"
-      @confirm="confirmDelete"
-      @cancel="deleteTarget = null"
-    />
+    <ActionDialogs ref="dialogs" :can-edit="canEdit" />
   </AppPageLayout>
 </template>
 
 <script setup lang="ts">
   import { PartyPopper, Plus, Search, SlidersHorizontal } from 'lucide-vue-next';
   import { computed, ref, useId } from 'vue';
-  import ActionFormModal from '@/components/crm/actions/ActionFormModal.vue';
+  import ActionDialogs from '@/components/crm/actions/ActionDialogs.vue';
   import ActionListItem from '@/components/crm/actions/ActionListItem.vue';
   import CrmFilterChips from '@/components/crm/CrmFilterChips.vue';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
@@ -171,7 +157,7 @@
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
-  import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
+  import AppFilterPanel from '@/components/shared/ui/AppFilterPanel.vue';
   import AppLoadingScreen from '@/components/shared/ui/AppLoadingScreen.vue';
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
@@ -180,9 +166,7 @@
   import { useActionList } from '@/composables/useActionList';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useAuthStore } from '@/stores/auth.store';
-  import { useCrmStore } from '@/stores/crm.store';
-  import type { ActionItem } from '@/types';
-  import { ACTION_GROUP_LABELS, type ActionStatus } from '@/utils/actionFilters';
+  import type { ActionStatus } from '@/utils/actionFilters';
 
   const STATUS_OPTIONS: { value: ActionStatus; label: string }[] = [
     { value: 'open', label: 'Open' },
@@ -192,7 +176,6 @@
   ];
 
   const id = useId();
-  const crmStore = useCrmStore();
   const authStore = useAuthStore();
   const options = useCrmFilterOptions('touchpoint');
   const {
@@ -205,7 +188,6 @@
     error,
     next,
     prev,
-    groups,
     chips,
     removeChip,
     mineOpen,
@@ -214,9 +196,7 @@
   } = useActionList();
   const panelOpen = ref(false);
   const listId = `${id}-list`;
-  const formOpen = ref(false);
-  const editingId = ref<string>();
-  const deleteTarget = ref<ActionItem | null>(null);
+  const dialogs = ref<InstanceType<typeof ActionDialogs> | null>(null);
 
   const canEdit = computed(
     () =>
@@ -225,15 +205,4 @@
   const emptyMessage = computed(() =>
     filters.value.status === 'done' ? 'Nothing completed yet.' : 'Nothing to do here — nice.',
   );
-
-  const openForm = (actionId?: string): void => {
-    editingId.value = actionId;
-    formOpen.value = true;
-  };
-
-  const confirmDelete = async (): Promise<void> => {
-    if (!deleteTarget.value) return;
-    await crmStore.deleteAction(deleteTarget.value.id);
-    deleteTarget.value = null;
-  };
 </script>

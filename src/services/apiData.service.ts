@@ -80,14 +80,14 @@ export class ApiDataProvider implements IDataProvider {
     return (await apiGet<{ people: Person[] }>('/crm/people', { ids: ids?.join(',') })).people;
   }
 
-  /** Lists projects with `influenced` and `approvedRevenue` computed in Postgres; the Projects module keeps `getProjects`. */
+  /** Lists projects with `approvedRevenue` computed in Postgres; the Projects module keeps `getProjects`. */
   async getCrmProjects(ids?: readonly string[]): Promise<Project[]> {
     if (ids?.length === 0) return [];
     const query = { ids: ids?.join(',') };
     return (await apiGet<{ projects: Project[] }>('/crm/projects', query)).projects;
   }
 
-  /** Lists every project from the API, with `influenced` and `approvedRevenue`. */
+  /** Lists every project from the API, with `approvedRevenue`. */
   async getProjects(): Promise<Project[]> {
     return projectsApi.getProjects();
   }
@@ -107,7 +107,7 @@ export class ApiDataProvider implements IDataProvider {
     return projectsApi.addProject(project);
   }
 
-  /** Saves a project's delivery fields through the API and returns the stored record. */
+  /** Saves a project's delivery and relationship fields through the API and returns the stored record. */
   async updateProject(project: Project): Promise<Project> {
     return projectsApi.saveProject(project);
   }
@@ -493,14 +493,6 @@ export class ApiDataProvider implements IDataProvider {
   /** Updates a person (or only the named fields) through the API and returns the stored record. */
   async updatePerson(person: Person, fields?: readonly (keyof Person)[]): Promise<Person> {
     return this.putPerson({ person, fields });
-  }
-
-  /** Saves a project's relationship fields through the API and returns the stored project. */
-  async updateProjectRelationship(project: Project): Promise<Project> {
-    const { id, personIds, involvedAt, strategicValue, leadStaffId, tagIds, fields } = project;
-    const sent = { id, personIds, involvedAt, strategicValue, leadStaffId, tagIds, fields };
-    const path = `${address('projects', id)}/relationship`;
-    return (await apiSend<{ project: Project }>('PUT', path, { project: sent })).project;
   }
 
   /** Sends a planned set of touchpoints and actions to the API, which saves them in one transaction. */

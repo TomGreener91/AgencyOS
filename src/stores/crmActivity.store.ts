@@ -184,7 +184,8 @@ export const useCrmActivityStore = defineStore('crmActivity', () => {
   const patchActionLists = (saved: ActionItem[], deletedIds: Set<string>): void => {
     const changed = new Set([...deletedIds, ...saved.map((a) => a.id)]);
     const listIds = new Set(saved.flatMap((a) => (a.touchpointId ? [a.touchpointId] : [])));
-    for (const a of [...deletedIds].map((id) => actions.get(id))) {
+    // An action moved to another touchpoint leaves the list of the one it was on.
+    for (const a of [...deletedIds, ...saved.map((x) => x.id)].map((id) => actions.get(id))) {
       if (a?.touchpointId) listIds.add(a.touchpointId);
     }
     for (const id of listIds) {

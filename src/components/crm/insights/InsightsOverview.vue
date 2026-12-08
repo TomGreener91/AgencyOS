@@ -9,9 +9,9 @@
       />
       <AppStatCard
         color="indigo"
-        title="Projects Identified"
-        :value="insights.kpis.value.projectsIdentified"
-        :subtitle="`${insights.kpis.value.projectsInfluenced} influenced by us`"
+        title="Touchpoints"
+        :value="insights.kpis.value.touchpoints"
+        :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
         color="purple"
@@ -20,93 +20,103 @@
         :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
-        color="green"
-        title="Next Steps On Time"
-        :value="completion"
-        :subtitle="
-          insights.kpis.value.nextStepCompletion === null
-            ? 'None due this period'
-            : 'Done by their due date'
-        "
+        :color="insights.kpis.value.goingCold ? 'amber' : 'gray'"
+        title="Going Cold"
+        :value="insights.kpis.value.goingCold"
+        subtitle="Past their contact window"
       />
     </div>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <MyRelationshipsPanel />
+      <AppCard title="Most Engaged" :description="`Touchpoints ${insights.periodLabel.value}.`">
+        <template #action>
+          <AppSegmented v-model="engagedKind" :options="ENGAGED_OPTIONS" label="Most engaged" />
+        </template>
+        <HorizontalBars
+          :items="engagedKind === 'people' ? peopleBars : organisationBars"
+          :label="engagedKind === 'people' ? 'Most engaged people' : 'Most engaged organisations'"
+          :color="engagedKind === 'people' ? '#06b6d4' : '#6366f1'"
+          empty-text="No touchpoints in this period."
+        />
+      </AppCard>
       <AppCard
-        :title="`Overdue Actions (${insights.overdueTotal.value})`"
-        no-padding
-        class="overflow-hidden xl:col-span-2"
+        title="Top Converters"
+        :description="`People we won the most work through ${insights.periodLabel.value}.`"
       >
         <template #action>
-          <RouterLink
-            :to="{ name: 'crm-actions', query: { mine: '0', status: 'overdue' } }"
-            class="crumb-link text-sm font-semibold"
-          >
-            Open in Actions
-          </RouterLink>
+          <AppSegmented
+            v-model="converterMeasure"
+            :options="CONVERTER_OPTIONS"
+            label="Rank converters by"
+          />
         </template>
-        <div class="overflow-x-auto">
-          <table class="w-full text-start text-sm">
-            <thead
-              class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 uppercase"
-            >
-              <tr>
-                <th scope="col" class="px-6 py-3.5 text-start">Action</th>
-                <th scope="col" class="px-6 py-3.5 text-start">From</th>
-                <th scope="col" class="px-6 py-3.5 text-start">Owner</th>
-                <th scope="col" class="px-6 py-3.5 text-end">Due</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-if="insights.overdue.value.length === 0">
-                <td colspan="4" class="p-8 text-center text-sm text-slate-600">
-                  Nothing overdue — nice.
-                </td>
-              </tr>
-              <tr v-for="item in insights.overdue.value" :key="item.id" class="hover:bg-slate-50">
-                <td class="px-6 py-3 font-semibold text-slate-900">{{ item.text }}</td>
-                <td class="px-6 py-3">
-                  <button
-                    v-if="item.touchpointId"
-                    type="button"
-                    class="crumb-link text-start text-slate-700"
-                    @click="touchpointLog.openView(item.touchpointId)"
-                  >
-                    {{ item.sourceLabel }}
-                  </button>
-                  <span v-else class="text-slate-700">{{ item.sourceLabel }}</span>
-                </td>
-                <td class="px-6 py-3 text-slate-700">{{ staffName(item.ownerId) ?? '—' }}</td>
-                <td class="px-6 py-3 text-end font-semibold text-red-700">
-                  {{ formatDate(item.dueDate) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <HorizontalBars
+          :items="converterBars"
+          label="Top converters"
+          color="#10b981"
+          :format="converterFormat"
+          empty-text="No won projects linked to people in this period."
+        />
       </AppCard>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { computed } from 'vue';
-  import { RouterLink } from 'vue-router';
+  import { storeToRefs } from 'pinia';
+  import { computed, ref } from 'vue';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
+  import HorizontalBars from '@/components/crm/insights/HorizontalBars.vue';
+  import type { BarItem } from '@/components/crm/insights/types';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import AppSegmented from '@/components/shared/ui/AppSegmented.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
-  import { usePersonLabels } from '@/composables/usePersonLabels';
-  import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
-  import { formatDate } from '@/utils/format';
+  import { useCrmStore } from '@/stores/crm.store';
+  import { formatCurrency } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
-  const touchpointLog = useTouchpointLogStore();
-  const { staffName } = usePersonLabels();
-  const completion = computed(() => {
-    const value = props.insights.kpis.value.nextStepCompletion;
-    return value === null ? '—' : `${Math.round(value * 100)}%`;
-  });
+  const ENGAGED_OPTIONS = [
+    { value: 'organisations', label: 'Organisations' },
+    { value: 'people', label: 'People' },
+  ] as const;
+  const CONVERTER_OPTIONS = [
+    { value: 'value', label: 'Revenue' },
+    { value: 'count', label: 'Projects' },
+  ] as const;
+
+  const { personLookup, orgIndex } = storeToRefs(useCrmStore());
+  const engagedKind = ref<'organisations' | 'people'>('organisations');
+  const converterMeasure = ref<'value' | 'count'>('value');
+
+  const organisationBars = computed<BarItem[]>(() =>
+    props.insights.engaged.value.organisations.map((entry) => ({
+      id: entry.id,
+      label: orgIndex.value.byId.get(entry.id)?.name ?? 'Unknown',
+      value: entry.touchpoints,
+      to: { name: 'organisation-detail', params: { organisationId: entry.id } },
+    })),
+  );
+  const peopleBars = computed<BarItem[]>(() =>
+    props.insights.engaged.value.people.map((entry) => ({
+      id: entry.id,
+      label: personLookup.value.get(entry.id)?.fullName ?? 'Unknown',
+      value: entry.touchpoints,
+      to: { name: 'crm-person', params: { personId: entry.id } },
+    })),
+  );
+  const converterBars = computed<BarItem[]>(() =>
+    props.insights.convertersBy(converterMeasure.value).map((entry) => ({
+      id: entry.personId,
+      label: personLookup.value.get(entry.personId)?.fullName ?? 'Unknown',
+      value: entry.value,
+      to: { name: 'crm-person', params: { personId: entry.personId } },
+    })),
+  );
+  const converterFormat = (value: number): string =>
+    converterMeasure.value === 'value'
+      ? formatCurrency(value, { compact: value >= 100000 })
+      : `${value} ${value === 1 ? 'project' : 'projects'}`;
 </script>
