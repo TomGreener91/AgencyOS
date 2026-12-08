@@ -28,7 +28,6 @@ import {
   writeSetBody,
   type OrganisationBody,
   type PersonBody,
-  type ProjectRelationshipBody,
   type WriteSetBody,
 } from '../schemas/crm';
 import { insightsActivityBody, type InsightsActivityBody } from '../schemas/insights';
@@ -92,34 +91,33 @@ const matchingId = (pathId: string | undefined, bodyId: string): string => {
 };
 
 /** The CRM module's write routes; each saves in one transaction and answers with the reloaded record. */
-const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>, Route<ProjectRelationshipBody>] =
-  [
-    {
-      method: 'PUT',
-      pattern: /^\/crm\/organisations\/([\w-]+)$/,
-      access: EDIT_ORGANISATION,
-      body: organisationBody,
-      run: async ({ db, params: [pathId], body }) => {
-        const id = matchingId(pathId, body.organisation.id);
-        await db.transaction((tx) => saveOrganisation(tx, body.organisation));
-        return { organisation: await single(loadOrganisations(db, [id]), 'organisation') };
-      },
+const crmWriteRoutes: [Route<OrganisationBody>, Route<PersonBody>] = [
+  {
+    method: 'PUT',
+    pattern: /^\/crm\/organisations\/([\w-]+)$/,
+    access: EDIT_ORGANISATION,
+    body: organisationBody,
+    run: async ({ db, params: [pathId], body }) => {
+      const id = matchingId(pathId, body.organisation.id);
+      await db.transaction((tx) => saveOrganisation(tx, body.organisation));
+      return { organisation: await single(loadOrganisations(db, [id]), 'organisation') };
     },
-    {
-      method: 'PUT',
-      pattern: /^\/crm\/people\/([\w-]+)$/,
-      access: EDIT_PERSON,
-      body: personBody,
-      run: async ({ db, params: [pathId], body }) => {
-        const id = matchingId(pathId, body.person.id);
-        const fields = body.fields?.filter((name): name is keyof Person =>
-          PERSON_FIELDS.includes(name),
-        );
-        await db.transaction((tx) => savePerson(tx, body.person as Person, fields));
-        return { person: await single(loadPeople(db, [id]), 'person') };
-      },
+  },
+  {
+    method: 'PUT',
+    pattern: /^\/crm\/people\/([\w-]+)$/,
+    access: EDIT_PERSON,
+    body: personBody,
+    run: async ({ db, params: [pathId], body }) => {
+      const id = matchingId(pathId, body.person.id);
+      const fields = body.fields?.filter((name): name is keyof Person =>
+        PERSON_FIELDS.includes(name),
+      );
+      await db.transaction((tx) => savePerson(tx, body.person as Person, fields));
+      return { person: await single(loadPeople(db, [id]), 'person') };
     },
-  ];
+  },
+];
 
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
