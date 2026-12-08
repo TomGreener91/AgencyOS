@@ -184,7 +184,13 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { DepartmentSpend } from '@/composables/useProjectDetail';
-  import type { Project, ProjectClosureType, SelectOption } from '@/types';
+  import type { Project, ProjectClosureType } from '@/types';
+  import {
+    formatClosureReason,
+    LOST_REASON_OPTIONS,
+    OUTCOME_OPTIONS,
+    parseClosureReason,
+  } from '@/utils/closure';
 
   const props = defineProps<{
     project: Project;
@@ -197,25 +203,6 @@
     onSaveOutcome: (type: ProjectClosureType, reason: string) => Promise<boolean>;
     onSaveNotes: (notes: string) => Promise<void>;
   }>();
-
-  const LOST_REASONS = [
-    'Budget Constraints',
-    'Competitor Selected',
-    'Internal Client Decision',
-    'Timing / Delays',
-    'Capabilities Mismatch',
-    'Ghosted / No Response',
-    'Project Cancelled',
-    'Other',
-  ];
-
-  const OUTCOME_OPTIONS: SelectOption[] = [
-    { id: 'Won', label: 'Won / Completed' },
-    { id: 'Lost', label: 'Lost' },
-    { id: 'Cancelled', label: 'Cancelled' },
-  ];
-
-  const LOST_REASON_OPTIONS: SelectOption[] = LOST_REASONS.map((r) => ({ id: r, label: r }));
 
   const detailsInputId = useId();
   const closeoutNotesId = useId();
@@ -238,26 +225,18 @@
 
   const openOutcomeEditor = (): void => {
     editOutcome.value = props.project.closureType ?? 'Won';
-    const rawReason = props.project.closureReason ?? '';
-    const matchedPrefix = LOST_REASONS.find((cat) => rawReason.startsWith(`${cat}: `));
-    if (matchedPrefix) {
-      editCategory.value = matchedPrefix;
-      editDetails.value = rawReason.slice(matchedPrefix.length + 2);
-    } else {
-      editCategory.value = '';
-      editDetails.value = rawReason;
-    }
+    const { category, details } = parseClosureReason(props.project.closureReason ?? '');
+    editCategory.value = category;
+    editDetails.value = details;
     isEditingOutcome.value = true;
   };
 
   const saveOutcome = async (): Promise<void> => {
-    const details = editDetails.value.trim();
-    const formattedReason =
-      (editOutcome.value === 'Lost' || editOutcome.value === 'Cancelled') && editCategory.value
-        ? details
-          ? `${editCategory.value}: ${details}`
-          : editCategory.value
-        : details;
+    const formattedReason = formatClosureReason(
+      editOutcome.value,
+      editCategory.value,
+      editDetails.value,
+    );
 
     const ok = await props.onSaveOutcome(editOutcome.value, formattedReason);
     if (ok) {

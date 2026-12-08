@@ -336,6 +336,33 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     }
   };
 
+  const closeProject = async (
+    closureType: ProjectClosureType,
+    closureReason: string,
+  ): Promise<boolean> => {
+    if (!canManageProject.value || !project.value || processing.value) return false;
+    processing.value = true;
+    try {
+      const updated: Project = {
+        ...project.value,
+        status: 'Closed',
+        closureType,
+        closureReason,
+      };
+      const saved = await dataService.updateProject(updated);
+      project.value = saved;
+      useCrmStore().cacheProject(saved);
+      toastStore.success(`Project closed as ${closureType}.`);
+      return true;
+    } catch (err: unknown) {
+      logger.error('Failed to close project:', err);
+      toastStore.error('Unable to close project.');
+      return false;
+    } finally {
+      processing.value = false;
+    }
+  };
+
   const saveNotes = async (kind: 'briefing' | 'closeout', notes: string): Promise<void> => {
     if (!canEditNotesAndExpenses.value || !project.value) return;
     const current =
@@ -688,6 +715,7 @@ export const useProjectDetail = (projectId: Ref<string>) => {
     canEditNotesAndExpenses,
     canViewCrm,
     updateStage,
+    closeProject,
     saveNotes,
     saveEstimatedBudget,
     saveProjectDetails,
