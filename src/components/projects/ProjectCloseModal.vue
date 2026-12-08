@@ -1,5 +1,5 @@
 <template>
-  <AppModal :is-open="isOpen" title="Close Project" @close="emit('close')">
+  <AppModal :is-open="isOpen" title="Close Project" :dirty="dirty" @close="emit('close')">
     <form :id="formId" class="space-y-4" @submit.prevent="submit">
       <p class="muted text-sm">
         Record how this project ended. Won work counts towards Won in Insights; lost and cancelled
@@ -39,9 +39,9 @@
       </label>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex justify-end gap-2">
-        <AppButton variant="secondary" :disabled="processing" @click="emit('close')">
+        <AppButton variant="secondary" :disabled="processing" @click="requestClose">
           Cancel
         </AppButton>
         <AppButton
@@ -69,6 +69,7 @@
     OUTCOME_OPTIONS,
     takesLostReason,
   } from '@/utils/closure';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     isOpen: boolean;
@@ -85,6 +86,10 @@
   const outcome = ref<ProjectClosureType | null>(null);
   const category = ref('');
   const details = ref('');
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => [outcome.value, category.value, details.value],
+  );
 
   watch(
     () => props.isOpen,

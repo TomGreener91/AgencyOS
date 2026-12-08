@@ -156,6 +156,7 @@
       "
       max-width="max-w-md"
       :close-on-backdrop="!processing"
+      :dirty="dirty"
       @close="isModalOpen = false"
     >
       <form :id="formId" class="space-y-4" @submit.prevent="saveLocation">
@@ -192,14 +193,9 @@
         />
       </form>
 
-      <template #footer>
+      <template #footer="{ requestClose }">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="btn-secondary"
-            :disabled="processing"
-            @click="isModalOpen = false"
-          >
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -240,6 +236,7 @@
   import type { Office, Region, SelectOption } from '@/types';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     showArchived: boolean;
@@ -261,6 +258,10 @@
   const locName = ref('');
   const locRegionId = ref('');
   const formError = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => isModalOpen.value,
+    () => [modalKind.value, locName.value, locRegionId.value],
+  );
 
   const confirmTarget = ref<
     { kind: 'region'; item: Region } | { kind: 'office'; item: Office } | null

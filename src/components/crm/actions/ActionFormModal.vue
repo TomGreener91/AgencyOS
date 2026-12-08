@@ -4,6 +4,7 @@
     :title="editing ? 'Edit Action' : 'New Action'"
     max-width="max-w-lg"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="id" class="space-y-4" @submit.prevent="handleSave">
@@ -90,9 +91,9 @@
       </label>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button :form="id" type="submit" class="btn-primary" :disabled="saving || loading">
@@ -114,6 +115,7 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useActionForm } from '@/composables/useActionForm';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import type { Touchpoint } from '@/types';
   import type { ActionPrefill } from '@/utils/actionForm';
 
@@ -127,6 +129,11 @@
   );
   const { draft, errors, saving, loading, editing, touchpoint, peopleOptions, save } =
     useActionForm(toRef(props, 'isOpen'), toRef(props, 'actionId'), toRef(props, 'prefill'));
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => draft.value,
+    () => !loading.value,
+  );
 
   const linkTouchpoint = (tp: Touchpoint | undefined): void => {
     if (!tp) {

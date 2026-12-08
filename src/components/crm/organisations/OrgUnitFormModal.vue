@@ -4,6 +4,7 @@
     :title="unit ? `Edit ${unit.name}` : `New ${organisationLabel.toLowerCase()}`"
     max-width="max-w-2xl"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="formId" class="grid gap-4 md:grid-cols-2" @submit.prevent="handleSave">
@@ -134,9 +135,9 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button :form="formId" type="submit" class="btn-primary" :disabled="saving">
@@ -160,6 +161,7 @@
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useOrgUnitForm } from '@/composables/useOrgUnitForm';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useStaffStore } from '@/stores/staff.store';
@@ -179,6 +181,10 @@
   const { crm } = useCrmSettings();
   const { draft, error, saving, isTopLevel, reset, inheritedLabel, inheritedFieldHints, save } =
     useOrgUnitForm();
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => draft.value,
+  );
 
   const RELATIONSHIP_OPTIONS: AppSelectOption[] = [
     { value: 'external', label: 'External organisation' },

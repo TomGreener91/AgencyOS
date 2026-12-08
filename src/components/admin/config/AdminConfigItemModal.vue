@@ -4,6 +4,7 @@
     :title="item ? `Edit ${definition.label.toLowerCase()} item` : `Add to ${definition.label}`"
     max-width="max-w-lg"
     :close-on-backdrop="!processing"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="formId" class="space-y-4" @submit.prevent="emit('save', draft)">
@@ -138,9 +139,9 @@
       </template>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="processing" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
           Cancel
         </button>
         <button :form="formId" type="submit" class="btn-primary" :disabled="processing">
@@ -163,6 +164,7 @@
   import type { ConfigAttrValue, ConfigItem, ConfigListDefinition } from '@/types/config';
   import { readAttr } from '@/utils/configItems';
   import { TAG_SHORT_CODE_MAX } from '@/utils/tags';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     isOpen: boolean;
@@ -202,6 +204,10 @@
   });
 
   const chipMode = ref<ChipMode>('icon');
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => draft.value,
+  );
 
   watch(
     () => props.isOpen,

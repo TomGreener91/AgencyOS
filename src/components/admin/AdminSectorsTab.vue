@@ -77,6 +77,7 @@
       :title="editingSector ? 'Edit Sector' : 'Add New Sector'"
       max-width="max-w-md"
       :close-on-backdrop="!processing"
+      :dirty="dirty"
       @close="isModalOpen = false"
     >
       <form :id="formId" class="space-y-4" @submit.prevent="saveSector">
@@ -101,14 +102,9 @@
         </label>
       </form>
 
-      <template #footer>
+      <template #footer="{ requestClose }">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="btn-secondary"
-            :disabled="processing"
-            @click="isModalOpen = false"
-          >
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -148,6 +144,7 @@
   import type { Sector } from '@/types';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     showArchived: boolean;
@@ -167,6 +164,10 @@
   const editingSector = ref<Sector | null>(null);
   const sectorName = ref('');
   const formError = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => isModalOpen.value,
+    () => sectorName.value,
+  );
   const archiveTarget = ref<Sector | null>(null);
 
   const filteredSectors = computed(() =>

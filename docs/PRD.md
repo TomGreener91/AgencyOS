@@ -340,6 +340,7 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 | Dev overlay: reset the database with fictional sample data                                 | Built  | Emulator and local API only                                                                      |
 | Local Firebase emulators (`npm run dev`) and a no-emulator local API (`npm run dev:local`) | Built  |                                                                                                  |
 | Paginated lists: People, Organisations, Projects, Touchpoints, Actions, timelines          | Built  | 10 touchpoints / 15 actions / 12 cards (`PAGE_SIZE` in `usePagination.ts`); page kept in the URL |
+| Every edit window asks "Discard changes?" before closing with unsaved edits                | Built  | ✕, Escape, backdrop and Cancel; `AppModal` `dirty` with `useUnsavedChanges`                      |
 | Unit tests (Vitest) and database tests (PGlite)                                            | Built  | See [Testing](TESTING.md)                                                                        |
 | Auto-deploy of UAT and production from CI with migrations                                  | Built  |                                                                                                  |
 | Central dashboard combining CRM and delivery                                               | Future |                                                                                                  |

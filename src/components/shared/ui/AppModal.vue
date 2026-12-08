@@ -38,28 +38,41 @@
               type="button"
               aria-label="Close modal"
               class="focus-visible:ring-primary rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:ring-2 focus-visible:outline-none"
-              @click="emit('close')"
+              @click="requestClose"
             >
               <X class="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 
           <div class="no-scrollbar flex-1 overflow-y-auto p-6 md:p-8">
-            <slot />
+            <slot :request-close="requestClose" />
           </div>
 
           <div v-if="$slots.footer" class="shrink-0 border-t border-slate-100 bg-slate-50/70 p-6">
-            <slot name="footer" />
+            <slot name="footer" :request-close="requestClose" />
           </div>
         </div>
       </div>
     </Transition>
+
+    <AppConfirmModal
+      v-if="dirty || discardPromptOpen"
+      :is-open="discardPromptOpen"
+      title="Discard changes?"
+      message="You have unsaved changes. If you close this now, they will be lost."
+      confirm-label="Discard changes"
+      cancel-label="Keep editing"
+      variant="warning"
+      @confirm="discard"
+      @cancel="discardPromptOpen = false"
+    />
   </Teleport>
 </template>
 
 <script setup lang="ts">
   import { X } from 'lucide-vue-next';
   import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
+  import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
 
   const props = withDefaults(
     defineProps<{
@@ -67,10 +80,13 @@
       title: string;
       maxWidth?: string;
       closeOnBackdrop?: boolean;
+      /** Unsaved edits: closing by X, Escape, backdrop or `requestClose` asks before discarding. */
+      dirty?: boolean;
     }>(),
     {
       maxWidth: 'max-w-xl',
       closeOnBackdrop: true,
+      dirty: false,
     },
   );
 
@@ -108,9 +124,25 @@
     bodyLocked = false;
   };
 
+  const discardPromptOpen = ref(false);
+
+  // Escape also reaches the stacked discard prompt, which handles it, so ignore it here.
+  const requestClose = (): void => {
+    if (discardPromptOpen.value) return;
+    if (props.dirty) discardPromptOpen.value = true;
+    else emit('close');
+  };
+
+  // The prompt closes first so its scroll lock and focus unwind before this dialog's.
+  const discard = async (): Promise<void> => {
+    discardPromptOpen.value = false;
+    await nextTick();
+    emit('close');
+  };
+
   const handleBackdropClick = (): void => {
     if (props.closeOnBackdrop) {
-      emit('close');
+      requestClose();
     }
   };
 
@@ -120,9 +152,11 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      emit('close');
+      requestClose();
       return;
     }
+
+    if (discardPromptOpen.value) return;
 
     if (event.key !== 'Tab') return;
 
@@ -175,6 +209,7 @@
           dialogRef.value?.focus();
         }
       } else {
+        discardPromptOpen.value = false;
         detachKeyListener();
         unlockBodyScroll();
         previousActiveElement.value?.focus();

@@ -4,6 +4,7 @@
     :title="baseQuote ? `New Version (v${baseQuote.version + 1})` : 'Quote Builder'"
     max-width="max-w-6xl"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <template #header-extra>
@@ -488,9 +489,9 @@
       </section>
     </div>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button type="button" class="btn-primary" :disabled="saving" @click="handleSaveQuote">
@@ -510,6 +511,7 @@
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import { dataService } from '@/services/data.service';
   import { useToastStore } from '@/stores/toast.store';
   import type {
@@ -571,6 +573,18 @@
   const saving = ref(false);
   const formError = ref<string | null>(null);
   const hasInitializedDefaults = ref(false);
+  const { dirty, markClean } = useUnsavedChanges(
+    () => props.isOpen,
+    () => [
+      description.value,
+      quoteDate.value,
+      contingencyPercent.value,
+      sections.value,
+      items.value,
+      percentageItems.value,
+      expenses.value,
+    ],
+  );
   let rolesLoadSeq = 0;
 
   const upliftMultiplier = computed(() =>
@@ -700,6 +714,8 @@
       staff.value = loadedStaff.filter((s) => !s.archived);
 
       if (!hasInitializedDefaults.value && !props.baseQuote && !props.initialTemplate) {
+        // Seeded rows are the starting point, not an edit, unless the user has already typed.
+        const editedBeforeSeeding = dirty.value;
         const seededPctItems: QuotePercentageItem[] = [];
         for (const def of DEFAULT_PERCENTAGE_ROLES) {
           const match = roles.value.find(
@@ -718,6 +734,7 @@
         }
         percentageItems.value = seededPctItems;
         hasInitializedDefaults.value = true;
+        if (!editedBeforeSeeding) markClean();
       }
     } catch (err: unknown) {
       if (seq !== rolesLoadSeq) return;

@@ -104,6 +104,7 @@
       :title="editingStaff ? 'Edit Staff Member' : 'Add Staff Member'"
       max-width="max-w-5xl"
       :close-on-backdrop="!processing"
+      :dirty="dirty"
       @close="isModalOpen = false"
     >
       <form :id="formId" class="space-y-6" @submit.prevent="saveStaff">
@@ -433,14 +434,9 @@
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ requestClose }">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="btn-secondary"
-            :disabled="processing"
-            @click="isModalOpen = false"
-          >
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -491,6 +487,7 @@
   import { formatDateKey } from '@/utils/date';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     showArchived: boolean;
@@ -573,6 +570,10 @@
     weeklyCapacity: 40,
     targetUtilization: 0.8,
   });
+  const { dirty } = useUnsavedChanges(
+    () => isModalOpen.value,
+    () => [staffForm.value, staffConfigForm.value, staffPassword.value],
+  );
 
   const teamLookup = computed(() => new Map(teams.value.map((t) => [t.id, t])));
   const officeLookup = computed(() => new Map(offices.value.map((o) => [o.id, o])));

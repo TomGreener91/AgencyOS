@@ -4,6 +4,7 @@
     :title="isEditing ? 'Edit Touchpoint' : 'Log Touchpoint'"
     max-width="max-w-2xl"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="log.close()"
   >
     <div v-if="loading" class="flex justify-center py-8">
@@ -167,9 +168,9 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="log.close()">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button :form="id" type="submit" class="btn-primary" :disabled="saving || loading">
@@ -197,6 +198,7 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useTouchpointForm } from '@/composables/useTouchpointForm';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { hasDangerAlert } from '@/utils/tags';
@@ -223,6 +225,11 @@
     setUnit,
     save,
   } = useTouchpointForm();
+  const { dirty } = useUnsavedChanges(
+    () => isOpen.value,
+    () => [draft.value, externalNamesText.value],
+    () => !loading.value,
+  );
 
   const typeSelectOptions = computed<AppSelectOption[]>(() =>
     configLists

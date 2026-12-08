@@ -153,20 +153,20 @@ Searchable selects render at most `PICKER_RENDER_LIMIT` (50) filtered options (`
 
 ### Surfaces, modals and feedback (`shared/ui/`)
 
-| Component           | Purpose                                             | Props / slots                                                                                                               |
-| ------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `AppCard`           | Card with optional header and coloured start edge   | `title`, `description`, `padding` (`none` \| `sm` \| `md`), `noPadding`, `interactive`, `accentColor`, `#header`, `#action` |
-| `AppStatCard`       | KPI or metric card                                  | `title`, `value`, `subtitle`, `icon`, `color: UiColor`, `variant` (`compact` \| `standard` \| `horizontal`)                 |
-| `AppBadge`          | Compact status pill                                 | `variant` (`success`, `warning`, `danger`, `neutral`, `info`, `blue`, `emerald`, `amber`, `indigo`, `purple`, `default`)    |
-| `AppIconPill`       | Tinted icon badge                                   | `icon`, `color: UiColor`, `size` (`sm` \| `md` \| `lg`)                                                                     |
-| `AppModal`          | Teleported dialog with focus trap and Escape close  | `isOpen`, `title`, `maxWidth`, `closeOnBackdrop`, `#footer`, `#header-extra`                                                |
-| `AppConfirmModal`   | Confirmation dialog on `AppModal`                   | `isOpen`, `title`, `message`, `confirmLabel`, `cancelLabel`, `variant` (`primary` \| `danger` \| `warning`), `loading`      |
-| `AppEmptyState`     | Nothing-to-show message with an optional next step  | `message`, `icon`, `dashed`, `#action`                                                                                      |
-| `AppLoader`         | Inline spinner (`role="status"`)                    | `size`, `label`, `colorClass`                                                                                               |
-| `AppLoadingScreen`  | Full-page or panel loading state                    | `message`, `fullPage`                                                                                                       |
-| `AppPageHeader`     | Page `<h1>`, muted description, end-aligned actions | `title`, `description`, `#actions`                                                                                          |
-| `AppDetailHeader`   | Detail-page header with back link                   | `title`, `backTo`, `backLabel`, `#breadcrumbs`, `#leading`, `#title-suffix`, `#meta`, `#actions`, `#tabs`                   |
-| `AppToastContainer` | Global toast stack, driven by `useToastStore`       | Mounted once in `App.vue`                                                                                                   |
+| Component           | Purpose                                                                                  | Props / slots                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `AppCard`           | Card with optional header and coloured start edge                                        | `title`, `description`, `padding` (`none` \| `sm` \| `md`), `noPadding`, `interactive`, `accentColor`, `#header`, `#action`   |
+| `AppStatCard`       | KPI or metric card                                                                       | `title`, `value`, `subtitle`, `icon`, `color: UiColor`, `variant` (`compact` \| `standard` \| `horizontal`)                   |
+| `AppBadge`          | Compact status pill                                                                      | `variant` (`success`, `warning`, `danger`, `neutral`, `info`, `blue`, `emerald`, `amber`, `indigo`, `purple`, `default`)      |
+| `AppIconPill`       | Tinted icon badge                                                                        | `icon`, `color: UiColor`, `size` (`sm` \| `md` \| `lg`)                                                                       |
+| `AppModal`          | Teleported dialog with focus trap and Escape close; asks before discarding unsaved edits | `isOpen`, `title`, `maxWidth`, `closeOnBackdrop`, `dirty`, `#default` / `#footer` (slot prop `requestClose`), `#header-extra` |
+| `AppConfirmModal`   | Confirmation dialog on `AppModal`                                                        | `isOpen`, `title`, `message`, `confirmLabel`, `cancelLabel`, `variant` (`primary` \| `danger` \| `warning`), `loading`        |
+| `AppEmptyState`     | Nothing-to-show message with an optional next step                                       | `message`, `icon`, `dashed`, `#action`                                                                                        |
+| `AppLoader`         | Inline spinner (`role="status"`)                                                         | `size`, `label`, `colorClass`                                                                                                 |
+| `AppLoadingScreen`  | Full-page or panel loading state                                                         | `message`, `fullPage`                                                                                                         |
+| `AppPageHeader`     | Page `<h1>`, muted description, end-aligned actions                                      | `title`, `description`, `#actions`                                                                                            |
+| `AppDetailHeader`   | Detail-page header with back link                                                        | `title`, `backTo`, `backLabel`, `#breadcrumbs`, `#leading`, `#title-suffix`, `#meta`, `#actions`, `#tabs`                     |
+| `AppToastContainer` | Global toast stack, driven by `useToastStore`                                            | Mounted once in `App.vue`                                                                                                     |
 
 Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, `UI_COLOR_HEX`).
 
@@ -195,22 +195,23 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 - **List results row**: the count and any layout toggle sit on one line; `CrmFilterChips` go on their own line below, so adding filters never moves the toggle.
 - **`insights/InsightsOverview`, `InsightsActions`, `InsightsPipeline`**: Insights sub-pages built from a row of `AppStatCard`s and `HorizontalBars` cards (most engaged with an Organisations/People `AppSegmented`, top converters by revenue or projects, open by owner, top organisations, top people). `RelationshipCoverCard` switches Owned / Overdue / No owner with an `AppSegmented` showing counts. Each figure's meaning is listed in the PRD (§4.5).
 - **Project relationship fields (`src/components/projects/`)**: `ProjectRelationshipFields` is the people (required), our lead, strategic value, tags and custom fields block inside the project create and edit forms; `ProjectRelationshipSummary` shows the same under the project title as one wrapping line of label–value pairs (empty ones hidden), with tag chips and a Single-threaded chip. Custom field rows come from `useCustomFieldRows`, shared with `CustomFieldList`.
-- **`people/PlaybookLauncher`**: the "Playbook n/m" button in the person header (sections filled). It opens `PlaybookEditor` in a wide `AppModal` with two columns and a pinned Save bar, closing on save. Closing with unsaved edits (✕, Escape or backdrop) asks "Discard changes?"; `PlaybookEditor` reports this through `v-model:dirty`.
+- **`people/PlaybookLauncher`**: the "Playbook n/m" button in the person header (sections filled). It opens `PlaybookEditor` in a wide `AppModal` with two columns and a pinned Save bar, closing on save. Closing with unsaved edits asks "Discard changes?" through `AppModal`'s `dirty`; `PlaybookEditor` reports this through `v-model:dirty`.
 
 ## Patterns
 
-| Need                         | Use                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| Page title and actions       | `AppPageHeader` inside `AppPageLayout`'s `#header` slot                       |
-| Switch view or mode          | `AppSegmented` (few options) or `AppTabs` (sections)                          |
-| Choose from a list           | `AppSelect` (one) / `AppSearchableSelect` (many, or long lists)               |
-| Date range filter            | `AppDateRangePicker`                                                          |
-| Long lists                   | `AppPagination` with `usePagination` (page in the URL)                        |
-| KPI or metric                | `AppStatCard`                                                                 |
-| Confirm a destructive action | `AppConfirmModal variant="danger"` with a specific verb ("Delete touchpoint") |
-| Nothing to show              | `AppEmptyState` with what to do next                                          |
-| Loading                      | `AppLoader` inline, `AppLoadingScreen` for a page or panel                    |
-| Success or failure feedback  | Toast via `useToastStore`; inline field errors via `AppInput error`           |
+| Need                         | Use                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| Page title and actions       | `AppPageHeader` inside `AppPageLayout`'s `#header` slot                         |
+| Switch view or mode          | `AppSegmented` (few options) or `AppTabs` (sections)                            |
+| Choose from a list           | `AppSelect` (one) / `AppSearchableSelect` (many, or long lists)                 |
+| Date range filter            | `AppDateRangePicker`                                                            |
+| Long lists                   | `AppPagination` with `usePagination` (page in the URL)                          |
+| KPI or metric                | `AppStatCard`                                                                   |
+| Confirm a destructive action | `AppConfirmModal variant="danger"` with a specific verb ("Delete touchpoint")   |
+| Edit form in a modal         | `useUnsavedChanges` → `AppModal :dirty`; Cancel calls the slot's `requestClose` |
+| Nothing to show              | `AppEmptyState` with what to do next                                            |
+| Loading                      | `AppLoader` inline, `AppLoadingScreen` for a page or panel                      |
+| Success or failure feedback  | Toast via `useToastStore`; inline field errors via `AppInput error`             |
 
 ### States every view must design for
 

@@ -79,6 +79,7 @@
       :title="editingTeam ? 'Edit Team' : 'Add Team'"
       max-width="max-w-lg"
       :close-on-backdrop="!processing"
+      :dirty="dirty"
       @close="isModalOpen = false"
     >
       <form :id="formId" class="space-y-6" @submit.prevent="saveTeam">
@@ -148,14 +149,9 @@
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ requestClose }">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="btn-secondary"
-            :disabled="processing"
-            @click="isModalOpen = false"
-          >
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -204,6 +200,7 @@
   import type { SelectOption, Staff, Team } from '@/types';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     showArchived: boolean;
@@ -227,6 +224,10 @@
   const editingTeam = ref<Team | null>(null);
   const teamName = ref('');
   const formError = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => isModalOpen.value,
+    () => teamName.value,
+  );
   const archiveTarget = ref<Team | null>(null);
 
   const filteredTeams = computed(() =>

@@ -4,6 +4,7 @@
     :title="editingLeave ? 'Edit Leave Request' : 'Request Leave'"
     max-width="max-w-md"
     :close-on-backdrop="!processing"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="formId" class="space-y-4" @submit.prevent="handleSubmit">
@@ -86,7 +87,7 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button
           v-if="editingLeave"
@@ -101,7 +102,7 @@
         <div v-else />
 
         <div class="flex flex-col-reverse gap-2 sm:flex-row">
-          <button type="button" class="btn-secondary" :disabled="processing" @click="emit('close')">
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -134,6 +135,7 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import type { LeaveFormPayload } from '@/composables/useLeave';
   import type { LeaveRequest, LeaveType } from '@/types';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     isOpen: boolean;
@@ -174,6 +176,10 @@
     totalHours: 8,
   });
   const formError = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => form.value,
+  );
   const isWithdrawConfirmOpen = ref(false);
 
   const exceedsAllowance = computed(

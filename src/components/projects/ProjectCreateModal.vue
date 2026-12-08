@@ -4,6 +4,7 @@
     title="Create New Project"
     max-width="max-w-2xl"
     :close-on-backdrop="!processing"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="formId" class="space-y-4" @submit.prevent="handleSubmit">
@@ -113,9 +114,9 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="processing" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
           Cancel
         </button>
         <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -137,6 +138,7 @@
   import type { Project } from '@/types';
   import { formatDateKey } from '@/utils/date';
   import { relationshipDraftFrom } from '@/utils/projectRelationship';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = withDefaults(defineProps<{ isOpen: boolean; presetOrganisationId?: string }>(), {
     presetOrganisationId: undefined,
@@ -173,6 +175,10 @@
   });
 
   const form = ref<NewProjectPayload>(emptyForm());
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => [form.value, organisationId.value],
+  );
 
   watch(
     () => props.isOpen,

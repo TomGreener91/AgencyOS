@@ -55,6 +55,7 @@
     title="Update Estimated Budget"
     max-width="max-w-sm"
     :close-on-backdrop="!processing"
+    :dirty="budgetDirty"
     @close="emit('closeBudgetModal')"
   >
     <form :id="budgetFormId" class="space-y-4" @submit.prevent="submitBudget">
@@ -72,14 +73,9 @@
       </label>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          class="btn-secondary"
-          :disabled="processing"
-          @click="emit('closeBudgetModal')"
-        >
+        <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
           Cancel
         </button>
         <button :form="budgetFormId" type="submit" :disabled="processing" class="btn-primary">
@@ -95,6 +91,7 @@
     title="Edit Project Details"
     max-width="max-w-2xl"
     :close-on-backdrop="!processing"
+    :dirty="editProjectDirty"
     @close="emit('closeEditProject')"
   >
     <form :id="editProjFormId" class="space-y-4" @submit.prevent="submitProjectEdit">
@@ -190,14 +187,9 @@
       </label>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          class="btn-secondary"
-          :disabled="processing"
-          @click="emit('closeEditProject')"
-        >
+        <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
           Cancel
         </button>
         <button :form="editProjFormId" type="submit" :disabled="processing" class="btn-primary">
@@ -214,6 +206,7 @@
     title="Add Expense"
     max-width="max-w-md"
     :close-on-backdrop="!processing"
+    :dirty="expenseDirty"
     @close="emit('closeExpenseModal')"
   >
     <form :id="expenseFormId" class="space-y-4" @submit.prevent="submitExpense">
@@ -275,14 +268,9 @@
       />
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button
-          type="button"
-          class="btn-secondary"
-          :disabled="processing"
-          @click="emit('closeExpenseModal')"
-        >
+        <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
           Cancel
         </button>
         <button :form="expenseFormId" type="submit" :disabled="processing" class="btn-primary">
@@ -386,6 +374,7 @@
   import OrgUnitPicker from '@/components/crm/OrgUnitPicker.vue';
   import ProjectRelationshipFields from '@/components/projects/ProjectRelationshipFields.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import type {
     EditProjectPayload,
     NewExpensePayload,
@@ -466,6 +455,19 @@
     date: props.defaultToday,
     category: 'Software',
   });
+
+  const { dirty: budgetDirty } = useUnsavedChanges(
+    () => props.isBudgetModalOpen,
+    () => budgetDraft.value,
+  );
+  const { dirty: editProjectDirty } = useUnsavedChanges(
+    () => props.isEditProjectOpen,
+    () => editForm.value,
+  );
+  const { dirty: expenseDirty } = useUnsavedChanges(
+    () => props.isExpenseModalOpen,
+    () => expenseForm.value,
+  );
 
   const proposedTotal = computed(() => props.suggestions.reduce((sum, s) => sum + s.totalValue, 0));
 

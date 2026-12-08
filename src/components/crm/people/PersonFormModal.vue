@@ -4,6 +4,7 @@
     :title="person ? `Edit ${person.fullName}` : 'New person'"
     max-width="max-w-3xl"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="id" class="grid gap-4 md:grid-cols-2" @submit.prevent="handleSave">
@@ -113,9 +114,9 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button :form="id" type="submit" class="btn-primary" :disabled="saving">
@@ -139,6 +140,7 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { usePersonForm } from '@/composables/usePersonForm';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import type { ContactCadence, Person } from '@/types';
   import { CADENCE_LABELS } from '@/utils/cadence';
 
@@ -151,6 +153,10 @@
   const id = useId();
   const options = useCrmFilterOptions('person');
   const { draft, error, saving, reset, save } = usePersonForm();
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => draft.value,
+  );
 
   const staffSelectOptions = computed<AppSelectOption[]>(() =>
     options.staff.map((s) => ({ value: s.id, label: s.label, subLabel: s.subLabel })),

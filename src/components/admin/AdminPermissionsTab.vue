@@ -96,6 +96,7 @@
       :title="editingPermission ? 'Edit Permission Set' : 'Add Permission Set'"
       max-width="max-w-lg"
       :close-on-backdrop="!processing"
+      :dirty="dirty"
       @close="isModalOpen = false"
     >
       <form :id="formId" class="space-y-5" @submit.prevent="savePermission">
@@ -174,14 +175,9 @@
         </div>
       </form>
 
-      <template #footer>
+      <template #footer="{ requestClose }">
         <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="btn-secondary"
-            :disabled="processing"
-            @click="isModalOpen = false"
-          >
+          <button type="button" class="btn-secondary" :disabled="processing" @click="requestClose">
             Cancel
           </button>
           <button :form="formId" type="submit" :disabled="processing" class="btn-primary">
@@ -224,6 +220,7 @@
   import type { PageAccess, Permission, PermissionAction, PermissionId } from '@/types';
   import { createEntityId } from '@/utils/id';
   import { logger } from '@/utils/logger';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     showArchived: boolean;
@@ -255,6 +252,10 @@
   const permAccess = ref<Partial<Record<PermissionId, PageAccess>>>({});
   const selectedModuleId = ref<PermissionId>('dashboard');
   const formError = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => isModalOpen.value,
+    () => [permName.value, permAccess.value],
+  );
   const archiveTarget = ref<Permission | null>(null);
 
   const filteredPermissions = computed(() =>

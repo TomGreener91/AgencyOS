@@ -4,6 +4,7 @@
     :title="field ? 'Field settings' : 'New field'"
     max-width="max-w-xl"
     :close-on-backdrop="!saving"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="id" class="space-y-4" @submit.prevent="submit">
@@ -91,9 +92,9 @@
       </p>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <button type="button" class="btn-secondary" :disabled="saving" @click="emit('close')">
+        <button type="button" class="btn-secondary" :disabled="saving" @click="requestClose">
           Cancel
         </button>
         <button :form="id" type="submit" class="btn-primary" :disabled="saving">
@@ -113,6 +114,7 @@
     type CustomFieldDraft,
   } from '@/composables/useCustomFieldAdmin';
   import type { CustomFieldDefinition } from '@/types';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   type FlagKey = 'required' | 'filterable' | 'showOnCards' | 'reportable' | 'inheritInTree';
 
@@ -139,6 +141,10 @@
   const { saving, useFieldUsage, draftFor, save } = useCustomFieldAdmin();
   const draft = ref<CustomFieldDraft>(draftFor());
   const error = ref<string | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => draft.value,
+  );
 
   const appliesToOrganisations = computed(() => draft.value.appliesTo.includes('organisation'));
   const counted = useFieldUsage(computed(() => props.field?.id));

@@ -22,7 +22,8 @@
     :is-open="open"
     :title="`${personName}'s playbook`"
     max-width="max-w-4xl"
-    @close="requestClose"
+    :dirty="dirty"
+    @close="close"
   >
     <template #header-extra>
       <p class="muted mt-1">How to approach this person and what we want from the relationship.</p>
@@ -34,24 +35,12 @@
       @update:model-value="save"
     />
   </AppModal>
-
-  <AppConfirmModal
-    :is-open="confirmOpen"
-    title="Discard changes?"
-    message="You have unsaved changes to this playbook. If you close it now, they will be lost."
-    confirm-label="Discard changes"
-    cancel-label="Keep editing"
-    variant="warning"
-    @confirm="discard"
-    @cancel="confirmOpen = false"
-  />
 </template>
 
 <script setup lang="ts">
   import { BookOpen } from 'lucide-vue-next';
   import { computed, ref } from 'vue';
   import PlaybookEditor from '@/components/crm/people/PlaybookEditor.vue';
-  import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import { useConfigListsStore } from '@/stores/configLists.store';
 
@@ -64,7 +53,6 @@
 
   const open = ref(false);
   const dirty = ref(false);
-  const confirmOpen = ref(false);
   const configLists = useConfigListsStore();
 
   const sections = computed(() => configLists.items('playbookSections'));
@@ -82,18 +70,6 @@
   const close = (): void => {
     open.value = false;
     dirty.value = false;
-  };
-
-  // Escape reaches both stacked modals, so a close request while the prompt is up is ignored.
-  const requestClose = (): void => {
-    if (confirmOpen.value) return;
-    if (dirty.value) confirmOpen.value = true;
-    else close();
-  };
-
-  const discard = (): void => {
-    confirmOpen.value = false;
-    close();
   };
 
   const save = (value: Record<string, string>): void => {

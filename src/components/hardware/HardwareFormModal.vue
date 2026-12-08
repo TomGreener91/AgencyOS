@@ -4,6 +4,7 @@
     :title="editingItem ? 'Edit Hardware' : 'Add Hardware'"
     max-width="max-w-md"
     :close-on-backdrop="!processing"
+    :dirty="dirty"
     @close="emit('close')"
   >
     <form :id="formId" class="space-y-4" @submit.prevent="handleSubmit(false)">
@@ -85,19 +86,14 @@
       </div>
     </form>
 
-    <template #footer>
+    <template #footer="{ requestClose }">
       <div class="flex flex-col gap-2">
         <button :form="formId" type="submit" :disabled="processing" class="btn-primary w-full py-3">
           <AppLoader v-if="processing" :size="18" label="Saving" color-class="text-white" />
           <Check v-else class="h-4 w-4" aria-hidden="true" />
           <span>{{ editingItem ? 'Save Changes' : 'Add Hardware' }}</span>
         </button>
-        <button
-          type="button"
-          class="btn-ghost w-full"
-          :disabled="processing"
-          @click="emit('close')"
-        >
+        <button type="button" class="btn-ghost w-full" :disabled="processing" @click="requestClose">
           Cancel
         </button>
       </div>
@@ -130,6 +126,7 @@
   import type { HardwareFormPayload } from '@/composables/useHardware';
   import type { HardwareCondition, HardwareItem, HardwareType, Office, Staff } from '@/types';
   import { formatDateKey } from '@/utils/date';
+  import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
 
   const props = defineProps<{
     isOpen: boolean;
@@ -184,6 +181,10 @@
   });
   const formError = ref<string | null>(null);
   const archivedMatch = ref<HardwareItem | null>(null);
+  const { dirty } = useUnsavedChanges(
+    () => props.isOpen,
+    () => form.value,
+  );
 
   const officeOptions = computed<AppSelectOption[]>(() =>
     props.offices.map((office) => ({ value: office.id, label: office.name })),
