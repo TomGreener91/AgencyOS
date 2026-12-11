@@ -25,7 +25,7 @@
             ]"
             @update:model-value="(v) => setFilter('mine', v === 'mine')"
           />
-          <label :for="`${id}-q`" class="relative block min-w-48 flex-1">
+          <label :for="`${id}-q`" class="relative block min-w-56 flex-1">
             <span class="sr-only">Search actions</span>
             <Search
               class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -105,17 +105,10 @@
     </template>
 
     <AppLoadingScreen v-if="!isLoaded" message="Loading actions..." />
-    <template v-else>
-      <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
-        <p class="text-sm font-medium text-slate-600">
-          <template v-if="page.total !== undefined">
-            {{ page.total }} action{{ page.total === 1 ? '' : 's' }}
-          </template>
-          <span v-if="filters.mine !== false && mineOverdue" class="font-semibold text-red-700">
-            · {{ mineOverdue }} of yours overdue
-          </span>
-        </p>
-      </div>
+    <div v-else :id="listId" class="scroll-mt-4 space-y-6">
+      <p v-if="filters.mine !== false && mineOverdue" class="text-sm font-semibold text-red-700">
+        {{ mineOverdue }} of yours overdue
+      </p>
       <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <p v-if="truncated" role="status" class="text-sm text-amber-800">
         Showing the newest matches only. Narrow the dates or filters to see older ones.
@@ -140,7 +133,7 @@
         </ul>
       </AppCard>
       <AppPagination :cursor="page" noun="actions" :anchor-id="listId" @prev="prev" @next="next" />
-    </template>
+    </div>
 
     <ActionDialogs ref="dialogs" :can-edit="canEdit" />
   </AppPageLayout>

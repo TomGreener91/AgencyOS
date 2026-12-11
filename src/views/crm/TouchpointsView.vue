@@ -15,8 +15,8 @@
       <CrmTabs />
 
       <div class="mt-4 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
-        <div class="flex flex-col gap-2 md:flex-row md:items-center">
-          <label :for="`${id}-q`" class="relative block flex-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <label :for="`${id}-q`" class="relative block min-w-56 flex-1">
             <span class="sr-only">Search touchpoints</span>
             <Search
               class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -142,12 +142,7 @@
     </template>
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Loading touchpoints..." />
-    <template v-else>
-      <div :id="listId" class="flex scroll-mt-4 flex-wrap items-center justify-between gap-3">
-        <p v-if="page.total !== undefined" class="text-sm font-medium text-slate-600">
-          {{ page.total }} touchpoint{{ page.total === 1 ? '' : 's' }}
-        </p>
-      </div>
+    <div v-else :id="listId" class="scroll-mt-4 space-y-6">
       <CrmFilterChips :chips="chips" @remove="removeChip" @clear="clearAll" />
       <p v-if="truncated" role="status" class="text-sm text-amber-800">
         Showing the newest matches only. Narrow the dates or filters to see older ones.
@@ -177,7 +172,7 @@
         @prev="prev"
         @next="next"
       />
-    </template>
+    </div>
   </AppPageLayout>
 </template>
 

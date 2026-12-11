@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs">
-    <div class="flex flex-col gap-2 md:flex-row md:items-center">
-      <label :for="`${id}-q`" class="relative block flex-1">
+    <div class="flex flex-wrap items-center gap-2">
+      <label :for="`${id}-q`" class="relative block min-w-56 flex-1">
         <span class="sr-only">Search people</span>
         <Search
           class="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -16,6 +16,7 @@
           @input="emit('update', 'q', ($event.target as HTMLInputElement).value || undefined)"
         />
       </label>
+      <slot />
       <AppButton
         variant="secondary"
         size="sm"

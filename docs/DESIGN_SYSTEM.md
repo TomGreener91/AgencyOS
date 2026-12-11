@@ -199,19 +199,20 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 
 ## Patterns
 
-| Need                         | Use                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------- |
-| Page title and actions       | `AppPageHeader` inside `AppPageLayout`'s `#header` slot                         |
-| Switch view or mode          | `AppSegmented` (few options) or `AppTabs` (sections)                            |
-| Choose from a list           | `AppSelect` (one) / `AppSearchableSelect` (many, or long lists)                 |
-| Date range filter            | `AppDateRangePicker`                                                            |
-| Long lists                   | `AppPagination` with `usePagination` (page in the URL)                          |
-| KPI or metric                | `AppStatCard`                                                                   |
-| Confirm a destructive action | `AppConfirmModal variant="danger"` with a specific verb ("Delete touchpoint")   |
-| Edit form in a modal         | `useUnsavedChanges` → `AppModal :dirty`; Cancel calls the slot's `requestClose` |
-| Nothing to show              | `AppEmptyState` with what to do next                                            |
-| Loading                      | `AppLoader` inline, `AppLoadingScreen` for a page or panel                      |
-| Success or failure feedback  | Toast via `useToastStore`; inline field errors via `AppInput error`             |
+| Need                         | Use                                                                                                                                |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Page title and actions       | `AppPageHeader` inside `AppPageLayout`'s `#header` slot                                                                            |
+| Switch view or mode          | `AppSegmented` (few options) or `AppTabs` (sections)                                                                               |
+| Choose from a list           | `AppSelect` (one) / `AppSearchableSelect` (many, or long lists)                                                                    |
+| Date range filter            | `AppDateRangePicker`                                                                                                               |
+| List page toolbar            | One wrapping row under the tabs: search (`min-w-56 flex-1`), view toggle, then filters; no result count (`AppPagination` shows it) |
+| Long lists                   | `AppPagination` with `usePagination` (page in the URL)                                                                             |
+| KPI or metric                | `AppStatCard`                                                                                                                      |
+| Confirm a destructive action | `AppConfirmModal variant="danger"` with a specific verb ("Delete touchpoint")                                                      |
+| Edit form in a modal         | `useUnsavedChanges` → `AppModal :dirty`; Cancel calls the slot's `requestClose`                                                    |
+| Nothing to show              | `AppEmptyState` with what to do next                                                                                               |
+| Loading                      | `AppLoader` inline, `AppLoadingScreen` for a page or panel                                                                         |
+| Success or failure feedback  | Toast via `useToastStore`; inline field errors via `AppInput error`                                                                |
 
 ### States every view must design for
 
