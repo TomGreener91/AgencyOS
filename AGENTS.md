@@ -2,12 +2,13 @@
 
 - **Scope & Output**: Target diffs/modified blocks only (no full-file dumps). Preserve unrelated code and comments. Never perform unsolicited refactoring.
 - **Command Boundaries**: Do **not** run build scripts, linters, formatters, or test suites unless explicitly requested. Prefix terminal commands with `rtk run -- <cmd>` when `rtk` is available in PATH; otherwise, run commands directly.
+- **Ask First**: before destructive commands, new dependencies, history or audit tables, or changing a standard in `docs/`.
 
 ---
 
 # Documentation (Single Source of Truth)
 
-The eight documents in `docs/` are the only reference docs. Read the ones that apply before a change, and update them **in the same commit** as the change they describe. `docs/AGENTS.md` maps each document to when it applies and to the change that must update it.
+The eight documents in `docs/` are the only reference docs. Read the ones that apply before a change, and update them **in the same commit** as the change they describe. Check each name you write against the code.
 
 | Document                | Covers                                                                                                  | Update when you change                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -20,6 +21,7 @@ The eight documents in `docs/` are the only reference docs. Read the ones that a
 | `docs/CODE_STYLE.md`    | Conventions, naming, errors, logging, commits, definition of done                                       | A convention or tooling                                                  |
 | `docs/TESTING.md`       | Strategy, suites, CI checks                                                                             | A test suite or CI check                                                 |
 
+- **Known gaps**: record a gap or issue (found or fixed) in that document's known-gaps table or the PRD's known issues.
 - **Schema reference**: after a migration, run `npm --prefix functions run docs:schema` to regenerate the column reference in `docs/DATABASE.md`, and add a description for any new table to `functions/scripts/schema-docs.tables.json`.
 - **No specs or plans in the repo**: record decisions in the ARCHITECTURE decision log and results in the doc they change. Task working notes go in `.superpowers/` (git-ignored).
 

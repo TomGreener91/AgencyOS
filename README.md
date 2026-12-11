@@ -16,7 +16,6 @@ The documents in `docs/` are the single source of truth for the project. Update 
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Tokens, semantic classes, every shared component, patterns                               |
 | [docs/CODE_STYLE.md](docs/CODE_STYLE.md)       | Conventions, naming, errors, logging, commits, definition of done                        |
 | [docs/TESTING.md](docs/TESTING.md)             | Test strategy, suites, CI checks                                                         |
-| [docs/AGENTS.md](docs/AGENTS.md)               | How agents and contributors work through a change and keep these docs current            |
 
 ## Getting started
 

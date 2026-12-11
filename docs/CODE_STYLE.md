@@ -71,7 +71,7 @@ Spelling: British English in UI text, docs and identifiers (`organisation`, `col
 - Every exported function, store action and composable has a one-line JSDoc saying **why** it exists or what it guarantees.
 - A file may start with a short comment on its role (as in `functions/src/api/*.ts`).
 - Don't narrate code. Comment the non-obvious: a constraint, a workaround, a business rule.
-- Keep the docs in `docs/` current in the same PR as the change (see [docs/AGENTS.md](AGENTS.md#keeping-docs-current)).
+- Keep the docs in `docs/` current in the same PR as the change (see [`AGENTS.md`](../AGENTS.md)).
 
 ## Errors
 
@@ -98,4 +98,4 @@ Spelling: British English in UI text, docs and identifiers (`organisation`, `col
 - [ ] Meets [Security](SECURITY.md) rules (route `access`, Zod schema, no secrets).
 - [ ] Tests added or updated ([Testing](TESTING.md)); `npm test` and `npm --prefix functions run test:db` pass.
 - [ ] `npm run lint` is clean.
-- [ ] Docs updated as [docs/AGENTS.md](AGENTS.md#keeping-docs-current) lists (database, routes, components, feature status, standards).
+- [ ] Docs updated as [`AGENTS.md`](../AGENTS.md) lists (database, routes, components, feature status, standards).
