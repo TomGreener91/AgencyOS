@@ -44,6 +44,7 @@ The eight documents in `docs/` are the only reference docs. Read the ones that a
 - **Props & Emits**: Pure type compiler macros (`defineProps<{ ... }>()`, `defineEmits<{ ... }>()`).
 - **Icons**: Lucide Icons. Base SVGs must use `currentColor` to allow color injection via Tailwind text classes.
 - **Core UI Primitives**: Do **not** install an off-the-shelf UI library or build one-off controls. Reuse and extend `src/components/shared/ui/` (`AppButton`, `AppInput`, `AppSelect`, `AppSearchableSelect`, `AppDateRangePicker`, `AppCard`, `AppBadge`, `AppSegmented`, `AppModal`, `AppConfirmModal`, `AppStatCard`) and `src/components/shared/layout/` (`AppPageLayout`, `AppPageHeader`) — never use raw `<select>` elements or hand-rolled view toggles. See `docs/DESIGN_SYSTEM.md` for the full catalogue.
+- **Global Feature Visibility**: Every new page, tab, metric card, or distinct page section/element must support global admin on/off toggling: add its key (with `parent`) in `src/constants/features.ts`, place it in the 3-tier `Page → Section/Tab → Item` hierarchy in `src/constants/featureTree.ts` (`featureTree.test.ts` enforces 100% coverage), guard routes/tabs/UI with `useFeaturesStore().isEnabled(...)` (and `route.meta.feature` for pages/tabs), and ensure parent grids collapse cleanly when items are hidden.
 
 ## Styling (Tailwind CSS 4)
 

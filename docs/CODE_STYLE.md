@@ -1,6 +1,6 @@
 # Code style
 
-Last reviewed: 2026-12-07
+Last reviewed: 2026-12-18
 
 How we write code in AgencyOS. Tools enforce most of it; this file covers what they can't and explains why. The short, always-loaded version for AI agents is in [`AGENTS.md`](../AGENTS.md); where the two differ, fix one so they match.
 
@@ -43,6 +43,7 @@ Don't argue with the formatter; don't reformat code you aren't otherwise changin
 - Pinia setup stores (`defineStore('id', () => { … })`), one per domain; destructure with `storeToRefs()`.
 - Components in PascalCase (file and template). Composables `useThing.ts` returning an object of refs and functions.
 - Build UI from `src/components/shared/` primitives (see [Design system → Components](DESIGN_SYSTEM.md#components)); never a raw `<select>` or a hand-rolled toggle.
+- Wire every new page, tab, metric card, or distinct page section/element into global feature visibility (`src/constants/features.ts`, `src/constants/featureTree.ts`, `useFeaturesStore().isEnabled(...)`, and `route.meta.feature` for pages/tabs), with grids and containers collapsing cleanly when items are hidden.
 
 ## Styling
 
@@ -96,6 +97,7 @@ Spelling: British English in UI text, docs and identifiers (`organisation`, `col
 
 - [ ] Meets the [Design system](DESIGN_SYSTEM.md) and [Accessibility](ACCESSIBILITY.md) rules (keyboard pass, contrast, labels).
 - [ ] Meets [Security](SECURITY.md) rules (route `access`, Zod schema, no secrets).
+- [ ] New pages, tabs, metrics, and distinct page sections are wired into global feature visibility (`src/constants/features.ts`, `src/constants/featureTree.ts`, `useFeaturesStore()`) so admins can toggle them in **Admin › Features**, and layouts adapt cleanly when hidden.
 - [ ] Tests added or updated ([Testing](TESTING.md)); `npm test` and `npm --prefix functions run test:db` pass.
 - [ ] `npm run lint` is clean.
 - [ ] Docs updated as [`AGENTS.md`](../AGENTS.md) lists (database, routes, components, feature status, standards).
