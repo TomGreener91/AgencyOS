@@ -121,7 +121,7 @@ Insights is split into five sub-pages (**built**). Each has its own address, and
   - **Custom fields**: you set a name, single or multiple choice, and which records the field applies to (people, organisations, projects, touchpoints). You can also make it required, a filter, shown on cards, reported in Insights, and (for organisations) inherited down the tree. Values have a name, colour, icon, order and can be archived. The seed includes Market, Archetype and Leadership level as example custom fields.
   - **Rules**: renaming a value updates it everywhere. A field or value in use is archived, not deleted. Changing what a field applies to hides it but keeps stored answers. A field can change from single to multiple choice, but not back while records hold several values.
   - **Tag names** are limited to 20 characters.
-- **Features (built).** Global runtime toggles managed in Admin (`Admin › Features`) to turn pages, tabs, individual metrics and page elements on or off for all users (including a one-click preset to hide CRM projects and revenue), persisted in Postgres without requiring a deploy or fork.
+- **Features (built).** Global runtime toggles managed in Admin (`Admin › Features`) in a 3-tier hierarchy (Page → Section/Tab → Metrics & Elements) to turn pages, tabs, individual metrics and page elements on or off for all users, persisted in Postgres without requiring a deploy or fork.
 - **Teams, Staff, Roles, Locations, Sectors, Permissions (built).** Roles sits next to Staff, and Locations next to Sectors. Touchpoints & Actions permissions live inside `CRM` (`log_activity`); `My Data` view is always available to every signed-in staff member.
 
 ### 4.7 Other modules (built, unchanged by this round)
