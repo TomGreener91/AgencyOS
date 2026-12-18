@@ -114,6 +114,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_FUNCTIONS_REGION: ${{ env.FUNCTIONS_REGION }}
           VITE_ALLOW_DEBUG_LOGINS: ${{ vars.ALLOW_DEBUG_LOGINS }}
+          VITE_AUTH_PROVIDERS: ${{ vars.AUTH_PROVIDERS }}
           VITE_DEBUG_ACCOUNT_PASSWORD: ${{ secrets.DEBUG_ACCOUNT_PASSWORD }}
         run: >
           npx firebase deploy --project "$FIREBASE_PROJECT_ID"

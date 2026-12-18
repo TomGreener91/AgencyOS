@@ -4,6 +4,8 @@ interface ImportMetaEnv {
   readonly VITE_DEBUG_ACCOUNT_PASSWORD?: string;
   /** "true" to show the debug accounts in a deployed build, for UAT on sample data only. */
   readonly VITE_ALLOW_DEBUG_LOGINS?: string;
+  /** Comma-separated sign-in providers to show ("google,email"). Defaults to both when unset. */
+  readonly VITE_AUTH_PROVIDERS?: string;
   /** "true" to point a dev build at the local Firebase emulators (set by `npm run dev`). */
   readonly VITE_USE_FIREBASE_EMULATORS?: string;
   /** The local API's URL, set by `npm run dev:local`: no Firebase, in-memory sample data. Ignored outside dev builds. */

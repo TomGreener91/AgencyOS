@@ -33,6 +33,7 @@
 
       <div v-if="mode === 'options'" class="space-y-4">
         <button
+          v-if="googleEnabled"
           type="button"
           :disabled="loading"
           class="focus-visible:ring-primary flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-4 font-bold text-slate-700 transition-all hover:bg-slate-50 hover:shadow-md focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 motion-safe:active:scale-[0.98]"
@@ -47,7 +48,7 @@
           <span>{{ loading ? 'Signing in...' : 'Sign in with Google' }}</span>
         </button>
 
-        <div class="relative">
+        <div v-if="googleEnabled && emailEnabled" class="relative">
           <div class="absolute inset-0 flex items-center" aria-hidden="true">
             <span class="w-full border-t border-slate-200" />
           </div>
@@ -57,6 +58,7 @@
         </div>
 
         <button
+          v-if="emailEnabled"
           type="button"
           :disabled="loading"
           class="focus-visible:ring-primary flex w-full items-center justify-center gap-3 rounded-xl bg-slate-900 p-4 font-bold text-white shadow-lg transition-all hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 motion-safe:active:scale-[0.98]"
@@ -172,7 +174,12 @@
           <span>{{ loading ? 'Signing in...' : 'Sign In' }}</span>
         </button>
 
-        <button type="button" class="btn-ghost w-full" @click="switchMode('options')">
+        <button
+          v-if="googleEnabled || showDebugAccounts"
+          type="button"
+          class="btn-ghost w-full"
+          @click="switchMode('options')"
+        >
           <ChevronLeft class="h-4 w-4" aria-hidden="true" />
           <span>Back to other options</span>
         </button>
@@ -226,6 +233,7 @@
   import { computed, ref, useId, watch } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import AppLoader from '@/components/shared/ui/AppLoader.vue';
+  import { readAuthProviders } from '@/lib/authProviders';
   import {
     auth,
     createUserWithEmailAndPassword,
@@ -248,6 +256,10 @@
     usingLocalApi ||
     ((import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEBUG_LOGINS === 'true') &&
       Boolean(debugAccountPassword));
+
+  const enabledProviders = readAuthProviders(import.meta.env.VITE_AUTH_PROVIDERS);
+  const googleEnabled = enabledProviders.has('google');
+  const emailEnabled = enabledProviders.has('email');
 
   const DEBUG_ACCOUNTS = [
     {
@@ -289,7 +301,9 @@
   const passwordInputId = useId();
   const forgotEmailInputId = useId();
 
-  const mode = ref<LoginMode>('options');
+  const initialMode: LoginMode =
+    !googleEnabled && emailEnabled && !showDebugAccounts ? 'email' : 'options';
+  const mode = ref<LoginMode>(initialMode);
   const email = ref('');
   const password = ref('');
   const loading = ref(false);
