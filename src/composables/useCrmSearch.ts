@@ -2,6 +2,7 @@ import { storeToRefs } from 'pinia';
 import { computed, onMounted, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCrmStore } from '@/stores/crm.store';
+import { useFeaturesStore } from '@/stores/features.store';
 import { searchCrm, type CrmSearchResult } from '@/utils/crmSearch';
 
 const ROUTES: Record<CrmSearchResult['kind'], { name: string; param: string }> = {
@@ -20,6 +21,7 @@ const isEditable = (target: EventTarget | null): boolean =>
 export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
   const router = useRouter();
   const crmStore = useCrmStore();
+  const features = useFeaturesStore();
   const { people, projects, orgIndex } = storeToRefs(crmStore);
   const query = ref('');
   const highlighted = ref(0);
@@ -32,8 +34,16 @@ export const useCrmSearch = (inputRef: Ref<HTMLInputElement | null>) => {
   const results = computed(() =>
     searchCrm(query.value, {
       index: orgIndex.value,
-      people: router.hasRoute(ROUTES.person.name) ? people.value : [],
-      projects: router.hasRoute(ROUTES.project.name) ? projects.value : [],
+      people:
+        features.isEnabled('crm.tabs.people') && router.hasRoute(ROUTES.person.name)
+          ? people.value
+          : [],
+      projects:
+        features.isEnabled('crm.search.projects') &&
+        features.isEnabled('pages.projects') &&
+        router.hasRoute(ROUTES.project.name)
+          ? projects.value
+          : [],
     }),
   );
 

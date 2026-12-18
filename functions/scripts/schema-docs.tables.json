@@ -13,6 +13,7 @@
         "sector": "Sectors for organisations and people.",
         "role": "A job role and band. `rates` holds `hourlyRate` and `dailyRate`, in force from `effective_date`. Quote content refers to roles by id inside its `jsonb`, so there is no foreign key.",
         "config_item": "Items of the system lists, by `list`: `touchpointTypes`, `relationshipLevels`, `importanceLevels`, `playbookSections`, `tagGroups`, `tags`. `parent_id` links a tag to its group. `attrs` holds per-list extras (e.g. `countsAsMeeting`, `shortCode`, alerts).",
+        "app_setting": "Global workspace settings stored by key, such as `features` (runtime on/off overrides for pages, tabs, metrics and elements).",
         "sample_data": "One row when the database holds the fictional sample data. Seeding refuses a database that has staff but no row here."
       }
     },

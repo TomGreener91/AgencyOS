@@ -324,3 +324,66 @@ describe('staff without CRM access', () => {
     expect(usage.status).toBe(200);
   });
 });
+
+describe('workspace feature settings', () => {
+  it('defaults to empty overrides and lets any signed-in staff member read them', async () => {
+    const reply = await call('GET', '/settings/features', undefined, 'viewer');
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({ features: {} });
+  });
+
+  it('refuses updates without admin manage_config', async () => {
+    const reply = await call(
+      'PUT',
+      '/settings/features',
+      { features: { 'crm.people.revenueMetric': false } },
+      'viewer',
+    );
+    expect(reply.status).toBe(403);
+  });
+
+  it('rejects unknown feature keys with 400', async () => {
+    const reply = await call(
+      'PUT',
+      '/settings/features',
+      { features: { 'crm.not_a_real_feature': false } },
+      'configAdmin',
+    );
+    expect(reply.status).toBe(400);
+  });
+
+  it('persists disabled feature overrides and strips enabled defaults', async () => {
+    const saved = await call(
+      'PUT',
+      '/settings/features',
+      {
+        features: {
+          'crm.people.revenueMetric': false,
+          'crm.people.openPipelineMetric': true,
+          'pages.projects': false,
+        },
+      },
+      'configAdmin',
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.body).toEqual({
+      features: {
+        'crm.people.revenueMetric': false,
+        'pages.projects': false,
+      },
+    });
+
+    const readBack = await call('GET', '/settings/features', undefined, 'projects');
+    expect(readBack.status).toBe(200);
+    expect(readBack.body).toEqual({
+      features: {
+        'crm.people.revenueMetric': false,
+        'pages.projects': false,
+      },
+    });
+
+    const cleared = await call('PUT', '/settings/features', { features: {} }, 'configAdmin');
+    expect(cleared.status).toBe(200);
+    expect(cleared.body).toEqual({ features: {} });
+  });
+});

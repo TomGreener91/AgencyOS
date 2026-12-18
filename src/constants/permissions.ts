@@ -2,23 +2,19 @@ import type { SystemPermission } from '@/types';
 
 export const SYSTEM_MODULES: SystemPermission[] = [
   { id: 'dashboard', label: 'Dashboard', availableActions: ['view'] },
-  { id: 'my_data', label: 'My Data', availableActions: ['view', 'edit_avatar'] },
+  { id: 'my_data', label: 'My Data', availableActions: ['edit_avatar'] },
   {
     id: 'crm',
-    label: 'CRM / Organisation List',
+    label: 'CRM',
     availableActions: [
       'view',
+      'log_activity',
       'view_details',
       'create_organisation',
       'edit_organisation',
       'archive_organisation',
       'manage_contacts',
     ],
-  },
-  {
-    id: 'touchpoints',
-    label: 'Touchpoints',
-    availableActions: ['view', 'create', 'edit', 'delete'],
   },
   {
     id: 'projects',
@@ -82,9 +78,7 @@ export const ACTION_LABELS: Record<string, string> = {
   edit_organisation: 'Edit Organisation Master Data',
   archive_organisation: 'Archive Organisations',
   manage_contacts: 'Manage Key Contacts',
-  create: 'Log New Touchpoint',
-  edit: 'Edit History',
-  delete: 'Remove Entries',
+  log_activity: 'Log & Manage Touchpoints & Actions',
   create_project: 'Create Projects',
   edit_project: 'Edit Project Settings',
   view_financials: 'View Budgets & GP',

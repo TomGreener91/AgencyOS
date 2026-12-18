@@ -77,15 +77,20 @@
   import { CRM_NAV } from '@/constants/crmNav';
   import { getIcon } from '@/constants/icons';
   import { useAuthStore } from '@/stores/auth.store';
+  import { useFeaturesStore } from '@/stores/features.store';
 
   const route = useRoute();
   const authStore = useAuthStore();
+  const featuresStore = useFeaturesStore();
   const menuId = `crm-sections-${useId()}`;
   const menuOpen = ref(false);
   const menuRoot = ref<HTMLElement | null>(null);
 
   const visibleItems = computed(() =>
-    CRM_NAV.filter((item) => authStore.hasAccess(item.permission, 'view')),
+    CRM_NAV.filter(
+      (item) =>
+        authStore.hasAccess(item.permission, 'view') && featuresStore.isEnabled(item.feature),
+    ),
   );
 
   const isActive = (routeName: string): boolean =>

@@ -98,7 +98,7 @@
           </div>
         </div>
 
-        <AppButton variant="secondary" size="sm" @click="goToLeave">
+        <AppButton v-if="showBookLeave" variant="secondary" size="sm" @click="goToLeave">
           <Calendar class="h-3.5 w-3.5" aria-hidden="true" />
           <span>Book Leave</span>
         </AppButton>
@@ -109,8 +109,12 @@
 
     <!-- Tab 1: Overview -->
     <template v-if="activeTab === 'overview'">
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        v-if="showAnyOverviewMetric"
+        class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <AppStatCard
+          v-if="features.isEnabled('myData.overview.weeklyWorkMetric')"
           color="blue"
           :icon="Clock"
           title="Weekly Productive Work"
@@ -118,6 +122,7 @@
           subtitle="This week"
         />
         <AppStatCard
+          v-if="features.isEnabled('myData.overview.hardwareMetric')"
           color="amber"
           :icon="Monitor"
           title="Allocated Assets"
@@ -125,6 +130,7 @@
           subtitle="Assigned hardware"
         />
         <AppStatCard
+          v-if="features.isEnabled('myData.overview.leaveBalanceMetric')"
           color="emerald"
           :icon="Calendar"
           title="Remaining Annual Leave"
@@ -132,6 +138,7 @@
           :subtitle="`${currentYear} allowance (${stats.allowance}h total)`"
         />
         <AppStatCard
+          v-if="features.isEnabled('myData.overview.pendingLeaveMetric')"
           color="purple"
           :icon="AlertCircle"
           title="Pending Leave Requests"
@@ -141,7 +148,7 @@
       </div>
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div class="space-y-6 lg:col-span-2">
+        <div v-if="features.isEnabled('myData.overview.bookings')" class="space-y-6 lg:col-span-2">
           <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
             <section
               v-for="section in bookingSections"
@@ -224,10 +231,20 @@
           </div>
         </div>
 
-        <div class="space-y-6">
-          <MyRelationshipsPanel v-if="hasCrmAccess" :limit="4" />
+        <div
+          v-if="showOverviewSidebar"
+          class="space-y-6"
+          :class="!features.isEnabled('myData.overview.bookings') ? 'lg:col-span-3' : ''"
+        >
+          <MyRelationshipsPanel
+            v-if="hasCrmAccess && features.isEnabled('myData.overview.myRelationships')"
+            :limit="4"
+          />
 
-          <section aria-labelledby="overview-upcoming-leave-heading">
+          <section
+            v-if="features.isEnabled('myData.overview.upcomingLeave')"
+            aria-labelledby="overview-upcoming-leave-heading"
+          >
             <div class="mb-3 flex items-center justify-between px-1">
               <h2
                 id="overview-upcoming-leave-heading"
@@ -269,7 +286,9 @@
           </section>
 
           <div
-            v-if="stats.pendingLeaveCount > 0"
+            v-if="
+              features.isEnabled('myData.overview.upcomingLeave') && stats.pendingLeaveCount > 0
+            "
             role="status"
             class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4"
           >
@@ -532,7 +551,7 @@
     User,
     Users,
   } from 'lucide-vue-next';
-  import { computed, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import { RouterLink, useRouter } from 'vue-router';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
@@ -547,13 +566,17 @@
   import { useCrmReminders } from '@/composables/useCrmReminders';
   import { useMyData } from '@/composables/useMyData';
   import { useAuthStore } from '@/stores/auth.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { parseLocalDate } from '@/utils/date';
 
   type MyDataTab = 'overview' | 'schedule' | 'relationships' | 'assets_leave';
 
   const router = useRouter();
   const authStore = useAuthStore();
-  const hasCrmAccess = computed(() => authStore.hasAccess('crm', 'view'));
+  const features = useFeaturesStore();
+  const hasCrmAccess = computed(
+    () => features.isEnabled('pages.crm') && authStore.hasAccess('crm', 'view'),
+  );
   const { items: reminderItems } = useCrmReminders();
 
   const {
@@ -579,14 +602,36 @@
 
   const activeTab = ref<MyDataTab>('overview');
   const fileInputRef = ref<HTMLInputElement | null>(null);
-  const canViewResources = computed(() => authStore.hasAccess('resources'));
+  const canViewResources = computed(
+    () => features.isEnabled('pages.resources') && authStore.hasAccess('resources'),
+  );
+  const showBookLeave = computed(
+    () =>
+      features.isEnabled('myData.overview.upcomingLeave') &&
+      features.isEnabled('pages.leave') &&
+      authStore.hasAccess('leave'),
+  );
+  const showAnyOverviewMetric = computed(
+    () =>
+      features.isEnabled('myData.overview.weeklyWorkMetric') ||
+      features.isEnabled('myData.overview.hardwareMetric') ||
+      features.isEnabled('myData.overview.leaveBalanceMetric') ||
+      features.isEnabled('myData.overview.pendingLeaveMetric'),
+  );
+  const showOverviewSidebar = computed(
+    () =>
+      (hasCrmAccess.value && features.isEnabled('myData.overview.myRelationships')) ||
+      features.isEnabled('myData.overview.upcomingLeave'),
+  );
 
   const visibleTabs = computed<AppTabOption<MyDataTab>[]>(() => {
     const tabs: AppTabOption<MyDataTab>[] = [
       { value: 'overview', label: 'Overview', icon: LayoutDashboard },
-      { value: 'schedule', label: 'Schedule', icon: Calendar },
     ];
-    if (hasCrmAccess.value) {
+    if (features.isEnabled('myData.tabs.schedule')) {
+      tabs.push({ value: 'schedule', label: 'Schedule', icon: Calendar });
+    }
+    if (hasCrmAccess.value && features.isEnabled('myData.tabs.relationships')) {
       tabs.push({
         value: 'relationships',
         label: 'Relationships',
@@ -595,8 +640,16 @@
         badgeVariant: 'danger',
       });
     }
-    tabs.push({ value: 'assets_leave', label: 'Assets & Leave', icon: Monitor });
+    if (features.isEnabled('myData.tabs.assetsLeave')) {
+      tabs.push({ value: 'assets_leave', label: 'Assets & Leave', icon: Monitor });
+    }
     return tabs;
+  });
+
+  watch(visibleTabs, (tabs) => {
+    if (!tabs.some((tab) => tab.value === activeTab.value)) {
+      activeTab.value = 'overview';
+    }
   });
 
   const thisWeekVisibleProjects = computed(() =>

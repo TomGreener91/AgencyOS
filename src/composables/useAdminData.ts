@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { StaffFinancialConfig } from '@/services/types';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigStore } from '@/stores/config.store';
+import { useFeaturesStore } from '@/stores/features.store';
 import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import { getStaffHistoryForDate } from '@/utils/capacity';
@@ -10,7 +11,7 @@ import { formatDateKey } from '@/utils/date';
 import { logger } from '@/utils/logger';
 
 export type AdminTabId =
-  'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions' | 'lists';
+  'teams' | 'staff' | 'locations' | 'roles' | 'sectors' | 'permissions' | 'lists' | 'features';
 
 /**
  * Coordinates batched admin dataset loading, granular admin RBAC flags, and financial config lookup.
@@ -18,6 +19,7 @@ export type AdminTabId =
 export const useAdminData = () => {
   const authStore = useAuthStore();
   const configStore = useConfigStore();
+  const featuresStore = useFeaturesStore();
   const staffStore = useStaffStore();
   const toastStore = useToastStore();
 
@@ -40,7 +42,11 @@ export const useAdminData = () => {
    */
   const refreshData = async (): Promise<void> => {
     try {
-      await Promise.all([configStore.refresh(), staffStore.loadStaffDirectory(true)]);
+      await Promise.all([
+        configStore.refresh(),
+        staffStore.loadStaffDirectory(true),
+        featuresStore.refresh(),
+      ]);
     } catch (err: unknown) {
       logger.error('Failed to load admin configuration:', err);
       toastStore.error('Unable to load administration data.');

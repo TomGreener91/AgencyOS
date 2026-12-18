@@ -191,10 +191,7 @@
   const listId = `${id}-list`;
   const dialogs = ref<InstanceType<typeof ActionDialogs> | null>(null);
 
-  const canEdit = computed(
-    () =>
-      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
-  );
+  const canEdit = computed(() => authStore.hasAccess('crm', 'log_activity'));
   const emptyMessage = computed(() =>
     filters.value.status === 'done' ? 'Nothing completed yet.' : 'Nothing to do here — nice.',
   );

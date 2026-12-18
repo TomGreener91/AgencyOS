@@ -76,13 +76,13 @@ export const canAccess = (
 ): boolean => {
   if (!staff) return false;
   if (isAdminStaff(staff)) return true;
+  if (pageId === 'my_data' && action === 'view') return true;
 
   const role = resolveRole(staff, roles);
-  if (!role || !role.access) {
-    return pageId === 'my_data' && action === 'view';
-  }
+  if (!role || !role.access) return false;
 
   const pageAccess = role.access[pageId];
+  if (pageId === 'my_data') return Boolean(pageAccess?.actions?.[action]);
   if (!pageAccess || !pageAccess.enabled) return false;
   if (action === 'view') return true;
   return Boolean(pageAccess.actions?.[action]);

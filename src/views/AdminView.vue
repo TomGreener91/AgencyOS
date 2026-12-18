@@ -17,7 +17,7 @@
           label="Administration sections"
           class="border-b-0"
         />
-        <div class="flex items-center gap-2.5 pb-2">
+        <div v-if="activeTab !== 'features'" class="flex items-center gap-2.5 pb-2">
           <span :id="showArchivedLabelId" class="text-xs font-semibold text-slate-600">
             Show archived
           </span>
@@ -82,6 +82,8 @@
       :can-manage="canManageConfig"
     />
 
+    <AdminFeaturesTab v-else-if="activeTab === 'features'" :can-manage="canManageConfig" />
+
     <AdminPermissionsTab
       v-else
       :show-archived="showArchived"
@@ -92,8 +94,18 @@
 </template>
 
 <script setup lang="ts">
-  import { Briefcase, DollarSign, Layers, List, MapPin, Shield, Users } from 'lucide-vue-next';
+  import {
+    Briefcase,
+    DollarSign,
+    Layers,
+    List,
+    MapPin,
+    Shield,
+    SlidersHorizontal,
+    Users,
+  } from 'lucide-vue-next';
   import { useId } from 'vue';
+  import AdminFeaturesTab from '@/components/admin/AdminFeaturesTab.vue';
   import AdminListsTab from '@/components/admin/config/AdminListsTab.vue';
   import AdminLocationsTab from '@/components/admin/AdminLocationsTab.vue';
   import AdminPermissionsTab from '@/components/admin/AdminPermissionsTab.vue';
@@ -116,6 +128,7 @@
     { value: 'sectors', label: 'Sectors', icon: Briefcase },
     { value: 'permissions', label: 'Permissions', icon: Shield },
     { value: 'lists', label: 'Fields', icon: List },
+    { value: 'features', label: 'Features', icon: SlidersHorizontal },
   ];
 
   const showArchivedLabelId = useId();

@@ -4,6 +4,7 @@ import { DEFAULT_CRM_SETTINGS } from '@/config/defaults';
 import { listenOwnOverdueActions } from '@/services/crmActivity.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useCrmStore } from '@/stores/crm.store';
+import { useFeaturesStore } from '@/stores/features.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { ActionItem } from '@/types';
 import { formatDateKey } from '@/utils/date';
@@ -24,13 +25,16 @@ const stopReminderListeners = (): void => {
 export const useCrmReminders = () => {
   const authStore = useAuthStore();
   const crmStore = useCrmStore();
+  const featuresStore = useFeaturesStore();
   const { people, isLoaded } = storeToRefs(crmStore);
   const overdueActions = shallowRef<ActionItem[]>([]);
   const todayKey = ref(formatDateKey(new Date()));
   let unsubscribe: (() => void) | null = null;
   let dateTimer: ReturnType<typeof setInterval> | undefined;
 
-  const enabled = computed(() => authStore.hasAccess('crm', 'view'));
+  const enabled = computed(
+    () => featuresStore.isEnabled('pages.crm') && authStore.hasAccess('crm', 'view'),
+  );
   const staffId = computed(() => authStore.currentUser?.id);
 
   const stop = (): void => {

@@ -43,6 +43,7 @@
         </template>
         <template #actions>
           <PlaybookLauncher
+            v-if="features.isEnabled('crm.people.playbook')"
             :model-value="person.playbook"
             :person-name="person.fullName"
             :editable="canEdit"
@@ -108,11 +109,13 @@
           :touchpoints-in-period="touchpointsInPeriod"
         />
         <OpenActionsCard
+          v-if="features.isEnabled('crm.people.openActionsCard')"
           :key="person.id"
           :filters="{ personIds: [person.id] }"
           :prefill="{ organisationId: person.organisationId, personIds: [person.id] }"
         />
         <AppCard
+          v-if="features.isEnabled('crm.people.projectsCard')"
           :title="`Projects (${personProjects.length})`"
           description="Projects this person is involved in. Link people from a project's Relationships card."
           no-padding
@@ -131,7 +134,10 @@
             @change="setProjectPage"
           />
         </AppCard>
-        <AppCard title="Touchpoint History">
+        <AppCard
+          v-if="features.isEnabled('crm.people.touchpointHistoryCard')"
+          title="Touchpoint History"
+        >
           <template v-if="canLog" #action>
             <button
               type="button"
@@ -157,8 +163,9 @@
       </div>
 
       <div class="space-y-6">
-        <PersonDetailsCard :person="person" />
+        <PersonDetailsCard v-if="features.isEnabled('crm.people.detailsCard')" :person="person" />
         <LevelsCard
+          v-if="features.isEnabled('crm.people.levelsCard')"
           subject-type="person"
           :subject-id="person.id"
           :relationship-level="person.relationshipLevel"
@@ -169,10 +176,10 @@
               setLevel(kind === 'relationship' ? 'relationshipLevel' : 'importanceLevel', value)
           "
         />
-        <AppCard title="Connections">
+        <AppCard v-if="features.isEnabled('crm.people.connectionsCard')" title="Connections">
           <ConnectionsEditor :person-id="person.id" :editable="canEdit" />
         </AppCard>
-        <AppCard title="Links">
+        <AppCard v-if="features.isEnabled('crm.people.linksCard')" title="Links">
           <ResourceLinksEditor
             :model-value="person.links"
             :editable="canEdit"
@@ -216,6 +223,7 @@
   import { usePersonDetail } from '@/composables/usePersonDetail';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import {
     formatDateKey,
@@ -238,6 +246,7 @@
   });
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
+  const features = useFeaturesStore();
 
   const {
     person,
@@ -252,10 +261,7 @@
     setLevel,
   } = usePersonDetail(toRef(props, 'personId'));
   const canLog = computed(
-    () =>
-      crmStore.isLoaded &&
-      isHeld.value &&
-      (authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit')),
+    () => crmStore.isLoaded && isHeld.value && authStore.hasAccess('crm', 'log_activity'),
   );
 
   const { crm } = useCrmSettings();

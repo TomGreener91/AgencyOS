@@ -1,25 +1,29 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div v-if="showAnyKpi" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.actions.openMetric')"
         color="blue"
         title="Open Actions"
         :value="insights.actions.value.open"
         subtitle="Not yet done"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.actions.overdueMetric')"
         :color="insights.overdueTotal.value ? 'red' : 'gray'"
         title="Overdue"
         :value="insights.overdueTotal.value"
         subtitle="Open and past their due date"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.actions.dueSoonMetric')"
         color="amber"
         title="Due in 7 Days"
         :value="insights.actions.value.dueSoon"
         subtitle="Open, due today or this week"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.actions.doneOnTimeMetric')"
         color="green"
         title="Done On Time"
         :value="onTime"
@@ -31,8 +35,19 @@
       />
     </div>
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <AppCard title="Open by Owner" description="Open actions, with those overdue.">
+    <div
+      v-if="
+        features.isEnabled('crm.insights.actions.byOwner') ||
+        features.isEnabled('crm.insights.actions.overdueTable')
+      "
+      class="grid grid-cols-1 gap-6 xl:grid-cols-3"
+    >
+      <AppCard
+        v-if="features.isEnabled('crm.insights.actions.byOwner')"
+        title="Open by Owner"
+        description="Open actions, with those overdue."
+        :class="!features.isEnabled('crm.insights.actions.overdueTable') ? 'xl:col-span-3' : ''"
+      >
         <HorizontalBars
           :items="ownerBars"
           label="Open actions by owner"
@@ -40,9 +55,13 @@
         />
       </AppCard>
       <AppCard
+        v-if="features.isEnabled('crm.insights.actions.overdueTable')"
         :title="`Overdue Actions (${insights.overdueTotal.value})`"
         no-padding
-        class="overflow-hidden xl:col-span-2"
+        class="overflow-hidden"
+        :class="
+          features.isEnabled('crm.insights.actions.byOwner') ? 'xl:col-span-2' : 'xl:col-span-3'
+        "
       >
         <template #action>
           <RouterLink
@@ -105,13 +124,23 @@
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { usePersonLabels } from '@/composables/usePersonLabels';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { formatDate } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
+  const features = useFeaturesStore();
   const touchpointLog = useTouchpointLogStore();
   const { staffName } = usePersonLabels();
+
+  const showAnyKpi = computed(
+    () =>
+      features.isEnabled('crm.insights.actions.openMetric') ||
+      features.isEnabled('crm.insights.actions.overdueMetric') ||
+      features.isEnabled('crm.insights.actions.dueSoonMetric') ||
+      features.isEnabled('crm.insights.actions.doneOnTimeMetric'),
+  );
 
   const onTime = computed(() => {
     const value = props.insights.actions.value.onTimeRate;

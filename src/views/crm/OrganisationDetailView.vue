@@ -81,7 +81,7 @@
             <span class="hidden @3xl:inline" aria-hidden="true">Log Touchpoint</span>
           </button>
           <button
-            v-if="canCreateProject"
+            v-if="canCreateProject && features.isEnabled('crm.organisations.projectsCard')"
             type="button"
             class="btn-primary"
             @click="projectOpen = true"
@@ -142,17 +142,22 @@
           :counts-loaded="activityLoaded"
         />
         <OpenActionsCard
+          v-if="features.isEnabled('crm.organisations.openActionsCard')"
           :key="unit.id"
           :filters="{ scope: unit.id, subUnits: includeDescendants }"
           :prefill="{ organisationId: unit.id }"
         />
         <OrgProjectsCard
+          v-if="features.isEnabled('crm.organisations.projectsCard')"
           :projects="projects"
           :can-create="canCreateProject"
           @create="projectOpen = true"
         />
 
-        <AppCard title="Touchpoint History">
+        <AppCard
+          v-if="features.isEnabled('crm.organisations.touchpointHistoryCard')"
+          title="Touchpoint History"
+        >
           <template v-if="canLog" #action>
             <button
               type="button"
@@ -171,7 +176,12 @@
           />
         </AppCard>
 
-        <AppCard :title="`People (${scopedPeople.length})`" no-padding class="overflow-hidden">
+        <AppCard
+          v-if="features.isEnabled('crm.organisations.peopleCard')"
+          :title="`People (${scopedPeople.length})`"
+          no-padding
+          class="overflow-hidden"
+        >
           <template v-if="canEdit" #action>
             <button
               type="button"
@@ -199,7 +209,7 @@
         </AppCard>
 
         <AppCard
-          v-if="children.length"
+          v-if="children.length && features.isEnabled('crm.organisations.accountMapCard')"
           title="Account Map"
           description="Who we know in each part of the organisation."
         >
@@ -209,6 +219,7 @@
 
       <div class="space-y-6">
         <OrgDetailsCard
+          v-if="features.isEnabled('crm.organisations.detailsCard')"
           :unit="unit"
           :main-contact-ids="rollup?.mainContactIds ?? []"
           :contact-options="contactOptions"
@@ -216,6 +227,7 @@
           @update:main-contacts="setMainContacts"
         />
         <LevelsCard
+          v-if="features.isEnabled('crm.organisations.levelsCard')"
           subject-type="organisation"
           :subject-id="unit.id"
           :relationship-level="unit.relationshipLevel"
@@ -224,7 +236,10 @@
           @change="setLevel"
         />
 
-        <AppCard :title="`Sub-units (${children.length})`">
+        <AppCard
+          v-if="features.isEnabled('crm.organisations.subUnitsCard')"
+          :title="`Sub-units (${children.length})`"
+        >
           <template v-if="canEdit" #action>
             <button
               type="button"
@@ -255,7 +270,7 @@
           </ul>
         </AppCard>
 
-        <AppCard title="Links">
+        <AppCard v-if="features.isEnabled('crm.organisations.linksCard')" title="Links">
           <ResourceLinksEditor
             :model-value="unit.links ?? []"
             :editable="canEdit"
@@ -318,6 +333,7 @@
   import { getIcon } from '@/constants/icons';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import type { Organisation } from '@/types';
@@ -327,6 +343,7 @@
   const crmStore = useCrmStore();
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
+  const features = useFeaturesStore();
   const { crm } = useCrmSettings();
   const periodId = useId();
   const subUnitsId = useId();
@@ -353,10 +370,7 @@
     setMainContacts,
   } = useOrganisationDetail(organisationId);
   const canLog = computed(
-    () =>
-      crmStore.isLoaded &&
-      isHeld.value &&
-      (authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit')),
+    () => crmStore.isLoaded && isHeld.value && authStore.hasAccess('crm', 'log_activity'),
   );
   const { contextParts, countsFor } = useOrganisationHeader(organisationId);
   const { canCreateProject: canCreateProjectByRole } = useProjectCreate();

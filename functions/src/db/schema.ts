@@ -196,6 +196,12 @@ export const configItem = pgTable(
   (t) => [index().on(t.list, t.order)],
 );
 
+/** Global workspace settings stored by key (e.g. `features` for runtime page/tab/element toggles). */
+export const appSetting = pgTable('app_setting', {
+  key: text().primaryKey(),
+  value: jsonb().notNull().default({}),
+});
+
 export const customField = pgTable('custom_field', {
   id: text().primaryKey(),
   name: text().notNull(),

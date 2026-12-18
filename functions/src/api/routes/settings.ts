@@ -2,13 +2,19 @@
 import type { ConfigItem } from '@/types';
 import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
 import type { Db } from '../../db/client';
-import { loadConfigList, loadCustomFields, loadFieldOptions } from '../../db/records/settings';
+import {
+  loadConfigList,
+  loadCustomFields,
+  loadFeatureOverrides,
+  loadFieldOptions,
+} from '../../db/records/settings';
 import {
   archiveConfigItem,
   deleteCustomField,
   reorderConfigList,
   saveConfigItem,
   saveCustomField,
+  saveFeatureOverrides,
 } from '../../db/writes/settings';
 import { ApiError, type Access } from '../access';
 import type { Route } from '../router';
@@ -16,17 +22,18 @@ import {
   archiveBody,
   configItemBody,
   customFieldBody,
+  featuresBody,
   listKey,
   reorderBody,
   type ArchiveBody,
   type ConfigItemBody,
   type CustomFieldBody,
+  type FeaturesBody,
   type ReorderBody,
 } from '../schemas/settings';
 
 const SETTINGS_VIEW: Access = [
   ['crm', 'view'],
-  ['touchpoints', 'view'],
   ['admin', 'view'],
   ['projects', 'view'],
 ];
@@ -56,6 +63,7 @@ const writeRoutes: [
   Route<ArchiveBody>,
   Route<CustomFieldBody>,
   Route<undefined>,
+  Route<FeaturesBody>,
 ] = [
   {
     method: 'PUT',
@@ -121,12 +129,27 @@ const writeRoutes: [
       return { deleted: id };
     },
   },
+  {
+    method: 'PUT',
+    pattern: /^\/settings\/features$/,
+    access: MANAGE_CONFIG,
+    body: featuresBody,
+    run: async ({ db, body }) => ({
+      features: await db.transaction((tx) => saveFeatureOverrides(tx, body.features)),
+    }),
+  },
 ];
 
 /** The settings module's routes. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const settingsRoutes: Route<any>[] = [
   ...writeRoutes,
+  {
+    method: 'GET',
+    pattern: /^\/settings\/features$/,
+    access: 'staff',
+    run: async ({ db }) => ({ features: await loadFeatureOverrides(db) }),
+  },
   {
     method: 'GET',
     pattern: /^\/settings\/config-lists\/([\w-]+)$/,

@@ -46,10 +46,7 @@ export const useTouchpointView = () => {
     });
   const projects = computed(() => projectsFrom(touchpoint.value?.projectIds));
   const shownProjects = computed(() => projectsFrom(touchpoint.value?.shownProjectIds));
-  const canEdit = computed(
-    () =>
-      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
-  );
+  const canEdit = computed(() => authStore.hasAccess('crm', 'log_activity'));
 
   /** Switches from the view to the edit form. */
   const edit = (): void => {

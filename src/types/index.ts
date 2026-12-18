@@ -91,15 +91,7 @@ export type Team = {
 export type PermissionAction = string;
 
 export type PermissionId =
-  | 'dashboard'
-  | 'crm'
-  | 'touchpoints'
-  | 'projects'
-  | 'resources'
-  | 'hardware'
-  | 'leave'
-  | 'my_data'
-  | 'admin';
+  'dashboard' | 'crm' | 'projects' | 'resources' | 'hardware' | 'leave' | 'my_data' | 'admin';
 
 export type PageAccess = {
   enabled: boolean;

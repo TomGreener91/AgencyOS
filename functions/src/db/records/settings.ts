@@ -1,7 +1,9 @@
 // Reads admin config lists and custom fields as the app's own records. Rows come back ordered by
 // their `order`, then id, and empty optional values are left out so records match the app's types.
 import { asc, eq, inArray } from 'drizzle-orm';
+import type { FeatureOverrides } from '@/constants/features';
 import type { ConfigItem, CustomFieldDefinition, SystemListKey, TaggableEntity } from '@/types';
+import { normalizeFeatureOverrides } from '@/utils/features';
 import type { Db } from '../client';
 import * as t from '../schema';
 
@@ -99,4 +101,11 @@ export async function loadCustomFields(
     ...(row.archived ? { archived: true } : {}),
     options: options.get(row.id) ?? [],
   }));
+}
+
+/** Reads the workspace's runtime feature overrides (`app_setting` key `features`); absent keys default to enabled. */
+export async function loadFeatureOverrides(db: Db): Promise<FeatureOverrides> {
+  const [row] = await db.select().from(t.appSetting).where(eq(t.appSetting.key, 'features'));
+  if (!row || typeof row.value !== 'object' || row.value === null) return {};
+  return normalizeFeatureOverrides(row.value as Record<string, unknown>);
 }

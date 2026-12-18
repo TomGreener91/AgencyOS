@@ -131,10 +131,21 @@
         <div v-if="selectedModule" class="space-y-2 rounded-2xl border border-slate-200 p-4">
           <div class="mb-2 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900">{{ selectedModule.label }} Actions</h3>
-            <AppBadge :variant="isModuleEnabled ? 'success' : 'neutral'">
-              {{ isModuleEnabled ? 'Enabled' : 'Disabled' }}
+            <AppBadge
+              :variant="selectedModule.id === 'my_data' || isModuleEnabled ? 'success' : 'neutral'"
+            >
+              {{
+                selectedModule.id === 'my_data'
+                  ? 'Always Visible'
+                  : isModuleEnabled
+                    ? 'Enabled'
+                    : 'Disabled'
+              }}
             </AppBadge>
           </div>
+          <p v-if="selectedModule.id === 'my_data'" class="text-xs text-slate-600">
+            My Data is always visible to every signed-in staff member.
+          </p>
 
           <div
             v-for="action in selectedModule.availableActions"
@@ -284,8 +295,10 @@
     return `Archive permission set "${target.name}"? Currently ${countActiveAssignedStaff(target.id)} active staff hold this set.`;
   });
 
-  const getViewAction = (moduleId: PermissionId): string =>
-    moduleId === 'leave' ? 'view_own' : 'view';
+  const getViewAction = (moduleId: PermissionId): string | null => {
+    if (moduleId === 'my_data') return null;
+    return moduleId === 'leave' ? 'view_own' : 'view';
+  };
 
   const getActionLabelId = (action: string): string => `${actionPrefixId}_${action}`;
 
@@ -316,13 +329,13 @@
     const nextActions: Record<string, boolean | undefined> = { ...existing.actions };
     const nextVal = !nextActions[action];
 
-    let nextEnabled = existing.enabled;
+    let nextEnabled = moduleId === 'my_data' ? true : existing.enabled;
 
     if (nextVal) {
       nextActions[action] = true;
-      nextActions[viewAction] = true;
+      if (viewAction) nextActions[viewAction] = true;
       nextEnabled = true;
-    } else if (action === viewAction) {
+    } else if (viewAction && action === viewAction) {
       nextEnabled = false;
       for (const act of mod.availableActions) {
         nextActions[act] = false;

@@ -40,46 +40,58 @@ describe('legacyPermissionId', () => {
 const viewer: Permission = {
   id: 'perm_viewer',
   name: 'Viewer',
-  access: { touchpoints: { enabled: true, actions: {} }, crm: { enabled: false, actions: {} } },
+  access: {
+    crm: { enabled: true, actions: { view: true } },
+    projects: { enabled: false, actions: {} },
+  },
 };
 const editor: Permission = {
   id: 'perm_editor',
   name: 'Editor',
   access: {
-    touchpoints: { enabled: false, actions: { edit: true } },
-    crm: { enabled: true, actions: { create_organisation: true } },
+    crm: { enabled: false, actions: { log_activity: true, create_organisation: true } },
+    my_data: { enabled: false, actions: { edit_avatar: true } },
   },
 };
 const roles = [viewer, editor];
 
 describe('canAccess', () => {
   it('always passes an admin', () => {
-    expect(canAccess(staff({ permissionIds: ['perm_admin'] }), [], 'admin', 'delete')).toBe(true);
+    expect(canAccess(staff({ permissionIds: ['perm_admin'] }), [], 'admin', 'manage_config')).toBe(
+      true,
+    );
   });
 
-  it('allows only my_data view without a role', () => {
+  it('always allows my_data view for any signed-in staff member regardless of role', () => {
     const none = staff({});
     expect(canAccess(none, roles, 'my_data')).toBe(true);
     expect(canAccess(none, roles, 'my_data', 'edit_avatar')).toBe(false);
-    expect(canAccess(none, roles, 'touchpoints')).toBe(false);
+    expect(canAccess(none, roles, 'crm')).toBe(false);
+
+    const crmOnly = staff({ permissionIds: ['perm_viewer'] });
+    expect(canAccess(crmOnly, roles, 'my_data')).toBe(true);
+    expect(canAccess(crmOnly, roles, 'my_data', 'edit_avatar')).toBe(false);
+
+    const avatarEditor = staff({ permissionIds: ['perm_editor'] });
+    expect(canAccess(avatarEditor, roles, 'my_data', 'edit_avatar')).toBe(true);
   });
 
   it('fails a disabled or missing page', () => {
     const s = staff({ permissionIds: ['perm_viewer'] });
-    expect(canAccess(s, roles, 'crm')).toBe(false);
     expect(canAccess(s, roles, 'projects')).toBe(false);
+    expect(canAccess(s, roles, 'hardware')).toBe(false);
   });
 
   it('requires the action flag for non-view actions', () => {
     const s = staff({ permissionIds: ['perm_viewer'] });
-    expect(canAccess(s, roles, 'touchpoints')).toBe(true);
-    expect(canAccess(s, roles, 'touchpoints', 'edit')).toBe(false);
+    expect(canAccess(s, roles, 'crm')).toBe(true);
+    expect(canAccess(s, roles, 'crm', 'log_activity')).toBe(false);
   });
 
   it('merges several roles: enabled and action flags combine', () => {
     const s = staff({ permissionIds: ['perm_viewer', 'perm_editor'] });
     expect(resolveRole(s, roles)?.id).toBe('merged');
-    expect(canAccess(s, roles, 'touchpoints', 'edit')).toBe(true);
+    expect(canAccess(s, roles, 'crm', 'log_activity')).toBe(true);
     expect(canAccess(s, roles, 'crm', 'create_organisation')).toBe(true);
   });
 

@@ -245,6 +245,12 @@
     usingLocalApi,
   } from '@/lib/firebase';
   import { useAuthStore } from '@/stores/auth.store';
+  import { useFeaturesStore } from '@/stores/features.store';
+  import {
+    canVisitResolvedRoute,
+    parseSafeRedirect,
+    resolveLandingRoute,
+  } from '@/utils/landingRoute';
   import { logger } from '@/utils/logger';
 
   type LoginMode = 'options' | 'email' | 'forgot';
@@ -295,6 +301,7 @@
   const route = useRoute();
   const router = useRouter();
   const authStore = useAuthStore();
+  const featuresStore = useFeaturesStore();
   const { currentUser, authError } = storeToRefs(authStore);
 
   const emailInputId = useId();
@@ -347,13 +354,19 @@
   };
 
   const navigateAfterLogin = async (): Promise<void> => {
-    const redirectTarget =
-      typeof route.query.redirect === 'string' &&
-      route.query.redirect.startsWith('/') &&
-      !route.query.redirect.startsWith('//')
-        ? route.query.redirect
-        : null;
-    await router.replace(redirectTarget ?? { name: 'my-data' });
+    const redirectTarget = parseSafeRedirect(route.query.redirect);
+    if (
+      redirectTarget &&
+      canVisitResolvedRoute(
+        router.resolve(redirectTarget),
+        authStore.hasAccess,
+        featuresStore.isEnabled,
+      )
+    ) {
+      await router.replace(redirectTarget);
+      return;
+    }
+    await router.replace(resolveLandingRoute());
   };
 
   watch(

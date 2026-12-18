@@ -1,5 +1,6 @@
-// Request bodies and keys for the settings routes (config lists and custom fields).
+// Request bodies and keys for the settings routes (config lists, custom fields and feature toggles).
 import { z } from 'zod';
+import { FEATURE_KEYS, type FeatureOverrides } from '@/constants/features';
 import type { ConfigListKey, SystemListKey } from '@/types';
 
 const SYSTEM_KEYS = [
@@ -68,3 +69,9 @@ export const customFieldBody = z.object({
   }),
 });
 export type CustomFieldBody = z.infer<typeof customFieldBody>;
+
+/** Global runtime feature toggles; only known feature keys with boolean values are accepted. */
+export const featuresBody = z.object({
+  features: z.partialRecord(z.enum(FEATURE_KEYS), z.boolean()),
+}) as unknown as z.ZodType<{ features: FeatureOverrides }>;
+export type FeaturesBody = { features: FeatureOverrides };

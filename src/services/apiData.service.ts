@@ -1,3 +1,4 @@
+import type { FeatureOverrides } from '@/constants/features';
 import { ApiRequestError, apiGet, apiSend } from '@/services/api.service';
 import * as admin from '@/services/api/admin.api';
 import * as deliveryApi from '@/services/api/delivery.api';
@@ -548,6 +549,18 @@ export class ApiDataProvider implements IDataProvider {
   /** Deletes a custom field through the API, with its options and answers. */
   async deleteCustomField(fieldId: string): Promise<void> {
     await apiSend('DELETE', `/settings/custom-fields/${encodeURIComponent(fieldId)}`);
+  }
+
+  /** Reads global runtime feature overrides from the API. */
+  async getFeatureSettings(): Promise<FeatureOverrides> {
+    return (await apiGet<{ features: FeatureOverrides }>('/settings/features')).features;
+  }
+
+  /** Saves global runtime feature overrides through the API and returns the stored overrides. */
+  async saveFeatureSettings(features: FeatureOverrides): Promise<FeatureOverrides> {
+    return (
+      await apiSend<{ features: FeatureOverrides }>('PUT', '/settings/features', { features })
+    ).features;
   }
 
   private async saveOrganisation(organisation: Organisation): Promise<Organisation> {

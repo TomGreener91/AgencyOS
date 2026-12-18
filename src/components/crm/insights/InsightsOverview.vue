@@ -1,25 +1,29 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div v-if="showAnyKpi" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.overview.peopleMetric')"
         color="blue"
         title="People"
         :value="insights.kpis.value.activePeople"
         :subtitle="`${insights.kpis.value.activeRelationships} contacted recently`"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.overview.touchpointsMetric')"
         color="indigo"
         title="Touchpoints"
         :value="insights.kpis.value.touchpoints"
         :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.overview.introductionsMetric')"
         color="purple"
         title="Introductions"
         :value="insights.kpis.value.introductions"
         :subtitle="insights.periodLabel.value"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.overview.goingColdMetric')"
         :color="insights.kpis.value.goingCold ? 'amber' : 'gray'"
         title="Going Cold"
         :value="insights.kpis.value.goingCold"
@@ -27,9 +31,13 @@
       />
     </div>
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
-      <MyRelationshipsPanel />
-      <AppCard title="Most Engaged" :description="`Touchpoints ${insights.periodLabel.value}.`">
+    <div v-if="bottomCardCount > 0" class="grid grid-cols-1 gap-6" :class="bottomGridClass">
+      <MyRelationshipsPanel v-if="features.isEnabled('crm.insights.overview.myRelationships')" />
+      <AppCard
+        v-if="features.isEnabled('crm.insights.overview.mostEngaged')"
+        title="Most Engaged"
+        :description="`Touchpoints ${insights.periodLabel.value}.`"
+      >
         <template #action>
           <AppSegmented v-model="engagedKind" :options="ENGAGED_OPTIONS" label="Most engaged" />
         </template>
@@ -41,6 +49,7 @@
         />
       </AppCard>
       <AppCard
+        v-if="features.isEnabled('crm.insights.overview.topConverters')"
         title="Top Converters"
         :description="`People we won the most work through ${insights.periodLabel.value}.`"
       >
@@ -74,9 +83,32 @@
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { formatCurrency } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
+  const features = useFeaturesStore();
+
+  const showAnyKpi = computed(
+    () =>
+      features.isEnabled('crm.insights.overview.peopleMetric') ||
+      features.isEnabled('crm.insights.overview.touchpointsMetric') ||
+      features.isEnabled('crm.insights.overview.introductionsMetric') ||
+      features.isEnabled('crm.insights.overview.goingColdMetric'),
+  );
+  const bottomCardCount = computed(
+    () =>
+      Number(features.isEnabled('crm.insights.overview.myRelationships')) +
+      Number(features.isEnabled('crm.insights.overview.mostEngaged')) +
+      Number(features.isEnabled('crm.insights.overview.topConverters')),
+  );
+  const bottomGridClass = computed(() =>
+    bottomCardCount.value === 1
+      ? 'xl:grid-cols-1'
+      : bottomCardCount.value === 2
+        ? 'xl:grid-cols-2'
+        : 'xl:grid-cols-3',
+  );
 
   const ENGAGED_OPTIONS = [
     { value: 'organisations', label: 'Organisations' },

@@ -36,7 +36,10 @@
           <Users class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.people }}
           <span class="sr-only">people</span>
         </span>
-        <span :title="'Projects being pursued'">
+        <span
+          v-if="features.isEnabled('crm.organisations.openPipelineCount')"
+          :title="'Projects being pursued'"
+        >
           <Target class="me-1 inline h-3.5 w-3.5" aria-hidden="true" />{{ count.openPipeline }}
           <span class="sr-only">projects being pursued</span>
         </span>
@@ -96,12 +99,14 @@
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import { ORGANISATION_TREE_KEY } from '@/composables/useOrganisationTree';
   import { getIcon } from '@/constants/icons';
+  import { useFeaturesStore } from '@/stores/features.store';
   import type { Organisation } from '@/types';
   import { formatRelativeDays } from '@/utils/format';
 
   const props = defineProps<{ unit: Organisation; depth: number }>();
 
   const tree = inject(ORGANISATION_TREE_KEY)!;
+  const features = useFeaturesStore();
   const now = new Date();
 
   const children = computed(() => tree.childrenOf(props.unit.id));

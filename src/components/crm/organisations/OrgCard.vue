@@ -68,8 +68,10 @@
         <span title="People, including sub-units">
           {{ counts.people }} {{ counts.people === 1 ? 'person' : 'people' }}
         </span>
-        · {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }} ·
-        <span title="Projects being pursued">{{ counts.openPipeline }} open</span>
+        · {{ subUnitCount }} {{ subUnitCount === 1 ? 'unit' : 'units' }}
+        <template v-if="features.isEnabled('crm.organisations.openPipelineCount')">
+          · <span title="Projects being pursued">{{ counts.openPipeline }} open</span>
+        </template>
       </span>
     </p>
 
@@ -101,6 +103,7 @@
   import { getIcon } from '@/constants/icons';
   import { useConfigStore } from '@/stores/config.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import type { Organisation } from '@/types';
   import { CARD_ACCENT, isOrgCheckInDue } from '@/utils/cardStatus';
   import { formatRelativeDays } from '@/utils/format';
@@ -124,6 +127,7 @@
   const router = useRouter();
   const { sectors } = storeToRefs(useConfigStore());
   const { orgIndex } = storeToRefs(useCrmStore());
+  const features = useFeaturesStore();
   const { crm } = useCrmSettings();
   const tagContext = useTagContext();
   const fieldChips = useCardFieldChips('organisation');

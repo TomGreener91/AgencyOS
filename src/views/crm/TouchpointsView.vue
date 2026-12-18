@@ -99,6 +99,7 @@
             @update:model-value="(v) => setFilter('personIds', v)"
           />
           <AppSearchableSelect
+            v-if="features.isEnabled('crm.touchpoints.projectsShown')"
             label="Project shown"
             :options="projectOptions"
             :model-value="filters.shownProjectIds ?? []"
@@ -197,6 +198,7 @@
   import { useTouchpointList } from '@/composables/useTouchpointList';
   import { useAuthStore } from '@/stores/auth.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { pathOf } from '@/utils/orgTree';
 
@@ -205,6 +207,7 @@
   const { orgIndex, people, projects } = storeToRefs(crmStore);
   const touchpointLog = useTouchpointLogStore();
   const authStore = useAuthStore();
+  const features = useFeaturesStore();
   const options = useCrmFilterOptions('touchpoint');
   const {
     filters,
@@ -223,10 +226,7 @@
   const listId = `${id}-list`;
   const panelOpen = ref(false);
 
-  const canLog = computed(
-    () =>
-      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
-  );
+  const canLog = computed(() => authStore.hasAccess('crm', 'log_activity'));
   const projectOptions = computed(() =>
     projects.value
       .map((p) => ({ id: p.id, label: p.name, subLabel: pathOf(p.organisationId, orgIndex.value) }))

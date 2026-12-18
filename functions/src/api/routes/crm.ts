@@ -20,7 +20,7 @@ import { loadActions, loadActionUpdates, loadTouchpoints } from '../../db/record
 import { loadProjects, loadOrganisations, loadPeople } from '../../db/records/crm';
 import { addActionUpdate, commitWriteSet } from '../../db/writes/activity';
 import { PERSON_FIELDS, saveOrganisation, savePerson } from '../../db/writes/crm';
-import { ApiError, PROJECT_READ, type Access } from '../access';
+import { ApiError, type Access } from '../access';
 import type { Route } from '../router';
 import {
   organisationBody,
@@ -40,13 +40,15 @@ import {
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
-const CRM_VIEW: Access = [
-  ['crm', 'view'],
-  ['touchpoints', 'view'],
-];
+const CRM_VIEW: Access = [['crm', 'view']];
 
-// The Projects pages show organisation names, so every module that lists projects may read them.
-const ORGANISATION_READ: Access = [...PROJECT_READ, ['touchpoints', 'view']];
+// The Projects, Resourcing and Dashboard pages show organisation names; My Data does not.
+const ORGANISATION_READ: Access = [
+  ['projects', 'view'],
+  ['crm', 'view'],
+  ['resources', 'view'],
+  ['dashboard', 'view'],
+];
 
 const recordId = z.string().regex(/^[\w-]+$/);
 
@@ -269,10 +271,7 @@ const activityRoutes: Route<any>[] = [
 const writeSetRoute: Route<WriteSetBody> = {
   method: 'POST',
   pattern: /^\/crm\/write-sets$/,
-  access: [
-    ['touchpoints', 'create'],
-    ['touchpoints', 'edit'],
-  ],
+  access: [['crm', 'log_activity']],
   body: writeSetBody,
   run: async ({ db, caller, body }) => {
     await db.transaction((tx) => commitWriteSet(tx, body, caller.staffId));
@@ -285,10 +284,7 @@ const actionUpdateBody = z.object({ body: z.string().trim().min(1).max(4000) });
 const actionUpdateRoute: Route<z.infer<typeof actionUpdateBody>> = {
   method: 'POST',
   pattern: /^\/crm\/activity\/actions\/([\w-]+)\/updates$/,
-  access: [
-    ['touchpoints', 'create'],
-    ['touchpoints', 'edit'],
-  ],
+  access: [['crm', 'log_activity']],
   body: actionUpdateBody,
   run: async ({ db, caller, params: [actionId = ''], body }) => {
     await single(loadActions(db, [actionId]), 'action');
@@ -299,7 +295,7 @@ const actionUpdateRoute: Route<z.infer<typeof actionUpdateBody>> = {
   },
 };
 
-const LISTS_VIEW: Access = [['touchpoints', 'view']];
+const LISTS_VIEW: Access = [['crm', 'view']];
 
 /** The Touchpoints and Actions lists; `POST` because the filters are a JSON body. */
 const listRoutes: [Route<TouchpointsPageBody>, Route<ActionsPageBody>] = [

@@ -14,7 +14,7 @@
             class="inline-flex flex-wrap rounded-xl border border-slate-200 p-1"
           >
             <RouterLink
-              v-for="tab in SECTIONS"
+              v-for="tab in visibleSections"
               :key="tab.value"
               :to="{ name: 'crm-insights', params: { section: tab.value }, query: route.query }"
               class="focus-visible:ring-primary flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
@@ -121,7 +121,10 @@
     </template>
 
     <AppLoadingScreen v-if="!crmStore.isLoaded" message="Crunching relationship insights..." />
-    <component :is="sectionComponent" v-else :insights="insights" />
+    <component :is="sectionComponent" v-else-if="sectionComponent" :insights="insights" />
+    <div v-else class="card-surface p-8 text-center text-sm text-slate-600">
+      No Insights sections are currently enabled.
+    </div>
   </AppPageLayout>
 </template>
 
@@ -134,7 +137,7 @@
     Target,
     Users,
   } from 'lucide-vue-next';
-  import { computed, ref, useId } from 'vue';
+  import { computed, ref, useId, type Component } from 'vue';
   import { RouterLink, useRoute } from 'vue-router';
   import CrmTabs from '@/components/crm/CrmTabs.vue';
   import CustomFieldFilters from '@/components/crm/fields/CustomFieldFilters.vue';
@@ -153,7 +156,9 @@
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import { useCrmFilterOptions } from '@/composables/useCrmFilterOptions';
   import { useCrmInsights } from '@/composables/useCrmInsights';
+  import type { FeatureKey } from '@/constants/features';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { parseFieldFilters, serializeFieldFilters } from '@/utils/customFields';
 
   const props = withDefaults(defineProps<{ section?: string }>(), { section: 'overview' });
@@ -163,32 +168,70 @@
     { value: 'internal', label: 'Internal only' },
   ];
 
-  const SECTIONS = [
-    { value: 'overview', label: 'Overview', icon: LayoutDashboard, component: InsightsOverview },
+  const SECTIONS: ReadonlyArray<{
+    value: string;
+    label: string;
+    icon: Component;
+    component: Component;
+    feature: FeatureKey;
+  }> = [
+    {
+      value: 'overview',
+      label: 'Overview',
+      icon: LayoutDashboard,
+      component: InsightsOverview,
+      feature: 'crm.insights.overview',
+    },
     {
       value: 'relationships',
       label: 'Relationships',
       icon: Users,
       component: InsightsRelationships,
+      feature: 'crm.insights.relationships',
     },
-    { value: 'activity', label: 'Activity', icon: Activity, component: InsightsActivity },
-    { value: 'actions', label: 'Actions', icon: ListChecks, component: InsightsActions },
-    { value: 'pipeline', label: 'Pipeline', icon: Target, component: InsightsPipeline },
-  ] as const;
+    {
+      value: 'activity',
+      label: 'Activity',
+      icon: Activity,
+      component: InsightsActivity,
+      feature: 'crm.insights.activity',
+    },
+    {
+      value: 'actions',
+      label: 'Actions',
+      icon: ListChecks,
+      component: InsightsActions,
+      feature: 'crm.insights.actions',
+    },
+    {
+      value: 'pipeline',
+      label: 'Pipeline',
+      icon: Target,
+      component: InsightsPipeline,
+      feature: 'crm.insights.pipeline',
+    },
+  ];
 
   const id = useId();
   const route = useRoute();
   const crmStore = useCrmStore();
+  const features = useFeaturesStore();
   const options = useCrmFilterOptions('person');
   const insights = useCrmInsights();
   const filters = computed(() => insights.filters.value);
   const panelOpen = ref(false);
 
+  const visibleSections = computed(() =>
+    SECTIONS.filter((section) => features.isEnabled(section.feature)),
+  );
   const activeSection = computed(
-    () => SECTIONS.find((s) => s.value === props.section)?.value ?? 'overview',
+    () =>
+      visibleSections.value.find((s) => s.value === props.section)?.value ??
+      visibleSections.value[0]?.value ??
+      '',
   );
   const sectionComponent = computed(
-    () => SECTIONS.find((s) => s.value === activeSection.value)?.component ?? InsightsOverview,
+    () => visibleSections.value.find((s) => s.value === activeSection.value)?.component ?? null,
   );
   const activeCount = computed(() => {
     const f = filters.value;

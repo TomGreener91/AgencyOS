@@ -1,7 +1,8 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
+    <div v-if="showTopRow" class="grid grid-cols-1 gap-6" :class="topRowClass">
       <AppCard
+        v-if="features.isEnabled('crm.insights.relationships.levels')"
         title="Relationship Levels"
         description="How many people sit at each level of relationship."
       >
@@ -13,6 +14,7 @@
       </AppCard>
 
       <AppCard
+        v-if="features.isEnabled('crm.insights.relationships.influenceMap')"
         title="Influence Map"
         description="Importance against relationship; click a dot to open the person."
       >
@@ -21,6 +23,7 @@
     </div>
 
     <RelationshipCoverCard
+      v-if="features.isEnabled('crm.insights.relationships.cover')"
       :people="insights.coverPeople.value"
       :organisations="insights.coverOrganisations.value"
       :unowned-people="insights.unownedPeople.value"
@@ -38,8 +41,21 @@
   import AppCard from '@/components/shared/ui/AppCard.vue';
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { usePersonLabels } from '@/composables/usePersonLabels';
+  import { useFeaturesStore } from '@/stores/features.store';
 
   const props = defineProps<{ insights: CrmInsights }>();
+  const features = useFeaturesStore();
+  const showTopRow = computed(
+    () =>
+      features.isEnabled('crm.insights.relationships.levels') ||
+      features.isEnabled('crm.insights.relationships.influenceMap'),
+  );
+  const topRowClass = computed(() =>
+    features.isEnabled('crm.insights.relationships.levels') &&
+    features.isEnabled('crm.insights.relationships.influenceMap')
+      ? 'xl:grid-cols-2'
+      : 'xl:grid-cols-1',
+  );
 
   const { relationshipLabel } = usePersonLabels();
   const spreadBars = computed<BarItem[]>(() => {

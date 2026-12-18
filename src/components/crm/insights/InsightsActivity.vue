@@ -1,10 +1,18 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <AppCard title="By Team Member" :description="`Touchpoints ${insights.periodLabel.value}.`">
+    <div v-if="showTopRow" class="grid grid-cols-1 gap-6" :class="topRowClass">
+      <AppCard
+        v-if="features.isEnabled('crm.insights.activity.byTeamMember')"
+        title="By Team Member"
+        :description="`Touchpoints ${insights.periodLabel.value}.`"
+      >
         <HorizontalBars :items="staffBars" label="Touchpoints by team member" />
       </AppCard>
-      <AppCard title="By Type" :description="`Touchpoints ${insights.periodLabel.value}.`">
+      <AppCard
+        v-if="features.isEnabled('crm.insights.activity.byType')"
+        title="By Type"
+        :description="`Touchpoints ${insights.periodLabel.value}.`"
+      >
         <HorizontalBars :items="typeBars" label="Touchpoints by type" color="#06b6d4" />
         <p class="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
           Median days from first touch to first meeting, for first meetings
@@ -14,7 +22,11 @@
       </AppCard>
     </div>
 
-    <AppCard title="Breakdown" description="Split by any custom field marked “Report in Insights”.">
+    <AppCard
+      v-if="features.isEnabled('crm.insights.activity.breakdown')"
+      title="Breakdown"
+      description="Split by any custom field marked “Report in Insights”."
+    >
       <template #action>
         <div v-if="insights.reportableFields.value.length" class="flex flex-wrap gap-2">
           <AppSelect
@@ -59,15 +71,28 @@
   import type { BreakdownMeasure, CrmInsights } from '@/composables/useCrmInsights';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { useConfigListsStore } from '@/stores/configLists.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { customFieldListKey, NO_VALUE } from '@/utils/customFields';
   import { formatCurrency } from '@/utils/format';
 
   const props = defineProps<{ insights: CrmInsights }>();
 
   const configLists = useConfigListsStore();
+  const features = useFeaturesStore();
   const { staffName } = usePersonLabels();
   const fieldId = ref('');
   const measure = ref<BreakdownMeasure>('touchpoints');
+  const showTopRow = computed(
+    () =>
+      features.isEnabled('crm.insights.activity.byTeamMember') ||
+      features.isEnabled('crm.insights.activity.byType'),
+  );
+  const topRowClass = computed(() =>
+    features.isEnabled('crm.insights.activity.byTeamMember') &&
+    features.isEnabled('crm.insights.activity.byType')
+      ? 'xl:grid-cols-2'
+      : 'xl:grid-cols-1',
+  );
   const fieldSelectOptions = computed<AppSelectOption[]>(() =>
     props.insights.reportableFields.value.map((f) => ({
       value: f.id,
@@ -77,8 +102,19 @@
   const measureSelectOptions = computed<AppSelectOption[]>(() => [
     { value: 'touchpoints', label: `Touchpoints ${props.insights.periodLabel.value}` },
     { value: 'people', label: 'People' },
-    { value: 'pipeline', label: 'Pipeline value' },
+    ...(features.isEnabled('crm.insights.activity.pipelineMeasure')
+      ? [{ value: 'pipeline', label: 'Pipeline value' }]
+      : []),
   ]);
+
+  watch(
+    () => features.isEnabled('crm.insights.activity.pipelineMeasure'),
+    (enabled) => {
+      if (!enabled && measure.value === 'pipeline') {
+        measure.value = 'touchpoints';
+      }
+    },
+  );
 
   watch(
     () => props.insights.reportableFields.value,

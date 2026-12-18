@@ -67,6 +67,7 @@ describe('GET /me', () => {
       staff: Staff;
       permissions: Permission[];
       leaveAllowances: unknown[];
+      features: Record<string, boolean>;
     };
     const ron = data.STAFF.find((s) => s.email === 'ron@agency.com');
 
@@ -80,6 +81,7 @@ describe('GET /me', () => {
       [...data.PERMISSIONS.map((p) => p.id), 'perm_old'].sort(),
     );
     expect(body.leaveAllowances).toEqual(ron?.leaveAllowances);
+    expect(body.features).toEqual({});
     const [row] = await db
       .select()
       .from(t.staff)

@@ -1,3 +1,4 @@
+import type { FeatureOverrides } from '@/constants/features';
 import type {
   CustomFieldDefinition,
   Allocation,
@@ -38,11 +39,12 @@ export type StaffSignIn =
 /** A newly created staff member and, when a password was given, what became of their sign-in. */
 export type CreatedStaff = { staff: Staff; signIn?: StaffSignIn };
 
-/** What sign-in loads in one call: the caller's staff record, every permission set and their leave allowances. */
+/** What sign-in loads in one call: the caller's staff record, every permission set, their leave allowances and global feature overrides. */
 export type Session = {
   staff: Staff;
   permissions: Permission[];
   leaveAllowances: LeaveAllowance[];
+  features?: FeatureOverrides;
 };
 
 export type StaffLeaveAllowanceRecord = LeaveAllowance & {
@@ -161,6 +163,8 @@ export interface IDataProvider {
   saveConfigItem(key: ConfigListKey, item: ConfigItem): Promise<ConfigItem>;
   archiveConfigItem(key: ConfigListKey, id: string, archived: boolean): Promise<void>;
   reorderConfigList(key: ConfigListKey, orderedIds: string[]): Promise<void>;
+  getFeatureSettings(): Promise<FeatureOverrides>;
+  saveFeatureSettings(features: FeatureOverrides): Promise<FeatureOverrides>;
 
   // Roles
   getRoles(date: string): Promise<StaffRole[]>;

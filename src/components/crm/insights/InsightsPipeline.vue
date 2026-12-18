@@ -1,25 +1,29 @@
 <template>
   <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div v-if="showAnyKpi" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.openMetric')"
         color="indigo"
         title="Open"
         :value="insights.pipeline.value.openCount"
         subtitle="Lead, Quoting or With Client now"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.pipelineValueMetric')"
         color="blue"
         title="Pipeline Value"
         :value="formatCurrency(insights.pipeline.value.openValue, { compact: true })"
         subtitle="Estimated budget of open projects"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.wonMetric')"
         color="green"
         title="Won"
         :value="formatCurrency(insights.outcomes.value.wonValue, { compact: true })"
         :subtitle="`${insights.outcomes.value.wonCount} ${insights.outcomes.value.wonCount === 1 ? 'project' : 'projects'} · ${insights.periodLabel.value}`"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.winRateMetric')"
         color="emerald"
         title="Win Rate"
         :value="winRate"
@@ -30,12 +34,14 @@
         "
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.newOpportunitiesMetric')"
         color="cyan"
         title="New Opportunities"
         :value="insights.outcomes.value.newCount"
         :subtitle="`${formatCurrency(insights.outcomes.value.newValue, { compact: true })} estimated · created ${insights.periodLabel.value}`"
       />
       <AppStatCard
+        v-if="features.isEnabled('crm.insights.pipeline.singleThreadedMetric')"
         :color="insights.pipeline.value.singleThreaded ? 'red' : 'gray'"
         title="Single-threaded"
         :value="insights.pipeline.value.singleThreaded"
@@ -43,8 +49,12 @@
       />
     </div>
 
-    <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-      <AppCard title="Top Organisations" :description="metricDescription(orgMetric)">
+    <div v-if="showBottomRow" class="grid grid-cols-1 gap-6" :class="bottomRowClass">
+      <AppCard
+        v-if="features.isEnabled('crm.insights.pipeline.topOrganisations')"
+        title="Top Organisations"
+        :description="metricDescription(orgMetric)"
+      >
         <template #action>
           <div class="flex gap-2">
             <AppSelect
@@ -74,6 +84,7 @@
         />
       </AppCard>
       <AppCard
+        v-if="features.isEnabled('crm.insights.pipeline.topPeople')"
         title="Top People"
         :description="`The people our projects came through. ${metricDescription(personMetric)}`"
       >
@@ -109,10 +120,33 @@
   import type { CrmInsights } from '@/composables/useCrmInsights';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { formatCurrency } from '@/utils/format';
   import { levelLabel } from '@/utils/levels';
 
   const props = defineProps<{ insights: CrmInsights }>();
+  const features = useFeaturesStore();
+
+  const showAnyKpi = computed(
+    () =>
+      features.isEnabled('crm.insights.pipeline.openMetric') ||
+      features.isEnabled('crm.insights.pipeline.pipelineValueMetric') ||
+      features.isEnabled('crm.insights.pipeline.wonMetric') ||
+      features.isEnabled('crm.insights.pipeline.winRateMetric') ||
+      features.isEnabled('crm.insights.pipeline.newOpportunitiesMetric') ||
+      features.isEnabled('crm.insights.pipeline.singleThreadedMetric'),
+  );
+  const showBottomRow = computed(
+    () =>
+      features.isEnabled('crm.insights.pipeline.topOrganisations') ||
+      features.isEnabled('crm.insights.pipeline.topPeople'),
+  );
+  const bottomRowClass = computed(() =>
+    features.isEnabled('crm.insights.pipeline.topOrganisations') &&
+    features.isEnabled('crm.insights.pipeline.topPeople')
+      ? 'xl:grid-cols-2'
+      : 'xl:grid-cols-1',
+  );
 
   const ORG_METRIC_OPTIONS: AppSelectOption[] = [
     { value: 'revenue', label: 'By won value' },

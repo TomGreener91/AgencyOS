@@ -63,10 +63,7 @@
   const authStore = useAuthStore();
   const dialogs = ref<InstanceType<typeof ActionDialogs> | null>(null);
 
-  const canEdit = computed(
-    () =>
-      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
-  );
+  const canEdit = computed(() => authStore.hasAccess('crm', 'log_activity'));
   const request = computed(() => ({
     filters: { ...props.filters, status: 'open' as const, mine: false },
     pageSize: PAGE_SIZE,

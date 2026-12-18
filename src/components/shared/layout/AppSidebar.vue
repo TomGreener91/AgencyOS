@@ -114,10 +114,13 @@
   import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
   import { RouterLink, useRoute, useRouter } from 'vue-router';
   import { useCrmReminders } from '@/composables/useCrmReminders';
+  import type { FeatureKey } from '@/constants/features';
   import { useAuthStore } from '@/stores/auth.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useToastStore } from '@/stores/toast.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import type { PermissionId } from '@/types';
+  import { resolveDefaultCrmRoute } from '@/utils/landingRoute';
   import { logger } from '@/utils/logger';
 
   interface SidebarMenuItem {
@@ -125,6 +128,7 @@
     label: string;
     icon: Component;
     pageId: PermissionId;
+    feature?: FeatureKey;
   }
 
   const props = defineProps<{
@@ -139,6 +143,7 @@
   const route = useRoute();
   const router = useRouter();
   const authStore = useAuthStore();
+  const featuresStore = useFeaturesStore();
   const toastStore = useToastStore();
   const { currentUser } = storeToRefs(authStore);
   const signingOut = ref(false);
@@ -146,8 +151,7 @@
   const touchpointLog = useTouchpointLogStore();
   const { count: reminderCount } = useCrmReminders();
   const canLogTouchpoint = computed(
-    () =>
-      authStore.hasAccess('touchpoints', 'create') || authStore.hasAccess('touchpoints', 'edit'),
+    () => featuresStore.isEnabled('pages.crm') && authStore.hasAccess('crm', 'log_activity'),
   );
   const openTouchpointLog = (): void => {
     touchpointLog.open();
@@ -156,17 +160,43 @@
 
   const ALL_MENU_ITEMS: SidebarMenuItem[] = [
     { routeName: 'my-data', label: 'My Data', icon: User, pageId: 'my_data' },
-    { routeName: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, pageId: 'dashboard' },
-    { routeName: 'crm', label: 'CRM', icon: Users, pageId: 'crm' },
-    { routeName: 'hardware', label: 'Hardware', icon: Monitor, pageId: 'hardware' },
-    { routeName: 'projects', label: 'Projects', icon: Briefcase, pageId: 'projects' },
-    { routeName: 'resources', label: 'Resourcing', icon: Calendar, pageId: 'resources' },
-    { routeName: 'leave', label: 'Leave', icon: Plane, pageId: 'leave' },
+    {
+      routeName: 'dashboard',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      pageId: 'dashboard',
+      feature: 'pages.dashboard',
+    },
+    { routeName: 'crm', label: 'CRM', icon: Users, pageId: 'crm', feature: 'pages.crm' },
+    {
+      routeName: 'hardware',
+      label: 'Hardware',
+      icon: Monitor,
+      pageId: 'hardware',
+      feature: 'pages.hardware',
+    },
+    {
+      routeName: 'projects',
+      label: 'Projects',
+      icon: Briefcase,
+      pageId: 'projects',
+      feature: 'pages.projects',
+    },
+    {
+      routeName: 'resources',
+      label: 'Resourcing',
+      icon: Calendar,
+      pageId: 'resources',
+      feature: 'pages.resources',
+    },
+    { routeName: 'leave', label: 'Leave', icon: Plane, pageId: 'leave', feature: 'pages.leave' },
     { routeName: 'admin', label: 'Admin', icon: Shield, pageId: 'admin' },
   ];
 
   const menuItems = computed(() =>
     ALL_MENU_ITEMS.filter((item) => {
+      if (item.feature && !featuresStore.isEnabled(item.feature)) return false;
+      if (item.pageId === 'crm' && !resolveDefaultCrmRoute(featuresStore.isEnabled)) return false;
       if (item.pageId === 'my_data') return true;
       return authStore.hasAccess(item.pageId, 'view');
     }),

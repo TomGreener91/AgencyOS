@@ -5,6 +5,7 @@ import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigListsStore } from '@/stores/configLists.store';
 import { useCrmActivityStore } from '@/stores/crmActivity.store';
+import { useFeaturesStore } from '@/stores/features.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { ActionItem, Organisation, Touchpoint, Project, Person } from '@/types';
 import type { ActionDraft, CrmWriteSet } from '@/utils/crmWrites';
@@ -128,7 +129,11 @@ export const useCrmStore = defineStore('crm', () => {
     loadPromise ??= Promise.all([
       readers.organisations(),
       readers.people(),
-      readers.projects(),
+      useFeaturesStore().needsCrmProjects
+        ? readers.projects()
+        : Promise.resolve().then(() => {
+            projects.value = [];
+          }),
       configLists.ensureLoaded(),
     ])
       .then(() => {

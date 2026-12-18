@@ -105,12 +105,14 @@
         </label>
 
         <AppSearchableSelect
+          v-if="features.isEnabled('crm.touchpoints.projectsDiscussed')"
           v-model="draft.projectIds"
           label="Projects discussed"
           :options="projectOptions"
           placeholder="Optional"
         />
         <AppSearchableSelect
+          v-if="features.isEnabled('crm.touchpoints.projectsShown')"
           v-model="draft.shownProjectIds"
           label="Projects shown"
           :options="shownProjectOptions"
@@ -127,7 +129,7 @@
         />
       </fieldset>
 
-      <div class="space-y-2">
+      <div v-if="features.isEnabled('crm.touchpoints.links')" class="space-y-2">
         <span class="label-base">Links</span>
         <ResourceLinksEditor v-model="draft.links" editable />
       </div>
@@ -200,11 +202,13 @@
   import { useTouchpointForm } from '@/composables/useTouchpointForm';
   import { useUnsavedChanges } from '@/composables/useUnsavedChanges';
   import { useConfigListsStore } from '@/stores/configLists.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useTouchpointLogStore } from '@/stores/touchpointLog.store';
   import { hasDangerAlert } from '@/utils/tags';
 
   const id = useId();
   const log = useTouchpointLogStore();
+  const features = useFeaturesStore();
   const { isOpen } = storeToRefs(log);
   const configLists = useConfigListsStore();
   const options = useCrmFilterOptions('touchpoint');

@@ -1,8 +1,10 @@
 // Writes admin config lists and custom fields. A custom field's options live in their own table but
 // are addressed as the `cf_<fieldId>` list, exactly as the app's list keys name them.
 import { and, eq } from 'drizzle-orm';
+import type { FeatureOverrides } from '@/constants/features';
 import type { ConfigItem, ConfigListKey, CustomFieldDefinition } from '@/types';
 import { customFieldIdOf, isCustomFieldKey } from '@/utils/customFields';
+import { normalizeFeatureOverrides } from '@/utils/features';
 import * as t from '../schema';
 import { none } from '../values';
 import type { Tx } from './crm';
@@ -131,4 +133,17 @@ export async function saveCustomField(tx: Tx, field: CustomFieldDefinition): Pro
 /** Deletes a custom field; its options and every answer to them go with it. */
 export async function deleteCustomField(tx: Tx, id: string): Promise<void> {
   await tx.delete(t.customField).where(eq(t.customField.id, id));
+}
+
+/** Replaces the workspace's runtime feature overrides, storing only disabled keys. */
+export async function saveFeatureOverrides(
+  tx: Tx,
+  features: FeatureOverrides,
+): Promise<FeatureOverrides> {
+  const normalized = normalizeFeatureOverrides(features);
+  await tx
+    .insert(t.appSetting)
+    .values({ key: 'features', value: normalized })
+    .onConflictDoUpdate({ target: t.appSetting.key, set: { value: normalized } });
+  return normalized;
 }

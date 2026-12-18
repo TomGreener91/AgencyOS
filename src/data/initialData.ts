@@ -31,16 +31,13 @@ export const PERMISSIONS: Permission[] = [
         enabled: true,
         actions: {
           view: true,
+          log_activity: true,
           view_details: true,
           create_organisation: true,
           edit_organisation: true,
           archive_organisation: true,
           manage_contacts: true,
         },
-      },
-      touchpoints: {
-        enabled: true,
-        actions: { view: true, create: true, edit: true, delete: true },
       },
       projects: {
         enabled: true,
@@ -103,8 +100,7 @@ export const PERMISSIONS: Permission[] = [
     access: {
       dashboard: { enabled: true, actions: { view: true } },
       my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
-      crm: { enabled: true, actions: { view: true, view_details: true } },
-      touchpoints: { enabled: true, actions: { view: true, create: true, edit: true } },
+      crm: { enabled: true, actions: { view: true, log_activity: true, view_details: true } },
       projects: { enabled: true, actions: { view: true, edit_project: true, create_quote: true } },
       resources: { enabled: true, actions: { view: true, manage_allocations: true } },
       hardware: {
@@ -130,8 +126,7 @@ export const PERMISSIONS: Permission[] = [
     access: {
       dashboard: { enabled: true, actions: { view: true } },
       my_data: { enabled: true, actions: { view: true, edit_avatar: true } },
-      crm: { enabled: true, actions: { view: true } },
-      touchpoints: { enabled: true, actions: { view: true, create: true } },
+      crm: { enabled: true, actions: { view: true, log_activity: true } },
       projects: { enabled: true, actions: { view: true } },
       resources: { enabled: true, actions: { view: true } },
       hardware: { enabled: true, actions: { view: true, checkout: true, checkin: true } },

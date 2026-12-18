@@ -104,6 +104,7 @@ export async function seedSample(
       t.organisation,
       t.customFieldOption,
       t.customField,
+      t.appSetting,
       t.configItem,
       t.staffRate,
       t.staffPermission,

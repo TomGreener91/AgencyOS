@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { logOut, onSignInChanged } from '@/lib/firebase';
 import { ApiRequestError, NO_REPLY } from '@/services/api.service';
 import { dataService } from '@/services/data.service';
+import { useFeaturesStore } from '@/stores/features.store';
 import type { Permission, PermissionAction, PermissionId, Staff } from '@/types';
 import { logger } from '@/utils/logger';
 import { canAccess, isAdminStaff, resolveRole } from '@/utils/permissions';
@@ -47,6 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
   const loadSession = async (): Promise<void> => {
     const session = await dataService.getSession();
     permissions.value = session.permissions;
+    useFeaturesStore().setOverrides(session.features ?? {});
     currentUser.value = { ...session.staff, leaveAllowances: session.leaveAllowances };
     sessionError.value = null;
     hadSignedInUser = true;
@@ -89,6 +91,7 @@ export const useAuthStore = defineStore('auth', () => {
             // Keep authError: the sign-out after a refused session fires this branch and must not hide why.
             currentUser.value = null;
             sessionError.value = null;
+            useFeaturesStore().setOverrides({});
             // Another tab signed out, so reload to drop this tab's signed-in state.
             if (hadSignedInUser) window.location.reload();
             return;

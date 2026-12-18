@@ -85,7 +85,10 @@
         <h3 class="label-base">Actions</h3>
         <ActionDetailList :actions="actionsOf(touchpoint.id)" :can-complete="canEdit" />
       </section>
-      <ul v-if="touchpoint.links?.length" class="flex flex-wrap gap-3">
+      <ul
+        v-if="features.isEnabled('crm.touchpoints.links') && touchpoint.links?.length"
+        class="flex flex-wrap gap-3"
+      >
         <li v-for="link in touchpoint.links" :key="link.id">
           <a
             :href="link.url"
@@ -122,7 +125,10 @@
   import { useTouchpointActions } from '@/composables/useTouchpointActions';
   import { useTouchpointView } from '@/composables/useTouchpointView';
   import { getIcon } from '@/constants/icons';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { formatDate } from '@/utils/format';
+
+  const features = useFeaturesStore();
 
   const {
     touchpoint,
@@ -143,8 +149,12 @@
 
   const projectGroups = computed(() =>
     [
-      { label: 'Projects discussed', projects: projects.value },
-      { label: 'Projects shown', projects: shownProjects.value },
+      ...(features.isEnabled('crm.touchpoints.projectsDiscussed')
+        ? [{ label: 'Projects discussed', projects: projects.value }]
+        : []),
+      ...(features.isEnabled('crm.touchpoints.projectsShown')
+        ? [{ label: 'Projects shown', projects: shownProjects.value }]
+        : []),
     ].filter((group) => group.projects.length),
   );
 
