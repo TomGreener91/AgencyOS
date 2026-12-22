@@ -3,11 +3,14 @@
     <header
       class="z-30 flex h-14 shrink-0 items-center justify-between bg-slate-900 px-4 text-white shadow-md sm:h-16 lg:hidden"
     >
-      <div class="flex items-center gap-2 text-lg font-bold">
-        <img v-if="brand.icon" :src="brand.icon" alt="" class="h-6 w-6" />
-        <PieChart v-else class="text-primary h-6 w-6" aria-hidden="true" />
-        <span>{{ brand.name }}</span>
-      </div>
+      <RouterLink
+        :to="{ name: 'my-data' }"
+        class="focus-visible:ring-primary flex min-w-0 items-center gap-2 rounded-lg text-lg font-bold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <img v-if="brand.icon" :src="brand.icon" alt="" class="h-6 w-6 shrink-0" />
+        <PieChart v-else class="text-primary h-6 w-6 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ brand.name }}</span>
+      </RouterLink>
       <button
         type="button"
         aria-label="Open navigation menu"
@@ -33,7 +36,7 @@
     <TouchpointLogModal />
     <TouchpointViewModal />
 
-    <div class="flex min-h-0 flex-1 flex-col transition-all duration-300 lg:ms-64">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col transition-all duration-300 lg:ms-64">
       <main
         ref="mainRef"
         class="relative min-h-0 flex-1 overflow-y-auto"

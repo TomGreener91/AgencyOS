@@ -12,17 +12,16 @@ jobs:
     if: github.ref_name == 'main' || github.ref_name == 'uat'
     uses: ./.github/workflows/checks.yml
 
-  # Versions and tags each push to main, so instances can pin a release.
+  # Tags each release so instances can pin it. It commits nothing, so main and uat never diverge,
+  # and only the source repository releases: copies would number their own.
   release:
     needs: checks
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' && github.repository == 'TomGreener91/AgencyOS'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       issues: write
       pull-requests: write
-    outputs:
-      version: ${{ steps.semantic.outputs.new_release_version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,18 +34,15 @@ jobs:
 
       - run: npm ci
 
-      - id: semantic
-        uses: cycjimmy/semantic-release-action@v4
+      - uses: cycjimmy/semantic-release-action@v4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # A failed or skipped release never holds back a deploy; the footer shows the previous tag.
   deploy:
     needs: [checks, release]
-    if: >-
-      !cancelled() && needs.checks.result == 'success' &&
-      (needs.release.result == 'success' || needs.release.result == 'skipped')
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: ${{ github.ref_name == 'main' && 'production' || 'uat' }}
-      ref: ${{ needs.release.outputs.version && format('v{0}', needs.release.outputs.version) || github.sha }}
     secrets: inherit

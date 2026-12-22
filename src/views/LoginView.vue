@@ -4,7 +4,9 @@
       class="motion-safe:animate-in motion-safe:zoom-in-95 w-full max-w-md space-y-8 rounded-2xl border border-slate-200 bg-white p-8 shadow-xl"
     >
       <div class="text-center">
+        <img v-if="brand.icon" :src="brand.icon" alt="" class="mx-auto mb-4 h-16 w-16" />
         <div
+          v-else
           class="bg-primary mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl shadow-lg shadow-blue-200"
           aria-hidden="true"
         >

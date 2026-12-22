@@ -55,6 +55,9 @@ on:
         required: true
       debug_account_password:
         required: false
+      agencyos_token:
+        description: 'Token that can read AgencyOS, needed while it is private'
+        required: false
 
 permissions:
   contents: read
@@ -62,6 +65,8 @@ permissions:
 jobs:
   deploy:
     name: Build & Deploy AgencyOS
+    # This migrates the database and deploys live, so a pull request must never run it.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-${{ inputs.project_id }}
@@ -70,11 +75,40 @@ jobs:
       FIREBASE_PROJECT_ID: ${{ inputs.project_id }}
       FUNCTIONS_REGION: ${{ inputs.functions_region }}
     steps:
+      - name: Check settings
+        env:
+          FIREBASE_API_KEY: ${{ inputs.firebase_api_key }}
+          FIREBASE_AUTH_DOMAIN: ${{ inputs.firebase_auth_domain }}
+          FIREBASE_STORAGE_BUCKET: ${{ inputs.firebase_storage_bucket }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ inputs.firebase_messaging_sender_id }}
+          FIREBASE_APP_ID: ${{ inputs.firebase_app_id }}
+          HAS_DATABASE_URL: ${{ secrets.database_url != '' }}
+          HAS_SERVICE_ACCOUNT: ${{ secrets.firebase_service_account != '' }}
+          ALLOW_DEBUG_LOGINS: ${{ inputs.allow_debug_logins }}
+          HAS_DEBUG_PASSWORD: ${{ secrets.debug_account_password != '' }}
+        run: |
+          missing=()
+          for name in FIREBASE_PROJECT_ID FIREBASE_API_KEY FIREBASE_AUTH_DOMAIN \
+            FIREBASE_STORAGE_BUCKET FIREBASE_MESSAGING_SENDER_ID FIREBASE_APP_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          [ "$HAS_DATABASE_URL" = true ] || missing+=("secret database_url")
+          [ "$HAS_SERVICE_ACCOUNT" = true ] || missing+=("secret firebase_service_account")
+          if [ "$ALLOW_DEBUG_LOGINS" = true ] && [ "$HAS_DEBUG_PASSWORD" != true ]; then
+            missing+=("secret debug_account_password (allow_debug_logins is true)")
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing: ${missing[*]}"
+            exit 1
+          fi
+
       - name: Checkout AgencyOS
         uses: actions/checkout@v4
         with:
           repository: ${{ inputs.agencyos_repo }}
           ref: ${{ inputs.agencyos_ref }}
+          token: ${{ secrets.agencyos_token || github.token }}
+          fetch-depth: 0 # the footer reads the latest release tag
 
       - name: Checkout instance config
         uses: actions/checkout@v4

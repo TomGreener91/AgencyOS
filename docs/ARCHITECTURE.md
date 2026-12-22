@@ -386,7 +386,7 @@ git push              # deploys production, once approved
 
 ### Releases and instances
 
-semantic-release versions and tags each push to `main`, and Production deploys that tag. Another repository can deploy its own instance by calling `deploy-instance.yml` pinned to a tag, with its settings, secrets and an optional `branding/` folder (`branding.json`, `icon.svg`, `favicon.svg`; settings in [`@greener-games/vite-branding`](https://github.com/TomGreener91/vite-branding#the-branding-folder)). Calling it from another account needs this repository to be public.
+semantic-release tags each releasable push to `main` in this repository (no commit, so `uat` never diverges), and the footer shows the latest tag behind the build. A failed release does not block the deploy. Another repository can deploy its own instance by calling `deploy-instance.yml` pinned to a tag, with its settings, secrets and an optional `branding/` folder (`branding.json`, `icon.svg`, `favicon.svg`; settings in [`@greener-games/vite-branding`](https://github.com/TomGreener91/vite-branding#the-branding-folder)). While this repository is private the caller must pass `agencyos_token`, a token that can read it; a caller in another account also needs the workflow to be public. It never runs on a pull request.
 
 ## 9. Cross-cutting concerns
 

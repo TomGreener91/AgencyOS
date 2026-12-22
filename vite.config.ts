@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
@@ -15,6 +16,18 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
   version: string;
 };
 
+/** The latest release tag behind the commit being built; releases tag without bumping package.json. */
+function appVersion(): string {
+  try {
+    const tag = execSync('git describe --tags --abbrev=0 --match "v*"', {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return tag.toString().trim().slice(1);
+  } catch {
+    return pkg.version;
+  }
+}
+
 /** The Firebase sign-in frame's host; instances set their own at build time. */
 const authDomain =
   loadEnv('production', process.cwd(), 'VITE_FIREBASE_').VITE_FIREBASE_AUTH_DOMAIN ||
@@ -22,7 +35,7 @@ const authDomain =
 
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(appVersion()),
   },
   plugins: [
     branding(brandingOptions),
