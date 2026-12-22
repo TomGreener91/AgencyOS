@@ -1,13 +1,16 @@
 import { initializeApp, getApp, getApps } from 'firebase/app';
 import {
   connectAuthEmulator,
+  EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  updatePassword,
   type Auth,
   type UserCredential,
 } from 'firebase/auth';
@@ -110,5 +113,28 @@ export const onSignInChanged = (listener: (user: SignedInUser | null) => void): 
  * Signs in as a sample staff member under `npm run dev:local`; no password, as the data is fictional.
  */
 export const signInLocally = (email: string): Promise<void> => localSession.signIn(email);
+
+/**
+ * Returns true when the active sign-in uses Firebase email/password authentication.
+ */
+export const usesPasswordSignIn = (): boolean =>
+  !usingLocalApi &&
+  Boolean(auth.currentUser?.providerData.some((provider) => provider.providerId === 'password'));
+
+/**
+ * Re-authenticates the signed-in user with their current password, then sets a new password.
+ */
+export const changePassword = async (
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> => {
+  const user = auth.currentUser;
+  if (!user?.email) {
+    throw new Error('No signed-in email/password account is active.');
+  }
+  const credential = EmailAuthProvider.credential(user.email, currentPassword);
+  await reauthenticateWithCredential(user, credential);
+  await updatePassword(user, newPassword);
+};
 
 export { createUserWithEmailAndPassword, sendPasswordResetEmail };

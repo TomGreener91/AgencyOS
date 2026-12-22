@@ -65,6 +65,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
           'myData.overview.bookings',
           'myData.overview.myRelationships',
           'myData.overview.upcomingLeave',
+          'myData.overview.changePassword',
         ],
       },
       {
