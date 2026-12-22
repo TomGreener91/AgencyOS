@@ -1,3 +1,4 @@
+import { brand } from '@/branding';
 import { apiBaseUrl, currentSignIn } from '@/lib/firebase';
 
 /** A failed API call, carrying the message the API wrote for the person using the app. */
@@ -31,7 +32,7 @@ async function request<T>(
   options: RequestOptions = {},
 ): Promise<T> {
   const user = currentSignIn();
-  if (!user) throw new ApiRequestError(UNAUTHORISED, 'Sign in to use AgencyOS.');
+  if (!user) throw new ApiRequestError(UNAUTHORISED, `Sign in to use ${brand.name}.`);
   const signal = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
   const send = async (freshToken: boolean) => {
     const headers: Record<string, string> = {
@@ -50,8 +51,8 @@ async function request<T>(
       throw new ApiRequestError(
         NO_REPLY,
         signal?.aborted
-          ? 'The AgencyOS server took too long to answer.'
-          : "Can't reach the AgencyOS server.",
+          ? `The ${brand.name} server took too long to answer.`
+          : `Can't reach the ${brand.name} server.`,
       );
     }
   };

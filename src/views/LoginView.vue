@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-bg-base flex min-h-screen flex-col items-center justify-center p-4">
+  <div class="bg-background flex min-h-screen flex-col items-center justify-center p-4">
     <main
       class="motion-safe:animate-in motion-safe:zoom-in-95 w-full max-w-md space-y-8 rounded-2xl border border-slate-200 bg-white p-8 shadow-xl"
     >
@@ -10,8 +10,8 @@
         >
           <PieChart class="h-8 w-8 text-white" />
         </div>
-        <h1>AgencyOS</h1>
-        <p class="muted mt-2">Sign in to manage your agency</p>
+        <h1>{{ brand.name }}</h1>
+        <p class="muted mt-2">{{ brand.tagline }}</p>
       </div>
 
       <div
@@ -227,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+  import { brand } from '@/branding';
   import { updateProfile } from 'firebase/auth';
   import { ChevronLeft, Lock, LogIn, Mail, PieChart, Send } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';

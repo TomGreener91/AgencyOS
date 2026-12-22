@@ -41,16 +41,16 @@ Required ratios: **4.5:1** for normal text, **3:1** for large text (≥ 24 px, o
 
 Checked against the tokens in `src/assets/main.css`:
 
-| Pair                                                | Ratio | Use for                                                   |
-| --------------------------------------------------- | ----- | --------------------------------------------------------- |
-| `text-main` (slate-900) on `bg-surface` / `bg-base` | 17:1+ | All text ✅                                               |
-| `text-muted` (slate-600) on white / slate-50        | ~7:1  | Secondary text ✅                                         |
-| White on `primary` (blue-600)                       | 5.2:1 | Primary buttons ✅                                        |
-| White on `danger` (red-600)                         | 4.8:1 | Danger buttons ✅                                         |
-| White on `success` (green-600)                      | 3.8:1 | Large text or icons only ⚠️; use green-700 for small text |
-| slate-400 on white (placeholders, `.input-base`)    | 2.6:1 | ❌ Not for any text; placeholders need slate-500 (4.8:1)  |
-| amber-500 on white                                  | 2.2:1 | ❌ Decorative or with a dark label only                   |
-| White on dark-mode `primary` (blue-500)             | 3.7:1 | ❌ For small button text; dark mode needs a darker fill   |
+| Pair                                              | Ratio | Use for                                                   |
+| ------------------------------------------------- | ----- | --------------------------------------------------------- |
+| `content` (slate-900) on `surface` / `background` | 17:1+ | All text ✅                                               |
+| `content-muted` (slate-600) on white / slate-50   | ~7:1  | Secondary text ✅                                         |
+| White on `primary` (blue-600)                     | 5.2:1 | Primary buttons ✅                                        |
+| White on `danger` (red-600)                       | 4.8:1 | Danger buttons ✅                                         |
+| White on `success` (green-600)                    | 3.8:1 | Large text or icons only ⚠️; use green-700 for small text |
+| slate-400 on white (placeholders, `.input-base`)  | 2.6:1 | ❌ Not for any text; placeholders need slate-500 (4.8:1)  |
+| amber-500 on white                                | 2.2:1 | ❌ Decorative or with a dark label only                   |
+| White on dark-mode `primary` (blue-500)           | 3.7:1 | ❌ For small button text; dark mode needs a darker fill   |
 
 Rules:
 

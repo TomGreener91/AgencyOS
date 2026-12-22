@@ -11,13 +11,15 @@
         class="focus-visible:ring-primary flex items-center gap-2.5 rounded-lg text-xl font-bold tracking-tight text-white focus-visible:ring-2 focus-visible:outline-none"
         @click="handleNavigate"
       >
+        <img v-if="brand.icon" :src="brand.icon" alt="" class="h-8 w-8" />
         <span
+          v-else
           class="bg-primary flex h-8 w-8 items-center justify-center rounded-lg"
           aria-hidden="true"
         >
           <PieChart class="h-5 w-5 text-white" />
         </span>
-        <span>AgencyOS</span>
+        <span>{{ brand.name }}</span>
       </RouterLink>
 
       <button
@@ -96,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+  import { brand } from '@/branding';
   import {
     Briefcase,
     Calendar,

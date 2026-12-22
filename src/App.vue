@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="sessionError"
-    class="bg-bg-base flex min-h-screen items-center justify-center p-4"
+    class="bg-background flex min-h-screen items-center justify-center p-4"
     role="alert"
   >
     <AppCard class="w-full max-w-md border-t-4 border-t-amber-500 text-center shadow-xl">
@@ -11,7 +11,7 @@
       >
         <ServerCrash class="h-7 w-7 text-amber-600" />
       </div>
-      <h1 class="mb-2 text-xl font-bold text-slate-900">AgencyOS isn't answering</h1>
+      <h1 class="mb-2 text-xl font-bold text-slate-900">{{ brand.name }} isn't answering</h1>
       <p class="mb-1 text-sm text-slate-600">{{ sessionError }}</p>
       <p class="mb-6 text-sm text-slate-500">
         It may still be starting up. You're still signed in, so try again in a moment.
@@ -32,11 +32,11 @@
     </AppCard>
   </div>
 
-  <AppLoadingScreen v-else-if="!routeReady" full-page message="Initialising AgencyOS..." />
+  <AppLoadingScreen v-else-if="!routeReady" full-page :message="`Initialising ${brand.name}...`" />
 
   <div
     v-else-if="capturedError"
-    class="bg-bg-base flex min-h-screen items-center justify-center p-4"
+    class="bg-background flex min-h-screen items-center justify-center p-4"
   >
     <AppCard class="w-full max-w-md border-t-4 border-t-red-500 text-center shadow-xl">
       <div
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+  import { brand } from '@/branding';
   import { AlertTriangle, RefreshCw, ServerCrash } from 'lucide-vue-next';
   import { storeToRefs } from 'pinia';
   import { computed, onErrorCaptured, onMounted, ref, watch } from 'vue';

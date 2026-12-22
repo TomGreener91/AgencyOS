@@ -12,9 +12,41 @@ jobs:
     if: github.ref_name == 'main' || github.ref_name == 'uat'
     uses: ./.github/workflows/checks.yml
 
-  deploy:
+  # Versions and tags each push to main, so instances can pin a release.
+  release:
     needs: checks
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      version: ${{ steps.semantic.outputs.new_release_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - id: semantic
+        uses: cycjimmy/semantic-release-action@v4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    needs: [checks, release]
+    if: >-
+      !cancelled() && needs.checks.result == 'success' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped')
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: ${{ github.ref_name == 'main' && 'production' || 'uat' }}
+      ref: ${{ needs.release.outputs.version && format('v{0}', needs.release.outputs.version) || github.sha }}
     secrets: inherit

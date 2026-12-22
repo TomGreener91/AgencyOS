@@ -1,0 +1,150 @@
+# Builds AgencyOS with an instance repository's settings and branding, migrates that
+# instance's database, then deploys Hosting, Functions and the Storage rules.
+# Call it from the instance repository and pin `agencyos_ref` to a release tag.
+name: Deploy AgencyOS instance
+
+on:
+  workflow_call:
+    inputs:
+      project_id:
+        description: 'Target Firebase project ID'
+        required: true
+        type: string
+      firebase_api_key:
+        required: true
+        type: string
+      firebase_auth_domain:
+        required: true
+        type: string
+      firebase_storage_bucket:
+        required: true
+        type: string
+      firebase_messaging_sender_id:
+        required: true
+        type: string
+      firebase_app_id:
+        required: true
+        type: string
+      functions_region:
+        required: false
+        type: string
+        default: 'us-central1'
+      auth_providers:
+        description: 'Comma-separated sign-in providers to show'
+        required: false
+        type: string
+        default: ''
+      allow_debug_logins:
+        description: 'Enable the debug sign-ins (sample data only)'
+        required: false
+        type: string
+        default: 'false'
+      agencyos_repo:
+        required: false
+        type: string
+        default: 'TomGreener91/AgencyOS'
+      agencyos_ref:
+        description: 'AgencyOS git ref to deploy (e.g. v1.0.0)'
+        required: false
+        type: string
+        default: 'main'
+    secrets:
+      database_url:
+        required: true
+      firebase_service_account:
+        required: true
+      debug_account_password:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build & Deploy AgencyOS
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-${{ inputs.project_id }}
+      cancel-in-progress: false
+    env:
+      FIREBASE_PROJECT_ID: ${{ inputs.project_id }}
+      FUNCTIONS_REGION: ${{ inputs.functions_region }}
+    steps:
+      - name: Checkout AgencyOS
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.agencyos_repo }}
+          ref: ${{ inputs.agencyos_ref }}
+
+      - name: Checkout instance config
+        uses: actions/checkout@v4
+        with:
+          path: _instance
+
+      - name: Apply instance branding
+        run: |
+          rm -rf branding
+          if [ -d _instance/branding ]; then cp -r _instance/branding branding; fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix functions
+
+      - name: Migrate database
+        env:
+          DATABASE_URL: ${{ secrets.database_url }}
+        run: npm --prefix functions run db:migrate
+
+      - name: Write Functions settings
+        env:
+          DATABASE_URL: ${{ secrets.database_url }}
+        run: |
+          umask 077
+          printf 'FUNCTIONS_REGION=%s\nDATABASE_URL=%s\n' "$FUNCTIONS_REGION" "$DATABASE_URL" \
+            > "functions/.env.$FIREBASE_PROJECT_ID"
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.firebase_service_account }}
+
+      - name: Match debug sign-ins to allow_debug_logins
+        env:
+          ALLOW_DEBUG_LOGINS: ${{ inputs.allow_debug_logins }}
+          DEBUG_ACCOUNT_PASSWORD: ${{ secrets.debug_account_password }}
+        run: npm --prefix functions run auth:debug-users
+
+      - name: Point the Storage rules at the bucket
+        env:
+          STORAGE_BUCKET: ${{ inputs.firebase_storage_bucket }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const config = JSON.parse(fs.readFileSync("firebase.json", "utf8"));
+            config.storage = [{ bucket: process.env.STORAGE_BUCKET, rules: config.storage.rules }];
+            fs.writeFileSync("firebase.json", JSON.stringify(config, null, 2));
+          '
+
+      - name: Deploy Hosting, Functions and Storage rules
+        env:
+          VITE_FIREBASE_API_KEY: ${{ inputs.firebase_api_key }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ inputs.firebase_auth_domain }}
+          VITE_FIREBASE_PROJECT_ID: ${{ inputs.project_id }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ inputs.firebase_storage_bucket }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ inputs.firebase_messaging_sender_id }}
+          VITE_FIREBASE_APP_ID: ${{ inputs.firebase_app_id }}
+          VITE_FUNCTIONS_REGION: ${{ inputs.functions_region }}
+          VITE_ALLOW_DEBUG_LOGINS: ${{ inputs.allow_debug_logins }}
+          VITE_AUTH_PROVIDERS: ${{ inputs.auth_providers }}
+          VITE_DEBUG_ACCOUNT_PASSWORD: ${{ secrets.debug_account_password }}
+        run: >
+          npx firebase deploy --project "$FIREBASE_PROJECT_ID"
+          --only hosting,functions,storage --non-interactive --force

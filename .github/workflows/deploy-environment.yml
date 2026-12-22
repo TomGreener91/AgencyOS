@@ -8,6 +8,11 @@ on:
       environment:
         required: true
         type: string
+      ref:
+        description: 'Git ref to deploy; the triggering commit when empty'
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -52,6 +57,8 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@v4
         with:

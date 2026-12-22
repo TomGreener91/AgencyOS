@@ -82,7 +82,7 @@ functions/                    The `crm` Functions codebase
   db/migrations/              Generated SQL and snapshots
   test/db/                    Database and API tests (PGlite)
 scripts/                      emulators.mjs, local-api.mjs, health-check.js
-.github/workflows/            checks.yml, deploy.yml, deploy-environment.yml
+.github/workflows/            checks.yml, deploy.yml, deploy-environment.yml, deploy-instance.yml
 ```
 
 **Dependency rules.** Views → composables → stores → services → `api.service.ts`. A util imports nothing from Vue or services. Shared UI never imports feature code. A component script over ~50 lines moves logic into a composable or util. Stores hold shared state; screen-specific data lives in the composable that loads it.
@@ -383,6 +383,10 @@ git checkout main
 git merge --ff-only uat
 git push              # deploys production, once approved
 ```
+
+### Releases and instances
+
+semantic-release versions and tags each push to `main`, and Production deploys that tag. Another repository can deploy its own instance by calling `deploy-instance.yml` pinned to a tag, with its settings, secrets and an optional `branding/` folder (`branding.json`, `icon.svg`, `favicon.svg`; settings in [`@greener-games/vite-branding`](https://github.com/TomGreener91/vite-branding#the-branding-folder)). Calling it from another account needs this repository to be public.
 
 ## 9. Cross-cutting concerns
 

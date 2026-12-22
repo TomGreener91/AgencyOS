@@ -47,7 +47,7 @@ Don't argue with the formatter; don't reformat code you aren't otherwise changin
 
 ## Styling
 
-- Tailwind utilities with semantic tokens (`text-text-muted`, `bg-bg-surface`, `bg-primary`), not raw palette values. See [Design system](DESIGN_SYSTEM.md).
+- Tailwind utilities with semantic tokens (`text-content-muted`, `bg-surface`, `bg-primary`), not raw palette values. See [Design system](DESIGN_SYSTEM.md).
 - Logical properties only (`ms-`, `pe-`, `text-start`, `border-s`) for right-to-left support.
 - Repeated utility chains become a class in `@layer components` in `main.css`.
 - Motion behind `motion-safe:`.
