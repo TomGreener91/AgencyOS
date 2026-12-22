@@ -52,6 +52,8 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the footer reads the latest release tag
 
       - uses: actions/setup-node@v4
         with:

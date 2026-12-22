@@ -166,6 +166,12 @@ export const FEATURE_DEFINITIONS = [
     group: 'my_data',
     kind: 'element',
   },
+  {
+    key: 'myData.overview.changePassword',
+    label: 'Change Password button',
+    group: 'my_data',
+    kind: 'element',
+  },
 
   // CRM Tabs
   {

@@ -246,7 +246,7 @@
               />
             </div>
 
-            <div>
+            <div v-if="showWorkingSchedule">
               <span class="label-base">Working Schedule</span>
               <div class="flex flex-wrap gap-2">
                 <button
@@ -268,7 +268,10 @@
               </div>
             </div>
 
-            <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <div
+              v-if="showCapacityConfig"
+              class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+            >
               <h3 class="mb-3 text-xs font-bold tracking-wider text-slate-700 uppercase">
                 Financial &amp; Capacity Config
               </h3>
@@ -327,7 +330,7 @@
         </div>
 
         <!-- Leave Allowance Section -->
-        <div class="space-y-3 border-t border-slate-100 pt-4">
+        <div v-if="showLeaveAllowance" class="space-y-3 border-t border-slate-100 pt-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Leave Allowance (Hours)</h3>
@@ -481,6 +484,7 @@
   import { dataService } from '@/services/data.service';
   import type { StaffFinancialConfig } from '@/services/types';
   import { useConfigStore } from '@/stores/config.store';
+  import { useFeaturesStore } from '@/stores/features.store';
   import { useStaffStore } from '@/stores/staff.store';
   import { useToastStore } from '@/stores/toast.store';
   import type { LeaveAllowance, SelectOption, Staff } from '@/types';
@@ -511,8 +515,17 @@
   }));
 
   const configStore = useConfigStore();
+  const featuresStore = useFeaturesStore();
   const staffStore = useStaffStore();
   const toastStore = useToastStore();
+
+  const showWorkingSchedule = computed(
+    () => featuresStore.isEnabled('pages.resources') || featuresStore.isEnabled('pages.leave'),
+  );
+  const showCapacityConfig = computed(
+    () => featuresStore.isEnabled('pages.resources') || featuresStore.isEnabled('pages.projects'),
+  );
+  const showLeaveAllowance = computed(() => featuresStore.isEnabled('pages.leave'));
 
   const { teams, offices, regions, roles, permissions } = storeToRefs(configStore);
   const { staffList } = storeToRefs(staffStore);

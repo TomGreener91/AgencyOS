@@ -1,4 +1,7 @@
 /// <reference types="vite/client" />
+/// <reference types="@greener-games/vite-branding/client" />
+
+declare const __APP_VERSION__: string;
 
 interface ImportMetaEnv {
   readonly VITE_DEBUG_ACCOUNT_PASSWORD?: string;

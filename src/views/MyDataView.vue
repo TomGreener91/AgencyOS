@@ -98,10 +98,21 @@
           </div>
         </div>
 
-        <AppButton v-if="showBookLeave" variant="secondary" size="sm" @click="goToLeave">
-          <Calendar class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Book Leave</span>
-        </AppButton>
+        <div v-if="showChangePassword || showBookLeave" class="flex flex-wrap items-center gap-2">
+          <AppButton
+            v-if="showChangePassword"
+            variant="secondary"
+            size="sm"
+            @click="passwordModalOpen = true"
+          >
+            <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Change Password</span>
+          </AppButton>
+          <AppButton v-if="showBookLeave" variant="secondary" size="sm" @click="goToLeave">
+            <Calendar class="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Book Leave</span>
+          </AppButton>
+        </div>
       </div>
 
       <AppTabs v-model="activeTab" :options="visibleTabs" label="My Data sections" class="mt-4" />
@@ -533,6 +544,7 @@
         </section>
       </div>
     </template>
+    <ChangePasswordModal :open="passwordModalOpen" @close="passwordModalOpen = false" />
   </AppPageLayout>
 </template>
 
@@ -543,6 +555,7 @@
     CheckCircle2,
     ChevronRight,
     Clock,
+    KeyRound,
     LayoutDashboard,
     Mail,
     MapPin,
@@ -554,6 +567,7 @@
   import { computed, ref, watch } from 'vue';
   import { RouterLink, useRouter } from 'vue-router';
   import MyRelationshipsPanel from '@/components/crm/MyRelationshipsPanel.vue';
+  import ChangePasswordModal from '@/components/my-data/ChangePasswordModal.vue';
   import AppPageLayout from '@/components/shared/layout/AppPageLayout.vue';
   import AppBadge from '@/components/shared/ui/AppBadge.vue';
   import AppButton from '@/components/shared/ui/AppButton.vue';
@@ -565,6 +579,7 @@
   import type { AppTabOption } from '@/components/shared/ui/appTabs';
   import { useCrmReminders } from '@/composables/useCrmReminders';
   import { useMyData } from '@/composables/useMyData';
+  import { usesPasswordSignIn } from '@/lib/firebase';
   import { useAuthStore } from '@/stores/auth.store';
   import { useFeaturesStore } from '@/stores/features.store';
   import { parseLocalDate } from '@/utils/date';
@@ -602,8 +617,12 @@
 
   const activeTab = ref<MyDataTab>('overview');
   const fileInputRef = ref<HTMLInputElement | null>(null);
+  const passwordModalOpen = ref(false);
   const canViewResources = computed(
     () => features.isEnabled('pages.resources') && authStore.hasAccess('resources'),
+  );
+  const showChangePassword = computed(
+    () => features.isEnabled('myData.overview.changePassword') && usesPasswordSignIn(),
   );
   const showBookLeave = computed(
     () =>

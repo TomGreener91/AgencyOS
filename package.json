@@ -47,6 +47,7 @@
     "@commitlint/cli": "^21.2.1",
     "@commitlint/config-conventional": "^21.2.0",
     "@eslint/js": "^9.21.0",
+    "@greener-games/vite-branding": "^1.1.0",
     "@greener-games/vite-csp": "^1.0.0",
     "@greener-games/vite-deterministic-port": "^1.0.0",
     "@greener-games/vite-screen-size": "^1.0.3",

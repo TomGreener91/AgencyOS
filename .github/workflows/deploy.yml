@@ -12,8 +12,36 @@ jobs:
     if: github.ref_name == 'main' || github.ref_name == 'uat'
     uses: ./.github/workflows/checks.yml
 
-  deploy:
+  # Tags each release so instances can pin it. It commits nothing, so main and uat never diverge,
+  # and only the source repository releases: copies would number their own.
+  release:
     needs: checks
+    if: github.ref_name == 'main' && github.repository == 'TomGreener91/AgencyOS'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: cycjimmy/semantic-release-action@v4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # A failed or skipped release never holds back a deploy; the footer shows the previous tag.
+  deploy:
+    needs: [checks, release]
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: ${{ github.ref_name == 'main' && 'production' || 'uat' }}

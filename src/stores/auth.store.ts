@@ -1,3 +1,4 @@
+import { brand } from '@/branding';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { logOut, onSignInChanged } from '@/lib/firebase';
@@ -64,7 +65,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (err: unknown) {
       logger.warn('Retrying the session failed:', err);
       sessionError.value =
-        err instanceof ApiRequestError ? err.message : "Can't reach the AgencyOS server.";
+        err instanceof ApiRequestError ? err.message : `Can't reach the ${brand.name} server.`;
     } finally {
       isLoading.value = false;
     }

@@ -1,7 +1,7 @@
 <template>
   <AppLoadingScreen v-if="loading" full-page message="Loading quote review..." />
 
-  <main v-else class="bg-bg-base min-h-screen px-4 py-10">
+  <main v-else class="bg-background min-h-screen px-4 py-10">
     <div v-if="!quote || !project" class="mx-auto max-w-2xl">
       <AppCard class="text-center">
         <h1 class="mb-2 text-xl font-bold text-slate-900">Quote Not Found</h1>

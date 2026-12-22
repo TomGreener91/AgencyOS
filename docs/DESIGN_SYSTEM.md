@@ -33,10 +33,10 @@ Brand palette (`--color-brand-{hue}-{step}`) is the raw material. Feature code u
 | `primary` / `primary-hover` | blue-600 / blue-700 | blue-500 / blue-400 | Primary actions, links, focus rings |
 | `danger`                    | red-600             | —                   | Destructive actions, errors         |
 | `success`                   | green-600           | —                   | Positive states (with text or icon) |
-| `bg-base`                   | slate-50            | slate-950           | Page background                     |
-| `bg-surface`                | white               | slate-900           | Cards, modals, panels               |
-| `text-main`                 | slate-900           | slate-50            | Body text and headings              |
-| `text-muted`                | slate-600           | slate-400           | Secondary text, descriptions        |
+| `background`                | slate-50            | slate-950           | Page background                     |
+| `surface`                   | white               | slate-900           | Cards, modals, panels               |
+| `content`                   | slate-900           | slate-50            | Body text and headings              |
+| `content-muted`             | slate-600           | slate-400           | Secondary text, descriptions        |
 
 Categorical colours for tags, levels and stat cards come from `UiColor` in `src/components/shared/ui/uiColors.ts` (`UI_COLOR_MAP`, `UI_COLOR_HEX`). Admins pick from that palette; never accept arbitrary hex from users.
 
@@ -100,6 +100,8 @@ The raw values behind the semantic tokens (`--color-brand-*` in `@theme`). Use t
 | amber  | 100 `#fef3c7`, 500 `#f59e0b`, 600 `#d97706`                                                                                      |
 | purple | 100 `#f3e8ff`, 400 `#a78bfa`, 500 `#8b5cf6`, 600 `#7c3aed`                                                                       |
 
+Token names are shared with the other apps in the suite. An instance overrides them from an optional `branding/` folder through `@greener-games/vite-branding`; `branding.config.ts` maps each brand colour to the theme. White card and input backgrounds do not follow `surface`.
+
 ## Semantic classes
 
 Defined in `@layer components` in `src/assets/main.css`. Use them instead of repeating long utility chains.
@@ -112,7 +114,7 @@ Defined in `@layer components` in `src/assets/main.css`. Use them instead of rep
 | `.row-link`                                                                  | Stretches a row's main button over its `relative` row                               |
 | `.row-raise`                                                                 | Keeps a link or control in a `.row-link` row clickable                              |
 | `.input-base`                                                                | Text inputs: 38 px min height, slate-200 border, primary focus ring, disabled state |
-| `.card-surface`                                                              | A plain surface: `bg-surface`, `rounded-xl`, border, `shadow-sm`                    |
+| `.card-surface`                                                              | A plain surface: `surface`, `rounded-xl`, border, `shadow-sm`                       |
 | `.btn-primary`, `.btn-secondary`, `.btn-danger`, `.btn-ghost`                | Button styles behind `AppButton` (focus ring, disabled, `motion-safe` press)        |
 | `.tag-chip`                                                                  | Rounded tag chip                                                                    |
 | `.score-dot`                                                                 | A level dot (36 px, focusable, `motion-safe` hover scale)                           |
@@ -196,6 +198,8 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 - **`insights/InsightsOverview`, `InsightsActions`, `InsightsPipeline`**: Insights sub-pages built from a row of `AppStatCard`s and `HorizontalBars` cards (most engaged with an Organisations/People `AppSegmented`, top converters by revenue or projects, open by owner, top organisations, top people). `RelationshipCoverCard` switches Owned / Overdue / No owner with an `AppSegmented` showing counts. Each figure's meaning is listed in the PRD (§4.5).
 - **Project relationship fields (`src/components/projects/`)**: `ProjectRelationshipFields` is the people (required), our lead, strategic value, tags and custom fields block inside the project create and edit forms; `ProjectRelationshipSummary` shows the same under the project title as one wrapping line of label–value pairs (empty ones hidden), with tag chips and a Single-threaded chip. Custom field rows come from `useCustomFieldRows`, shared with `CustomFieldList`.
 - **`people/PlaybookLauncher`**: the "Playbook n/m" button in the person header (sections filled). It opens `PlaybookEditor` in a wide `AppModal` with two columns and a pinned Save bar, closing on save. Closing with unsaved edits asks "Discard changes?" through `AppModal`'s `dirty`; `PlaybookEditor` reports this through `v-model:dirty`.
+
+`AppFooter` (in `shared/layout/`) shows the version under the main column.
 
 ## Patterns
 

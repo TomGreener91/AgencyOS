@@ -1,12 +1,16 @@
 <template>
-  <div class="bg-bg-base flex h-dvh flex-col overflow-hidden lg:flex-row">
+  <div class="bg-background flex h-dvh flex-col overflow-hidden lg:flex-row">
     <header
-      class="z-30 flex shrink-0 items-center justify-between bg-slate-900 p-4 text-white shadow-md lg:hidden"
+      class="z-30 flex h-14 shrink-0 items-center justify-between bg-slate-900 px-4 text-white shadow-md sm:h-16 lg:hidden"
     >
-      <div class="flex items-center gap-2 text-lg font-bold">
-        <PieChart class="text-primary h-6 w-6" aria-hidden="true" />
-        <span>AgencyOS</span>
-      </div>
+      <RouterLink
+        :to="{ name: 'my-data' }"
+        class="focus-visible:ring-primary flex min-w-0 items-center gap-2 rounded-lg text-lg font-bold focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <img v-if="brand.icon" :src="brand.icon" alt="" class="h-6 w-6 shrink-0" />
+        <PieChart v-else class="text-primary h-6 w-6 shrink-0" aria-hidden="true" />
+        <span class="truncate">{{ brand.name }}</span>
+      </RouterLink>
       <button
         type="button"
         aria-label="Open navigation menu"
@@ -32,23 +36,28 @@
     <TouchpointLogModal />
     <TouchpointViewModal />
 
-    <main
-      ref="mainRef"
-      class="relative min-h-0 flex-1 overflow-y-auto transition-all duration-300 lg:ms-64"
-      @scroll.passive="handleMainScroll"
-    >
-      <slot />
-    </main>
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col transition-all duration-300 lg:ms-64">
+      <main
+        ref="mainRef"
+        class="relative min-h-0 flex-1 overflow-y-auto"
+        @scroll.passive="handleMainScroll"
+      >
+        <slot />
+      </main>
+      <AppFooter />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+  import { brand } from '@/branding';
   import { Menu, PieChart } from 'lucide-vue-next';
   import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import DevOverlay from '@/components/admin/DevOverlay.vue';
   import TouchpointLogModal from '@/components/crm/touchpoints/TouchpointLogModal.vue';
   import TouchpointViewModal from '@/components/crm/touchpoints/TouchpointViewModal.vue';
+  import AppFooter from '@/components/shared/layout/AppFooter.vue';
   import AppSidebar from '@/components/shared/layout/AppSidebar.vue';
   import { IS_SCROLLED_KEY } from '@/components/shared/layout/layoutKeys';
   import { useAuthStore } from '@/stores/auth.store';

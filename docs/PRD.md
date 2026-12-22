@@ -343,6 +343,9 @@ Status: **Built** (in the app), **Next** (agreed for the coming phase), **Future
 | Every edit window asks "Discard changes?" before closing with unsaved edits                | Built  | ✕, Escape, backdrop and Cancel; `AppModal` `dirty` with `useUnsavedChanges`                      |
 | Unit tests (Vitest) and database tests (PGlite)                                            | Built  | See [Testing](TESTING.md)                                                                        |
 | Auto-deploy of UAT and production from CI with migrations                                  | Built  |                                                                                                  |
+| Per-instance branding from a `branding/` folder: name, icon, colours, fonts, corners       | Built  | See [Architecture](ARCHITECTURE.md)                                                              |
+| Tagged releases and a reusable deploy for other instances                                  | Built  | `deploy-instance.yml`                                                                            |
+| Change your own password from My Data (email and password sign-ins)                        | Built  | Global toggle `myData.overview.changePassword`                                                   |
 | Central dashboard combining CRM and delivery                                               | Future |                                                                                                  |
 | World map of relationships                                                                 | Future |                                                                                                  |
 | Connectors: other CRM, Monday.com, Excel (external IDs as references)                      | Future |                                                                                                  |

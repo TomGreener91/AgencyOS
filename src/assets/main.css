@@ -49,10 +49,14 @@
   --color-success: var(--color-brand-green-600);
 
   /* Layout Colors */
-  --color-bg-base: var(--color-brand-slate-50);
-  --color-bg-surface: var(--color-brand-slate-25);
-  --color-text-main: var(--color-brand-slate-900);
-  --color-text-muted: var(--color-brand-slate-600);
+  --color-background: var(--color-brand-slate-50);
+  --color-surface: var(--color-brand-slate-25);
+  --color-content: var(--color-brand-slate-900);
+  --color-content-muted: var(--color-brand-slate-600);
+
+  /* Corners, stated so a brand can change them */
+  --radius: 0.25rem;
+  --radius-sm: 0.125rem;
 
   /* Breakpoints & Typography */
   --breakpoint-2xl: 1440px;
@@ -63,10 +67,10 @@
 
 /* Dark mode overrides */
 .dark {
-  --color-bg-base: var(--color-brand-slate-950);
-  --color-bg-surface: var(--color-brand-slate-900);
-  --color-text-main: var(--color-brand-slate-50);
-  --color-text-muted: var(--color-brand-slate-400);
+  --color-background: var(--color-brand-slate-950);
+  --color-surface: var(--color-brand-slate-900);
+  --color-content: var(--color-brand-slate-50);
+  --color-content-muted: var(--color-brand-slate-400);
 
   /* Shift primary colors for dark mode contrast */
   --color-primary: var(--color-brand-blue-500);
@@ -75,19 +79,19 @@
 
 @layer base {
   body {
-    @apply bg-bg-base text-text-main font-sans antialiased transition-colors duration-300;
+    @apply bg-background text-content font-sans antialiased transition-colors duration-300;
   }
 
   h1 {
-    @apply text-text-main text-2xl leading-tight font-bold tracking-tight md:text-3xl;
+    @apply text-content text-2xl leading-tight font-bold tracking-tight md:text-3xl;
   }
 
   h2 {
-    @apply text-text-main text-xl leading-snug font-semibold md:text-2xl;
+    @apply text-content text-xl leading-snug font-semibold md:text-2xl;
   }
 
   h3 {
-    @apply text-text-main text-lg leading-snug font-semibold md:text-xl;
+    @apply text-content text-lg leading-snug font-semibold md:text-xl;
   }
 
   /* Tailwind 4 leaves buttons on the default cursor; everything clickable shows the hand. */
@@ -100,15 +104,15 @@
 
 @layer components {
   .lead {
-    @apply text-text-muted text-base md:text-lg;
+    @apply text-content-muted text-base md:text-lg;
   }
 
   .muted {
-    @apply text-text-muted text-sm;
+    @apply text-content-muted text-sm;
   }
 
   .card-surface {
-    @apply bg-bg-surface flex flex-col rounded-xl border border-slate-200 shadow-sm;
+    @apply bg-surface flex flex-col rounded-xl border border-slate-200 shadow-sm;
   }
 
   .label-base {
