@@ -48,3 +48,4 @@ functions/lib/
 
 # Firebase project aliases name the company deployment; each deployment keeps its own.
 .firebaserc
+docs/superpowers/
