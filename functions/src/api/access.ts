@@ -65,7 +65,7 @@ const verifyFirebaseToken: TokenVerifier = (token) => getAuth().verifyIdToken(to
 
 const bearerToken = (header: string | undefined): string => {
   const token = header?.startsWith('Bearer ') ? header.slice('Bearer '.length).trim() : '';
-  if (!token) throw new ApiError(401, 'Sign in to use AgencyOS.');
+  if (!token) throw new ApiError(401, 'Sign in to continue.');
   return token;
 };
 
