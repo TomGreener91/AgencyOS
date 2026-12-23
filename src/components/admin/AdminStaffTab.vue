@@ -56,12 +56,11 @@
         </div>
 
         <div class="flex items-start gap-3">
-          <div
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700"
-            aria-hidden="true"
-          >
-            {{ getInitials(member.fullName) }}
-          </div>
+          <StaffAvatar
+            class="h-9 w-9 bg-slate-100 text-slate-700"
+            :name="member.fullName"
+            :photo-url="member.avatarUrl"
+          />
           <div class="min-w-0 flex-1 pe-12">
             <div class="flex flex-wrap items-center gap-1.5">
               <h2 class="truncate text-sm font-semibold text-slate-900">{{ member.fullName }}</h2>
@@ -481,6 +480,7 @@
   import AppModal from '@/components/shared/ui/AppModal.vue';
   import AppSearchableSelect from '@/components/shared/ui/AppSearchableSelect.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { dataService } from '@/services/data.service';
   import type { StaffFinancialConfig } from '@/services/types';
   import { useConfigStore } from '@/stores/config.store';
@@ -652,15 +652,6 @@
       .map((allowance, index) => ({ allowance, index }))
       .sort((a, b) => a.allowance.year - b.allowance.year),
   );
-
-  const getInitials = (fullName: string): string => {
-    const parts = fullName.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return 'U';
-    return parts
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('');
-  };
 
   const computeAllowanceTotal = (allowance: LeaveAllowance): number =>
     (allowance.base || 0) +

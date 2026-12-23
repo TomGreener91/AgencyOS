@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { dataService } from '@/services/data.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { useConfigStore } from '@/stores/config.store';
+import { useStaffStore } from '@/stores/staff.store';
 import { useToastStore } from '@/stores/toast.store';
 import type { Allocation, HardwareItem, LeaveAllowance, LeaveRequest, Project } from '@/types';
 import {
@@ -31,6 +32,7 @@ export const useMyData = () => {
   const authStore = useAuthStore();
   const configStore = useConfigStore();
   const toastStore = useToastStore();
+  const staffStore = useStaffStore();
 
   const { currentUser } = storeToRefs(authStore);
   const { teams, offices, regions } = storeToRefs(configStore);
@@ -300,6 +302,8 @@ export const useMyData = () => {
     try {
       const downloadUrl = await dataService.uploadProfilePicture(user.id, file);
       authStore.updateAvatarUrl(downloadUrl);
+      const cached = staffStore.staffList.find((member) => member.id === user.id);
+      if (cached) cached.avatarUrl = downloadUrl;
       toastStore.success('Profile photo updated.');
     } catch (err: unknown) {
       logger.error('Error uploading avatar:', err);

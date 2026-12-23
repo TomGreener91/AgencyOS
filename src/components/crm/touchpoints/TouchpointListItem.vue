@@ -21,14 +21,14 @@
           </button>
         </h3>
         <div class="hidden shrink-0 -space-x-1.5 sm:flex">
-          <span
+          <StaffAvatar
             v-for="member in touchpoint.internalAttendeeIds"
             :key="member"
-            :title="staffName(member)"
-            class="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-xs font-bold text-slate-700"
-          >
-            {{ (staffName(member) ?? '?').slice(0, 1).toUpperCase() }}
-          </span>
+            class="h-7 w-7 border-2 border-white bg-slate-200 text-slate-700"
+            :name="staffName(member)"
+            :photo-url="staffPhoto(member)"
+            :label="staffName(member)"
+          />
         </div>
       </div>
 
@@ -78,6 +78,7 @@
   import { computed } from 'vue';
   import { RouterLink } from 'vue-router';
   import TouchpointActionsSummary from '@/components/crm/actions/TouchpointActionsSummary.vue';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { usePersonLabels } from '@/composables/usePersonLabels';
   import { getIcon } from '@/constants/icons';
@@ -93,7 +94,7 @@
   const { orgIndex, personLookup } = storeToRefs(useCrmStore());
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
-  const { staffName } = usePersonLabels();
+  const { staffName, staffPhoto } = usePersonLabels();
 
   const type = computed(() =>
     props.touchpoint.typeId

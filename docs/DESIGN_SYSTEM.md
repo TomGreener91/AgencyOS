@@ -169,6 +169,7 @@ Searchable selects render at most `PICKER_RENDER_LIMIT` (50) filtered options (`
 | `AppPageHeader`     | Page `<h1>`, muted description, end-aligned actions                                      | `title`, `description`, `#actions`                                                                                            |
 | `AppDetailHeader`   | Detail-page header with back link                                                        | `title`, `backTo`, `backLabel`, `#breadcrumbs`, `#leading`, `#title-suffix`, `#meta`, `#actions`, `#tabs`                     |
 | `AppToastContainer` | Global toast stack, driven by `useToastStore`                                            | Mounted once in `App.vue`                                                                                                     |
+| `StaffAvatar`       | A staff member's profile photo, or initials when there is none or it fails to load       | `name`, `photoUrl`, `label` (only when no name is shown beside it); size and colours via `class`                              |
 
 Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, `UI_COLOR_HEX`).
 
