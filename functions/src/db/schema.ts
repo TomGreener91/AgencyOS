@@ -1,6 +1,8 @@
 // The AgencyOS Postgres schema: every module (CRM, projects and quotes, team, settings and assets). Each fact is stored
 // once: records point at each other by id, lists of ids are join tables, and nothing is derived.
 // Column names are snake_case in the database (the client and drizzle-kit use `casing: 'snake_case'`).
+// Every table needs `.enableRLS()`: Supabase serves `public` through its own REST API, and the API's
+// role owns the tables, so it is unaffected (test/db/rls.test.ts).
 import {
   boolean,
   date,
@@ -33,7 +35,7 @@ export const team = pgTable('team', {
   id: text().primaryKey(),
   name: text().notNull(),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 export const office = pgTable(
   'office',
@@ -46,7 +48,7 @@ export const office = pgTable(
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.regionId)],
-);
+).enableRLS();
 
 export const staff = pgTable(
   'staff',
@@ -67,7 +69,7 @@ export const staff = pgTable(
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.teamId), index().on(t.officeId), index().on(t.lineManagerId)],
-);
+).enableRLS();
 
 /** A job role's cost rates: `{ hourlyRate, dailyRate }`, in force from `effectiveDate`. */
 export const role = pgTable('role', {
@@ -77,7 +79,7 @@ export const role = pgTable('role', {
   rates: jsonb().notNull().default({}),
   effectiveDate: date({ mode: 'string' }).notNull(),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 export const leaveAllowance = pgTable(
   'leave_allowance',
@@ -92,7 +94,7 @@ export const leaveAllowance = pgTable(
     carryOver: numeric({ mode: 'number' }).notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.staffId, t.year] })],
-);
+).enableRLS();
 
 export const leaveRequest = pgTable(
   'leave_request',
@@ -110,7 +112,7 @@ export const leaveRequest = pgTable(
     status: text({ enum: ['Pending', 'Approved', 'Rejected'] }).notNull(),
   },
   (t) => [index().on(t.staffId, t.startDate)],
-);
+).enableRLS();
 
 export const hardware = pgTable(
   'hardware',
@@ -128,7 +130,7 @@ export const hardware = pgTable(
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.assignedTo), index().on(t.officeId)],
-);
+).enableRLS();
 
 export const permission = pgTable('permission', {
   id: text().primaryKey(),
@@ -136,7 +138,7 @@ export const permission = pgTable('permission', {
   /** Per module: `{ crm: { enabled: true, actions: { edit_organisation: true } } }`. */
   access: jsonb().notNull().default({}),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 export const staffPermission = pgTable(
   'staff_permission',
@@ -149,7 +151,7 @@ export const staffPermission = pgTable(
       .references(() => permission.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.staffId, t.permissionId] })],
-);
+).enableRLS();
 
 export const staffRate = pgTable(
   'staff_rate',
@@ -164,19 +166,19 @@ export const staffRate = pgTable(
     targetUtilization: numeric({ mode: 'number' }),
   },
   (t) => [index().on(t.staffId, t.effectiveDate)],
-);
+).enableRLS();
 
 export const sector = pgTable('sector', {
   id: text().primaryKey(),
   name: text().notNull(),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 export const region = pgTable('region', {
   id: text().primaryKey(),
   name: text().notNull(),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 /** Items of the system lists: touchpoint types, levels, playbook sections, tag groups and tags. */
 export const configItem = pgTable(
@@ -194,13 +196,13 @@ export const configItem = pgTable(
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.list, t.order)],
-);
+).enableRLS();
 
 /** Global workspace settings stored by key (e.g. `features` for runtime page/tab/element toggles). */
 export const appSetting = pgTable('app_setting', {
   key: text().primaryKey(),
   value: jsonb().notNull().default({}),
-});
+}).enableRLS();
 
 export const customField = pgTable('custom_field', {
   id: text().primaryKey(),
@@ -214,7 +216,7 @@ export const customField = pgTable('custom_field', {
   inheritInTree: boolean().notNull().default(false),
   order: integer().notNull().default(0),
   archived: boolean().notNull().default(false),
-});
+}).enableRLS();
 
 export const customFieldOption = pgTable(
   'custom_field_option',
@@ -233,7 +235,7 @@ export const customFieldOption = pgTable(
     archived: boolean().notNull().default(false),
   },
   (t) => [index().on(t.fieldId)],
-);
+).enableRLS();
 
 // --- CRM ---
 
@@ -260,7 +262,7 @@ export const organisation = pgTable(
     ...audit,
   },
   (t) => [index().on(t.parentId)],
-);
+).enableRLS();
 
 export const organisationOwner = pgTable(
   'organisation_owner',
@@ -273,7 +275,7 @@ export const organisationOwner = pgTable(
       .references(() => staff.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.organisationId, t.staffId] })],
-);
+).enableRLS();
 
 export const organisationTag = pgTable(
   'organisation_tag',
@@ -286,7 +288,7 @@ export const organisationTag = pgTable(
       .references(() => configItem.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.organisationId, t.tagId] })],
-);
+).enableRLS();
 
 export const person = pgTable(
   'person',
@@ -313,7 +315,7 @@ export const person = pgTable(
     ...audit,
   },
   (t) => [index().on(t.organisationId), index().on(t.ownerId)],
-);
+).enableRLS();
 
 export const personSupportingOwner = pgTable(
   'person_supporting_owner',
@@ -326,7 +328,7 @@ export const personSupportingOwner = pgTable(
       .references(() => staff.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.personId, t.staffId] })],
-);
+).enableRLS();
 
 export const personSector = pgTable(
   'person_sector',
@@ -339,7 +341,7 @@ export const personSector = pgTable(
       .references(() => sector.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.personId, t.sectorId] })],
-);
+).enableRLS();
 
 export const personTag = pgTable(
   'person_tag',
@@ -352,7 +354,7 @@ export const personTag = pgTable(
       .references(() => configItem.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.personId, t.tagId] })],
-);
+).enableRLS();
 
 export const personConnection = pgTable(
   'person_connection',
@@ -367,7 +369,7 @@ export const personConnection = pgTable(
     note: text(),
   },
   (t) => [primaryKey({ columns: [t.personId, t.otherId, t.type] })],
-);
+).enableRLS();
 
 export const project = pgTable(
   'project',
@@ -400,7 +402,7 @@ export const project = pgTable(
       .default(sql`now()`),
   },
   (t) => [index().on(t.organisationId)],
-);
+).enableRLS();
 
 export const projectPerson = pgTable(
   'project_person',
@@ -413,7 +415,7 @@ export const projectPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.personId] }), index().on(t.personId)],
-);
+).enableRLS();
 
 export const projectTag = pgTable(
   'project_tag',
@@ -426,7 +428,7 @@ export const projectTag = pgTable(
       .references(() => configItem.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.projectId, t.tagId] })],
-);
+).enableRLS();
 
 export const quoteGroup = pgTable(
   'quote_group',
@@ -437,7 +439,7 @@ export const quoteGroup = pgTable(
       .references(() => project.id, { onDelete: 'cascade' }),
   },
   (t) => [index().on(t.projectId)],
-);
+).enableRLS();
 
 export const quoteVersion = pgTable(
   'quote_version',
@@ -455,7 +457,7 @@ export const quoteVersion = pgTable(
     content: jsonb().notNull(),
   },
   (t) => [unique().on(t.groupId, t.version), index().on(t.groupId)],
-);
+).enableRLS();
 
 export const quoteTemplate = pgTable('quote_template', {
   id: text().primaryKey(),
@@ -464,7 +466,7 @@ export const quoteTemplate = pgTable('quote_template', {
   /** `{ sections, items, percentageItems, expenses }`. */
   content: jsonb().notNull(),
   defaultContingencyPercent: numeric({ mode: 'number' }).notNull().default(0),
-});
+}).enableRLS();
 
 export const projectExpense = pgTable(
   'project_expense',
@@ -479,7 +481,7 @@ export const projectExpense = pgTable(
     category: text({ enum: ['Software', 'Travel', 'Equipment', 'External', 'Other'] }).notNull(),
   },
   (t) => [index().on(t.projectId)],
-);
+).enableRLS();
 
 export const touchpoint = pgTable(
   'touchpoint',
@@ -501,7 +503,7 @@ export const touchpoint = pgTable(
   // The Touchpoints list reads newest first by date, creation time and id, so the default page
   // is a backward walk of this index.
   (t) => [index().on(t.organisationId, t.date), index().on(t.date, t.createdAt, t.id)],
-);
+).enableRLS();
 
 export const touchpointPerson = pgTable(
   'touchpoint_person',
@@ -514,7 +516,7 @@ export const touchpointPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.touchpointId, t.personId] }), index().on(t.personId)],
-);
+).enableRLS();
 
 export const touchpointStaff = pgTable(
   'touchpoint_staff',
@@ -527,7 +529,7 @@ export const touchpointStaff = pgTable(
       .references(() => staff.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.touchpointId, t.staffId] }), index().on(t.staffId)],
-);
+).enableRLS();
 
 export const touchpointProject = pgTable(
   'touchpoint_project',
@@ -544,7 +546,7 @@ export const touchpointProject = pgTable(
     shown: boolean().notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.touchpointId, t.projectId] }), index().on(t.projectId)],
-);
+).enableRLS();
 
 export const touchpointTag = pgTable(
   'touchpoint_tag',
@@ -557,7 +559,7 @@ export const touchpointTag = pgTable(
       .references(() => configItem.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.touchpointId, t.tagId] })],
-);
+).enableRLS();
 
 export const action = pgTable(
   'action',
@@ -584,7 +586,7 @@ export const action = pgTable(
       .on(t.dueDate, t.id)
       .where(sql`${t.completedAt} is null`),
   ],
-);
+).enableRLS();
 
 export const actionPerson = pgTable(
   'action_person',
@@ -597,7 +599,7 @@ export const actionPerson = pgTable(
       .references(() => person.id, { onDelete: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.actionId, t.personId] }), index().on(t.personId)],
-);
+).enableRLS();
 
 // An action's history: notes people add, and the completed / reopened events saves record.
 export const actionUpdate = pgTable(
@@ -616,7 +618,7 @@ export const actionUpdate = pgTable(
       .default(sql`now()`),
   },
   (t) => [index().on(t.actionId, t.createdAt)],
-);
+).enableRLS();
 
 // One row per answer, so Insights can group by the option.
 const answerTable = <Name extends string>(name: Name, record: AnyPgColumn) =>
@@ -631,7 +633,7 @@ const answerTable = <Name extends string>(name: Name, record: AnyPgColumn) =>
         .references(() => customFieldOption.id, { onDelete: 'cascade' }),
     },
     (t) => [primaryKey({ columns: [t.recordId, t.optionId] }), index().on(t.optionId)],
-  );
+  ).enableRLS();
 
 export const personFieldAnswer = answerTable('person_field_answer', person.id);
 export const organisationFieldAnswer = answerTable('organisation_field_answer', organisation.id);
@@ -657,7 +659,7 @@ export const allocation = pgTable(
     notes: text(),
   },
   (t) => [index().on(t.staffId, t.startDate), index().on(t.projectId)],
-);
+).enableRLS();
 
 export const timesheet = pgTable(
   'timesheet',
@@ -673,7 +675,7 @@ export const timesheet = pgTable(
     hoursLogged: numeric({ mode: 'number' }).notNull(),
   },
   (t) => [index().on(t.staffId, t.date)],
-);
+).enableRLS();
 
 // --- Development ---
 
@@ -683,4 +685,4 @@ export const sampleData = pgTable('sample_data', {
   loadedAt: stamp()
     .primaryKey()
     .default(sql`now()`),
-});
+}).enableRLS();

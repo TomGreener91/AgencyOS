@@ -113,6 +113,13 @@
       "when": 1797611182607,
       "tag": "0015_app_setting_and_crm_activity_perm",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798043627171,
+      "tag": "0016_enable_rls",
+      "breakpoints": true
     }
   ]
 }
