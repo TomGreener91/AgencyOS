@@ -2,8 +2,14 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
+    // Rules cannot tell staff from other Firebase users, so public sign-up must stay off.
+    match /profile_pictures/{file} {
+      allow get: if request.auth != null;
+      // An upload over an existing file also counts as a create.
+      allow create: if request.auth != null
+        && resource == null
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
   }
 }

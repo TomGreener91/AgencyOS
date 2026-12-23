@@ -1,6 +1,6 @@
 # Database
 
-Last reviewed: 2026-12-07 · Schema as of migration `0015_app_setting_and_crm_activity_perm`
+Last reviewed: 2026-12-23 · Schema as of migration `0016_enable_rls`
 
 The single reference for AgencyOS's data: every table and column, how they link, who may read and write each, how the API reads and writes them, and the rules for changing them. How requests reach the database is in [Architecture](ARCHITECTURE.md); security rules are in [Security](SECURITY.md).
 
@@ -17,7 +17,7 @@ Update this file in the same commit as any change to a table, column, index, sto
 | Development     | Your own Supabase project, set in `.env`; or PGlite through `npm run dev:local`.                                                                                |
 | UAT, production | Separate Supabase projects; `DATABASE_URL` is a secret on the `uat` / `production` GitHub environment. Changed only by CI migrations.                           |
 
-Because all access goes through the API, row-level security (RLS) is not used: the API's `authorise()` decides every request (see [§5](#5-access-matrix)). If anything other than the API is ever given database access, enable RLS first.
+Row-level security (RLS) is on for every table, with no policies. Supabase serves the `public` schema through its own REST API, and this keeps it shut. The API connects as the table owner, which bypasses RLS, so `authorise()` still decides every request (see [§5](#5-access-matrix)). `DATABASE_URL` must therefore use the same role that runs the migrations: any other role reads empty tables with no error. A new table needs `.enableRLS()` (`test/db/rls.test.ts` fails without it), and any other database client needs a policy.
 
 ## 2. Principles and conventions
 
