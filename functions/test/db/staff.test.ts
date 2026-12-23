@@ -41,7 +41,11 @@ let db: Db;
 let close: () => Promise<void>;
 let teamId: string;
 
+const photo = (name: string) =>
+  `https://firebasestorage.googleapis.com/v0/b/test.appspot.com/o/profile_pictures%2F${name}?alt=media`;
+
 beforeAll(async () => {
+  vi.stubEnv('STORAGE_BUCKET', 'test.appspot.com');
   ({ db, close } = await freshDb());
   await seedSample(db);
   await db.insert(t.permission).values([
@@ -395,19 +399,41 @@ describe('updating staff', () => {
 
 describe('avatar, team and archive', () => {
   it("editing only my own avatar is allowed; another staff member's is 403", async () => {
-    const own = await call('PUT', '/staff/st_ann/avatar', { avatarUrl: 'https://x/a.png' }, 'ann');
+    const own = await call('PUT', '/staff/st_ann/avatar', { avatarUrl: photo('a') }, 'ann');
     expect(own.status).toBe(204);
     const other = await call(
       'PUT',
       '/staff/st_bob/avatar',
-      { avatarUrl: 'https://x/b.png' },
+      { avatarUrl: photo('b') },
       'ann',
     );
     expect(other.status).toBe(403);
     expect((await rowOf('st_bob'))?.avatarUrl).toBeNull();
-    const byManager = await call('PUT', '/staff/st_bob/avatar', { avatarUrl: 'https://x/c.png' });
+    const byManager = await call('PUT', '/staff/st_bob/avatar', { avatarUrl: photo('c') });
     expect(byManager.status).toBe(204);
-    expect((await rowOf('st_bob'))?.avatarUrl).toBe('https://x/c.png');
+    expect((await rowOf('st_bob'))?.avatarUrl).toBe(photo('c'));
+  });
+
+  it.each([
+    'https://evil.example/a.png',
+    'https://firebasestorage.googleapis.com/v0/b/other.appspot.com/o/profile_pictures%2Fa',
+    'https://firebasestorage.googleapis.com/v0/b/testxappspot.com/o/profile_pictures%2Fa',
+    'https://firebasestorage.googleapis.com/v0/b/test.appspot.com/o/elsewhere%2Fa',
+    'https://firebasestorage.googleapis.com/v0/b/test.appspot.com/o/profile_pictures%2F..%2Fa',
+    'http://firebasestorage.googleapis.com/v0/b/test.appspot.com/o/profile_pictures%2Fa',
+    'not a url',
+  ])('refuses the photo address %s', async (avatarUrl) => {
+    const staff = await created();
+    expect((await call('PUT', `/staff/${staff.id}/avatar`, { avatarUrl })).status).toBe(400);
+    expect((await save('PUT', { ...staff, avatarUrl }, '2026-12-02')).status).toBe(400);
+    expect((await rowOf(staff.id))?.avatarUrl).toBeNull();
+  });
+
+  it('a profile save keeps a photo address stored before the check', async () => {
+    const staff = await created();
+    const avatarUrl = 'https://old.example/a.png';
+    await db.update(t.staff).set({ avatarUrl }).where(eq(t.staff.id, staff.id));
+    expect((await save('PUT', { ...staff, avatarUrl }, '2026-12-02')).status).toBe(200);
   });
 
   it('a team manager can move staff between teams but cannot save the profile', async () => {
