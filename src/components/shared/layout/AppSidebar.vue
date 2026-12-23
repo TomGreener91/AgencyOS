@@ -2,7 +2,7 @@
   <aside
     :inert="isMobile && !isOpen ? true : undefined"
     aria-label="Primary sidebar"
-    class="fixed inset-y-0 start-0 z-40 flex w-64 flex-col bg-slate-900 text-white shadow-xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:rtl:translate-x-0"
+    class="fixed inset-y-0 start-0 z-40 flex w-72 flex-col bg-slate-900 text-white shadow-xl transition-transform duration-300 ease-in-out lg:translate-x-0 lg:rtl:translate-x-0"
     :class="isOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'"
   >
     <div class="flex shrink-0 items-center justify-between border-b border-slate-800 p-6">

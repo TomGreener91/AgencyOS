@@ -36,7 +36,7 @@
     <TouchpointLogModal />
     <TouchpointViewModal />
 
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col transition-all duration-300 lg:ms-64">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col transition-all duration-300 lg:ms-72">
       <main
         ref="mainRef"
         class="relative min-h-0 flex-1 overflow-y-auto"
