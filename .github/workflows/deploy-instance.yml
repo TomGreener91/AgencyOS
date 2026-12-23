@@ -48,6 +48,11 @@ on:
         required: false
         type: string
         default: 'main'
+      environment:
+        description: 'GitHub environment in the calling repository that holds the secrets'
+        required: false
+        type: string
+        default: ''
     secrets:
       database_url:
         required: true
@@ -68,6 +73,7 @@ jobs:
     # This migrates the database and deploys live, so a pull request must never run it.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
     concurrency:
       group: deploy-${{ inputs.project_id }}
       cancel-in-progress: false
