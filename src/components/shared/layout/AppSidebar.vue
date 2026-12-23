@@ -92,12 +92,14 @@
         <LogOut class="me-3 h-5 w-5 shrink-0" aria-hidden="true" />
         <span>{{ signingOut ? 'Signing Out...' : 'Sign Out' }}</span>
       </button>
+
+      <p class="mt-2 px-4 font-mono text-xs text-slate-400">{{ brand.name }} v{{ appVersion }}</p>
     </div>
   </aside>
 </template>
 
 <script setup lang="ts">
-  import { brand } from '@/branding';
+  import { appVersion, brand } from '@/branding';
   import {
     Briefcase,
     Calendar,
