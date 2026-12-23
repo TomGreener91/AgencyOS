@@ -394,6 +394,7 @@ The data lives in Postgres behind the `api` Function: organisations (a tree of u
 From the CRM code review and the API build. None block the pilot.
 
 - Archived settings values (e.g. a touchpoint type) show their name with no "(archived)" mark.
+- A staff directory load that started before a photo upload can finish after it and show the old photo until the next load.
 - The organisation picker's search isn't accent-insensitive, and can't match a unit's name together with its parent's.
 - The on-time action KPI compares a UTC completion date with a local due date.
 - Touchpoint edit and delete use the create/edit permission; there's no separate delete permission.
