@@ -336,7 +336,7 @@ Emulator ports are in `firebase.json` (Auth 9099, Functions 5001, Storage 9199).
 ### Pipeline
 
 - `checks.yml` runs on every pull request and before every deploy (no secrets needed): app tests, Functions type check, database tests on PGlite, `drizzle-kit check`, schema-drift and destructive-migration checks. See [Testing](TESTING.md#ci).
-- `deploy.yml`: a push to `main` deploys `production`, to `uat` deploys `uat`; other branches deploy nothing. It runs the checks, applies pending migrations, then deploys Hosting, Functions and the Storage rules. A deploy never resets tables or reloads data.
+- `deploy.yml`: a push to `main` deploys `production`, to `uat` deploys `uat`; other branches deploy nothing. It runs the checks, applies pending migrations, then deploys Hosting, Functions and the Storage rules. A deploy never resets tables or reloads data. If the database can't be reached (for example a paused Supabase project), the migration step only warns and the deploy continues; re-run it once the database is back, or code that needs a new migration will fail. Any other migration error stops the deploy.
 - Deploy only this way, never `firebase deploy` from a machine. Change a deployed database only through migrations; browse it in the Supabase Table Editor.
 
 ### Turning an environment on
