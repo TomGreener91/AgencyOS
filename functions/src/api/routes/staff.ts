@@ -17,6 +17,7 @@ import {
   updateStaff,
 } from '../../db/writes/staff';
 import { ApiError, type Access } from '../access';
+import { assertStoragePhoto } from '../photoUrl';
 import type { Route } from '../router';
 import { allowanceBody, avatarBody, staffBody, teamBody } from '../schemas/staff';
 
@@ -65,6 +66,11 @@ const saveRoute = (method: 'POST' | 'PUT'): Route<StaffSave> => ({
     const { staff, config, effectiveDate, password } = body;
     if (id !== undefined && staff.id !== id)
       throw new ApiError(400, 'The record does not match its address.');
+    // A profile save sends the stored photo back, so only a new address is checked.
+    if (staff.avatarUrl) {
+      const [current] = await loadStaff(db, [staff.id]);
+      if (staff.avatarUrl !== current?.avatarUrl) assertStoragePhoto(staff.avatarUrl);
+    }
     let signIn: StaffSignIn | undefined;
     if (method === 'POST') {
       await db.transaction((tx) => createStaff(tx, staff, config, effectiveDate));
@@ -106,6 +112,7 @@ const avatarRoute: Route<{ avatarUrl: string }> = {
   run: async ({ db, caller, params: [id = ''], body }) => {
     if (caller.staffId !== id && !(await managesStaff(db, caller.staffId)))
       throw new ApiError(403, 'You can only change your own profile photo.');
+    assertStoragePhoto(body.avatarUrl);
     if (!(await saveAvatar(db, id, body.avatarUrl))) throw gone();
     return undefined;
   },

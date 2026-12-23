@@ -76,9 +76,11 @@ jobs:
       - name: Write Functions settings
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
         run: |
           umask 077
-          printf 'FUNCTIONS_REGION=%s\nDATABASE_URL=%s\n' "$FUNCTIONS_REGION" "$DATABASE_URL" \
+          printf 'FUNCTIONS_REGION=%s\nDATABASE_URL=%s\nSTORAGE_BUCKET=%s\n' \
+            "$FUNCTIONS_REGION" "$DATABASE_URL" "$STORAGE_BUCKET" \
             > "functions/.env.$FIREBASE_PROJECT_ID"
 
       - uses: google-github-actions/auth@v2
