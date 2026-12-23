@@ -186,12 +186,11 @@
         <AppCard v-for="req in teamLeaves" :key="req.id" no-padding class="p-4">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-              <div
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700"
-                aria-hidden="true"
-              >
-                {{ getStaffInitials(req.staffId) }}
-              </div>
+              <StaffAvatar
+                class="h-10 w-10 bg-slate-100 text-slate-700"
+                :name="staffLookup.get(req.staffId)?.fullName"
+                :photo-url="staffLookup.get(req.staffId)?.avatarUrl"
+              />
               <div>
                 <h3 class="text-sm font-bold text-slate-900">
                   {{ staffLookup.get(req.staffId)?.fullName ?? 'Unknown Staff' }}
@@ -372,6 +371,7 @@
   import AppPageHeader from '@/components/shared/ui/AppPageHeader.vue';
   import AppSelect, { type AppSelectOption } from '@/components/shared/ui/AppSelect.vue';
   import AppStatCard from '@/components/shared/ui/AppStatCard.vue';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { useLeave, type LeaveTabId } from '@/composables/useLeave';
   import type { LeaveRequest, LeaveType } from '@/types';
 
@@ -457,11 +457,6 @@
     if (status === 'Approved') return 'success';
     if (status === 'Rejected') return 'danger';
     return 'warning';
-  };
-
-  const getStaffInitials = (staffId: string): string => {
-    const name = staffLookup.value.get(staffId)?.fullName?.trim();
-    return name ? name.slice(0, 2).toUpperCase() : 'U';
   };
 
   const formatDateRangeSummary = (req: LeaveRequest): string => {

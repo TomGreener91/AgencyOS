@@ -72,12 +72,11 @@
 
     <div class="shrink-0 border-t border-slate-800 p-4">
       <div v-if="currentUser" class="mb-4 flex items-center gap-3 px-3">
-        <div
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-600 bg-slate-700 text-xs font-bold text-white"
-          aria-hidden="true"
-        >
-          {{ userInitials }}
-        </div>
+        <StaffAvatar
+          class="h-9 w-9 border border-slate-600 bg-slate-700 text-white"
+          :name="currentUser.fullName"
+          :photo-url="currentUser.avatarUrl"
+        />
         <div class="min-w-0">
           <div class="truncate text-sm font-medium text-white">{{ currentUser.fullName }}</div>
           <div class="truncate text-xs text-slate-300">{{ currentUser.jobTitle }}</div>
@@ -116,6 +115,7 @@
   import { storeToRefs } from 'pinia';
   import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
   import { RouterLink, useRoute, useRouter } from 'vue-router';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { useCrmReminders } from '@/composables/useCrmReminders';
   import type { FeatureKey } from '@/constants/features';
   import { useAuthStore } from '@/stores/auth.store';
@@ -204,12 +204,6 @@
       return authStore.hasAccess(item.pageId, 'view');
     }),
   );
-
-  const userInitials = computed(() => {
-    const name = currentUser.value?.fullName?.trim();
-    if (!name) return 'U';
-    return name.slice(0, 2).toUpperCase();
-  });
 
   const isItemActive = (item: SidebarMenuItem): boolean => {
     if (route.meta.navKey && route.meta.navKey === item.pageId) return true;

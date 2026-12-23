@@ -41,12 +41,11 @@
       </div>
       <ul v-else class="flex flex-col gap-2">
         <li v-for="owner in owners" :key="owner.id" class="flex items-center gap-2.5">
-          <div
-            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-indigo-200 bg-indigo-100 text-xs font-bold text-indigo-700"
-            aria-hidden="true"
-          >
-            {{ initials(owner.fullName) }}
-          </div>
+          <StaffAvatar
+            class="h-7 w-7 border border-indigo-200 bg-indigo-100 text-indigo-700"
+            :name="owner.fullName"
+            :photo-url="owner.avatarUrl"
+          />
           <div class="min-w-0 text-xs">
             <p class="truncate font-bold text-slate-900">{{ owner.fullName }}</p>
             <p class="truncate text-slate-600">{{ owner.jobTitle }}</p>
@@ -123,6 +122,7 @@
   import RecencyIndicator from '@/components/crm/people/RecencyIndicator.vue';
   import AppTagIcons from '@/components/shared/tags/AppTagIcons.vue';
   import AppCard from '@/components/shared/ui/AppCard.vue';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { useCrmSettings } from '@/composables/useCrmSettings';
   import { useConfigListsStore } from '@/stores/configLists.store';
   import { useCrmStore } from '@/stores/crm.store';
@@ -196,12 +196,4 @@
       .map((id) => staffList.value.find((s) => s.id === id))
       .filter((s): s is Staff => Boolean(s)),
   );
-
-  const initials = (name: string): string =>
-    name
-      .split(/\s+/)
-      .map((part) => part[0] ?? '')
-      .join('')
-      .slice(0, 2)
-      .toUpperCase();
 </script>

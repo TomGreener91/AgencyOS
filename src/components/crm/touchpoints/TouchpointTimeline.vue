@@ -54,14 +54,14 @@
             </div>
             <div class="flex items-center gap-2">
               <div class="flex -space-x-1.5">
-                <span
+                <StaffAvatar
                   v-for="host in eng.internalAttendeeIds"
                   :key="host"
-                  :title="staffName(host)"
-                  class="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-xs font-bold text-slate-700"
-                >
-                  {{ (staffName(host) ?? '?').slice(0, 1).toUpperCase() }}
-                </span>
+                  class="h-7 w-7 border-2 border-white bg-slate-200 text-slate-700"
+                  :name="staffName(host)"
+                  :photo-url="staffPhoto(host)"
+                  :label="staffName(host)"
+                />
               </div>
               <template v-if="editable">
                 <button
@@ -148,6 +148,7 @@
   import TouchpointActionsSummary from '@/components/crm/actions/TouchpointActionsSummary.vue';
   import AppConfirmModal from '@/components/shared/ui/AppConfirmModal.vue';
   import AppPagination from '@/components/shared/ui/AppPagination.vue';
+  import StaffAvatar from '@/components/shared/ui/StaffAvatar.vue';
   import { UI_COLOR_MAP } from '@/components/shared/ui/uiColors';
   import { DETAIL_PAGE_SIZE } from '@/composables/usePagination';
   import { usePersonLabels } from '@/composables/usePersonLabels';
@@ -182,7 +183,7 @@
   const configLists = useConfigListsStore();
   const touchpointLog = useTouchpointLogStore();
   const { personLookup, orgIndex } = storeToRefs(crmStore);
-  const { staffName } = usePersonLabels();
+  const { staffName, staffPhoto } = usePersonLabels();
   const deleteTarget = ref<Touchpoint | null>(null);
   const { page, loading, error, next, prev } = useTimeline(toRef(props, 'subject'), {
     pageSize: props.pageSize,

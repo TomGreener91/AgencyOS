@@ -27,6 +27,10 @@ export const usePersonLabels = () => {
   /** Name of a staff member by id. */
   const staffName = (id?: string): string | undefined =>
     id ? staffNames.value.get(id) : undefined;
+  const staffPhotos = computed(() => new Map(staffList.value.map((s) => [s.id, s.avatarUrl])));
+  /** Profile photo address of a staff member by id. */
+  const staffPhoto = (id?: string): string | undefined =>
+    id ? staffPhotos.value.get(id) : undefined;
   /** Admin name for a relationship level, or the number. */
   const relationshipLabel = (level: number | undefined): string =>
     levelLabel(level, configLists.items('relationshipLevels', { includeArchived: true }));
@@ -34,5 +38,5 @@ export const usePersonLabels = () => {
   const importanceLabel = (level: number | undefined): string =>
     levelLabel(level, configLists.items('importanceLevels', { includeArchived: true }));
 
-  return { unitPath, staffName, relationshipLabel, importanceLabel };
+  return { unitPath, staffName, staffPhoto, relationshipLabel, importanceLabel };
 };
