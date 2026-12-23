@@ -200,7 +200,7 @@ Categorical colours live in `shared/ui/uiColors.ts` (`UiColor`, `UI_COLOR_MAP`, 
 - **Project relationship fields (`src/components/projects/`)**: `ProjectRelationshipFields` is the people (required), our lead, strategic value, tags and custom fields block inside the project create and edit forms; `ProjectRelationshipSummary` shows the same under the project title as one wrapping line of label–value pairs (empty ones hidden), with tag chips and a Single-threaded chip. Custom field rows come from `useCustomFieldRows`, shared with `CustomFieldList`.
 - **`people/PlaybookLauncher`**: the "Playbook n/m" button in the person header (sections filled). It opens `PlaybookEditor` in a wide `AppModal` with two columns and a pinned Save bar, closing on save. Closing with unsaved edits asks "Discard changes?" through `AppModal`'s `dirty`; `PlaybookEditor` reports this through `v-model:dirty`.
 
-`AppFooter` (in `shared/layout/`) shows the version under the main column.
+`AppSidebar` (in `shared/layout/`) shows the version under Sign Out; there is no page footer.
 
 ## Patterns
 

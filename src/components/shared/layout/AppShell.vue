@@ -44,7 +44,6 @@
       >
         <slot />
       </main>
-      <AppFooter />
     </div>
   </div>
 </template>
@@ -57,7 +56,6 @@
   import DevOverlay from '@/components/admin/DevOverlay.vue';
   import TouchpointLogModal from '@/components/crm/touchpoints/TouchpointLogModal.vue';
   import TouchpointViewModal from '@/components/crm/touchpoints/TouchpointViewModal.vue';
-  import AppFooter from '@/components/shared/layout/AppFooter.vue';
   import AppSidebar from '@/components/shared/layout/AppSidebar.vue';
   import { IS_SCROLLED_KEY } from '@/components/shared/layout/layoutKeys';
   import { useAuthStore } from '@/stores/auth.store';
