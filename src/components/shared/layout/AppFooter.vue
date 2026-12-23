@@ -3,11 +3,11 @@
     <div
       class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8"
     >
-      <span class="font-mono">AgencyOS v{{ version }}</span>
+      <span class="font-mono">{{ brand.name }} v{{ version }}</span>
     </div>
   </footer>
 </template>
 
 <script setup lang="ts">
-  import { appVersion as version } from '@/branding';
+  import { appVersion as version, brand } from '@/branding';
 </script>
